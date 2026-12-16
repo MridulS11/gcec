@@ -110,14 +110,15 @@ export default function LoginPage() {
             {mode === "SIGNUP" && role === "INSTITUTE" && (
               <div>
                 <label className="block text-sm font-medium text-slate-700">
-                  Institute ID
+                  Department
                 </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. PC-USCASA-26"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm uppercase focus:border-blue-600 focus:outline-none"
-                />
+                <select className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none">
+                  <option value="ADMIN_VC">Vice-Chancellor / Registrar Office</option>
+                  <option value="ADMISSIONS">Admissions &amp; Scrutiny</option>
+                  <option value="AI_CS">Computer Science &amp; AI</option>
+                  <option value="ENGINEERING">Engineering &amp; Technology</option>
+                  <option value="ISA">International Student Office (ISA)</option>
+                </select>
               </div>
             )}
 
