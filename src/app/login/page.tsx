@@ -1,14 +1,35 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 type PortalRole = "STUDENT" | "INSTITUTE";
 type AuthMode = "LOGIN" | "SIGNUP";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [role, setRole] = useState<PortalRole>("STUDENT");
   const [mode, setMode] = useState<AuthMode>("LOGIN");
+  const [quickLoading, setQuickLoading] = useState<string | null>(null);
+
+  async function handleQuickLogin(preset: "STUDENT" | "VICE_CHANCELLOR") {
+    setQuickLoading(preset);
+    try {
+      const res = await fetch("/api/auth/quick-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preset }),
+      });
+      const data = await res.json();
+      if (res.ok && data.redirectTo) {
+        router.push(data.redirectTo);
+        router.refresh();
+      }
+    } finally {
+      setQuickLoading(null);
+    }
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
@@ -158,6 +179,32 @@ export default function LoginPage() {
                 </button>
               </>
             )}
+          </div>
+
+          <div className="mt-5 border-t border-slate-200 pt-4">
+            <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Quick Demo Login
+            </p>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={quickLoading !== null}
+                onClick={() => handleQuickLogin("STUDENT")}
+                className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+              >
+                {quickLoading === "STUDENT" ? "Signing in..." : "Student"}
+              </button>
+              <button
+                type="button"
+                disabled={quickLoading !== null}
+                onClick={() => handleQuickLogin("VICE_CHANCELLOR")}
+                className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+              >
+                {quickLoading === "VICE_CHANCELLOR"
+                  ? "Signing in..."
+                  : "Vice-Chancellor"}
+              </button>
+            </div>
           </div>
         </div>
       </main>
