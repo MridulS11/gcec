@@ -6,10 +6,15 @@ const globalForDb = globalThis as unknown as {
   pool: Pool | undefined;
 };
 
+const connectionString = process.env.DATABASE_URL;
+const isSupabase = connectionString?.includes("supabase") ?? false;
+
 const pool =
   globalForDb.pool ??
   new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString,
+    max: 5,
+    ssl: isSupabase ? { rejectUnauthorized: false } : undefined,
   });
 
 if (process.env.NODE_ENV !== "production") {

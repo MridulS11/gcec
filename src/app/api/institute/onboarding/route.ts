@@ -194,8 +194,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, institute: created });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Database error while onboarding institute.";
+    const causeMsg = (err as { cause?: { message?: string } })?.cause?.message;
+    const message = causeMsg
+      ? `${causeMsg}`
+      : err instanceof Error
+        ? err.message
+        : "Database error while onboarding institute.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
