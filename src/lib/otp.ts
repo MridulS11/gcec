@@ -54,7 +54,7 @@ export function getCooldownSeconds(resendCount: number): number {
 
 export async function sendBrevoOtpEmail(email: string, otp: string, purpose: string) {
   const apiKey = process.env.BREVO_KEY || process.env.BREVO_API_KEY;
-  const senderEmail = process.env.EMAIL_FROM || "noreply@gcec-a2a.example.org";
+  const senderEmail = process.env.EMAIL_FROM || "mridulsharma118@gmail.com";
 
   if (!apiKey) {
     return { sent: false, reason: "BREVO_KEY not configured" };
