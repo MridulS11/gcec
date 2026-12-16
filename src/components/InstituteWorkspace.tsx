@@ -228,6 +228,8 @@ export function InstituteWorkspace() {
       }
       setInstitute(data.institute);
       await loadData();
+    } catch {
+      setError("Network error while submitting. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -572,10 +574,10 @@ export function InstituteWorkspace() {
             </div>
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Official Website
+                Official Website (Optional)
               </label>
               <input
-                type="url"
+                type="text"
                 value={website}
                 onChange={(e) => setWebsite(e.target.value)}
                 placeholder="https://institute.edu"
@@ -629,6 +631,12 @@ export function InstituteWorkspace() {
               </ul>
             )}
           </div>
+
+          {error && (
+            <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+              {error}
+            </p>
+          )}
 
           <button
             type="submit"
