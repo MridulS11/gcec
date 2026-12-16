@@ -86,11 +86,18 @@ export const institutes = pgTable(
     instituteCode: text("institute_code").notNull(), // e.g., PC-USCASA-26
     shortTag: text("short_tag").notNull(), // e.g., PC
     name: text("name").notNull(),
+    ownerEmail: text("owner_email"),
+    officialName: text("official_name"),
+    website: text("website"),
+    address: text("address"),
     countryCode: text("country_code").notNull(), // US
     stateCode: text("state_code").notNull(), // CA
     cityCode: text("city_code").notNull(), // SA
     academicYear: integer("academic_year").notNull(), // 26
-    isActive: boolean("is_active").notNull().default(true),
+    validationStatus: text("validation_status").notNull().default("PENDING_VALIDATION"), // PENDING_VALIDATION | VALIDATED | REJECTED
+    documents: jsonb("documents").notNull().default([]), // [{ name, sizeBytes, mimeType, url }]
+    validatedAt: timestamp("validated_at", { withTimezone: true }),
+    isActive: boolean("is_active").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -350,4 +357,30 @@ export const auditLogs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("audit_logs_created_idx").on(t.createdAt)],
+);
+
+// ============================================================================
+// 7. Student Verification & Institute Referral Records (Admin Student Section)
+// ============================================================================
+
+export const studentSubmissions = pgTable(
+  "student_submissions",
+  {
+    id: serial("id").primaryKey(),
+    applicantId: text("applicant_id").notNull(), // e.g., 26-BEAI-000001
+    fullName: text("full_name").notNull(),
+    email: text("email").notNull(),
+    isValidated: boolean("is_validated").notNull().default(false),
+    validatedAt: timestamp("validated_at", { withTimezone: true }),
+    personalInfo: jsonb("personal_info").notNull().default({}),
+    meritCredentials: jsonb("merit_credentials").notNull().default({}),
+    educationalInfo: jsonb("educational_info").notNull().default({}),
+    coursePreference: text("course_preference").notNull(),
+    subjectPreferences: jsonb("subject_preferences").notNull().default([]),
+    institutePreferences: jsonb("institute_preferences").notNull().default([]),
+    referredInstituteId: integer("referred_institute_id").references(() => institutes.id),
+    referredAt: timestamp("referred_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("student_sub_applicant_id_idx").on(t.applicantId)],
 );

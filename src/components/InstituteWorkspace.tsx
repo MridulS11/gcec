@@ -1,0 +1,582 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+interface DocItem {
+  name: string;
+  sizeBytes: number;
+  mimeType: string;
+  url: string;
+}
+
+interface InstituteRecord {
+  id: number;
+  instituteCode: string;
+  shortTag: string;
+  name: string;
+  website: string | null;
+  address: string | null;
+  countryCode: string;
+  stateCode: string;
+  cityCode: string;
+  validationStatus: string;
+  documents: DocItem[];
+}
+
+interface DepartmentRecord {
+  id: number;
+  code: string;
+  name: string;
+}
+
+interface CourseRecord {
+  id: number;
+  courseId: string;
+  courseCode: string;
+  title: string;
+  instituteDepartmentId: number;
+}
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+export function InstituteWorkspace() {
+  const [loading, setLoading] = useState(true);
+  const [institute, setInstitute] = useState<InstituteRecord | null>(null);
+  const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
+  const [courses, setCourses] = useState<CourseRecord[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  // Onboarding Form State
+  const [name, setName] = useState("");
+  const [shortTag, setShortTag] = useState("");
+  const [countryCode, setCountryCode] = useState("");
+  const [stateCode, setStateCode] = useState("");
+  const [cityCode, setCityCode] = useState("");
+  const [website, setWebsite] = useState("");
+  const [address, setAddress] = useState("");
+  const [documents, setDocuments] = useState<DocItem[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Department & Course Form State (only active after validation)
+  const [deptCode, setDeptCode] = useState("");
+  const [deptName, setDeptName] = useState("");
+  const [courseCode, setCourseCode] = useState("");
+  const [courseTitle, setCourseTitle] = useState("");
+  const [courseDeptId, setCourseDeptId] = useState<number>(0);
+
+  const loadData = useCallback(async () => {
+    try {
+      const res = await fetch("/api/institute/onboarding");
+      const data = await res.json();
+      if (res.ok) {
+        setInstitute(data.institute);
+        setDepartments(data.departments || []);
+        setCourses(data.courses || []);
+        if (data.departments?.length > 0) {
+          setCourseDeptId((prev) => (prev === 0 ? data.departments[0].id : prev));
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    setError(null);
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setUploading(true);
+    try {
+      for (const file of Array.from(files)) {
+        if (file.size > MAX_FILE_BYTES) {
+          setError(`"${file.name}" exceeds the 5 MB per-document limit.`);
+          continue;
+        }
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/api/institute/upload", {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || "Document upload failed.");
+          continue;
+        }
+        setDocuments((prev) => [...prev, data.document]);
+      }
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleOnboardingSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (documents.length === 0) {
+      setError("Please upload at least one valid document (up to 5 MB each).");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/institute/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          shortTag,
+          countryCode,
+          stateCode,
+          cityCode,
+          website,
+          address,
+          documents,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to submit onboarding form.");
+        return;
+      }
+      await loadData();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleAddDepartment(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const res = await fetch("/api/institute/departments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: deptCode, name: deptName }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Failed to add department.");
+      return;
+    }
+    setDeptCode("");
+    setDeptName("");
+    await loadData();
+    setCourseDeptId(data.department.id);
+  }
+
+  async function handleAddCourse(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const res = await fetch("/api/institute/courses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        courseCode,
+        title: courseTitle,
+        departmentId: courseDeptId,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Failed to add course.");
+      return;
+    }
+    setCourseCode("");
+    setCourseTitle("");
+    await loadData();
+  }
+
+  if (loading) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
+        Loading institute status...
+      </div>
+    );
+  }
+
+  // 1. Onboarding Form (Not yet submitted)
+  if (!institute) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
+        <div className="border-b border-slate-100 pb-4">
+          <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
+            Step 1 · Verification Required
+          </span>
+          <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
+            Institute Onboarding &amp; Document Submission
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Complete this form and upload supporting accreditation documents (up
+            to 5 MB each). Operations remain locked until A2A Admin approves
+            your institute.
+          </p>
+        </div>
+
+        {error && (
+          <p className="mt-4 rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+            {error}
+          </p>
+        )}
+
+        <form onSubmit={handleOnboardingSubmit} className="mt-6 space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                Institute Name
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Princeton College"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                Institute Short Tag
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={6}
+                value={shortTag}
+                onChange={(e) => setShortTag(e.target.value.toUpperCase())}
+                placeholder="e.g. PC"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                Country Code (2 chars)
+              </label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={2}
+                value={countryCode}
+                onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
+                placeholder="US"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                State Code (2 chars)
+              </label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={2}
+                value={stateCode}
+                onChange={(e) => setStateCode(e.target.value.toUpperCase())}
+                placeholder="CA"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                City Code (2 chars)
+              </label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={2}
+                value={cityCode}
+                onChange={(e) => setCityCode(e.target.value.toUpperCase())}
+                placeholder="SA"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                Official Website
+              </label>
+              <input
+                type="url"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                placeholder="https://institute.edu"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                Campus Address
+              </label>
+              <input
+                type="text"
+                required
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="City, State, Country"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+              Verification Documents (PDF / JPG / PNG, max 5 MB each)
+            </label>
+            <input
+              type="file"
+              multiple
+              accept=".pdf,image/jpeg,image/png,image/webp"
+              onChange={handleFileSelect}
+              disabled={uploading}
+              className="mt-1.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+            />
+            {uploading && (
+              <p className="mt-1.5 text-xs text-blue-700">Uploading document...</p>
+            )}
+            {documents.length > 0 && (
+              <ul className="mt-2.5 space-y-1.5">
+                {documents.map((doc, idx) => (
+                  <li
+                    key={`${doc.name}-${idx}`}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                  >
+                    <span className="font-medium text-slate-800">{doc.name}</span>
+                    <span className="text-slate-500">
+                      {(doc.sizeBytes / (1024 * 1024)).toFixed(2)} MB
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting || uploading}
+            className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+          >
+            {submitting
+              ? "Submitting for Validation..."
+              : "Submit Institute for Admin Validation"}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  // 2. Locked State (Pending Admin Validation)
+  if (institute.validationStatus !== "VALIDATED") {
+    return (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 sm:p-8">
+        <span className="rounded-md bg-amber-200/80 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-950">
+          Pending Admin Validation · Operations Locked
+        </span>
+        <h2 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
+          {institute.name} ({institute.instituteCode})
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-700">
+          Your onboarding form and {institute.documents.length} verification
+          document(s) have been submitted. You cannot add departments, staff, or
+          courses until an A2A Super-Admin validates your institute.
+        </p>
+
+        <div className="mt-5 rounded-xl border border-amber-200 bg-white p-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Submitted Documents
+          </p>
+          <ul className="mt-2 space-y-1 text-xs text-slate-700">
+            {institute.documents.map((doc, idx) => (
+              <li key={`${doc.name}-${idx}`}>
+                • {doc.name} ({(doc.sizeBytes / (1024 * 1024)).toFixed(2)} MB)
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
+  // 3. Validated Institute Workspace (Departments, Staff [Under Work], Courses)
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
+        <div>
+          <span className="rounded-md bg-emerald-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+            Validated &amp; Listed to Students
+          </span>
+          <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
+            {institute.name}
+          </h2>
+        </div>
+        <div className="rounded-xl border border-emerald-200 bg-white px-4 py-2 text-right">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Canonical Institute ID
+          </p>
+          <p className="font-mono text-sm font-bold text-[#0B1F3A]">
+            {institute.instituteCode}
+          </p>
+        </div>
+      </div>
+
+      {error && (
+        <p className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
+          {error}
+        </p>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Departments */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+          <h3 className="text-base font-bold text-[#0B1F3A]">
+            1. Departments
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Create academic or administrative departments for your institute.
+          </p>
+
+          <form onSubmit={handleAddDepartment} className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+            <input
+              type="text"
+              required
+              value={deptCode}
+              onChange={(e) => setDeptCode(e.target.value.toUpperCase())}
+              placeholder="Code (e.g. AI_CS)"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase sm:w-36"
+            />
+            <input
+              type="text"
+              required
+              value={deptName}
+              onChange={(e) => setDeptName(e.target.value)}
+              placeholder="Department Name"
+              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+            >
+              Add Dept
+            </button>
+          </form>
+
+          <ul className="mt-4 divide-y divide-slate-100 text-xs">
+            {departments.length === 0 ? (
+              <li className="py-3 text-slate-400">No departments added yet.</li>
+            ) : (
+              departments.map((d) => (
+                <li key={d.id} className="flex items-center justify-between py-2.5">
+                  <span className="font-semibold text-slate-800">{d.name}</span>
+                  <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                    {d.code}
+                  </span>
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+
+        {/* Courses */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+          <h3 className="text-base font-bold text-[#0B1F3A]">2. Courses</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Course IDs are automatically generated from your institute tag (
+            <code>{institute.shortTag}-&lt;COURSE&gt;-26</code>).
+          </p>
+
+          <form onSubmit={handleAddCourse} className="mt-4 space-y-2.5">
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <select
+                value={courseDeptId}
+                onChange={(e) => setCourseDeptId(Number(e.target.value))}
+                disabled={departments.length === 0}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+              >
+                {departments.length === 0 ? (
+                  <option value={0}>Add a department first</option>
+                ) : (
+                  departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))
+                )}
+              </select>
+              <input
+                type="text"
+                required
+                value={courseCode}
+                onChange={(e) => setCourseCode(e.target.value.toUpperCase())}
+                placeholder="Course Code (e.g. BEAI)"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase"
+              />
+            </div>
+            <div className="flex gap-2.5">
+              <input
+                type="text"
+                required
+                value={courseTitle}
+                onChange={(e) => setCourseTitle(e.target.value)}
+                placeholder="Course Title (e.g. BE in Artificial Intelligence)"
+                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={departments.length === 0}
+                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+              >
+                Add Course
+              </button>
+            </div>
+          </form>
+
+          <ul className="mt-4 divide-y divide-slate-100 text-xs">
+            {courses.length === 0 ? (
+              <li className="py-3 text-slate-400">No courses added yet.</li>
+            ) : (
+              courses.map((c) => (
+                <li key={c.id} className="flex items-center justify-between py-2.5">
+                  <span className="font-semibold text-slate-800">{c.title}</span>
+                  <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-800">
+                    {c.courseId}
+                  </span>
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+      </div>
+
+      {/* Add Staff in Departments — Under Work */}
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-bold text-[#0B1F3A]">
+              3. Department Staff Management
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Assign HODs, Admission Coordinators, and ISAs to your created
+              departments.
+            </p>
+          </div>
+          <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
+            Under Work
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
