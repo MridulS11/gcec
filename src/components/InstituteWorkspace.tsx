@@ -50,6 +50,18 @@ interface InvitationRecord {
   status: string;
 }
 
+interface ReferredStudentRecord {
+  id: number;
+  applicantId: string;
+  fullName: string;
+  email: string;
+  coursePreference: string;
+  subjectPreferences: string[];
+  educationalInfo: Record<string, string>;
+}
+
+type SidebarTab = "DEPARTMENTS" | "COURSES" | "MEMBERS" | "REFERRED_STUDENTS";
+
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 export function InstituteWorkspace() {
@@ -58,6 +70,10 @@ export function InstituteWorkspace() {
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [invitations, setInvitations] = useState<InvitationRecord[]>([]);
+  const [referredStudents, setReferredStudents] = useState<
+    ReferredStudentRecord[]
+  >([]);
+  const [activeTab, setActiveTab] = useState<SidebarTab>("DEPARTMENTS");
   const [error, setError] = useState<string | null>(null);
   const [entryChoice, setEntryChoice] = useState<
     "CHOOSE" | "ONBOARD_INSTITUTE" | "WORK_IN_INSTITUTE"
@@ -105,6 +121,13 @@ export function InstituteWorkspace() {
         setInvitations(data.invitations || []);
         if (data.departments?.length > 0) {
           setCourseDeptId((prev) => (prev === 0 ? data.departments[0].id : prev));
+        }
+        if (data.institute?.validationStatus === "VALIDATED") {
+          const refRes = await fetch("/api/institute/referred-students");
+          const refData = await refRes.json().catch(() => ({}));
+          if (refRes.ok && Array.isArray(refData.students)) {
+            setReferredStudents(refData.students);
+          }
         }
       }
     } finally {
@@ -203,6 +226,7 @@ export function InstituteWorkspace() {
         setError(data.error || "Failed to submit onboarding form.");
         return;
       }
+      setInstitute(data.institute);
       await loadData();
     } finally {
       setSubmitting(false);
@@ -620,20 +644,20 @@ export function InstituteWorkspace() {
     );
   }
 
-  // 2. Locked State (Pending Admin Validation)
+  // 2. Locked State (Approval Awaited)
   if (institute.validationStatus !== "VALIDATED") {
     return (
       <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 sm:p-8">
         <span className="rounded-md bg-amber-200/80 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-950">
-          Pending Admin Validation · Operations Locked
+          Approval Awaited · Operations Locked
         </span>
         <h2 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
           {institute.name} ({institute.instituteCode})
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-700">
-          Your onboarding form and {institute.documents.length} verification
-          document(s) have been submitted. You cannot add departments, staff, or
-          courses until an A2A Super-Admin validates your institute.
+          Your institute has been submitted for A2A Admin validation. Approval is
+          awaited—sidebar options to add courses, invite members, and view
+          referred students will unlock automatically once approved.
         </p>
 
         <div className="mt-5 rounded-xl border border-amber-200 bg-white p-4">
@@ -652,13 +676,24 @@ export function InstituteWorkspace() {
     );
   }
 
-  // 3. Validated Institute Workspace (Departments, Staff [Under Work], Courses)
+  // 3. Validated Institute Workspace with Sidebar Navigation
+  const sidebarItems: { id: SidebarTab; label: string; badge?: number }[] = [
+    { id: "DEPARTMENTS", label: "Departments", badge: departments.length },
+    { id: "COURSES", label: "Add Courses", badge: courses.length },
+    { id: "MEMBERS", label: "Members & Invites", badge: invitations.length },
+    {
+      id: "REFERRED_STUDENTS",
+      label: "Referred Students",
+      badge: referredStudents.length,
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
         <div>
           <span className="rounded-md bg-emerald-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-900">
-            Validated &amp; Listed to Students
+            Approved &amp; Listed to Students
           </span>
           <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
             {institute.name}
@@ -680,213 +715,328 @@ export function InstituteWorkspace() {
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Departments */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <h3 className="text-base font-bold text-[#0B1F3A]">
-            1. Departments
-          </h3>
-          <p className="mt-1 text-xs text-slate-500">
-            Create academic or administrative departments for your institute.
-          </p>
-
-          <form onSubmit={handleAddDepartment} className="mt-4 flex flex-col gap-2.5 sm:flex-row">
-            <input
-              type="text"
-              required
-              value={deptCode}
-              onChange={(e) => setDeptCode(e.target.value.toUpperCase())}
-              placeholder="Code (e.g. AI_CS)"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase sm:w-36"
-            />
-            <input
-              type="text"
-              required
-              value={deptName}
-              onChange={(e) => setDeptName(e.target.value)}
-              placeholder="Department Name"
-              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
-            />
-            <button
-              type="submit"
-              className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
-            >
-              Add Dept
-            </button>
-          </form>
-
-          <ul className="mt-4 divide-y divide-slate-100 text-xs">
-            {departments.length === 0 ? (
-              <li className="py-3 text-slate-400">No departments added yet.</li>
-            ) : (
-              departments.map((d) => (
-                <li key={d.id} className="flex items-center justify-between py-2.5">
-                  <span className="font-semibold text-slate-800">{d.name}</span>
-                  <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
-                    {d.code}
-                  </span>
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-
-        {/* Courses */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <h3 className="text-base font-bold text-[#0B1F3A]">2. Courses</h3>
-          <p className="mt-1 text-xs text-slate-500">
-            Course IDs are automatically generated from your institute tag (
-            <code>{institute.shortTag}-&lt;COURSE&gt;-26</code>).
-          </p>
-
-          <form onSubmit={handleAddCourse} className="mt-4 space-y-2.5">
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <select
-                value={courseDeptId}
-                onChange={(e) => setCourseDeptId(Number(e.target.value))}
-                disabled={departments.length === 0}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Left Sidebar */}
+        <aside className="lg:col-span-3">
+          <nav
+            aria-label="Institute Workspace"
+            className="rounded-2xl border border-slate-200 bg-white p-2 shadow-2xs space-y-1"
+          >
+            {sidebarItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors ${
+                  activeTab === item.id
+                    ? "bg-[#0B1F3A] text-white"
+                    : "text-slate-700 hover:bg-slate-50"
+                }`}
               >
+                <span>{item.label}</span>
+                {typeof item.badge === "number" && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      activeTab === item.id
+                        ? "bg-amber-400 text-slate-950"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+        </aside>
+
+        {/* Main Content Area */}
+        <div className="lg:col-span-9">
+          {activeTab === "DEPARTMENTS" && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+              <h3 className="text-base font-bold text-[#0B1F3A]">
+                Departments
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Create academic or administrative departments for your
+                institute.
+              </p>
+
+              <form
+                onSubmit={handleAddDepartment}
+                className="mt-4 flex flex-col gap-2.5 sm:flex-row"
+              >
+                <input
+                  type="text"
+                  required
+                  value={deptCode}
+                  onChange={(e) => setDeptCode(e.target.value.toUpperCase())}
+                  placeholder="Code (e.g. AI_CS)"
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase sm:w-36"
+                />
+                <input
+                  type="text"
+                  required
+                  value={deptName}
+                  onChange={(e) => setDeptName(e.target.value)}
+                  placeholder="Department Name"
+                  className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+                >
+                  Add Dept
+                </button>
+              </form>
+
+              <ul className="mt-4 divide-y divide-slate-100 text-xs">
                 {departments.length === 0 ? (
-                  <option value={0}>Add a department first</option>
+                  <li className="py-3 text-slate-400">
+                    No departments added yet.
+                  </li>
                 ) : (
                   departments.map((d) => (
+                    <li
+                      key={d.id}
+                      className="flex items-center justify-between py-2.5"
+                    >
+                      <span className="font-semibold text-slate-800">
+                        {d.name}
+                      </span>
+                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                        {d.code}
+                      </span>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </div>
+          )}
+
+          {activeTab === "COURSES" && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+              <h3 className="text-base font-bold text-[#0B1F3A]">
+                Add Courses
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Course IDs are automatically generated from your institute tag (
+                <code>{institute.shortTag}-&lt;COURSE&gt;-26</code>).
+              </p>
+
+              <form onSubmit={handleAddCourse} className="mt-4 space-y-2.5">
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <select
+                    value={courseDeptId}
+                    onChange={(e) => setCourseDeptId(Number(e.target.value))}
+                    disabled={departments.length === 0}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                  >
+                    {departments.length === 0 ? (
+                      <option value={0}>Add a department first</option>
+                    ) : (
+                      departments.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    value={courseCode}
+                    onChange={(e) =>
+                      setCourseCode(e.target.value.toUpperCase())
+                    }
+                    placeholder="Course Code (e.g. BEAI)"
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase"
+                  />
+                </div>
+                <div className="flex gap-2.5">
+                  <input
+                    type="text"
+                    required
+                    value={courseTitle}
+                    onChange={(e) => setCourseTitle(e.target.value)}
+                    placeholder="Course Title (e.g. BE in Artificial Intelligence)"
+                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={departments.length === 0}
+                    className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                  >
+                    Add Course
+                  </button>
+                </div>
+              </form>
+
+              <ul className="mt-4 divide-y divide-slate-100 text-xs">
+                {courses.length === 0 ? (
+                  <li className="py-3 text-slate-400">
+                    No courses added yet.
+                  </li>
+                ) : (
+                  courses.map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex items-center justify-between py-2.5"
+                    >
+                      <span className="font-semibold text-slate-800">
+                        {c.title}
+                      </span>
+                      <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-800">
+                        {c.courseId}
+                      </span>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </div>
+          )}
+
+          {activeTab === "MEMBERS" && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+              <h3 className="text-base font-bold text-[#0B1F3A]">
+                Invite Institute Members
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Send an invitation using the user&apos;s email ID. They will
+                receive a notification in their portal to accept or reject with
+                your institute name, location, and designation.
+              </p>
+
+              {inviteSuccess && (
+                <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                  {inviteSuccess}
+                </p>
+              )}
+
+              <form
+                onSubmit={handleSendInvite}
+                className="mt-4 grid gap-2.5 sm:grid-cols-4"
+              >
+                <input
+                  type="email"
+                  required
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="member@institute.edu"
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  required
+                  value={inviteDesignation}
+                  onChange={(e) => setInviteDesignation(e.target.value)}
+                  placeholder="Designation (e.g. HOD, ISA)"
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+                <select
+                  value={inviteDeptId}
+                  onChange={(e) => setInviteDeptId(Number(e.target.value))}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                >
+                  <option value={0}>General / All Departments</option>
+                  {departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
                     </option>
-                  ))
-                )}
-              </select>
-              <input
-                type="text"
-                required
-                value={courseCode}
-                onChange={(e) => setCourseCode(e.target.value.toUpperCase())}
-                placeholder="Course Code (e.g. BEAI)"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase"
-              />
-            </div>
-            <div className="flex gap-2.5">
-              <input
-                type="text"
-                required
-                value={courseTitle}
-                onChange={(e) => setCourseTitle(e.target.value)}
-                placeholder="Course Title (e.g. BE in Artificial Intelligence)"
-                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
-              />
-              <button
-                type="submit"
-                disabled={departments.length === 0}
-                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-              >
-                Add Course
-              </button>
-            </div>
-          </form>
-
-          <ul className="mt-4 divide-y divide-slate-100 text-xs">
-            {courses.length === 0 ? (
-              <li className="py-3 text-slate-400">No courses added yet.</li>
-            ) : (
-              courses.map((c) => (
-                <li key={c.id} className="flex items-center justify-between py-2.5">
-                  <span className="font-semibold text-slate-800">{c.title}</span>
-                  <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-800">
-                    {c.courseId}
-                  </span>
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-      </div>
-
-      {/* Member Invitations by Email */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-        <h3 className="text-base font-bold text-[#0B1F3A]">
-          3. Invite Institute Members
-        </h3>
-        <p className="mt-1 text-xs text-slate-500">
-          Send an invitation using the user&apos;s email ID. They will receive a
-          notification in their portal to accept or reject with your institute
-          name, location, and designation.
-        </p>
-
-        {inviteSuccess && (
-          <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-            {inviteSuccess}
-          </p>
-        )}
-
-        <form
-          onSubmit={handleSendInvite}
-          className="mt-4 grid gap-2.5 sm:grid-cols-4"
-        >
-          <input
-            type="email"
-            required
-            value={inviteEmail}
-            onChange={(e) => setInviteEmail(e.target.value)}
-            placeholder="member@institute.edu"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
-          <input
-            type="text"
-            required
-            value={inviteDesignation}
-            onChange={(e) => setInviteDesignation(e.target.value)}
-            placeholder="Designation (e.g. HOD, ISA)"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
-          <select
-            value={inviteDeptId}
-            onChange={(e) => setInviteDeptId(Number(e.target.value))}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-          >
-            <option value={0}>General / All Departments</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
-          >
-            Send Invite
-          </button>
-        </form>
-
-        {invitations.length > 0 && (
-          <ul className="mt-4 divide-y divide-slate-100 text-xs">
-            {invitations.map((inv) => (
-              <li
-                key={inv.id}
-                className="flex items-center justify-between py-2.5"
-              >
-                <div>
-                  <span className="font-semibold text-slate-800">
-                    {inv.invitedEmail}
-                  </span>{" "}
-                  <span className="text-slate-500">· {inv.designation}</span>
-                </div>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                    inv.status === "ACCEPTED"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : inv.status === "REJECTED"
-                        ? "bg-red-50 text-red-700"
-                        : "bg-amber-50 text-amber-800"
-                  }`}
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
                 >
-                  {inv.status}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+                  Send Invite
+                </button>
+              </form>
+
+              {invitations.length > 0 && (
+                <ul className="mt-4 divide-y divide-slate-100 text-xs">
+                  {invitations.map((inv) => (
+                    <li
+                      key={inv.id}
+                      className="flex items-center justify-between py-2.5"
+                    >
+                      <div>
+                        <span className="font-semibold text-slate-800">
+                          {inv.invitedEmail}
+                        </span>{" "}
+                        <span className="text-slate-500">
+                          · {inv.designation}
+                        </span>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          inv.status === "ACCEPTED"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : inv.status === "REJECTED"
+                              ? "bg-red-50 text-red-700"
+                              : "bg-amber-50 text-amber-800"
+                        }`}
+                      >
+                        {inv.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {activeTab === "REFERRED_STUDENTS" && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+              <h3 className="text-base font-bold text-[#0B1F3A]">
+                Referred Students ({referredStudents.length})
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Validated scholarship applicants referred to your institute by
+                A2A staff.
+              </p>
+
+              {referredStudents.length === 0 ? (
+                <p className="py-8 text-center text-xs text-slate-400">
+                  No students have been referred to your institute yet.
+                </p>
+              ) : (
+                <div className="mt-4 divide-y divide-slate-100">
+                  {referredStudents.map((st) => (
+                    <div key={st.id} className="py-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-sm font-bold text-[#0B1F3A]">
+                            {st.fullName}
+                          </span>{" "}
+                          <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
+                            {st.applicantId}
+                          </span>
+                        </div>
+                        <span className="text-xs font-medium text-blue-700">
+                          {st.coursePreference}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">{st.email}</p>
+                      {st.subjectPreferences?.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {st.subjectPreferences.map((sub) => (
+                            <span
+                              key={sub}
+                              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
+                            >
+                              {sub}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
