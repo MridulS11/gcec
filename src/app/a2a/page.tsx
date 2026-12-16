@@ -16,16 +16,25 @@ async function A2AContent() {
       logoutRedirect="/a2a-admin/login"
       sections={[
         {
-          title: "Departments, Schemes & Missions",
-          detail: "Manage GCEC departments, scholarship schemes, and Mission screening.",
+          title: "Manage Students",
+          detail:
+            "View and manage registered applicants, scholarship dossiers, Applicant IDs, and alumni records.",
+          href: "/a2a/students",
+          cta: "Manage Students →",
         },
         {
-          title: "Institutes & HQ Scrutiny",
-          detail: "Onboard institutes (PC-USCASA-26) and route applications to universities.",
+          title: "Manage Institutes",
+          detail:
+            "Onboard partner institutes, generate canonical Institute IDs, and oversee departments and courses.",
+          href: "/a2a/institutes",
+          cta: "Manage Institutes →",
         },
         {
-          title: "CMS, Grievances & Audit Trail",
-          detail: "Oversee CMS approvals, Zoho grievance escalations, and security audit logs.",
+          title: "Manage A2A Staff",
+          detail:
+            "Manage GCEC HQ, Overseas Mission, Zonal Office, and department-scoped staff accounts and roles.",
+          href: "/a2a/staff",
+          cta: "Manage A2A Staff →",
         },
       ]}
     />
@@ -34,7 +43,11 @@ async function A2AContent() {
 
 export default function A2APage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading A2A Portal...</div>}>
+    <Suspense
+      fallback={
+        <div className="p-8 text-sm text-slate-500">Loading A2A Portal...</div>
+      }
+    >
       <A2AContent />
     </Suspense>
   );
