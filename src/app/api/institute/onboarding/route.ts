@@ -9,15 +9,20 @@ import {
   institutes,
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
-import { formatInstituteId, generateInstituteShortTag } from "@/lib/id-generator";
+import {
+  formatInstituteId,
+  generateInstituteShortTag,
+  generateTwoLetterCode,
+} from "@/lib/id-generator";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 const OnboardingSchema = z.object({
   name: z.string().min(2),
-  countryCode: z.string().length(2),
-  stateCode: z.string().length(2),
-  cityCode: z.string().length(2),
+  country: z.string().min(2, "Country is required"),
+  state: z.string().min(2, "State is required"),
+  city: z.string().min(2, "City is required"),
+  pincode: z.string().min(3, "Pincode / Postal code is required"),
   website: z.string().optional(),
   registrarPhone: z.string().min(6, "Registrar office contact number is required"),
   address: z.string().min(4),
@@ -150,11 +155,14 @@ export async function POST(req: NextRequest) {
   const year = 2026;
   const academicYear = 26;
   const shortTag = await resolveUniqueShortTag(parsed.data.name, academicYear);
+  const countryCode = generateTwoLetterCode(parsed.data.country, true);
+  const stateCode = generateTwoLetterCode(parsed.data.state);
+  const cityCode = generateTwoLetterCode(parsed.data.city);
   const instituteCode = formatInstituteId({
     instituteTag: shortTag,
-    countryCode: parsed.data.countryCode,
-    stateCode: parsed.data.stateCode,
-    cityCode: parsed.data.cityCode,
+    countryCode,
+    stateCode,
+    cityCode,
     year,
   });
 
@@ -169,9 +177,13 @@ export async function POST(req: NextRequest) {
       registrarPhone: parsed.data.registrarPhone.trim(),
       website: parsed.data.website?.trim() || null,
       address: parsed.data.address.trim(),
-      countryCode: parsed.data.countryCode.trim().toUpperCase(),
-      stateCode: parsed.data.stateCode.trim().toUpperCase(),
-      cityCode: parsed.data.cityCode.trim().toUpperCase(),
+      country: parsed.data.country.trim(),
+      state: parsed.data.state.trim(),
+      city: parsed.data.city.trim(),
+      pincode: parsed.data.pincode.trim(),
+      countryCode,
+      stateCode,
+      cityCode,
       academicYear,
       validationStatus: "PENDING_VALIDATION",
       documents: parsed.data.documents,
