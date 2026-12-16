@@ -125,71 +125,77 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getServerSession();
-  if (!session || session.portal !== "INSTITUTE") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  try {
+    const session = await getServerSession();
+    if (!session || session.portal !== "INSTITUTE") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-  const existing = await db
-    .select()
-    .from(institutes)
-    .where(eq(institutes.ownerEmail, session.email))
-    .limit(1);
+    const existing = await db
+      .select()
+      .from(institutes)
+      .where(eq(institutes.ownerEmail, session.email))
+      .limit(1);
 
-  if (existing.length > 0) {
-    return NextResponse.json(
-      { error: "Onboarding form already submitted for this account." },
-      { status: 409 },
-    );
-  }
+    if (existing.length > 0) {
+      return NextResponse.json(
+        { error: "Onboarding form already submitted for this account." },
+        { status: 409 },
+      );
+    }
 
-  const body = await req.json().catch(() => null);
-  const parsed = OnboardingSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid onboarding form" },
-      { status: 400 },
-    );
-  }
+    const body = await req.json().catch(() => null);
+    const parsed = OnboardingSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid onboarding form" },
+        { status: 400 },
+      );
+    }
 
-  const year = 2026;
-  const academicYear = 26;
-  const shortTag = await resolveUniqueShortTag(parsed.data.name, academicYear);
-  const countryCode = generateTwoLetterCode(parsed.data.country, true);
-  const stateCode = generateTwoLetterCode(parsed.data.state);
-  const cityCode = generateTwoLetterCode(parsed.data.city);
-  const instituteCode = formatInstituteId({
-    instituteTag: shortTag,
-    countryCode,
-    stateCode,
-    cityCode,
-    year,
-  });
-
-  const [created] = await db
-    .insert(institutes)
-    .values({
-      instituteCode,
-      shortTag,
-      name: parsed.data.name.trim(),
-      ownerEmail: session.email,
-      officialName: session.name,
-      registrarPhone: parsed.data.registrarPhone.trim(),
-      website: parsed.data.website?.trim() || null,
-      address: parsed.data.address.trim(),
-      country: parsed.data.country.trim(),
-      state: parsed.data.state.trim(),
-      city: parsed.data.city.trim(),
-      pincode: parsed.data.pincode.trim(),
+    const year = 2026;
+    const academicYear = 26;
+    const shortTag = await resolveUniqueShortTag(parsed.data.name, academicYear);
+    const countryCode = generateTwoLetterCode(parsed.data.country, true);
+    const stateCode = generateTwoLetterCode(parsed.data.state);
+    const cityCode = generateTwoLetterCode(parsed.data.city);
+    const instituteCode = formatInstituteId({
+      instituteTag: shortTag,
       countryCode,
       stateCode,
       cityCode,
-      academicYear,
-      validationStatus: "PENDING_VALIDATION",
-      documents: parsed.data.documents,
-      isActive: false,
-    })
-    .returning();
+      year,
+    });
 
-  return NextResponse.json({ ok: true, institute: created });
+    const [created] = await db
+      .insert(institutes)
+      .values({
+        instituteCode,
+        shortTag,
+        name: parsed.data.name.trim(),
+        ownerEmail: session.email,
+        officialName: session.name,
+        registrarPhone: parsed.data.registrarPhone.trim(),
+        website: parsed.data.website?.trim() || null,
+        address: parsed.data.address.trim(),
+        country: parsed.data.country.trim(),
+        state: parsed.data.state.trim(),
+        city: parsed.data.city.trim(),
+        pincode: parsed.data.pincode.trim(),
+        countryCode,
+        stateCode,
+        cityCode,
+        academicYear,
+        validationStatus: "PENDING_VALIDATION",
+        documents: parsed.data.documents,
+        isActive: false,
+      })
+      .returning();
+
+    return NextResponse.json({ ok: true, institute: created });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Database error while onboarding institute.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }

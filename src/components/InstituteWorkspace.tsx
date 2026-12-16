@@ -221,15 +221,28 @@ export function InstituteWorkspace() {
           documents,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Failed to submit onboarding form.");
+      const raw = await res.text();
+      let data: { error?: string; institute?: InstituteRecord } = {};
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        setError(`Server returned ${res.status} (non-JSON response).`);
         return;
       }
-      setInstitute(data.institute);
+      if (!res.ok) {
+        setError(data.error || `Submission failed (${res.status}).`);
+        return;
+      }
+      if (data.institute) {
+        setInstitute(data.institute);
+      }
       await loadData();
-    } catch {
-      setError("Network error while submitting. Please try again.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? `Submission error: ${err.message}`
+          : "Network error while submitting. Please try again.",
+      );
     } finally {
       setSubmitting(false);
     }
