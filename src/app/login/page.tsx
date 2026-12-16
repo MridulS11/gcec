@@ -31,10 +31,14 @@ export default function LoginPage() {
   async function handleQuickLogin(preset: "STUDENT" | "VICE_CHANCELLOR") {
     setQuickLoading(preset);
     try {
+      const trimmedEmail = email.trim();
+      const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
+        ? trimmedEmail
+        : undefined;
       const res = await fetch("/api/auth/quick-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ preset }),
+        body: JSON.stringify({ preset, email: validEmail }),
       });
       const data = await res.json();
       if (res.ok && data.redirectTo) {
