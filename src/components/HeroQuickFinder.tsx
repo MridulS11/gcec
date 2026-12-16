@@ -26,7 +26,7 @@ export function HeroQuickFinder() {
     <form
       onSubmit={handleSearch}
       aria-label="Quick scholarship eligibility finder"
-      className="mt-7 rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-lg shadow-slate-900/5"
+      className="rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-lg shadow-slate-900/5"
     >
       <div className="grid gap-2 sm:grid-cols-12 sm:items-center">
         <div className="sm:col-span-4">
