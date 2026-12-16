@@ -15,6 +15,7 @@ const OnboardingSchema = z.object({
   stateCode: z.string().length(2),
   cityCode: z.string().length(2),
   website: z.string().optional(),
+  registrarPhone: z.string().min(6, "Registrar office contact number is required"),
   address: z.string().min(4),
   documents: z
     .array(
@@ -106,6 +107,7 @@ export async function POST(req: NextRequest) {
       name: parsed.data.name.trim(),
       ownerEmail: session.email,
       officialName: session.name,
+      registrarPhone: parsed.data.registrarPhone.trim(),
       website: parsed.data.website?.trim() || null,
       address: parsed.data.address.trim(),
       countryCode: parsed.data.countryCode.trim().toUpperCase(),

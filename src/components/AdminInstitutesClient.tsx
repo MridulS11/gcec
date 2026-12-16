@@ -16,6 +16,7 @@ interface InstituteItem {
   name: string;
   ownerEmail: string | null;
   officialName: string | null;
+  registrarPhone: string | null;
   website: string | null;
   address: string | null;
   validationStatus: string;
@@ -110,7 +111,7 @@ export function AdminInstitutesClient() {
                   </div>
                   <p className="text-xs text-slate-600">
                     {inst.officialName || "Official"} · {inst.ownerEmail} ·{" "}
-                    {inst.address}
+                    Registrar: {inst.registrarPhone || "N/A"} · {inst.address}
                   </p>
                   {inst.documents?.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">

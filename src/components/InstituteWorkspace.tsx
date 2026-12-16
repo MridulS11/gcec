@@ -53,6 +53,7 @@ export function InstituteWorkspace() {
   const [stateCode, setStateCode] = useState("");
   const [cityCode, setCityCode] = useState("");
   const [website, setWebsite] = useState("");
+  const [registrarPhone, setRegistrarPhone] = useState("");
   const [address, setAddress] = useState("");
   const [documents, setDocuments] = useState<DocItem[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -137,6 +138,7 @@ export function InstituteWorkspace() {
           stateCode,
           cityCode,
           website,
+          registrarPhone,
           address,
           documents,
         }),
@@ -307,6 +309,19 @@ export function InstituteWorkspace() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                Registrar Office Contact Number
+              </label>
+              <input
+                type="tel"
+                required
+                value={registrarPhone}
+                onChange={(e) => setRegistrarPhone(e.target.value)}
+                placeholder="e.g. +1-916-555-0199"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
                 Official Website
               </label>
               <input
@@ -317,19 +332,20 @@ export function InstituteWorkspace() {
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
               />
             </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Campus Address
-              </label>
-              <input
-                type="text"
-                required
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="City, State, Country"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-              />
-            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+              Campus Address
+            </label>
+            <input
+              type="text"
+              required
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="City, State, Country"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+            />
           </div>
 
           <div>
