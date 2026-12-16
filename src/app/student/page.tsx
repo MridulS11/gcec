@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/demo-session";
 import { GcecLogo } from "@/components/GcecLogo";
 import { LogoutButton } from "@/components/LogoutButton";
+import { InviteNotifications } from "@/components/InviteNotifications";
 import { StudentOnboardingForm } from "@/components/StudentOnboardingForm";
 
 async function StudentContent() {
@@ -29,7 +30,10 @@ async function StudentContent() {
           <Link href="/" className="focus:outline-none">
             <GcecLogo />
           </Link>
-          <LogoutButton redirectTo="/login" />
+          <div className="flex items-center gap-3">
+            <InviteNotifications />
+            <LogoutButton redirectTo="/login" />
+          </div>
         </div>
       </header>
 

@@ -18,6 +18,28 @@ function twoDigitYear(year: number): string {
   return String(year % 100).padStart(2, "0");
 }
 
+const STOP_WORDS = new Set(["OF", "THE", "AND", "IN", "FOR", "AT", "ON"]);
+
+/**
+ * Generates an uppercase institute short tag (maximum 4 letters) from the institute name.
+ * e.g., "Princeton College" -> "PC", "Delhi Institute of Technology" -> "DIT"
+ */
+export function generateInstituteShortTag(name: string): string {
+  const words = name
+    .toUpperCase()
+    .replace(/[^A-Z\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 0 && !STOP_WORDS.has(w));
+
+  if (words.length >= 2) {
+    const initials = words.map((w) => w[0]).join("");
+    return initials.slice(0, 4);
+  }
+
+  const single = (words[0] || name.toUpperCase().replace(/[^A-Z]/g, "") || "INST");
+  return single.slice(0, 4);
+}
+
 export function formatInstituteId(params: {
   instituteTag: string;
   countryCode: string;
