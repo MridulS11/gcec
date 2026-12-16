@@ -1,12 +1,33 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 type AuthMode = "LOGIN" | "SIGNUP";
 
 export default function A2AAdminLoginPage() {
+  const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("LOGIN");
+  const [quickLoading, setQuickLoading] = useState(false);
+
+  async function handleQuickLogin() {
+    setQuickLoading(true);
+    try {
+      const res = await fetch("/api/auth/quick-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preset: "SUPER_ADMIN" }),
+      });
+      const data = await res.json();
+      if (res.ok && data.redirectTo) {
+        router.push(data.redirectTo);
+        router.refresh();
+      }
+    } finally {
+      setQuickLoading(false);
+    }
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 font-sans">
@@ -153,6 +174,20 @@ export default function A2AAdminLoginPage() {
                 </button>
               </>
             )}
+          </div>
+
+          <div className="mt-5 border-t border-slate-800 pt-4">
+            <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Quick Demo Login
+            </p>
+            <button
+              type="button"
+              disabled={quickLoading}
+              onClick={handleQuickLogin}
+              className="mt-2.5 w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+            >
+              {quickLoading ? "Signing in..." : "Super-Admin (A2A Portal)"}
+            </button>
           </div>
         </div>
       </main>
