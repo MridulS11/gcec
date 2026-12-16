@@ -22,6 +22,33 @@ const SLIDES = [
   },
 ];
 
+const INSET_SLIDES = [
+  {
+    src: "/images/campus-building-inset.jpg",
+    alt: "Partner university campus quad",
+    kicker: "190+ Campuses",
+    label: "Department-Matched",
+  },
+  {
+    src: "/images/campus-graduates.jpg",
+    alt: "Graduating international scholars",
+    kicker: "Global Alumni",
+    label: "Admission to Alumni",
+  },
+  {
+    src: "/images/hero-slide-4.jpg",
+    alt: "Scholars collaborating on campus",
+    kicker: "STEM & Research",
+    label: "Verified Dossiers",
+  },
+  {
+    src: "/images/hero-slide-2.jpg",
+    alt: "University library research",
+    kicker: "135+ Missions",
+    label: "Direct Screening",
+  },
+];
+
 export function HeroSlideshow() {
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -89,21 +116,32 @@ export function HeroSlideshow() {
         </div>
       </div>
 
-      {/* Inset Box moved from Bottom-Left to Bottom-Right Edge */}
+      {/* Inset Box moved from Bottom-Left to Bottom-Right Edge — rotates with main slideshow */}
       <div className="mt-4 w-48 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-xl sm:absolute sm:-bottom-6 sm:-right-5 sm:z-20 sm:mt-0">
-        <Image
-          src="/images/campus-building-inset.jpg"
-          alt="Partner university campus quad"
-          width={360}
-          height={240}
-          className="h-28 w-full object-cover"
-        />
+        <div className="relative h-28 w-full overflow-hidden">
+          <div
+            className="flex h-full transition-transform duration-700 ease-in-out"
+            style={{ transform: `translateX(-${activeIndex * 100}%)` }}
+          >
+            {INSET_SLIDES.map((inset) => (
+              <div key={inset.src} className="relative h-full min-w-full">
+                <Image
+                  src={inset.src}
+                  alt={inset.alt}
+                  width={360}
+                  height={240}
+                  className="h-28 w-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
         <div className="bg-white px-3 py-2">
           <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
-            190+ Campuses
+            {INSET_SLIDES[activeIndex].kicker}
           </p>
           <p className="text-[11px] font-semibold text-[#0B1F3A]">
-            Department-Matched
+            {INSET_SLIDES[activeIndex].label}
           </p>
         </div>
       </div>
