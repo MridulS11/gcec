@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+interface ValidatedInstituteOption {
+  id: number;
+  instituteCode: string;
+  name: string;
+}
 
 interface DocItem {
   name: string;
@@ -45,6 +51,16 @@ export function InstituteWorkspace() {
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [entryChoice, setEntryChoice] = useState<
+    "CHOOSE" | "ONBOARD_INSTITUTE" | "WORK_IN_INSTITUTE"
+  >("CHOOSE");
+  const [validatedInstitutes, setValidatedInstitutes] = useState<
+    ValidatedInstituteOption[]
+  >([]);
+  const [instSearch, setInstSearch] = useState("");
+  const [selectedInst, setSelectedInst] =
+    useState<ValidatedInstituteOption | null>(null);
+  const [joinRequestSent, setJoinRequestSent] = useState(false);
 
   // Onboarding Form State
   const [name, setName] = useState("");
@@ -86,6 +102,32 @@ export function InstituteWorkspace() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (entryChoice !== "WORK_IN_INSTITUTE") return;
+    let active = true;
+    fetch("/api/institutes/validated")
+      .then((r) => r.json())
+      .then((data) => {
+        if (active && Array.isArray(data.institutes)) {
+          setValidatedInstitutes(data.institutes);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [entryChoice]);
+
+  const filteredValidatedInstitutes = useMemo(() => {
+    const q = instSearch.trim().toLowerCase();
+    if (!q) return validatedInstitutes;
+    return validatedInstitutes.filter(
+      (i) =>
+        i.name.toLowerCase().includes(q) ||
+        i.instituteCode.toLowerCase().includes(q),
+    );
+  }, [instSearch, validatedInstitutes]);
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     setError(null);
@@ -203,22 +245,174 @@ export function InstituteWorkspace() {
     );
   }
 
-  // 1. Onboarding Form (Not yet submitted)
+  // 1. Entry Choice / Onboarding / Joining Request (When not yet linked to an institute)
   if (!institute) {
+    if (entryChoice === "CHOOSE") {
+      return (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+            <h2 className="font-display text-2xl font-semibold text-[#0B1F3A]">
+              Welcome to the Institute Portal
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Choose how you would like to proceed with your institute account.
+            </p>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setEntryChoice("ONBOARD_INSTITUTE")}
+              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-2xs transition-all hover:border-blue-400 hover:shadow-md"
+            >
+              <div>
+                <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
+                  New Institution
+                </span>
+                <h3 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
+                  Onboard your institute
+                </h3>
+                <p className="mt-2 text-sm text-slate-600">
+                  Register your university or college, submit registrar details,
+                  and upload verification documents for A2A Admin approval.
+                </p>
+              </div>
+              <span className="mt-6 text-xs font-bold text-blue-700">
+                Start Onboarding →
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setJoinRequestSent(false);
+                setEntryChoice("WORK_IN_INSTITUTE");
+              }}
+              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-2xs transition-all hover:border-blue-400 hover:shadow-md"
+            >
+              <div>
+                <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-800">
+                  Existing Member
+                </span>
+                <h3 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
+                  I work in an institute
+                </h3>
+                <p className="mt-2 text-sm text-slate-600">
+                  Search for your validated university or college and send a
+                  joining request to your institution&apos;s administration.
+                </p>
+              </div>
+              <span className="mt-6 text-xs font-bold text-blue-700">
+                Search Validated Institutes →
+              </span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (entryChoice === "WORK_IN_INSTITUTE") {
+      return (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div>
+              <h2 className="font-display text-xl font-semibold text-[#0B1F3A]">
+                Find Your Institute
+              </h2>
+              <p className="mt-1 text-xs text-slate-600">
+                Search validated institutes and send a joining request.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEntryChoice("CHOOSE")}
+              className="text-xs font-semibold text-blue-700 hover:underline"
+            >
+              ← Back to options
+            </button>
+          </div>
+
+          <div className="mt-5 space-y-4">
+            <input
+              type="search"
+              value={instSearch}
+              onChange={(e) => setInstSearch(e.target.value)}
+              placeholder="Search by institute name or ID (e.g. PC-USCASA-26)"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:outline-none"
+            />
+
+            <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+              {filteredValidatedInstitutes.length === 0 ? (
+                <p className="p-4 text-xs text-slate-500">
+                  No validated institutes match your search.
+                </p>
+              ) : (
+                filteredValidatedInstitutes.map((inst) => (
+                  <button
+                    key={inst.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedInst(inst);
+                      setJoinRequestSent(false);
+                    }}
+                    className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm transition-colors ${
+                      selectedInst?.id === inst.id
+                        ? "bg-blue-50 font-semibold text-blue-900"
+                        : "bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <span>{inst.name}</span>
+                    <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600">
+                      {inst.instituteCode}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+
+            {joinRequestSent && selectedInst && (
+              <p className="rounded-lg bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+                Joining request sent for {selectedInst.name} (
+                {selectedInst.instituteCode}).
+              </p>
+            )}
+
+            <button
+              type="button"
+              disabled={!selectedInst}
+              onClick={() => setJoinRequestSent(true)}
+              className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+            >
+              Send Joining Request
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
-        <div className="border-b border-slate-100 pb-4">
-          <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
-            Step 1 · Verification Required
-          </span>
-          <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
-            Institute Onboarding &amp; Document Submission
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Complete this form and upload supporting accreditation documents (up
-            to 5 MB each). Operations remain locked until A2A Admin approves
-            your institute.
-          </p>
+        <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+          <div>
+            <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
+              Step 1 · Verification Required
+            </span>
+            <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
+              Institute Onboarding &amp; Document Submission
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Complete this form and upload supporting accreditation documents (up
+              to 5 MB each). Operations remain locked until A2A Admin approves
+              your institute.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEntryChoice("CHOOSE")}
+            className="shrink-0 text-xs font-semibold text-blue-700 hover:underline"
+          >
+            ← Back to options
+          </button>
         </div>
 
         {error && (
