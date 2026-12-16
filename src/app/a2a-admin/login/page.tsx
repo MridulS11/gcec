@@ -67,17 +67,34 @@ export default function A2AAdminLoginPage() {
             className="mt-6 space-y-4"
           >
             {mode === "SIGNUP" && (
-              <div>
-                <label className="block text-sm font-medium text-slate-300">
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Enter your full name"
-                  className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-slate-300">
+                    Full Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter your full name"
+                    className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-300">
+                    Department / Office
+                  </label>
+                  <select className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                    <option value="HQ_SCRUTINY">HQ Admissions &amp; Scrutiny</option>
+                    <option value="SCHEME">Scholarship &amp; Scheme Division</option>
+                    <option value="MISSION">Overseas Mission</option>
+                    <option value="ZONAL">Zonal / Sub-Zonal Office</option>
+                    <option value="GRIEVANCE">Grievance Redressal Cell</option>
+                    <option value="ALUMNI">Alumni Relations</option>
+                    <option value="CMS">CMS &amp; Editorial</option>
+                    <option value="FINANCE">Finance &amp; Disbursement</option>
+                  </select>
+                </div>
+              </>
             )}
 
             <div>
