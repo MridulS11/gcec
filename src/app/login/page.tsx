@@ -1,26 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
 import { GcecLogo } from "@/components/GcecLogo";
 
 type PortalRole = "STUDENT" | "INSTITUTE";
-type InstituteJoinType = "ONBOARD_INSTITUTE" | "ONBOARD_MEMBER";
 type AuthMode = "LOGIN" | "SIGNUP";
-
-interface ValidatedInstitute {
-  id: number;
-  instituteCode: string;
-  name: string;
-}
 
 export default function LoginPage() {
   const router = useRouter();
   const [role, setRole] = useState<PortalRole>("STUDENT");
-  const [instituteType, setInstituteType] =
-    useState<InstituteJoinType>("ONBOARD_INSTITUTE");
   const [mode, setMode] = useState<AuthMode>("LOGIN");
 
   const [fullName, setFullName] = useState("");
@@ -31,44 +22,11 @@ export default function LoginPage() {
   const [sendingOtp, setSendingOtp] = useState(false);
   const [quickLoading, setQuickLoading] = useState<string | null>(null);
 
-  // Searchable Validated Institutes for Onboard Member
-  const [validatedInstitutes, setValidatedInstitutes] = useState<
-    ValidatedInstitute[]
-  >([]);
-  const [instSearch, setInstSearch] = useState("");
-  const [selectedInstituteCode, setSelectedInstituteCode] = useState("");
-
   const [otpState, setOtpState] = useState<{
     cooldownSec: number;
     triesUsed: number;
     maxTries: number;
   } | null>(null);
-
-  useEffect(() => {
-    if (role !== "INSTITUTE" || instituteType !== "ONBOARD_MEMBER") return;
-    let active = true;
-    fetch("/api/institutes/validated")
-      .then((r) => r.json())
-      .then((data) => {
-        if (active && Array.isArray(data.institutes)) {
-          setValidatedInstitutes(data.institutes);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [role, instituteType]);
-
-  const filteredInstitutes = useMemo(() => {
-    const q = instSearch.trim().toLowerCase();
-    if (!q) return validatedInstitutes;
-    return validatedInstitutes.filter(
-      (i) =>
-        i.name.toLowerCase().includes(q) ||
-        i.instituteCode.toLowerCase().includes(q),
-    );
-  }, [instSearch, validatedInstitutes]);
 
   async function handleQuickLogin(preset: "STUDENT" | "VICE_CHANCELLOR") {
     setQuickLoading(preset);
@@ -97,16 +55,6 @@ export default function LoginPage() {
       return;
     }
 
-    if (
-      mode === "SIGNUP" &&
-      role === "INSTITUTE" &&
-      instituteType === "ONBOARD_MEMBER" &&
-      !selectedInstituteCode
-    ) {
-      setFormError("Please search and select a validated institute.");
-      return;
-    }
-
     setSendingOtp(true);
     try {
       const res = await fetch("/api/auth/otp/send", {
@@ -117,12 +65,6 @@ export default function LoginPage() {
           purpose: mode,
           portal: role,
           name: mode === "SIGNUP" ? fullName : undefined,
-          department:
-            mode === "SIGNUP" &&
-            role === "INSTITUTE" &&
-            instituteType === "ONBOARD_MEMBER"
-              ? `MEMBER:${selectedInstituteCode}`
-              : undefined,
         }),
       });
       const data = await res.json();
@@ -208,13 +150,6 @@ export default function LoginPage() {
               purpose={mode}
               portal={role}
               name={mode === "SIGNUP" ? fullName : undefined}
-              department={
-                mode === "SIGNUP" &&
-                role === "INSTITUTE" &&
-                instituteType === "ONBOARD_MEMBER"
-                  ? `MEMBER:${selectedInstituteCode}`
-                  : undefined
-              }
               initialCooldownSec={otpState.cooldownSec}
               initialTriesUsed={otpState.triesUsed}
               maxTries={otpState.maxTries}
@@ -226,97 +161,6 @@ export default function LoginPage() {
                 <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                   {formError}
                 </p>
-              )}
-
-              {/* Institute: Onboard Institute vs Onboard Member (Sign Up only) */}
-              {mode === "SIGNUP" && role === "INSTITUTE" && (
-                <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    Institute Account Type
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label
-                      className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold ${
-                        instituteType === "ONBOARD_INSTITUTE"
-                          ? "border-blue-600 bg-blue-50 text-blue-800"
-                          : "border-slate-200 bg-white text-slate-700"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="instituteType"
-                        checked={instituteType === "ONBOARD_INSTITUTE"}
-                        onChange={() => setInstituteType("ONBOARD_INSTITUTE")}
-                        className="accent-blue-700"
-                      />
-                      Onboard Institute
-                    </label>
-                    <label
-                      className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold ${
-                        instituteType === "ONBOARD_MEMBER"
-                          ? "border-blue-600 bg-blue-50 text-blue-800"
-                          : "border-slate-200 bg-white text-slate-700"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="instituteType"
-                        checked={instituteType === "ONBOARD_MEMBER"}
-                        onChange={() => setInstituteType("ONBOARD_MEMBER")}
-                        className="accent-blue-700"
-                      />
-                      Onboard Member
-                    </label>
-                  </div>
-
-                  {/* Searchable List of Validated Institutes for Onboard Member */}
-                  {instituteType === "ONBOARD_MEMBER" && (
-                    <div className="space-y-2 pt-1">
-                      <label className="block text-xs font-semibold text-slate-700">
-                        Select Validated Institute
-                      </label>
-                      <input
-                        type="search"
-                        value={instSearch}
-                        onChange={(e) => setInstSearch(e.target.value)}
-                        placeholder="Search by institute name or ID (e.g. PC-USCASA-26)"
-                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-600 focus:outline-none"
-                      />
-                      <div className="max-h-36 overflow-y-auto rounded-md border border-slate-200 bg-white divide-y divide-slate-100">
-                        {filteredInstitutes.length === 0 ? (
-                          <p className="px-3 py-2 text-xs text-slate-400">
-                            No validated institutes match your search.
-                          </p>
-                        ) : (
-                          filteredInstitutes.map((inst) => (
-                            <button
-                              key={inst.id}
-                              type="button"
-                              onClick={() =>
-                                setSelectedInstituteCode(inst.instituteCode)
-                              }
-                              className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors ${
-                                selectedInstituteCode === inst.instituteCode
-                                  ? "bg-blue-50 font-bold text-blue-800"
-                                  : "text-slate-700 hover:bg-slate-50"
-                              }`}
-                            >
-                              <span>{inst.name}</span>
-                              <span className="font-mono text-[11px] text-slate-500">
-                                {inst.instituteCode}
-                              </span>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                      {selectedInstituteCode && (
-                        <p className="text-[11px] font-semibold text-emerald-700">
-                          Selected: {selectedInstituteCode}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
               )}
 
               {mode === "SIGNUP" && (
