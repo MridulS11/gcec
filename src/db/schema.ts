@@ -1,0 +1,353 @@
+import {
+  pgTable,
+  serial,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  uniqueIndex,
+  index,
+} from "drizzle-orm/pg-core";
+
+// ============================================================================
+// 1. Identity, RBAC & Department-Level Control (A2A & Institutes)
+// ============================================================================
+
+export const users = pgTable(
+  "users",
+  {
+    id: serial("id").primaryKey(),
+    email: text("email").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    fullName: text("full_name").notNull(),
+    userCategory: text("user_category").notNull(), // APPLICANT | ALUMNI | A2A_STAFF | INSTITUTE_STAFF
+    phone: text("phone"),
+    isEmailVerified: boolean("is_email_verified").notNull().default(false),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("users_email_idx").on(t.email)],
+);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationType: text("organization_type"), // A2A | INSTITUTE | null
+    organizationId: integer("organization_id"),
+    departmentId: integer("department_id"),
+    role: text("role").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+export const otpTokens = pgTable(
+  "otp_tokens",
+  {
+    id: serial("id").primaryKey(),
+    email: text("email").notNull(),
+    otpHash: text("otp_hash").notNull(),
+    purpose: text("purpose").notNull(), // REGISTRATION | LOGIN | PASSWORD_RESET
+    attempts: integer("attempts").notNull().default(0),
+    used: boolean("used").notNull().default(false),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("otp_email_idx").on(t.email)],
+);
+
+export const a2aDepartments = pgTable(
+  "a2a_departments",
+  {
+    id: serial("id").primaryKey(),
+    code: text("code").notNull(), // e.g., SCHEME, MISSION, HQ_SCRUTINY, ZONAL, FINANCE, GRIEVANCE, ALUMNI, CMS
+    name: text("name").notNull(),
+    regionOrCountryScope: text("region_or_country_scope"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("a2a_departments_code_idx").on(t.code)],
+);
+
+// ============================================================================
+// 2. Institutes, Institute Departments, Courses & Atomic ID Counters
+// ============================================================================
+
+export const institutes = pgTable(
+  "institutes",
+  {
+    id: serial("id").primaryKey(),
+    instituteCode: text("institute_code").notNull(), // e.g., PC-USCASA-26
+    shortTag: text("short_tag").notNull(), // e.g., PC
+    name: text("name").notNull(),
+    countryCode: text("country_code").notNull(), // US
+    stateCode: text("state_code").notNull(), // CA
+    cityCode: text("city_code").notNull(), // SA
+    academicYear: integer("academic_year").notNull(), // 26
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("institutes_code_idx").on(t.instituteCode),
+    uniqueIndex("institutes_tag_year_idx").on(t.shortTag, t.academicYear),
+  ],
+);
+
+export const instituteDepartments = pgTable(
+  "institute_departments",
+  {
+    id: serial("id").primaryKey(),
+    instituteId: integer("institute_id")
+      .notNull()
+      .references(() => institutes.id, { onDelete: "cascade" }),
+    code: text("code").notNull(), // e.g., AI_CS, ADMIN_VC, ISA
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("inst_dept_unique_idx").on(t.instituteId, t.code)],
+);
+
+export const departmentMemberships = pgTable(
+  "department_memberships",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationType: text("organization_type").notNull(), // A2A | INSTITUTE
+    a2aDepartmentId: integer("a2a_department_id").references(() => a2aDepartments.id, {
+      onDelete: "cascade",
+    }),
+    instituteId: integer("institute_id").references(() => institutes.id, {
+      onDelete: "cascade",
+    }),
+    instituteDepartmentId: integer("institute_department_id").references(
+      () => instituteDepartments.id,
+      { onDelete: "cascade" },
+    ),
+    role: text("role").notNull(), // VC | HOD | COORDINATOR | ISA | MISSION_OFFICER | HQ_OFFICER | ZONAL_OFFICER | CMS_CREATOR | CMS_MODERATOR | CMS_APPROVER
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("dept_memberships_user_idx").on(t.userId)],
+);
+
+export const courses = pgTable(
+  "courses",
+  {
+    id: serial("id").primaryKey(),
+    courseId: text("course_id").notNull(), // e.g., PC-BEAI-26
+    courseCode: text("course_code").notNull(), // e.g., BEAI
+    title: text("title").notNull(),
+    instituteId: integer("institute_id")
+      .notNull()
+      .references(() => institutes.id, { onDelete: "cascade" }),
+    instituteDepartmentId: integer("institute_department_id")
+      .notNull()
+      .references(() => instituteDepartments.id, { onDelete: "restrict" }),
+    academicYear: integer("academic_year").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("courses_course_id_idx").on(t.courseId)],
+);
+
+/**
+ * Atomic per-institute counter for Acceptance IDs (26-BEAI-PC-000001).
+ * Shared across all courses within an institute.
+ */
+export const instituteIdCounters = pgTable(
+  "institute_id_counters",
+  {
+    id: serial("id").primaryKey(),
+    instituteId: integer("institute_id")
+      .notNull()
+      .references(() => institutes.id, { onDelete: "cascade" }),
+    academicYear: integer("academic_year").notNull(),
+    lastVal: integer("last_val").notNull().default(0),
+  },
+  (t) => [uniqueIndex("inst_counter_unique_idx").on(t.instituteId, t.academicYear)],
+);
+
+// ============================================================================
+// 3. Scholarship Schemes & Applications (with Save as Draft)
+// ============================================================================
+
+export const scholarshipSchemes = pgTable(
+  "scholarship_schemes",
+  {
+    id: serial("id").primaryKey(),
+    code: text("code").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    eligibilityRules: jsonb("eligibility_rules").notNull().default({}),
+    isPublished: boolean("is_published").notNull().default(false),
+    createdByUserId: integer("created_by_user_id").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("schemes_code_idx").on(t.code)],
+);
+
+export const applications = pgTable(
+  "applications",
+  {
+    id: serial("id").primaryKey(),
+    applicantId: text("applicant_id"), // Assigned on submission: 26-BEAI-000001
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    schemeId: integer("scheme_id")
+      .notNull()
+      .references(() => scholarshipSchemes.id),
+    preferredCourseId: integer("preferred_course_id").references(() => courses.id),
+    status: text("status").notNull().default("DRAFT"), // DRAFT | SUBMITTED | MISSION_APPROVED | SCHOLAR_ACCEPTED | HQ_FORWARDED | DEPT_CLARIFICATION | ADMITTED | REJECTED
+    draftPayload: jsonb("draft_payload").notNull().default({}),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("applications_applicant_id_idx").on(t.applicantId),
+    index("applications_user_idx").on(t.userId),
+  ],
+);
+
+export const applicationDocuments = pgTable("application_documents", {
+  id: serial("id").primaryKey(),
+  applicationId: integer("application_id")
+    .notNull()
+    .references(() => applications.id, { onDelete: "cascade" }),
+  documentType: text("document_type").notNull(),
+  storageKey: text("storage_key").notNull(),
+  fileName: text("file_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const applicationStatusHistory = pgTable("application_status_history", {
+  id: serial("id").primaryKey(),
+  applicationId: integer("application_id")
+    .notNull()
+    .references(() => applications.id, { onDelete: "cascade" }),
+  fromStatus: text("from_status"),
+  toStatus: text("to_status").notNull(),
+  actorUserId: integer("actor_user_id").references(() => users.id),
+  remarks: text("remarks"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ============================================================================
+// 4. Screening, University Scrutiny, Acceptance & Onboarding
+// ============================================================================
+
+export const acceptances = pgTable(
+  "acceptances",
+  {
+    id: serial("id").primaryKey(),
+    acceptanceId: text("acceptance_id").notNull(), // 26-BEAI-PC-000001
+    applicationId: integer("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    instituteId: integer("institute_id")
+      .notNull()
+      .references(() => institutes.id),
+    courseId: integer("course_id")
+      .notNull()
+      .references(() => courses.id),
+    approvedByUserId: integer("approved_by_user_id").references(() => users.id),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("acceptances_acceptance_id_idx").on(t.acceptanceId),
+    uniqueIndex("acceptances_application_idx").on(t.applicationId),
+  ],
+);
+
+export const scholarOnboarding = pgTable("scholar_onboarding", {
+  id: serial("id").primaryKey(),
+  acceptanceId: integer("acceptance_id")
+    .notNull()
+    .references(() => acceptances.id, { onDelete: "cascade" }),
+  visaNumber: text("visa_number"),
+  travelDetails: jsonb("travel_details").default({}),
+  arrivalDate: timestamp("arrival_date", { withTimezone: true }),
+  frroRegistrationNo: text("frro_registration_no"),
+  zonalOfficeCode: text("zonal_office_code"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ============================================================================
+// 5. Alumni & Grievance Redressal
+// ============================================================================
+
+export const alumniProfiles = pgTable("alumni_profiles", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  instituteId: integer("institute_id").references(() => institutes.id),
+  courseId: integer("course_id").references(() => courses.id),
+  graduationYear: integer("graduation_year"),
+  countryCode: text("country_code"),
+  achievements: jsonb("achievements").default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const grievances = pgTable("grievances", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => users.id),
+  category: text("category").notNull(),
+  subject: text("subject").notNull(),
+  description: text("description").notNull(),
+  status: text("status").notNull().default("OPEN"), // OPEN | PENDING | ASSIGNED | RESOLVED | CLOSED
+  assignedDepartmentType: text("assigned_department_type"), // A2A | INSTITUTE
+  assignedDepartmentId: integer("assigned_department_id"),
+  zohoTicketId: text("zoho_ticket_id"),
+  resolutionRemarks: text("resolution_remarks"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ============================================================================
+// 6. Centralised CMS & Security Audit Trail
+// ============================================================================
+
+export const cmsPages = pgTable(
+  "cms_pages",
+  {
+    id: serial("id").primaryKey(),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    workflowState: text("workflow_state").notNull().default("DRAFT"), // DRAFT | MODERATED | APPROVED | ARCHIVED
+    body: jsonb("body").notNull().default({}),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("cms_pages_slug_idx").on(t.slug)],
+);
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: serial("id").primaryKey(),
+    actorUserId: integer("actor_user_id").references(() => users.id),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id"),
+    ipAddress: text("ip_address"),
+    metadata: jsonb("metadata").default({}),
+    archivedToStorage: boolean("archived_to_storage").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("audit_logs_created_idx").on(t.createdAt)],
+);
