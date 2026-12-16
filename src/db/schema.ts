@@ -385,3 +385,28 @@ export const studentSubmissions = pgTable(
   },
   (t) => [uniqueIndex("student_sub_applicant_id_idx").on(t.applicantId)],
 );
+
+// ============================================================================
+// 8. Institute Member Invitations
+// ============================================================================
+
+export const instituteInvitations = pgTable(
+  "institute_invitations",
+  {
+    id: serial("id").primaryKey(),
+    instituteId: integer("institute_id")
+      .notNull()
+      .references(() => institutes.id, { onDelete: "cascade" }),
+    departmentId: integer("department_id").references(
+      () => instituteDepartments.id,
+      { onDelete: "set null" },
+    ),
+    invitedEmail: text("invited_email").notNull(),
+    designation: text("designation").notNull(),
+    invitedByEmail: text("invited_by_email").notNull(),
+    status: text("status").notNull().default("PENDING"), // PENDING | ACCEPTED | REJECTED
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("inst_invitations_email_idx").on(t.invitedEmail)],
+);

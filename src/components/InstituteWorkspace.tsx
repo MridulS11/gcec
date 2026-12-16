@@ -43,6 +43,13 @@ interface CourseRecord {
   instituteDepartmentId: number;
 }
 
+interface InvitationRecord {
+  id: number;
+  invitedEmail: string;
+  designation: string;
+  status: string;
+}
+
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 export function InstituteWorkspace() {
@@ -50,6 +57,7 @@ export function InstituteWorkspace() {
   const [institute, setInstitute] = useState<InstituteRecord | null>(null);
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
   const [courses, setCourses] = useState<CourseRecord[]>([]);
+  const [invitations, setInvitations] = useState<InvitationRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [entryChoice, setEntryChoice] = useState<
     "CHOOSE" | "ONBOARD_INSTITUTE" | "WORK_IN_INSTITUTE"
@@ -64,7 +72,6 @@ export function InstituteWorkspace() {
 
   // Onboarding Form State
   const [name, setName] = useState("");
-  const [shortTag, setShortTag] = useState("");
   const [countryCode, setCountryCode] = useState("");
   const [stateCode, setStateCode] = useState("");
   const [cityCode, setCityCode] = useState("");
@@ -75,12 +82,16 @@ export function InstituteWorkspace() {
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Department & Course Form State (only active after validation)
+  // Department, Course & Member Invite Form State (only active after validation)
   const [deptCode, setDeptCode] = useState("");
   const [deptName, setDeptName] = useState("");
   const [courseCode, setCourseCode] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
   const [courseDeptId, setCourseDeptId] = useState<number>(0);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteDesignation, setInviteDesignation] = useState("");
+  const [inviteDeptId, setInviteDeptId] = useState<number>(0);
+  const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -90,6 +101,7 @@ export function InstituteWorkspace() {
         setInstitute(data.institute);
         setDepartments(data.departments || []);
         setCourses(data.courses || []);
+        setInvitations(data.invitations || []);
         if (data.departments?.length > 0) {
           setCourseDeptId((prev) => (prev === 0 ? data.departments[0].id : prev));
         }
@@ -175,7 +187,6 @@ export function InstituteWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          shortTag,
           countryCode,
           stateCode,
           cityCode,
@@ -234,6 +245,30 @@ export function InstituteWorkspace() {
     }
     setCourseCode("");
     setCourseTitle("");
+    await loadData();
+  }
+
+  async function handleSendInvite(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setInviteSuccess(null);
+    const res = await fetch("/api/institute/invitations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        invitedEmail: inviteEmail,
+        designation: inviteDesignation,
+        departmentId: inviteDeptId > 0 ? inviteDeptId : undefined,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Failed to send invite.");
+      return;
+    }
+    setInviteSuccess(`Invitation sent to ${inviteEmail}`);
+    setInviteEmail("");
+    setInviteDesignation("");
     await loadData();
   }
 
@@ -422,34 +457,22 @@ export function InstituteWorkspace() {
         )}
 
         <form onSubmit={handleOnboardingSubmit} className="mt-6 space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Institute Name
-              </label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Princeton College"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Institute Short Tag
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={6}
-                value={shortTag}
-                onChange={(e) => setShortTag(e.target.value.toUpperCase())}
-                placeholder="e.g. PC"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-blue-600 focus:outline-none"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+              Institute Name
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Princeton College"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+            />
+            <p className="mt-1 text-[11px] text-slate-500">
+              System automatically generates a unique short tag (max 4 letters)
+              and canonical Institute ID.
+            </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
@@ -770,22 +793,91 @@ export function InstituteWorkspace() {
         </div>
       </div>
 
-      {/* Add Staff in Departments — Under Work */}
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-bold text-[#0B1F3A]">
-              3. Department Staff Management
-            </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Assign HODs, Admission Coordinators, and ISAs to your created
-              departments.
-            </p>
-          </div>
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
-            Under Work
-          </span>
-        </div>
+      {/* Member Invitations by Email */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+        <h3 className="text-base font-bold text-[#0B1F3A]">
+          3. Invite Institute Members
+        </h3>
+        <p className="mt-1 text-xs text-slate-500">
+          Send an invitation using the user&apos;s email ID. They will receive a
+          notification in their portal to accept or reject with your institute
+          name, location, and designation.
+        </p>
+
+        {inviteSuccess && (
+          <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+            {inviteSuccess}
+          </p>
+        )}
+
+        <form
+          onSubmit={handleSendInvite}
+          className="mt-4 grid gap-2.5 sm:grid-cols-4"
+        >
+          <input
+            type="email"
+            required
+            value={inviteEmail}
+            onChange={(e) => setInviteEmail(e.target.value)}
+            placeholder="member@institute.edu"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+          />
+          <input
+            type="text"
+            required
+            value={inviteDesignation}
+            onChange={(e) => setInviteDesignation(e.target.value)}
+            placeholder="Designation (e.g. HOD, ISA)"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+          />
+          <select
+            value={inviteDeptId}
+            onChange={(e) => setInviteDeptId(Number(e.target.value))}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+          >
+            <option value={0}>General / All Departments</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+          >
+            Send Invite
+          </button>
+        </form>
+
+        {invitations.length > 0 && (
+          <ul className="mt-4 divide-y divide-slate-100 text-xs">
+            {invitations.map((inv) => (
+              <li
+                key={inv.id}
+                className="flex items-center justify-between py-2.5"
+              >
+                <div>
+                  <span className="font-semibold text-slate-800">
+                    {inv.invitedEmail}
+                  </span>{" "}
+                  <span className="text-slate-500">· {inv.designation}</span>
+                </div>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                    inv.status === "ACCEPTED"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : inv.status === "REJECTED"
+                        ? "bg-red-50 text-red-700"
+                        : "bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  {inv.status}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

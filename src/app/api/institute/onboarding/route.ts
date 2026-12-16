@@ -1,16 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { courses, instituteDepartments, institutes } from "@/db/schema";
+import {
+  courses,
+  instituteDepartments,
+  instituteInvitations,
+  institutes,
+} from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
-import { formatInstituteId } from "@/lib/id-generator";
+import { formatInstituteId, generateInstituteShortTag } from "@/lib/id-generator";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 const OnboardingSchema = z.object({
   name: z.string().min(2),
-  shortTag: z.string().min(2).max(6),
   countryCode: z.string().length(2),
   stateCode: z.string().length(2),
   cityCode: z.string().length(2),
@@ -29,20 +33,66 @@ const OnboardingSchema = z.object({
     .min(1, "At least one verification document is required"),
 });
 
+async function resolveUniqueShortTag(name: string, academicYear: number): Promise<string> {
+  const base = generateInstituteShortTag(name);
+  const existing = await db
+    .select({ shortTag: institutes.shortTag })
+    .from(institutes)
+    .where(eq(institutes.academicYear, academicYear));
+  const used = new Set(existing.map((r) => r.shortTag.toUpperCase()));
+
+  if (!used.has(base)) return base;
+
+  const prefix = base.slice(0, 3);
+  for (const ch of "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789") {
+    const candidate = `${prefix}${ch}`.slice(0, 4);
+    if (!used.has(candidate)) return candidate;
+  }
+  return base;
+}
+
 export async function GET() {
   const session = await getServerSession();
   if (!session || session.portal !== "INSTITUTE") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [institute] = await db
+  let [institute] = await db
     .select()
     .from(institutes)
     .where(eq(institutes.ownerEmail, session.email))
     .limit(1);
 
   if (!institute) {
-    return NextResponse.json({ institute: null, departments: [], courses: [] });
+    const [acceptedInvite] = await db
+      .select()
+      .from(instituteInvitations)
+      .where(
+        and(
+          eq(instituteInvitations.invitedEmail, session.email),
+          eq(instituteInvitations.status, "ACCEPTED"),
+        ),
+      )
+      .orderBy(desc(instituteInvitations.respondedAt))
+      .limit(1);
+
+    if (acceptedInvite) {
+      const [invitedInst] = await db
+        .select()
+        .from(institutes)
+        .where(eq(institutes.id, acceptedInvite.instituteId))
+        .limit(1);
+      institute = invitedInst;
+    }
+  }
+
+  if (!institute) {
+    return NextResponse.json({
+      institute: null,
+      departments: [],
+      courses: [],
+      invitations: [],
+    });
   }
 
   const depts = await db
@@ -55,10 +105,17 @@ export async function GET() {
     .from(courses)
     .where(eq(courses.instituteId, institute.id));
 
+  const invites = await db
+    .select()
+    .from(instituteInvitations)
+    .where(eq(instituteInvitations.instituteId, institute.id))
+    .orderBy(desc(instituteInvitations.createdAt));
+
   return NextResponse.json({
     institute,
     departments: depts,
     courses: instCourses,
+    invitations: invites,
   });
 }
 
@@ -91,8 +148,10 @@ export async function POST(req: NextRequest) {
   }
 
   const year = 2026;
+  const academicYear = 26;
+  const shortTag = await resolveUniqueShortTag(parsed.data.name, academicYear);
   const instituteCode = formatInstituteId({
-    instituteTag: parsed.data.shortTag,
+    instituteTag: shortTag,
     countryCode: parsed.data.countryCode,
     stateCode: parsed.data.stateCode,
     cityCode: parsed.data.cityCode,
@@ -103,7 +162,7 @@ export async function POST(req: NextRequest) {
     .insert(institutes)
     .values({
       instituteCode,
-      shortTag: parsed.data.shortTag.trim().toUpperCase(),
+      shortTag,
       name: parsed.data.name.trim(),
       ownerEmail: session.email,
       officialName: session.name,
@@ -113,7 +172,7 @@ export async function POST(req: NextRequest) {
       countryCode: parsed.data.countryCode.trim().toUpperCase(),
       stateCode: parsed.data.stateCode.trim().toUpperCase(),
       cityCode: parsed.data.cityCode.trim().toUpperCase(),
-      academicYear: 26,
+      academicYear,
       validationStatus: "PENDING_VALIDATION",
       documents: parsed.data.documents,
       isActive: false,
