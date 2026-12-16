@@ -72,9 +72,10 @@ export function InstituteWorkspace() {
 
   // Onboarding Form State
   const [name, setName] = useState("");
-  const [countryCode, setCountryCode] = useState("");
-  const [stateCode, setStateCode] = useState("");
-  const [cityCode, setCityCode] = useState("");
+  const [country, setCountry] = useState("");
+  const [stateName, setStateName] = useState("");
+  const [city, setCity] = useState("");
+  const [pincode, setPincode] = useState("");
   const [website, setWebsite] = useState("");
   const [registrarPhone, setRegistrarPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -187,9 +188,10 @@ export function InstituteWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          countryCode,
-          stateCode,
-          cityCode,
+          country,
+          state: stateName,
+          city,
+          pincode,
           website,
           registrarPhone,
           address,
@@ -475,50 +477,57 @@ export function InstituteWorkspace() {
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Country Code (2 chars)
+                Country
               </label>
               <input
                 type="text"
                 required
-                minLength={2}
-                maxLength={2}
-                value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
-                placeholder="US"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-blue-600 focus:outline-none"
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                placeholder="e.g. United States"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
               />
             </div>
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                State Code (2 chars)
+                State
               </label>
               <input
                 type="text"
                 required
-                minLength={2}
-                maxLength={2}
-                value={stateCode}
-                onChange={(e) => setStateCode(e.target.value.toUpperCase())}
-                placeholder="CA"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-blue-600 focus:outline-none"
+                value={stateName}
+                onChange={(e) => setStateName(e.target.value)}
+                placeholder="e.g. California"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
               />
             </div>
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                City Code (2 chars)
+                City
               </label>
               <input
                 type="text"
                 required
-                minLength={2}
-                maxLength={2}
-                value={cityCode}
-                onChange={(e) => setCityCode(e.target.value.toUpperCase())}
-                placeholder="SA"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-blue-600 focus:outline-none"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="e.g. Sacramento"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                Pincode / Postal Code
+              </label>
+              <input
+                type="text"
+                required
+                value={pincode}
+                onChange={(e) => setPincode(e.target.value)}
+                placeholder="e.g. 95814"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
               />
             </div>
           </div>

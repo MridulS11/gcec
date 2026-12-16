@@ -40,6 +40,42 @@ export function generateInstituteShortTag(name: string): string {
   return single.slice(0, 4);
 }
 
+const COUNTRY_CODE_MAP: Record<string, string> = {
+  "UNITED STATES": "US",
+  "UNITED STATES OF AMERICA": "US",
+  USA: "US",
+  INDIA: "IN",
+  "UNITED KINGDOM": "UK",
+  UK: "UK",
+  CANADA: "CA",
+  AUSTRALIA: "AU",
+  GERMANY: "DE",
+  FRANCE: "FR",
+  SINGAPORE: "SG",
+  JAPAN: "JP",
+  NEPAL: "NP",
+  BANGLADESH: "BD",
+  "SRI LANKA": "LK",
+  UAE: "AE",
+  "UNITED ARAB EMIRATES": "AE",
+};
+
+/**
+ * Generates a 2-letter uppercase code from a country, state, or city name.
+ */
+export function generateTwoLetterCode(value: string, isCountry = false): string {
+  const cleaned = value.trim().toUpperCase().replace(/[^A-Z\s]/g, " ").replace(/\s+/g, " ");
+  if (isCountry && COUNTRY_CODE_MAP[cleaned]) {
+    return COUNTRY_CODE_MAP[cleaned];
+  }
+  const words = cleaned.split(" ").filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`;
+  }
+  const letters = cleaned.replace(/\s+/g, "");
+  return (letters.slice(0, 2) || "XX").padEnd(2, "X");
+}
+
 export function formatInstituteId(params: {
   instituteTag: string;
   countryCode: string;

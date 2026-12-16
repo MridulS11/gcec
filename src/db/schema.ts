@@ -91,6 +91,10 @@ export const institutes = pgTable(
     registrarPhone: text("registrar_phone"),
     website: text("website"),
     address: text("address"),
+    country: text("country"),
+    state: text("state"),
+    city: text("city"),
+    pincode: text("pincode"),
     countryCode: text("country_code").notNull(), // US
     stateCode: text("state_code").notNull(), // CA
     cityCode: text("city_code").notNull(), // SA
