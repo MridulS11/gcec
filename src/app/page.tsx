@@ -59,12 +59,20 @@ export default function Home() {
                 </a>
               ))}
             </nav>
-            <Link
-              href="/login"
-              className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 transition-colors"
-            >
-              Sign Up / Login
-            </Link>
+            <div className="flex items-center gap-2.5">
+              <Link
+                href="/login"
+                className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 transition-colors"
+              >
+                Sign Up / Login
+              </Link>
+              <Link
+                href="/a2a-admin/login"
+                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                A2A Login
+              </Link>
+            </div>
           </div>
         </div>
       </header>
