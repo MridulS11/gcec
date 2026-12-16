@@ -11,7 +11,7 @@ export function PortalShell({
 }: {
   session: SessionPayload;
   portalTitle: string;
-  sections: { title: string; detail: string }[];
+  sections: { title: string; detail: string; href?: string; cta?: string }[];
   logoutRedirect?: string;
 }) {
   return (
@@ -58,25 +58,48 @@ export function PortalShell({
         </div>
 
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {sections.map((sec, idx) => (
-            <div
-              key={sec.title}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs transition-shadow hover:shadow-md"
-            >
-              <div>
-                <span className="font-mono text-xs font-bold text-amber-600">
-                  0{idx + 1}
-                </span>
-                <h2 className="mt-2 text-base font-bold text-[#0B1F3A]">
-                  {sec.title}
-                </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  {sec.detail}
-                </p>
+          {sections.map((sec, idx) => {
+            const cardInner = (
+              <>
+                <div>
+                  <span className="font-mono text-xs font-bold text-amber-600">
+                    0{idx + 1}
+                  </span>
+                  <h2 className="mt-2 text-base font-bold text-[#0B1F3A]">
+                    {sec.title}
+                  </h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                    {sec.detail}
+                  </p>
+                </div>
+                <div className="mt-5 flex items-center justify-between">
+                  <div className="h-1 w-10 rounded-full bg-[#0B1F3A]" />
+                  {sec.href && (
+                    <span className="text-xs font-bold text-blue-700">
+                      {sec.cta || "Open →"}
+                    </span>
+                  )}
+                </div>
+              </>
+            );
+
+            return sec.href ? (
+              <Link
+                key={sec.title}
+                href={sec.href}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs transition-all hover:border-blue-300 hover:shadow-md"
+              >
+                {cardInner}
+              </Link>
+            ) : (
+              <div
+                key={sec.title}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs transition-shadow hover:shadow-md"
+              >
+                {cardInner}
               </div>
-              <div className="mt-5 h-1 w-10 rounded-full bg-[#0B1F3A]" />
-            </div>
-          ))}
+            );
+          })}
         </div>
       </main>
     </div>
