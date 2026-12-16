@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeroQuickFinder } from "@/components/HeroQuickFinder";
+import { HeroSlideshow } from "@/components/HeroSlideshow";
 import { FeaturedScholarships } from "@/components/FeaturedScholarships";
 import { GcecLogo } from "@/components/GcecLogo";
 
@@ -87,8 +88,7 @@ export default function Home() {
           <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 py-14 lg:grid-cols-12 lg:py-20">
             {/* Left Copy & Quick Finder */}
             <div className="lg:col-span-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/80 bg-amber-50/90 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-900 shadow-2xs">
-                <span className="h-2 w-2 rounded-full bg-amber-500" />
+              <div className="inline-block rounded-md border-l-4 border-amber-500 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-[#0B1F3A]">
                 Admission to Alumni · Global Scholarship Gateway
               </div>
 
@@ -169,89 +169,9 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Right Editorial Real-People Photography Composition */}
+            {/* Right Auto-Sliding Real-People Photography Composition */}
             <div className="relative lg:col-span-6">
-              <div className="relative mx-auto max-w-lg lg:max-w-none">
-                {/* Main Real Scholars Photograph */}
-                <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-900 shadow-2xl shadow-slate-900/15">
-                  <Image
-                    src="/images/hero-campus-students.jpg"
-                    alt="International scholarship students collaborating together on campus"
-                    width={900}
-                    height={640}
-                    priority
-                    className="h-[370px] w-full object-cover sm:h-[430px]"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B1F3A]/85 via-[#0B1F3A]/15 to-transparent" />
-
-                  {/* Top-Left Verified Intake Badge */}
-                  <div className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#0B1F3A]/80 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                    2026–27 Global Cohort
-                  </div>
-
-                  {/* Bottom Photo Caption */}
-                  <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-4 text-white">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-300">
-                        Global Cultural Exchange
-                      </p>
-                      <p className="mt-0.5 text-sm font-semibold">
-                        Scholars across Engineering, AI, Sciences &amp; Public
-                        Policy
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Secondary Real Library Study Inset Photo (Bottom-Left Overlap) */}
-                <div className=" -bottom-6 -left-5 z-10 hidden w-48 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-xl sm:absolute sm:block">
-                  <Image
-                    src="/images/hero-scholars-main.jpg"
-                    alt="University scholars researching in campus library"
-                    width={360}
-                    height={240}
-                    className="h-28 w-full object-cover"
-                  />
-                  <div className="bg-white px-3 py-2">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
-                      190+ Campuses
-                    </p>
-                    <p className="text-[11px] font-semibold text-[#0B1F3A]">
-                      Department-Matched
-                    </p>
-                  </div>
-                </div>
-
-                {/* Floating Live A2A Dossier Verification Card (Top/Bottom-Right Overlap) */}
-                <div className="mt-4 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-xl shadow-slate-900/10 backdrop-blur-md sm:absolute sm:-bottom-6 sm:-right-4 sm:mt-0 sm:w-72">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
-                      Live A2A Dossier
-                    </span>
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700">
-                      Stage 03 / 04
-                    </span>
-                  </div>
-                  <p className="mt-1.5 font-mono text-xs font-bold text-[#0B1F3A]">
-                    ID: 26-BEAI-PC-000014
-                  </p>
-                  <div className="mt-2.5 space-y-1.5 border-t border-slate-100 pt-2.5 text-[11px]">
-                    <div className="flex items-center justify-between text-slate-600">
-                      <span>Mission Screening</span>
-                      <span className="font-semibold text-emerald-700">
-                        Confirmed ✓
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-slate-600">
-                      <span>Dept. of AI &amp; CS (PC)</span>
-                      <span className="font-semibold text-blue-700">
-                        Admitted ✓
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <HeroSlideshow />
             </div>
           </div>
         </section>
