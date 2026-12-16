@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
 
 const portals = [
   {
@@ -27,55 +28,10 @@ const portals = [
   },
 ];
 
-const quickLinks = [
-  { label: "Scholarship Schemes", href: "#schemes" },
-  { label: "Partner Universities", href: "#universities" },
-  { label: "Guidelines & Manuals", href: "#guidelines" },
-  { label: "Grievance Redressal", href: "#grievances" },
-];
-
 export default function Home() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">
-              Global Cultural Exchange Council
-            </p>
-            <p className="text-lg font-bold text-slate-900">
-              A2A Scholarship Portal
-            </p>
-          </div>
-          <div className="flex items-center gap-6">
-            <nav aria-label="Primary" className="hidden gap-6 text-sm font-medium text-slate-600 md:flex">
-              {quickLinks.map((item) => (
-                <a
-                  key={item.label}
-                  href={item.href}
-                  className="hover:text-slate-950 transition-colors"
-                >
-                  {item.label}
-                </a>
-              ))}
-            </nav>
-            <div className="flex items-center gap-2.5">
-              <Link
-                href="/login"
-                className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 transition-colors"
-              >
-                Sign Up / Login
-              </Link>
-              <Link
-                href="/a2a-admin/login"
-                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                A2A Login
-              </Link>
-            </div>
-          </div>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main className="flex-1">
         <section className="border-b border-slate-200 bg-white">
@@ -94,7 +50,7 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
-                href="/student"
+                href="/login"
                 className="rounded-md bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 transition-colors"
               >
                 Apply for Scholarship
@@ -146,17 +102,26 @@ export default function Home() {
         </section>
 
         <section
-          id="schemes"
+          id="scholarships"
           className="border-t border-slate-200 bg-white py-12"
         >
-          <div className="mx-auto grid max-w-6xl gap-8 px-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mx-auto grid max-w-6xl gap-8 px-6 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900">
-                Scholarship Schemes
+                Scholarships
               </h3>
               <p className="mt-1 text-sm text-slate-600">
                 Explore active schemes, eligibility criteria, and academic
                 timelines.
+              </p>
+            </div>
+            <div id="scholarship-providers">
+              <h3 className="text-sm font-bold text-slate-900">
+                Partner Scholarship Providers
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Government ministries, cultural councils, and sponsoring
+                organizations.
               </p>
             </div>
             <div id="universities">
@@ -176,13 +141,21 @@ export default function Home() {
                 Access application handbooks, video tutorials, and FAQs.
               </p>
             </div>
-            <div id="grievances">
+            <div id="grievances-student">
               <h3 className="text-sm font-bold text-slate-900">
-                Grievance Redressal
+                Student Grievances
               </h3>
               <p className="mt-1 text-sm text-slate-600">
-                Submit and track queries with Missions, ISAs, Institutes, and
-                HQ.
+                Submit and track student queries with Missions, ISAs, and HQ.
+              </p>
+            </div>
+            <div id="grievances-university">
+              <h3 className="text-sm font-bold text-slate-900">
+                University Grievances
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Institutional escalation channel for Heads of Institutions and
+                VCs.
               </p>
             </div>
           </div>

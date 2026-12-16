@@ -3,13 +3,27 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { OtpVerificationStep } from "@/components/OtpVerificationStep";
 
 type AuthMode = "LOGIN" | "SIGNUP";
 
 export default function A2AAdminLoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("LOGIN");
+  const [fullName, setFullName] = useState("");
+  const [department, setDepartment] = useState("HQ_SCRUTINY");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [sendingOtp, setSendingOtp] = useState(false);
   const [quickLoading, setQuickLoading] = useState(false);
+
+  const [otpState, setOtpState] = useState<{
+    cooldownSec: number;
+    triesUsed: number;
+    maxTries: number;
+  } | null>(null);
 
   async function handleQuickLogin() {
     setQuickLoading(true);
@@ -26,6 +40,43 @@ export default function A2AAdminLoginPage() {
       }
     } finally {
       setQuickLoading(false);
+    }
+  }
+
+  async function handleSubmitCredentials(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+
+    if (mode === "SIGNUP" && password !== confirmPassword) {
+      setFormError("Passwords do not match.");
+      return;
+    }
+
+    setSendingOtp(true);
+    try {
+      const res = await fetch("/api/auth/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          purpose: mode,
+          portal: "A2A",
+          name: mode === "SIGNUP" ? fullName : undefined,
+          department: mode === "SIGNUP" ? department : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFormError(data.error || "Failed to send OTP.");
+        return;
+      }
+      setOtpState({
+        cooldownSec: data.cooldownSec,
+        triesUsed: data.triesUsed,
+        maxTries: data.maxTries,
+      });
+    } finally {
+      setSendingOtp(false);
     }
   }
 
@@ -61,8 +112,12 @@ export default function A2AAdminLoginPage() {
           <div className="mt-5 grid grid-cols-2 gap-2 rounded-md bg-slate-950 p-1">
             <button
               type="button"
-              onClick={() => setMode("LOGIN")}
-              className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors ${
+              disabled={otpState !== null}
+              onClick={() => {
+                setFormError(null);
+                setMode("LOGIN");
+              }}
+              className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
                 mode === "LOGIN"
                   ? "bg-slate-800 text-white"
                   : "text-slate-400 hover:text-white"
@@ -72,8 +127,12 @@ export default function A2AAdminLoginPage() {
             </button>
             <button
               type="button"
-              onClick={() => setMode("SIGNUP")}
-              className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors ${
+              disabled={otpState !== null}
+              onClick={() => {
+                setFormError(null);
+                setMode("SIGNUP");
+              }}
+              className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
                 mode === "SIGNUP"
                   ? "bg-slate-800 text-white"
                   : "text-slate-400 hover:text-white"
@@ -83,98 +142,163 @@ export default function A2AAdminLoginPage() {
             </button>
           </div>
 
-          <form
-            onSubmit={(e) => e.preventDefault()}
-            className="mt-6 space-y-4"
-          >
-            {mode === "SIGNUP" && (
-              <>
+          {otpState ? (
+            <OtpVerificationStep
+              email={email}
+              purpose={mode}
+              portal="A2A"
+              name={mode === "SIGNUP" ? fullName : undefined}
+              department={mode === "SIGNUP" ? department : undefined}
+              initialCooldownSec={otpState.cooldownSec}
+              initialTriesUsed={otpState.triesUsed}
+              maxTries={otpState.maxTries}
+              dark
+              onBack={() => setOtpState(null)}
+            />
+          ) : (
+            <form onSubmit={handleSubmitCredentials} className="mt-6 space-y-4">
+              {formError && (
+                <p className="rounded-md bg-red-950/60 px-3 py-2 text-xs font-medium text-red-300">
+                  {formError}
+                </p>
+              )}
+
+              {mode === "SIGNUP" && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-300">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Enter your full name"
+                      className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-300">
+                      Department / Office
+                    </label>
+                    <select
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+                    >
+                      <option value="HQ_SCRUTINY">
+                        HQ Admissions &amp; Scrutiny
+                      </option>
+                      <option value="SCHEME">
+                        Scholarship &amp; Scheme Division
+                      </option>
+                      <option value="MISSION">Overseas Mission</option>
+                      <option value="ZONAL">Zonal / Sub-Zonal Office</option>
+                      <option value="GRIEVANCE">
+                        Grievance Redressal Cell
+                      </option>
+                      <option value="ALUMNI">Alumni Relations</option>
+                      <option value="CMS">CMS &amp; Editorial</option>
+                      <option value="FINANCE">
+                        Finance &amp; Disbursement
+                      </option>
+                    </select>
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-slate-300">
+                  Official Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="officer@gcec.gov.in"
+                  className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-300">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+
+              {mode === "SIGNUP" && (
                 <div>
                   <label className="block text-sm font-medium text-slate-300">
-                    Full Name
+                    Confirm Password
                   </label>
                   <input
-                    type="text"
+                    type="password"
                     required
-                    placeholder="Enter your full name"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="••••••••"
                     className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-300">
-                    Department / Office
-                  </label>
-                  <select className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
-                    <option value="HQ_SCRUTINY">HQ Admissions &amp; Scrutiny</option>
-                    <option value="SCHEME">Scholarship &amp; Scheme Division</option>
-                    <option value="MISSION">Overseas Mission</option>
-                    <option value="ZONAL">Zonal / Sub-Zonal Office</option>
-                    <option value="GRIEVANCE">Grievance Redressal Cell</option>
-                    <option value="ALUMNI">Alumni Relations</option>
-                    <option value="CMS">CMS &amp; Editorial</option>
-                    <option value="FINANCE">Finance &amp; Disbursement</option>
-                  </select>
-                </div>
-              </>
-            )}
+              )}
 
-            <div>
-              <label className="block text-sm font-medium text-slate-300">
-                Official Email
-              </label>
-              <input
-                type="email"
-                required
-                placeholder="officer@gcec.gov.in"
-                className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
-              />
+              <button
+                type="submit"
+                disabled={sendingOtp}
+                className="w-full rounded-md bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
+              >
+                {sendingOtp
+                  ? "Sending OTP..."
+                  : mode === "LOGIN"
+                    ? "Login to A2A Admin"
+                    : "Sign Up for A2A Admin"}
+              </button>
+            </form>
+          )}
+
+          {!otpState && (
+            <div className="mt-5 border-t border-slate-800 pt-4 text-center text-sm text-slate-400">
+              {mode === "LOGIN" ? (
+                <>
+                  Need an A2A admin account?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormError(null);
+                      setMode("SIGNUP");
+                    }}
+                    className="font-semibold text-blue-400 hover:underline"
+                  >
+                    Sign Up
+                  </button>
+                </>
+              ) : (
+                <>
+                  Already registered?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormError(null);
+                      setMode("LOGIN");
+                    }}
+                    className="font-semibold text-blue-400 hover:underline"
+                  >
+                    Login
+                  </button>
+                </>
+              )}
             </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-300">
-                Password
-              </label>
-              <input
-                type="password"
-                required
-                placeholder="••••••••"
-                className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="w-full rounded-md bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
-            >
-              {mode === "LOGIN" ? "Login to A2A Admin" : "Sign Up for A2A Admin"}
-            </button>
-          </form>
-
-          <div className="mt-5 border-t border-slate-800 pt-4 text-center text-sm text-slate-400">
-            {mode === "LOGIN" ? (
-              <>
-                Need an A2A admin account?{" "}
-                <button
-                  type="button"
-                  onClick={() => setMode("SIGNUP")}
-                  className="font-semibold text-blue-400 hover:underline"
-                >
-                  Sign Up
-                </button>
-              </>
-            ) : (
-              <>
-                Already registered?{" "}
-                <button
-                  type="button"
-                  onClick={() => setMode("LOGIN")}
-                  className="font-semibold text-blue-400 hover:underline"
-                >
-                  Login
-                </button>
-              </>
-            )}
-          </div>
+          )}
 
           <div className="mt-5 border-t border-slate-800 pt-4">
             <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-500">

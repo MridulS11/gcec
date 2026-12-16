@@ -1,0 +1,205 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+interface OtpVerificationStepProps {
+  email: string;
+  purpose: "LOGIN" | "SIGNUP";
+  portal: "STUDENT" | "INSTITUTE" | "A2A";
+  name?: string;
+  department?: string;
+  initialCooldownSec: number;
+  initialTriesUsed: number;
+  maxTries: number;
+  dark?: boolean;
+  onBack: () => void;
+}
+
+export function OtpVerificationStep({
+  email,
+  purpose,
+  portal,
+  name,
+  department,
+  initialCooldownSec,
+  initialTriesUsed,
+  maxTries,
+  dark = false,
+  onBack,
+}: OtpVerificationStepProps) {
+  const router = useRouter();
+  const [otp, setOtp] = useState("");
+  const [secondsLeft, setSecondsLeft] = useState(initialCooldownSec);
+  const [triesUsed, setTriesUsed] = useState(initialTriesUsed);
+  const [locked, setLocked] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
+
+  useEffect(() => {
+    if (secondsLeft <= 0) return;
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [secondsLeft]);
+
+  async function handleVerify(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, purpose, otp }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Invalid or expired OTP.");
+        return;
+      }
+      router.push(data.redirectTo);
+      router.refresh();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleResend() {
+    setError(null);
+    setInfo(null);
+    setResending(true);
+    try {
+      const res = await fetch("/api/auth/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          purpose,
+          portal,
+          name,
+          department,
+          isResend: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to resend OTP.");
+        if (typeof data.retryAfterSec === "number") {
+          setSecondsLeft(data.retryAfterSec);
+        }
+        if (data.locked) setLocked(true);
+        return;
+      }
+      setSecondsLeft(data.cooldownSec);
+      setTriesUsed(data.triesUsed);
+      setInfo(`New OTP sent to ${email} (Attempt ${data.triesUsed}/${data.maxTries}).`);
+    } finally {
+      setResending(false);
+    }
+  }
+
+  function formatWait(sec: number): string {
+    if (sec >= 60) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}m ${s}s`;
+    }
+    return `${sec}s`;
+  }
+
+  return (
+    <form onSubmit={handleVerify} className="mt-6 space-y-4">
+      <div
+        className={`rounded-md border p-3 text-xs ${
+          dark
+            ? "border-slate-700 bg-slate-950 text-slate-300"
+            : "border-blue-100 bg-blue-50 text-slate-700"
+        }`}
+      >
+        We sent a 6-digit OTP to <strong>{email}</strong>. It expires in 5
+        minutes. (OTP attempt {triesUsed} of {maxTries})
+      </div>
+
+      {error && (
+        <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+          {error}
+        </p>
+      )}
+      {info && (
+        <p className="rounded-md bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+          {info}
+        </p>
+      )}
+
+      <div>
+        <label
+          className={`block text-sm font-medium ${
+            dark ? "text-slate-300" : "text-slate-700"
+          }`}
+        >
+          6-Digit Email OTP
+        </label>
+        <input
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]{6}"
+          maxLength={6}
+          required
+          value={otp}
+          onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+          placeholder="000000"
+          className={`mt-1 w-full rounded-md border px-3 py-2 text-center font-mono text-base tracking-widest focus:outline-none ${
+            dark
+              ? "border-slate-700 bg-slate-950 text-white focus:border-blue-500"
+              : "border-slate-300 bg-white text-slate-900 focus:border-blue-600"
+          }`}
+        />
+      </div>
+
+      <button
+        type="submit"
+        disabled={submitting || otp.length !== 6}
+        className="w-full rounded-md bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 transition-colors"
+      >
+        {submitting ? "Verifying OTP..." : "Verify OTP & Continue"}
+      </button>
+
+      <div className="flex items-center justify-between pt-1 text-xs">
+        <button
+          type="button"
+          onClick={onBack}
+          className={
+            dark
+              ? "text-slate-400 hover:text-white"
+              : "text-slate-600 hover:text-slate-900"
+          }
+        >
+          ← Change details
+        </button>
+
+        <button
+          type="button"
+          disabled={secondsLeft > 0 || resending || locked}
+          onClick={handleResend}
+          className={`font-semibold disabled:opacity-50 ${
+            dark
+              ? "text-blue-400 hover:underline"
+              : "text-blue-700 hover:underline"
+          }`}
+        >
+          {locked
+            ? `Locked (${formatWait(secondsLeft)})`
+            : secondsLeft > 0
+              ? `Resend OTP in ${formatWait(secondsLeft)}`
+              : resending
+                ? "Sending..."
+                : "Resend OTP"}
+        </button>
+      </div>
+    </form>
+  );
+}
