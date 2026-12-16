@@ -32,34 +32,8 @@ export default function LoginPage() {
             {mode === "LOGIN" ? "Login to A2A Portal" : "Sign Up for A2A Portal"}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Select your portal type and choose Login or Sign Up.
+            Select your portal type to continue.
           </p>
-
-          {/* Login / Sign Up Switcher */}
-          <div className="mt-5 grid grid-cols-2 gap-2 rounded-md bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => setMode("LOGIN")}
-              className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors ${
-                mode === "LOGIN"
-                  ? "bg-white text-blue-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Login
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("SIGNUP")}
-              className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors ${
-                mode === "SIGNUP"
-                  ? "bg-white text-blue-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Sign Up
-            </button>
-          </div>
 
           {/* Role Selector: Student vs Institute Management */}
           <div className="mt-5 grid grid-cols-2 gap-2 rounded-md bg-slate-100 p-1">
@@ -163,7 +137,7 @@ export default function LoginPage() {
           <div className="mt-5 border-t border-slate-200 pt-4 text-center text-sm text-slate-600">
             {mode === "LOGIN" ? (
               <>
-                New to the A2A Portal?{" "}
+                Don&apos;t have an account?{" "}
                 <button
                   type="button"
                   onClick={() => setMode("SIGNUP")}
