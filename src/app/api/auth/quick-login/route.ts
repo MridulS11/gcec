@@ -8,6 +8,7 @@ import {
 
 const QuickLoginSchema = z.object({
   preset: z.enum(["STUDENT", "VICE_CHANCELLOR", "SUPER_ADMIN"]),
+  email: z.string().email().optional(),
 });
 
 const PRESETS: Record<
@@ -28,11 +29,11 @@ const PRESETS: Record<
   VICE_CHANCELLOR: {
     session: {
       userId: "demo-vc-1",
-      name: "Dr. Elena Vance (Vice-Chancellor)",
-      email: "vc@pc-uscasa-26.edu",
+      name: "Demo Vice-Chancellor",
+      email: "demo-vc@institute.edu",
       portal: "INSTITUTE",
       role: "VC",
-      organizationLabel: "Princeton College (PC-USCASA-26)",
+      organizationLabel: "Institute Management",
     },
     redirectTo: "/institute",
   },
@@ -57,12 +58,16 @@ export async function POST(req: NextRequest) {
   }
 
   const preset = PRESETS[parsed.data.preset];
-  const token = signSessionToken(preset.session);
+  const sessionData: Omit<SessionPayload, "exp"> = {
+    ...preset.session,
+    email: parsed.data.email?.trim().toLowerCase() || preset.session.email,
+  };
+  const token = signSessionToken(sessionData);
 
   const res = NextResponse.json({
     ok: true,
     redirectTo: preset.redirectTo,
-    user: preset.session,
+    user: sessionData,
   });
 
   res.cookies.set(SESSION_COOKIE_NAME, token, {
