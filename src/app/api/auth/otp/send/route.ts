@@ -57,6 +57,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (!result.emailSent) {
+    return NextResponse.json(
+      {
+        error: `Email delivery failed. ${result.mailNote || "Check BREVO_KEY and EMAIL_FROM."}`,
+      },
+      { status: 502 },
+    );
+  }
+
   return NextResponse.json({
     ok: true,
     cooldownSec: result.cooldownSec,
