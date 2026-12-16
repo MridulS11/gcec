@@ -14,7 +14,6 @@ export default function LoginPage() {
   const [role, setRole] = useState<PortalRole>("STUDENT");
   const [mode, setMode] = useState<AuthMode>("LOGIN");
   const [fullName, setFullName] = useState("");
-  const [department, setDepartment] = useState("ADMIN_VC");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -65,8 +64,6 @@ export default function LoginPage() {
           purpose: mode,
           portal: role,
           name: mode === "SIGNUP" ? fullName : undefined,
-          department:
-            mode === "SIGNUP" && role === "INSTITUTE" ? department : undefined,
         }),
       });
       const data = await res.json();
@@ -146,11 +143,6 @@ export default function LoginPage() {
               purpose={mode}
               portal={role}
               name={mode === "SIGNUP" ? fullName : undefined}
-              department={
-                mode === "SIGNUP" && role === "INSTITUTE"
-                  ? department
-                  : undefined
-              }
               initialCooldownSec={otpState.cooldownSec}
               initialTriesUsed={otpState.triesUsed}
               maxTries={otpState.maxTries}
@@ -181,31 +173,6 @@ export default function LoginPage() {
                     }
                     className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                   />
-                </div>
-              )}
-
-              {mode === "SIGNUP" && role === "INSTITUTE" && (
-                <div>
-                  <label className="block text-sm font-medium text-slate-700">
-                    Department
-                  </label>
-                  <select
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
-                  >
-                    <option value="ADMIN_VC">
-                      Vice-Chancellor / Registrar Office
-                    </option>
-                    <option value="ADMISSIONS">Admissions &amp; Scrutiny</option>
-                    <option value="AI_CS">Computer Science &amp; AI</option>
-                    <option value="ENGINEERING">
-                      Engineering &amp; Technology
-                    </option>
-                    <option value="ISA">
-                      International Student Office (ISA)
-                    </option>
-                  </select>
                 </div>
               )}
 

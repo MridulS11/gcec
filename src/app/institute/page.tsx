@@ -1,7 +1,10 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/demo-session";
-import { PortalShell } from "@/components/PortalShell";
+import { GcecLogo } from "@/components/GcecLogo";
+import { LogoutButton } from "@/components/LogoutButton";
+import { InstituteWorkspace } from "@/components/InstituteWorkspace";
 
 async function InstituteContent() {
   const session = await getServerSession();
@@ -10,31 +13,42 @@ async function InstituteContent() {
   }
 
   return (
-    <PortalShell
-      session={session}
-      portalTitle="Institute Portal"
-      logoutRedirect="/login"
-      sections={[
-        {
-          title: "Departments & Courses",
-          detail: "Manage institute departments and courses (e.g., PC-BEAI-26).",
-        },
-        {
-          title: "Admission Scrutiny & Acceptance IDs",
-          detail: "Review forwarded dossiers, request clarifications, and issue Acceptance IDs.",
-        },
-        {
-          title: "Scholar Onboarding & Grievances",
-          detail: "Track scholar arrivals, FRRO registrations, and VC-level grievances.",
-        },
-      ]}
-    />
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
+      <div className="border-b border-slate-800 bg-[#0B1F3A] text-slate-200">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-1.5 text-[11px]">
+          <span className="inline-flex items-center gap-2 font-medium">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            GCEC · Institute Management Workspace
+          </span>
+          <span className="font-semibold text-amber-300">{session.email}</span>
+        </div>
+      </div>
+
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
+          <Link href="/" className="focus:outline-none">
+            <GcecLogo />
+          </Link>
+          <LogoutButton redirectTo="/login" />
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+        <InstituteWorkspace />
+      </main>
+    </div>
   );
 }
 
 export default function InstitutePage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading Institute Portal...</div>}>
+    <Suspense
+      fallback={
+        <div className="p-8 text-sm text-slate-500">
+          Loading Institute Portal...
+        </div>
+      }
+    >
       <InstituteContent />
     </Suspense>
   );
