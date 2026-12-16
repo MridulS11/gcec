@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
+import { GcecLogo } from "@/components/GcecLogo";
 
 type AuthMode = "LOGIN" | "SIGNUP";
 
@@ -82,26 +83,26 @@ export default function A2AAdminLoginPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 font-sans">
-      <header className="border-b border-slate-800 bg-slate-900">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <span className="text-sm font-bold uppercase tracking-wider text-slate-200">
-            GCEC · A2A Internal Administration
-          </span>
+      <header className="border-b border-slate-800 bg-[#0B1F3A]">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3.5">
+          <Link href="/" className="focus:outline-none">
+            <GcecLogo variant="dark" />
+          </Link>
           <Link
             href="/"
-            className="text-xs font-medium text-slate-400 hover:text-white"
+            className="text-xs font-semibold text-slate-300 hover:text-white"
           >
-            Public Portal
+            ← Public Portal
           </Link>
         </div>
       </header>
 
       <main className="flex flex-1 items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md rounded-lg border border-slate-800 bg-slate-900 p-6 shadow-sm sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-wider text-blue-400">
-            Restricted Access
+        <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-lg sm:p-8">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-400">
+            Restricted Diplomatic &amp; HQ Access
           </p>
-          <h1 className="mt-1 text-xl font-bold text-white">
+          <h1 className="font-display mt-1 text-2xl font-semibold text-white">
             {mode === "LOGIN" ? "A2A Admin Login" : "A2A Admin Sign Up"}
           </h1>
           <p className="mt-1 text-sm text-slate-400">
@@ -255,7 +256,7 @@ export default function A2AAdminLoginPage() {
               <button
                 type="submit"
                 disabled={sendingOtp}
-                className="w-full rounded-md bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
               >
                 {sendingOtp
                   ? "Sending OTP..."
