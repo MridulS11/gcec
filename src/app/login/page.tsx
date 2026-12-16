@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
+import { GcecLogo } from "@/components/GcecLogo";
 
 type PortalRole = "STUDENT" | "INSTITUTE";
 type AuthMode = "LOGIN" | "SIGNUP";
@@ -86,13 +87,13 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <Link href="/" className="text-lg font-bold text-slate-900">
-            GCEC · A2A Portal
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3.5">
+          <Link href="/" className="focus:outline-none">
+            <GcecLogo />
           </Link>
           <Link
             href="/"
-            className="text-sm font-medium text-slate-600 hover:text-slate-900"
+            className="text-sm font-semibold text-slate-600 hover:text-[#0B1F3A]"
           >
             ← Back to Home
           </Link>
@@ -100,8 +101,11 @@ export default function LoginPage() {
       </header>
 
       <main className="flex flex-1 items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-          <h1 className="text-xl font-bold text-slate-900">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-700">
+            Official Applicant &amp; Partner Access
+          </p>
+          <h1 className="font-display mt-1 text-2xl font-semibold text-[#0B1F3A]">
             {mode === "LOGIN" ? "Login to A2A Portal" : "Sign Up for A2A Portal"}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
@@ -256,7 +260,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={sendingOtp}
-                className="w-full rounded-md bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 transition-colors"
               >
                 {sendingOtp
                   ? "Sending OTP..."
