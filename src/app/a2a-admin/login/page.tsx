@@ -1,8 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 
+type AuthMode = "LOGIN" | "SIGNUP";
+
 export default function A2AAdminLoginPage() {
+  const [mode, setMode] = useState<AuthMode>("LOGIN");
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 font-sans">
       <header className="border-b border-slate-800 bg-slate-900">
@@ -25,31 +30,55 @@ export default function A2AAdminLoginPage() {
             Restricted Access
           </p>
           <h1 className="mt-1 text-xl font-bold text-white">
-            A2A Admin Portal Login
+            {mode === "LOGIN" ? "A2A Admin Login" : "A2A Admin Sign Up"}
           </h1>
           <p className="mt-1 text-sm text-slate-400">
             For authorized GCEC HQ, Mission, Zonal, and Department officials.
           </p>
 
+          {/* Login / Sign Up Switcher */}
+          <div className="mt-5 grid grid-cols-2 gap-2 rounded-md bg-slate-950 p-1">
+            <button
+              type="button"
+              onClick={() => setMode("LOGIN")}
+              className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors ${
+                mode === "LOGIN"
+                  ? "bg-slate-800 text-white"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Login
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("SIGNUP")}
+              className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors ${
+                mode === "SIGNUP"
+                  ? "bg-slate-800 text-white"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Sign Up
+            </button>
+          </div>
+
           <form
             onSubmit={(e) => e.preventDefault()}
             className="mt-6 space-y-4"
           >
-            <div>
-              <label className="block text-sm font-medium text-slate-300">
-                Department / Office
-              </label>
-              <select className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
-                <option value="HQ_SCRUTINY">HQ Admissions &amp; Scrutiny</option>
-                <option value="SCHEME">Scholarship &amp; Scheme Division</option>
-                <option value="MISSION">Overseas Mission</option>
-                <option value="ZONAL">Zonal / Sub-Zonal Office</option>
-                <option value="GRIEVANCE">Grievance Redressal Cell</option>
-                <option value="ALUMNI">Alumni Relations</option>
-                <option value="CMS">CMS &amp; Editorial</option>
-                <option value="FINANCE">Finance &amp; Disbursement</option>
-              </select>
-            </div>
+            {mode === "SIGNUP" && (
+              <div>
+                <label className="block text-sm font-medium text-slate-300">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Enter your full name"
+                  className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-sm font-medium text-slate-300">
@@ -79,9 +108,35 @@ export default function A2AAdminLoginPage() {
               type="submit"
               className="w-full rounded-md bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
             >
-              Sign In to A2A Admin
+              {mode === "LOGIN" ? "Login to A2A Admin" : "Sign Up for A2A Admin"}
             </button>
           </form>
+
+          <div className="mt-5 border-t border-slate-800 pt-4 text-center text-sm text-slate-400">
+            {mode === "LOGIN" ? (
+              <>
+                Need an A2A admin account?{" "}
+                <button
+                  type="button"
+                  onClick={() => setMode("SIGNUP")}
+                  className="font-semibold text-blue-400 hover:underline"
+                >
+                  Sign Up
+                </button>
+              </>
+            ) : (
+              <>
+                Already registered?{" "}
+                <button
+                  type="button"
+                  onClick={() => setMode("LOGIN")}
+                  className="font-semibold text-blue-400 hover:underline"
+                >
+                  Login
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </main>
     </div>
