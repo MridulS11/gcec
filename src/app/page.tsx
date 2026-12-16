@@ -85,9 +85,9 @@ export default function Home() {
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:28px_28px] opacity-30"
           />
 
-          <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 py-14 lg:grid-cols-12 lg:py-20">
-            {/* Left Copy & Quick Finder */}
-            <div className="lg:col-span-6">
+          <div className="relative mx-auto grid max-w-7xl items-center gap-x-12 gap-y-7 px-6 py-14 lg:grid-cols-12 lg:py-20">
+            {/* 1. Intro Copy (Top-Left on Desktop, First on Mobile) */}
+            <div className="order-1 lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:self-end">
               <div className="inline-block rounded-md border-l-4 border-amber-500 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-[#0B1F3A]">
                 Admission to Alumni · Global Scholarship Gateway
               </div>
@@ -105,8 +105,15 @@ export default function Home() {
                 universities through transparent eligibility matching and
                 verified admissions.
               </p>
+            </div>
 
-              {/* Embedded Quick Eligibility & Scheme Finder */}
+            {/* 2. Auto-Sliding Hero Photography (Right on Desktop, Above Scheme Picker on Mobile) */}
+            <div className="relative order-2 lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:row-span-2 lg:self-center">
+              <HeroSlideshow />
+            </div>
+
+            {/* 3. Scheme Picker, CTAs & Trust Row (Bottom-Left on Desktop, Below Slideshow on Mobile) */}
+            <div className="order-3 lg:col-span-6 lg:col-start-1 lg:row-start-2 lg:self-start">
               <HeroQuickFinder />
 
               {/* Secondary Direct Action Links */}
@@ -167,11 +174,6 @@ export default function Home() {
                   </p>
                 </div>
               </div>
-            </div>
-
-            {/* Right Auto-Sliding Real-People Photography Composition */}
-            <div className="relative lg:col-span-6">
-              <HeroSlideshow />
             </div>
           </div>
         </section>
