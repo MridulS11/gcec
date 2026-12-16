@@ -98,6 +98,7 @@ export default function LoginPage() {
     }
 
     if (
+      mode === "SIGNUP" &&
       role === "INSTITUTE" &&
       instituteType === "ONBOARD_MEMBER" &&
       !selectedInstituteCode
@@ -117,7 +118,9 @@ export default function LoginPage() {
           portal: role,
           name: mode === "SIGNUP" ? fullName : undefined,
           department:
-            role === "INSTITUTE" && instituteType === "ONBOARD_MEMBER"
+            mode === "SIGNUP" &&
+            role === "INSTITUTE" &&
+            instituteType === "ONBOARD_MEMBER"
               ? `MEMBER:${selectedInstituteCode}`
               : undefined,
         }),
@@ -206,7 +209,9 @@ export default function LoginPage() {
               portal={role}
               name={mode === "SIGNUP" ? fullName : undefined}
               department={
-                role === "INSTITUTE" && instituteType === "ONBOARD_MEMBER"
+                mode === "SIGNUP" &&
+                role === "INSTITUTE" &&
+                instituteType === "ONBOARD_MEMBER"
                   ? `MEMBER:${selectedInstituteCode}`
                   : undefined
               }
@@ -223,8 +228,8 @@ export default function LoginPage() {
                 </p>
               )}
 
-              {/* Institute: Onboard Institute vs Onboard Member */}
-              {role === "INSTITUTE" && (
+              {/* Institute: Onboard Institute vs Onboard Member (Sign Up only) */}
+              {mode === "SIGNUP" && role === "INSTITUTE" && (
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
                   <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
                     Institute Account Type
