@@ -88,6 +88,7 @@ export const institutes = pgTable(
     name: text("name").notNull(),
     ownerEmail: text("owner_email"),
     officialName: text("official_name"),
+    registrarPhone: text("registrar_phone"),
     website: text("website"),
     address: text("address"),
     countryCode: text("country_code").notNull(), // US
