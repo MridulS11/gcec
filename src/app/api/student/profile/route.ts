@@ -8,6 +8,18 @@ import { formatApplicantId } from "@/lib/id-generator";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
+const SubjectRowSchema = z.object({
+  subject: z.string().min(1),
+  score: z.string().min(1),
+});
+
+const TranscriptSchema = z.object({
+  name: z.string().min(1),
+  sizeBytes: z.number().int().positive().max(MAX_FILE_BYTES),
+  mimeType: z.string().min(1),
+  url: z.string().min(1),
+});
+
 const StudentProfileSchema = z.object({
   personal: z.object({
     fullName: z.string().min(2),
@@ -16,26 +28,27 @@ const StudentProfileSchema = z.object({
     passportNo: z.string().min(4),
     phone: z.string().min(6),
   }),
-  academic: z.object({
-    qualificationLevel: z.enum(["SECONDARY_SCHOOL", "GRADUATION"]),
+  secondarySchool: z.object({
     institutionName: z.string().min(2),
-    graduationYear: z.string().min(4),
+    passingYear: z.string().min(4),
     overallScore: z.string().min(1),
     subjects: z
-      .array(
-        z.object({
-          subject: z.string().min(1),
-          score: z.string().min(1),
-        }),
-      )
-      .min(1, "Please add at least one opted subject and score"),
-    transcript: z.object({
-      name: z.string().min(1),
-      sizeBytes: z.number().int().positive().max(MAX_FILE_BYTES),
-      mimeType: z.string().min(1),
-      url: z.string().min(1),
-    }),
+      .array(SubjectRowSchema)
+      .min(1, "Please add at least one secondary school subject and score"),
+    transcript: TranscriptSchema,
   }),
+  graduation: z
+    .object({
+      degreeName: z.string().min(2),
+      institutionName: z.string().min(2),
+      graduationYear: z.string().min(4),
+      overallScore: z.string().min(1),
+      subjects: z
+        .array(SubjectRowSchema)
+        .min(1, "Please add at least one graduation subject and score"),
+      transcript: TranscriptSchema,
+    })
+    .optional(),
 });
 
 export async function GET() {
@@ -91,8 +104,47 @@ export async function POST(req: NextRequest) {
     globalSequence: (count ?? 0) + 1,
   });
 
-  const { personal, academic } = parsed.data;
-  const subjectNames = academic.subjects.map((s) => `${s.subject} (${s.score})`);
+  const { personal, secondarySchool, graduation } = parsed.data;
+  const secondarySubjectNames = secondarySchool.subjects.map(
+    (s) => `${s.subject.trim()} (${s.score.trim()})`,
+  );
+
+  const meritCredentials: Record<string, string> = {
+    secondaryOverallScore: secondarySchool.overallScore.trim(),
+    secondaryTranscript: secondarySchool.transcript.name,
+  };
+
+  const educationalInfo: Record<string, string> = {
+    secondarySchool: secondarySchool.institutionName.trim(),
+    secondaryPassingYear: secondarySchool.passingYear.trim(),
+    secondaryOverallScore: secondarySchool.overallScore.trim(),
+    secondarySubjects: secondarySubjectNames.join(", "),
+    secondaryTranscriptUrl: secondarySchool.transcript.url,
+  };
+
+  const allSubjectPrefs = new Set(
+    secondarySchool.subjects.map((s) => s.subject.trim()),
+  );
+
+  if (graduation) {
+    const gradSubjectNames = graduation.subjects.map(
+      (s) => `${s.subject.trim()} (${s.score.trim()})`,
+    );
+    meritCredentials.graduationDegree = graduation.degreeName.trim();
+    meritCredentials.graduationOverallScore = graduation.overallScore.trim();
+    meritCredentials.graduationTranscript = graduation.transcript.name;
+
+    educationalInfo.graduationDegree = graduation.degreeName.trim();
+    educationalInfo.graduationInstitution = graduation.institutionName.trim();
+    educationalInfo.graduationYear = graduation.graduationYear.trim();
+    educationalInfo.graduationOverallScore = graduation.overallScore.trim();
+    educationalInfo.graduationSubjects = gradSubjectNames.join(", ");
+    educationalInfo.graduationTranscriptUrl = graduation.transcript.url;
+
+    for (const s of graduation.subjects) {
+      allSubjectPrefs.add(s.subject.trim());
+    }
+  }
 
   const [created] = await db
     .insert(studentSubmissions)
@@ -107,27 +159,10 @@ export async function POST(req: NextRequest) {
         dateOfBirth: personal.dateOfBirth,
         phone: personal.phone.trim(),
       },
-      meritCredentials: {
-        qualificationLevel:
-          academic.qualificationLevel === "SECONDARY_SCHOOL"
-            ? "Secondary School"
-            : "Graduation",
-        overallScore: academic.overallScore.trim(),
-        transcriptFile: academic.transcript.name,
-      },
-      educationalInfo: {
-        qualificationLevel:
-          academic.qualificationLevel === "SECONDARY_SCHOOL"
-            ? "Secondary School"
-            : "Graduation",
-        institutionName: academic.institutionName.trim(),
-        graduationYear: academic.graduationYear.trim(),
-        overallScore: academic.overallScore.trim(),
-        subjectsAndScores: subjectNames.join(", "),
-        transcriptUrl: academic.transcript.url,
-      },
+      meritCredentials,
+      educationalInfo,
       coursePreference: "Pending Course Selection",
-      subjectPreferences: academic.subjects.map((s) => s.subject.trim()),
+      subjectPreferences: Array.from(allSubjectPrefs),
       institutePreferences: [],
     })
     .returning();
