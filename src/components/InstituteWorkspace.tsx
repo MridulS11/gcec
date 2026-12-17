@@ -135,7 +135,8 @@ export function InstituteWorkspace() {
   const [savingSubDepts, setSavingSubDepts] = useState(false);
   const [courseCode, setCourseCode] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
-  const [courseDeptId, setCourseDeptId] = useState<number>(0);
+  const [courseParentDeptId, setCourseParentDeptId] = useState<number>(0);
+  const [courseSubDeptId, setCourseSubDeptId] = useState<number>(0);
 
   const loadData = useCallback(async () => {
     try {
@@ -151,9 +152,6 @@ export function InstituteWorkspace() {
         setRoles(data.roles || []);
         if (data.rbac) {
           setRbac(data.rbac);
-        }
-        if (data.departments?.length > 0) {
-          setCourseDeptId((prev) => (prev === 0 ? data.departments[0].id : prev));
         }
         if (
           data.institute?.validationStatus === "VALIDATED" &&
@@ -305,7 +303,8 @@ export function InstituteWorkspace() {
     setDeptName("");
     await loadData();
     if (data.department?.id) {
-      setCourseDeptId(data.department.id);
+      setCourseParentDeptId(data.department.id);
+      setCourseSubDeptId(0);
     }
   }
 
@@ -370,13 +369,17 @@ export function InstituteWorkspace() {
   async function handleAddCourse(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!effectiveCourseDeptId) {
+      setError("Please select a department or sub-department first.");
+      return;
+    }
     const res = await fetch("/api/institute/courses", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         courseCode,
         title: courseTitle,
-        departmentId: courseDeptId,
+        departmentId: effectiveCourseDeptId,
       }),
     });
     const data = await res.json();
@@ -873,6 +876,47 @@ export function InstituteWorkspace() {
     return parent ? `${parent.name} → ${dept.name}` : dept.name;
   }
 
+  // Course Department & Sub-Department derived selection
+  const courseParentOptions: DepartmentRecord[] = [];
+  const seenParentIds = new Set<number>();
+  for (const d of parentDepartments) {
+    seenParentIds.add(d.id);
+    courseParentOptions.push(d);
+  }
+  for (const d of departments) {
+    if (d.parentDepartmentId && !seenParentIds.has(d.parentDepartmentId)) {
+      const parent = allDepartments.find((p) => p.id === d.parentDepartmentId);
+      if (parent) {
+        seenParentIds.add(parent.id);
+        courseParentOptions.push(parent);
+      }
+    }
+  }
+
+  const effectiveCourseParentId = courseParentOptions.some(
+    (p) => p.id === courseParentDeptId,
+  )
+    ? courseParentDeptId
+    : (courseParentOptions[0]?.id ?? 0);
+
+  const availableCourseSubDepts = subDeptsByParent.get(effectiveCourseParentId) ?? [];
+  const hasDirectParentAccess = parentDepartments.some(
+    (p) => p.id === effectiveCourseParentId,
+  );
+  const effectiveCourseSubDeptValue =
+    availableCourseSubDepts.length === 0
+      ? 0
+      : courseSubDeptId === -1 && hasDirectParentAccess
+        ? -1
+        : availableCourseSubDepts.some((s) => s.id === courseSubDeptId)
+          ? courseSubDeptId
+          : availableCourseSubDepts[0].id;
+
+  const effectiveCourseDeptId =
+    availableCourseSubDepts.length > 0 && effectiveCourseSubDeptValue > 0
+      ? effectiveCourseSubDeptValue
+      : effectiveCourseParentId;
+
   const accessBadgeText =
     rbac.accessLevel === "SUPER_ADMIN"
       ? "Institute Super-Admin"
@@ -1185,24 +1229,68 @@ export function InstituteWorkspace() {
               </p>
 
               {rbac.permissions.courses.manage && (
-                <form onSubmit={handleAddCourse} className="mt-4 space-y-2.5">
+                <form onSubmit={handleAddCourse} className="mt-4 space-y-3">
                   <div className="grid gap-2.5 sm:grid-cols-2">
-                    <select
-                      value={courseDeptId}
-                      onChange={(e) => setCourseDeptId(Number(e.target.value))}
-                      disabled={departments.length === 0}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                    >
-                      {departments.length === 0 ? (
-                        <option value={0}>Add a department first</option>
-                      ) : (
-                        departments.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {formatDeptLabel(d)}
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                        Department
+                      </label>
+                      <select
+                        value={effectiveCourseParentId}
+                        onChange={(e) => {
+                          setCourseParentDeptId(Number(e.target.value));
+                          setCourseSubDeptId(0);
+                        }}
+                        disabled={courseParentOptions.length === 0}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                      >
+                        {courseParentOptions.length === 0 ? (
+                          <option value={0}>Add a department first</option>
+                        ) : (
+                          courseParentOptions.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name} ({d.code})
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                        Sub-Department
+                      </label>
+                      <select
+                        value={effectiveCourseSubDeptValue}
+                        onChange={(e) =>
+                          setCourseSubDeptId(Number(e.target.value))
+                        }
+                        disabled={availableCourseSubDepts.length === 0}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-50 disabled:text-slate-400"
+                      >
+                        {availableCourseSubDepts.length === 0 ? (
+                          <option value={0}>
+                            No sub-departments (uses parent department)
                           </option>
-                        ))
-                      )}
-                    </select>
+                        ) : (
+                          <>
+                            {availableCourseSubDepts.map((sub) => (
+                              <option key={sub.id} value={sub.id}>
+                                {sub.name} ({sub.code})
+                              </option>
+                            ))}
+                            {hasDirectParentAccess && (
+                              <option value={-1}>
+                                Parent Department Only (No Sub-Dept)
+                              </option>
+                            )}
+                          </>
+                        )}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-3">
                     <input
                       type="text"
                       required
@@ -1213,23 +1301,23 @@ export function InstituteWorkspace() {
                       placeholder="Course Code (e.g. BEAI)"
                       className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase"
                     />
-                  </div>
-                  <div className="flex gap-2.5">
-                    <input
-                      type="text"
-                      required
-                      value={courseTitle}
-                      onChange={(e) => setCourseTitle(e.target.value)}
-                      placeholder="Course Title (e.g. BE in Artificial Intelligence)"
-                      className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                    />
-                    <button
-                      type="submit"
-                      disabled={departments.length === 0}
-                      className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                    >
-                      Add Course
-                    </button>
+                    <div className="flex gap-2.5 sm:col-span-2">
+                      <input
+                        type="text"
+                        required
+                        value={courseTitle}
+                        onChange={(e) => setCourseTitle(e.target.value)}
+                        placeholder="Course Title (e.g. BE in Artificial Intelligence)"
+                        className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        disabled={courseParentOptions.length === 0}
+                        className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                      >
+                        Add Course
+                      </button>
+                    </div>
                   </div>
                 </form>
               )}
@@ -1240,19 +1328,35 @@ export function InstituteWorkspace() {
                     No courses added yet.
                   </li>
                 ) : (
-                  courses.map((c) => (
-                    <li
-                      key={c.id}
-                      className="flex items-center justify-between py-2.5"
-                    >
-                      <span className="font-semibold text-slate-800">
-                        {c.title}
-                      </span>
-                      <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-800">
-                        {c.courseId}
-                      </span>
-                    </li>
-                  ))
+                  courses.map((c) => {
+                    const dept =
+                      allDepartments.find(
+                        (d) => d.id === c.instituteDepartmentId,
+                      ) ??
+                      departments.find(
+                        (d) => d.id === c.instituteDepartmentId,
+                      );
+                    return (
+                      <li
+                        key={c.id}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                      >
+                        <div>
+                          <span className="font-semibold text-slate-800">
+                            {c.title}
+                          </span>
+                          {dept && (
+                            <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                              {formatDeptLabel(dept)}
+                            </span>
+                          )}
+                        </div>
+                        <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-800">
+                          {c.courseId}
+                        </span>
+                      </li>
+                    );
+                  })
                 )}
               </ul>
             </div>

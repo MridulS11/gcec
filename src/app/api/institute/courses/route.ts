@@ -75,18 +75,34 @@ export async function POST(req: NextRequest) {
     year: 2000 + ctx.institute.academicYear,
   });
 
-  const [created] = await db
-    .insert(courses)
-    .values({
-      courseId,
-      courseCode: parsed.data.courseCode.trim().toUpperCase(),
-      title: parsed.data.title.trim(),
-      instituteId: ctx.institute.id,
-      instituteDepartmentId: dept.id,
-      academicYear: ctx.institute.academicYear,
-      isActive: true,
-    })
-    .returning();
+  try {
+    const [created] = await db
+      .insert(courses)
+      .values({
+        courseId,
+        courseCode: parsed.data.courseCode.trim().toUpperCase(),
+        title: parsed.data.title.trim(),
+        instituteId: ctx.institute.id,
+        instituteDepartmentId: dept.id,
+        academicYear: ctx.institute.academicYear,
+        isActive: true,
+      })
+      .returning();
 
-  return NextResponse.json({ ok: true, course: created });
+    return NextResponse.json({ ok: true, course: created });
+  } catch (err) {
+    const code =
+      (err as { code?: string; cause?: { code?: string } })?.code ??
+      (err as { cause?: { code?: string } })?.cause?.code;
+    if (code === "23505") {
+      return NextResponse.json(
+        { error: `Course ID ${courseId} already exists.` },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json(
+      { error: "Failed to add course." },
+      { status: 500 },
+    );
+  }
 }
