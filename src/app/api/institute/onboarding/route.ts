@@ -19,6 +19,7 @@ import {
   generateInstituteShortTag,
   generateTwoLetterCode,
 } from "@/lib/id-generator";
+import { ensureMasterCourses } from "@/lib/master-courses";
 import {
   FULL_PERMISSIONS,
   canAccessDepartment,
@@ -280,12 +281,15 @@ export async function GET() {
     );
   }
 
+  const allMasterCourses = await ensureMasterCourses();
+
   return NextResponse.json({
     institute: ctx.institute,
     departments: visibleDepts,
     allDepartments: allDepts,
     courses: visibleCourses,
     courseSubjects: visibleSubjects,
+    masterCourses: allMasterCourses,
     invitations: invites,
     members,
     roles,

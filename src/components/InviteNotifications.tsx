@@ -96,7 +96,11 @@ export function InviteNotifications() {
       setListOpen(false);
       await loadInvites();
       router.refresh();
-      if (action === "ACCEPT" && window.location.pathname === "/institute") {
+      if (
+        action === "ACCEPT" &&
+        (window.location.pathname.startsWith("/institute") ||
+          window.location.pathname.startsWith("/a2a"))
+      ) {
         window.location.reload();
       }
     } finally {

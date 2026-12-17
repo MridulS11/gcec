@@ -1,0 +1,618 @@
+"use client";
+
+import { useState } from "react";
+
+export interface ScholarshipRecord {
+  id: number;
+  title: string;
+  percentage: number;
+  eligibleMasterCourseIds: number[];
+  eligibleInstituteIds: number[];
+  isPublished: boolean;
+  createdByEmail: string | null;
+  createdAt: string;
+}
+
+export interface A2AMasterCourseOption {
+  id: number;
+  code: string;
+  name: string;
+  level: string;
+}
+
+export interface A2AValidatedInstituteOption {
+  id: number;
+  instituteCode: string;
+  name: string;
+}
+
+export function A2AScholarshipsSection({
+  scholarships,
+  masterCourses,
+  validatedInstitutes,
+  canManage,
+  onReload,
+  onError,
+}: {
+  scholarships: ScholarshipRecord[];
+  masterCourses: A2AMasterCourseOption[];
+  validatedInstitutes: A2AValidatedInstituteOption[];
+  canManage: boolean;
+  onReload: () => Promise<void>;
+  onError: (msg: string | null) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [percentage, setPercentage] = useState<number>(50);
+  const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
+  const [selectedInstIds, setSelectedInstIds] = useState<number[]>([]);
+  const [isPublished, setIsPublished] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editPercentage, setEditPercentage] = useState<number>(50);
+  const [editCourseIds, setEditCourseIds] = useState<number[]>([]);
+  const [editInstIds, setEditInstIds] = useState<number[]>([]);
+  const [editPublished, setEditPublished] = useState(true);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  function toggleId(
+    list: number[],
+    setter: (next: number[]) => void,
+    id: number,
+  ) {
+    if (list.includes(id)) setter(list.filter((item) => item !== id));
+    else setter([...list, id]);
+  }
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    onError(null);
+    setSuccessMsg(null);
+    setSaving(true);
+    try {
+      const res = await fetch("/api/a2a/scholarships", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          percentage: Number(percentage),
+          eligibleMasterCourseIds: selectedCourseIds,
+          eligibleInstituteIds: selectedInstIds,
+          isPublished,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        onError(data.error || "Failed to create scholarship.");
+        return;
+      }
+      setTitle("");
+      setPercentage(50);
+      setSelectedCourseIds([]);
+      setSelectedInstIds([]);
+      setIsPublished(true);
+      setSuccessMsg(
+        `Scholarship "${data.scholarship?.title || title}" (${percentage}%) saved.`,
+      );
+      await onReload();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function startEdit(sch: ScholarshipRecord) {
+    onError(null);
+    setSuccessMsg(null);
+    setEditingId(sch.id);
+    setEditTitle(sch.title);
+    setEditPercentage(sch.percentage);
+    setEditCourseIds(
+      Array.isArray(sch.eligibleMasterCourseIds)
+        ? sch.eligibleMasterCourseIds
+        : [],
+    );
+    setEditInstIds(
+      Array.isArray(sch.eligibleInstituteIds) ? sch.eligibleInstituteIds : [],
+    );
+    setEditPublished(sch.isPublished);
+  }
+
+  async function handleSaveEdit(e: React.FormEvent, scholarshipId: number) {
+    e.preventDefault();
+    onError(null);
+    setSuccessMsg(null);
+    setBusyId(scholarshipId);
+    try {
+      const res = await fetch("/api/a2a/scholarships", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scholarshipId,
+          title: editTitle,
+          percentage: Number(editPercentage),
+          eligibleMasterCourseIds: editCourseIds,
+          eligibleInstituteIds: editInstIds,
+          isPublished: editPublished,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        onError(data.error || "Failed to update scholarship.");
+        return;
+      }
+      setEditingId(null);
+      setSuccessMsg("Scholarship updated.");
+      await onReload();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleTogglePublish(sch: ScholarshipRecord) {
+    onError(null);
+    setSuccessMsg(null);
+    setBusyId(sch.id);
+    try {
+      const res = await fetch("/api/a2a/scholarships", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scholarshipId: sch.id,
+          isPublished: !sch.isPublished,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        onError(data.error || "Failed to toggle scholarship status.");
+        return;
+      }
+      setSuccessMsg(
+        `"${sch.title}" is now ${!sch.isPublished ? "Published" : "Draft"}.`,
+      );
+      await onReload();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDelete(sch: ScholarshipRecord) {
+    onError(null);
+    setSuccessMsg(null);
+    setBusyId(sch.id);
+    try {
+      const res = await fetch(
+        `/api/a2a/scholarships?scholarshipId=${sch.id}`,
+        { method: "DELETE" },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        onError(data.error || "Failed to delete scholarship.");
+        return;
+      }
+      if (editingId === sch.id) setEditingId(null);
+      setSuccessMsg(`Deleted scholarship "${sch.title}".`);
+      await onReload();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {canManage && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+          <h3 className="text-base font-bold text-[#0B1F3A]">
+            Publish Scholarship Scheme
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Configure scholarship percentage, eligible courses from the
+            standardized catalog, and participating validated institutes.
+          </p>
+
+          {successMsg && (
+            <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+              {successMsg}
+            </p>
+          )}
+
+          <form onSubmit={handleCreate} className="mt-4 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Scholarship Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Global STEM Merit Scholarship 2026"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Scholarship Percentage (%)
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={100}
+                  value={percentage}
+                  onChange={(e) => setPercentage(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Courses Offered For ({selectedCourseIds.length} selected)
+                  </p>
+                  {selectedCourseIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCourseIds([])}
+                      className="text-[11px] font-semibold text-blue-700 hover:underline"
+                    >
+                      All Courses
+                    </button>
+                  )}
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Leave unchecked for all courses, or select specific catalog
+                  courses.
+                </p>
+                <div className="mt-2 max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
+                  {masterCourses.map((mc) => (
+                    <label
+                      key={mc.id}
+                      className="flex cursor-pointer items-center gap-2 text-slate-700"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedCourseIds.includes(mc.id)}
+                        onChange={() =>
+                          toggleId(
+                            selectedCourseIds,
+                            setSelectedCourseIds,
+                            mc.id,
+                          )
+                        }
+                        className="accent-[#0B1F3A]"
+                      />
+                      <span className="truncate">
+                        {mc.name}{" "}
+                        <span className="font-mono text-[10px] text-slate-400">
+                          ({mc.code})
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Institutes Eligible ({selectedInstIds.length} selected)
+                  </p>
+                  {selectedInstIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedInstIds([])}
+                      className="text-[11px] font-semibold text-blue-700 hover:underline"
+                    >
+                      All Institutes
+                    </button>
+                  )}
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Leave unchecked for all validated institutes, or select
+                  specific institutes.
+                </p>
+                <div className="mt-2 max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
+                  {validatedInstitutes.length === 0 ? (
+                    <p className="text-slate-400">
+                      No validated institutes yet.
+                    </p>
+                  ) : (
+                    validatedInstitutes.map((inst) => (
+                      <label
+                        key={inst.id}
+                        className="flex cursor-pointer items-center gap-2 text-slate-700"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedInstIds.includes(inst.id)}
+                          onChange={() =>
+                            toggleId(
+                              selectedInstIds,
+                              setSelectedInstIds,
+                              inst.id,
+                            )
+                          }
+                          className="accent-[#0B1F3A]"
+                        />
+                        <span className="truncate">
+                          {inst.name}{" "}
+                          <span className="font-mono text-[10px] text-slate-400">
+                            ({inst.instituteCode})
+                          </span>
+                        </span>
+                      </label>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
+                <input
+                  type="checkbox"
+                  checked={isPublished}
+                  onChange={(e) => setIsPublished(e.target.checked)}
+                  className="accent-[#0B1F3A]"
+                />
+                <span>Publish immediately (visible for student referrals)</span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+              >
+                {saving
+                  ? "Saving..."
+                  : isPublished
+                    ? "Publish Scholarship"
+                    : "Save as Draft"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Scholarships Directory */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+        <h3 className="text-base font-bold text-[#0B1F3A]">
+          Scholarships ({scholarships.length})
+        </h3>
+        <p className="mt-1 text-xs text-slate-500">
+          Manage published and draft scholarship schemes available across the
+          A2A Portal.
+        </p>
+
+        {!canManage && successMsg && (
+          <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+            {successMsg}
+          </p>
+        )}
+
+        <div className="mt-4 space-y-3 text-xs">
+          {scholarships.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-slate-400">
+              No scholarships created yet.
+            </p>
+          ) : (
+            scholarships.map((sch) => {
+              const isEditing = editingId === sch.id;
+              const courseLabels =
+                sch.eligibleMasterCourseIds?.length > 0
+                  ? sch.eligibleMasterCourseIds
+                      .map(
+                        (id) =>
+                          masterCourses.find((m) => m.id === id)?.code ?? null,
+                      )
+                      .filter(Boolean)
+                  : [];
+              const instLabels =
+                sch.eligibleInstituteIds?.length > 0
+                  ? sch.eligibleInstituteIds
+                      .map(
+                        (id) =>
+                          validatedInstitutes.find((i) => i.id === id)
+                            ?.instituteCode ?? null,
+                      )
+                      .filter(Boolean)
+                  : [];
+
+              return (
+                <div
+                  key={sch.id}
+                  className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-[#0B1F3A]">
+                          {sch.title}
+                        </span>
+                        <span className="rounded-full bg-[#0B1F3A] px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                          {sch.percentage}% Coverage
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                            sch.isPublished
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-900"
+                          }`}
+                        >
+                          {sch.isPublished ? "Published" : "Draft"}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800">
+                          Courses:{" "}
+                          {courseLabels.length > 0
+                            ? courseLabels.join(", ")
+                            : "All Catalog Courses"}
+                        </span>
+                        <span className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                          Institutes:{" "}
+                          {instLabels.length > 0
+                            ? instLabels.join(", ")
+                            : "All Validated Institutes"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {canManage && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === sch.id}
+                          onClick={() => handleTogglePublish(sch)}
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          {sch.isPublished ? "Unpublish" : "Publish"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isEditing ? setEditingId(null) : startEdit(sch)
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          {isEditing ? "Cancel" : "Edit"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === sch.id}
+                          onClick={() => handleDelete(sch)}
+                          className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {isEditing && (
+                    <form
+                      onSubmit={(e) => handleSaveEdit(e, sch.id)}
+                      className="mt-4 space-y-3 border-t border-slate-200 pt-4"
+                    >
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <div className="sm:col-span-2">
+                          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                            Title
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={editTitle}
+                            onChange={(e) => setEditTitle(e.target.value)}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                            Percentage (%)
+                          </label>
+                          <input
+                            type="number"
+                            required
+                            min={1}
+                            max={100}
+                            value={editPercentage}
+                            onChange={(e) =>
+                              setEditPercentage(Number(e.target.value))
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            Eligible Courses
+                          </p>
+                          {masterCourses.map((mc) => (
+                            <label
+                              key={mc.id}
+                              className="flex cursor-pointer items-center gap-2 text-xs text-slate-700"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={editCourseIds.includes(mc.id)}
+                                onChange={() =>
+                                  toggleId(
+                                    editCourseIds,
+                                    setEditCourseIds,
+                                    mc.id,
+                                  )
+                                }
+                                className="accent-[#0B1F3A]"
+                              />
+                              <span>
+                                {mc.name} ({mc.code})
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                        <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            Eligible Institutes
+                          </p>
+                          {validatedInstitutes.map((inst) => (
+                            <label
+                              key={inst.id}
+                              className="flex cursor-pointer items-center gap-2 text-xs text-slate-700"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={editInstIds.includes(inst.id)}
+                                onChange={() =>
+                                  toggleId(
+                                    editInstIds,
+                                    setEditInstIds,
+                                    inst.id,
+                                  )
+                                }
+                                className="accent-[#0B1F3A]"
+                              />
+                              <span>
+                                {inst.name} ({inst.instituteCode})
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
+                          <input
+                            type="checkbox"
+                            checked={editPublished}
+                            onChange={(e) => setEditPublished(e.target.checked)}
+                            className="accent-[#0B1F3A]"
+                          />
+                          <span>Published</span>
+                        </label>
+                        <button
+                          type="submit"
+                          disabled={busyId === sch.id}
+                          className="rounded-lg bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                        >
+                          {busyId === sch.id ? "Saving..." : "Save Changes"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

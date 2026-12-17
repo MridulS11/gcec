@@ -9,11 +9,21 @@ export interface CourseDepartmentItem {
   name: string;
 }
 
+export interface MasterCourseItem {
+  id: number;
+  code: string;
+  name: string;
+  level: string;
+}
+
 export interface CourseRecord {
   id: number;
   courseId: string;
   courseCode: string;
   title: string;
+  masterCourseId?: number | null;
+  hasSpecialization?: boolean;
+  specializationName?: string | null;
   instituteDepartmentId: number;
   durationYears: number;
   termType: "SEMESTER" | "TRIMESTER";
@@ -45,6 +55,7 @@ export function InstituteCoursesSection({
   allDepartments,
   courses,
   courseSubjects,
+  masterCourses,
   canManageCourses,
   onReload,
   onError,
@@ -54,6 +65,7 @@ export function InstituteCoursesSection({
   allDepartments: CourseDepartmentItem[];
   courses: CourseRecord[];
   courseSubjects: CourseSubjectRecord[];
+  masterCourses: MasterCourseItem[];
   canManageCourses: boolean;
   onReload: () => Promise<void>;
   onError: (msg: string | null) => void;
@@ -61,8 +73,10 @@ export function InstituteCoursesSection({
   // Add Course State
   const [courseParentDeptId, setCourseParentDeptId] = useState<number>(0);
   const [courseSubDeptId, setCourseSubDeptId] = useState<number>(0);
-  const [courseCode, setCourseCode] = useState("");
-  const [courseTitle, setCourseTitle] = useState("");
+  const [selectedMasterCourseId, setSelectedMasterCourseId] =
+    useState<number>(0);
+  const [hasSpecialization, setHasSpecialization] = useState(false);
+  const [specializationName, setSpecializationName] = useState("");
   const [durationYears, setDurationYears] = useState<number>(4);
   const [termType, setTermType] = useState<"SEMESTER" | "TRIMESTER">(
     "SEMESTER",
@@ -150,6 +164,40 @@ export function InstituteCoursesSection({
       ? effectiveCourseSubDeptValue
       : effectiveCourseParentId;
 
+  const effectiveMasterCourseId = masterCourses.some(
+    (m) => m.id === selectedMasterCourseId,
+  )
+    ? selectedMasterCourseId
+    : (masterCourses[0]?.id ?? 0);
+
+  const selectedMasterCourse =
+    masterCourses.find((m) => m.id === effectiveMasterCourseId) ?? null;
+
+  const previewCourseCode = (() => {
+    if (!selectedMasterCourse) return "COURSE";
+    if (!hasSpecialization || !specializationName.trim()) {
+      return selectedMasterCourse.code.toUpperCase();
+    }
+    const stop = new Set(["OF", "THE", "AND", "IN", "FOR", "WITH"]);
+    const words = specializationName
+      .toUpperCase()
+      .replace(/[^A-Z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length > 0 && !stop.has(w));
+    const suffix =
+      words.length >= 2
+        ? words
+            .map((w) => w[0])
+            .join("")
+            .slice(0, 4)
+        : (
+            words[0] ||
+            specializationName.toUpperCase().replace(/[^A-Z0-9]/g, "") ||
+            "SP"
+          ).slice(0, 3);
+    return `${selectedMasterCourse.code}${suffix}`.slice(0, 12);
+  })();
+
   async function handleAddCourse(e: React.FormEvent) {
     e.preventDefault();
     onError(null);
@@ -158,14 +206,25 @@ export function InstituteCoursesSection({
       onError("Please select a department or sub-department first.");
       return;
     }
+    if (!effectiveMasterCourseId) {
+      onError("Please select a course from the standardized catalog.");
+      return;
+    }
+    if (hasSpecialization && specializationName.trim().length < 2) {
+      onError("Please enter a specialization name.");
+      return;
+    }
     setAddingCourse(true);
     try {
       const res = await fetch("/api/institute/courses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          courseCode,
-          title: courseTitle,
+          masterCourseId: effectiveMasterCourseId,
+          hasSpecialization,
+          specializationName: hasSpecialization
+            ? specializationName.trim()
+            : undefined,
           departmentId: effectiveCourseDeptId,
           durationYears,
           termType,
@@ -176,8 +235,8 @@ export function InstituteCoursesSection({
         onError(data.error || "Failed to add course.");
         return;
       }
-      setCourseCode("");
-      setCourseTitle("");
+      setHasSpecialization(false);
+      setSpecializationName("");
       setSuccessMsg(`Added course ${data.course?.courseId || ""}.`);
       await onReload();
     } finally {
@@ -369,32 +428,33 @@ export function InstituteCoursesSection({
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-4">
-            <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                Course Code
-              </label>
-              <input
-                type="text"
-                required
-                value={courseCode}
-                onChange={(e) => setCourseCode(e.target.value.toUpperCase())}
-                placeholder="e.g. BEAI"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                Course Title
-              </label>
-              <input
-                type="text"
-                required
-                value={courseTitle}
-                onChange={(e) => setCourseTitle(e.target.value)}
-                placeholder="e.g. BE in Artificial Intelligence"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
-              />
+            <div className="sm:col-span-3">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Course (Standardized Catalog)
+                </label>
+                <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-blue-800">
+                  Course ID Preview: {instituteShortTag}-{previewCourseCode}-26
+                </span>
+              </div>
+              <select
+                value={effectiveMasterCourseId}
+                onChange={(e) =>
+                  setSelectedMasterCourseId(Number(e.target.value))
+                }
+                disabled={masterCourses.length === 0}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+              >
+                {masterCourses.length === 0 ? (
+                  <option value={0}>No catalog courses available</option>
+                ) : (
+                  masterCourses.map((mc) => (
+                    <option key={mc.id} value={mc.id}>
+                      {mc.name} ({mc.code})
+                    </option>
+                  ))
+                )}
+              </select>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -430,6 +490,38 @@ export function InstituteCoursesSection({
                 </select>
               </div>
             </div>
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
+              <input
+                type="checkbox"
+                checked={hasSpecialization}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setHasSpecialization(checked);
+                  if (!checked) setSpecializationName("");
+                }}
+                className="accent-[#0B1F3A]"
+              />
+              <span>Add Specialization</span>
+            </label>
+
+            {hasSpecialization && (
+              <div>
+                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                  Specialization Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={specializationName}
+                  onChange={(e) => setSpecializationName(e.target.value)}
+                  placeholder="e.g. Artificial Intelligence, Data Science, Organic Chemistry"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                />
+              </div>
+            )}
           </div>
 
           <button

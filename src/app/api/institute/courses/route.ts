@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { courses, instituteDepartments } from "@/db/schema";
+import { courses, instituteDepartments, masterCourses } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { formatCourseId } from "@/lib/id-generator";
 import {
@@ -10,10 +10,12 @@ import {
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
+import { deriveCourseCodeAndTitle } from "@/lib/master-courses";
 
 const CourseSchema = z.object({
-  courseCode: z.string().min(2).max(12),
-  title: z.string().min(2).max(140),
+  masterCourseId: z.number().int().positive(),
+  hasSpecialization: z.boolean().default(false),
+  specializationName: z.string().max(100).optional(),
   departmentId: z.number().int().positive(),
   durationYears: z.number().int().min(1).max(8).default(4),
   termType: z.enum(["SEMESTER", "TRIMESTER"]).default("SEMESTER"),
@@ -78,9 +80,39 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (
+    parsed.data.hasSpecialization &&
+    (!parsed.data.specializationName ||
+      parsed.data.specializationName.trim().length < 2)
+  ) {
+    return NextResponse.json(
+      { error: "Please enter a specialization name." },
+      { status: 400 },
+    );
+  }
+
+  const [master] = await db
+    .select()
+    .from(masterCourses)
+    .where(eq(masterCourses.id, parsed.data.masterCourseId))
+    .limit(1);
+
+  if (!master) {
+    return NextResponse.json(
+      { error: "Selected master course was not found in the catalog." },
+      { status: 404 },
+    );
+  }
+
+  const derived = deriveCourseCodeAndTitle(
+    master,
+    parsed.data.hasSpecialization,
+    parsed.data.specializationName,
+  );
+
   const courseId = formatCourseId({
     instituteTag: ctx.institute.shortTag,
-    courseCode: parsed.data.courseCode,
+    courseCode: derived.courseCode,
     year: 2000 + ctx.institute.academicYear,
   });
 
@@ -89,8 +121,11 @@ export async function POST(req: NextRequest) {
       .insert(courses)
       .values({
         courseId,
-        courseCode: parsed.data.courseCode.trim().toUpperCase(),
-        title: parsed.data.title.trim(),
+        courseCode: derived.courseCode,
+        title: derived.title,
+        masterCourseId: master.id,
+        hasSpecialization: parsed.data.hasSpecialization,
+        specializationName: derived.specializationName,
         instituteId: ctx.institute.id,
         instituteDepartmentId: dept.id,
         academicYear: ctx.institute.academicYear,

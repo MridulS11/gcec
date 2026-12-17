@@ -3,6 +3,8 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
+  a2aStaffInvitations,
+  a2aStaffMembers,
   instituteInvitations,
   instituteMembers,
   institutes,
@@ -13,11 +15,40 @@ import {
   normalizePermissions,
   recordInstituteActivity,
 } from "@/lib/institute-rbac";
+import {
+  generateNextA2AStaffCode,
+  normalizeA2APermissions,
+  recordA2AActivity,
+} from "@/lib/a2a-rbac";
 
 export async function GET() {
   const session = await getServerSession();
   if (!session) {
     return NextResponse.json({ invitations: [] });
+  }
+
+  if (session.portal === "A2A") {
+    const a2aRows = await db
+      .select()
+      .from(a2aStaffInvitations)
+      .where(
+        and(
+          eq(a2aStaffInvitations.invitedEmail, session.email.toLowerCase()),
+          eq(a2aStaffInvitations.status, "PENDING"),
+        ),
+      )
+      .orderBy(desc(a2aStaffInvitations.createdAt));
+
+    return NextResponse.json({
+      invitations: a2aRows.map((r) => ({
+        id: r.id,
+        designation: r.designation,
+        accessLevel: r.accessLevel,
+        instituteName: "GCEC · A2A Super-Admin Portal",
+        instituteCode: "A2A-HQ",
+        location: "Centralized A2A Headquarters",
+      })),
+    });
   }
 
   const rows = await db
@@ -88,6 +119,114 @@ export async function PATCH(req: NextRequest) {
 
   const email = session.email.trim().toLowerCase();
   const nextStatus = parsed.data.action === "ACCEPT" ? "ACCEPTED" : "REJECTED";
+
+  if (session.portal === "A2A") {
+    const [updatedA2A] = await db
+      .update(a2aStaffInvitations)
+      .set({
+        status: nextStatus,
+        respondedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(a2aStaffInvitations.id, parsed.data.invitationId),
+          eq(a2aStaffInvitations.invitedEmail, email),
+          eq(a2aStaffInvitations.status, "PENDING"),
+        ),
+      )
+      .returning();
+
+    if (!updatedA2A) {
+      return NextResponse.json(
+        { error: "Invitation not found or already responded." },
+        { status: 404 },
+      );
+    }
+
+    if (parsed.data.action === "ACCEPT") {
+      const { fullName, address, phone } = parsed.data;
+      const level =
+        updatedA2A.accessLevel === "SUPER_ADMIN" ? "SUPER_ADMIN" : "CUSTOM";
+      const perms = normalizeA2APermissions(level, updatedA2A.permissions);
+      const scoped =
+        level === "SUPER_ADMIN"
+          ? []
+          : Array.isArray(updatedA2A.scopedDepartmentIds)
+            ? (updatedA2A.scopedDepartmentIds as unknown[]).filter(
+                (id): id is number => typeof id === "number",
+              )
+            : [];
+
+      const [existingStaff] = await db
+        .select({ staffCode: a2aStaffMembers.staffCode })
+        .from(a2aStaffMembers)
+        .where(eq(a2aStaffMembers.email, email))
+        .limit(1);
+
+      const staffCode =
+        existingStaff?.staffCode ?? (await generateNextA2AStaffCode());
+
+      await db
+        .insert(a2aStaffMembers)
+        .values({
+          staffCode,
+          roleId: updatedA2A.roleId ?? null,
+          roleName: updatedA2A.roleName ?? null,
+          hasCustomAccess: updatedA2A.hasCustomAccess ?? false,
+          email,
+          fullName,
+          phone,
+          address,
+          designation: updatedA2A.designation,
+          accessLevel: level,
+          permissions: perms,
+          scopedDepartmentIds: scoped,
+          isSuperAdmin: level === "SUPER_ADMIN",
+        })
+        .onConflictDoUpdate({
+          target: [a2aStaffMembers.email],
+          set: {
+            staffCode,
+            roleId: updatedA2A.roleId ?? null,
+            roleName: updatedA2A.roleName ?? null,
+            hasCustomAccess: updatedA2A.hasCustomAccess ?? false,
+            fullName,
+            phone,
+            address,
+            designation: updatedA2A.designation,
+            accessLevel: level,
+            permissions: perms,
+            scopedDepartmentIds: scoped,
+            isSuperAdmin: level === "SUPER_ADMIN",
+            updatedAt: new Date(),
+          },
+        });
+
+      await recordA2AActivity({
+        actorEmail: email,
+        actorName: fullName,
+        actorStaffCode: staffCode,
+        action: "A2A_INVITE_ACCEPTED",
+        entityType: "STAFF",
+        entityLabel: `${fullName} (${staffCode})`,
+        departmentId: scoped[0] ?? null,
+        details: `Joined A2A as ${updatedA2A.designation}${updatedA2A.roleName ? ` · Role: ${updatedA2A.roleName}${updatedA2A.hasCustomAccess ? " (custom)" : ""}` : ""}`,
+      });
+    } else {
+      await recordA2AActivity({
+        actorEmail: email,
+        actorName: session.name,
+        actorStaffCode: null,
+        action: "A2A_INVITE_REJECTED",
+        entityType: "INVITATION",
+        entityLabel: `${email} (${updatedA2A.designation})`,
+        departmentId: null,
+        details: "A2A staff invitation rejected by recipient",
+      });
+    }
+
+    return NextResponse.json({ ok: true, status: nextStatus });
+  }
 
   const [updated] = await db
     .update(instituteInvitations)
