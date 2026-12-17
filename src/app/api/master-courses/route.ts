@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { masterCourses } from "@/db/schema";
@@ -91,4 +92,147 @@ export async function POST(req: NextRequest) {
       { status: 500 },
     );
   }
+}
+
+const UpdateMasterCourseSchema = z.object({
+  masterCourseId: z.number().int().positive(),
+  code: z
+    .string()
+    .trim()
+    .min(2)
+    .max(10)
+    .regex(/^[A-Za-z0-9]+$/, "Course code must be alphanumeric"),
+  name: z.string().trim().min(3).max(140),
+  level: z.enum(["UNDERGRADUATE", "POSTGRADUATE", "DIPLOMA", "DOCTORAL"]),
+});
+
+export async function PATCH(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin && !ctx.permissions.institutes.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to edit master courses." },
+      { status: 403 },
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = UpdateMasterCourseSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid master course" },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const [updated] = await db
+      .update(masterCourses)
+      .set({
+        code: parsed.data.code.toUpperCase(),
+        name: parsed.data.name,
+        level: parsed.data.level,
+      })
+      .where(eq(masterCourses.id, parsed.data.masterCourseId))
+      .returning();
+
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Master course not found." },
+        { status: 404 },
+      );
+    }
+
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: "MASTER_COURSE_UPDATED",
+      entityType: "MASTER_COURSE",
+      entityLabel: `${updated.name} (${updated.code})`,
+      departmentId: null,
+      details: `Updated master course (${updated.level})`,
+    });
+
+    return NextResponse.json({ ok: true, masterCourse: updated });
+  } catch (err) {
+    const pgCode =
+      (err as { code?: string; cause?: { code?: string } })?.code ??
+      (err as { cause?: { code?: string } })?.cause?.code;
+    if (pgCode === "23505") {
+      return NextResponse.json(
+        { error: `Master course code ${parsed.data.code.toUpperCase()} already exists.` },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json(
+      { error: "Failed to update master course." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin && !ctx.permissions.institutes.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to delete master courses." },
+      { status: 403 },
+    );
+  }
+
+  const masterCourseId = Number(
+    new URL(req.url).searchParams.get("masterCourseId"),
+  );
+  if (!Number.isInteger(masterCourseId) || masterCourseId <= 0) {
+    return NextResponse.json(
+      { error: "Invalid masterCourseId" },
+      { status: 400 },
+    );
+  }
+
+  const [existing] = await db
+    .select()
+    .from(masterCourses)
+    .where(eq(masterCourses.id, masterCourseId))
+    .limit(1);
+
+  if (!existing) {
+    return NextResponse.json(
+      { error: "Master course not found." },
+      { status: 404 },
+    );
+  }
+
+  await db.delete(masterCourses).where(eq(masterCourses.id, existing.id));
+
+  await recordA2AActivity({
+    actorEmail: session.email,
+    actorName: ctx.staff?.fullName ?? session.name,
+    actorStaffCode: ctx.staff?.staffCode ?? null,
+    action: "MASTER_COURSE_DELETED",
+    entityType: "MASTER_COURSE",
+    entityLabel: `${existing.name} (${existing.code})`,
+    departmentId: null,
+    details: "Removed standardized master course from catalog",
+  });
+
+  return NextResponse.json({ ok: true });
 }

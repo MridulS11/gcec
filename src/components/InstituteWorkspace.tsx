@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
   DataListCell,
@@ -10,6 +11,7 @@ import {
   DataListHeader,
   DataListHeaderCell,
   DataListRow,
+  DataListSearchInput,
   DataListShell,
   DataListStatusBadge,
 } from "./DataList";
@@ -137,9 +139,19 @@ export function InstituteWorkspace() {
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Department, Sub-Department Batch & Course State
+  // Department Add, Configure, Delete & Sub-department states
+  const [showAddDeptModal, setShowAddDeptModal] = useState(false);
+  const [deptSearch, setDeptSearch] = useState("");
   const [deptCode, setDeptCode] = useState("");
   const [deptName, setDeptName] = useState("");
+  const [editingDeptModal, setEditingDeptModal] =
+    useState<DepartmentRecord | null>(null);
+  const [editDeptCode, setEditDeptCode] = useState("");
+  const [editDeptName, setEditDeptName] = useState("");
+  const [savingDeptModal, setSavingDeptModal] = useState(false);
+  const [confirmDeleteDept, setConfirmDeleteDept] =
+    useState<DepartmentRecord | null>(null);
+  const [deletingDept, setDeletingDept] = useState(false);
   const [activeSubDeptParentId, setActiveSubDeptParentId] = useState<
     number | null
   >(null);
@@ -326,8 +338,71 @@ export function InstituteWorkspace() {
     const addedDeptName = data.department?.name || deptName;
     setDeptCode("");
     setDeptName("");
+    setShowAddDeptModal(false);
     showSnackbar(`Department "${addedDeptName}" added.`);
     await loadData();
+  }
+
+  function startEditDept(d: DepartmentRecord) {
+    setError(null);
+    setEditingDeptModal(d);
+    setEditDeptCode(d.code);
+    setEditDeptName(d.name);
+  }
+
+  async function handleSaveDeptModal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingDeptModal) return;
+    setError(null);
+    setSavingDeptModal(true);
+    try {
+      const res = await fetch("/api/institute/departments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          departmentId: editingDeptModal.id,
+          code: editDeptCode,
+          name: editDeptName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to update department.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setEditingDeptModal(null);
+      showSnackbar(`Updated department "${data.department?.name || editDeptName}".`);
+      await loadData();
+    } finally {
+      setSavingDeptModal(false);
+    }
+  }
+
+  async function handleConfirmDeleteDept() {
+    if (!confirmDeleteDept) return;
+    setError(null);
+    setDeletingDept(true);
+    try {
+      const res = await fetch(
+        `/api/institute/departments?departmentId=${confirmDeleteDept.id}`,
+        { method: "DELETE" },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to delete department.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const deletedName = confirmDeleteDept.name;
+      setConfirmDeleteDept(null);
+      showSnackbar(`Deleted department "${deletedName}".`);
+      await loadData();
+    } finally {
+      setDeletingDept(false);
+    }
   }
 
   function openSubDeptEditor(parentId: number) {
@@ -1002,8 +1077,8 @@ export function InstituteWorkspace() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 bg-slate-50/70 p-6 lg:p-10">
-        <div className="mx-auto max-w-5xl space-y-6">
+      <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:p-6 dark:bg-[#07111f]">
+        <div className="w-full space-y-5">
           {error && (
             <p className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
               {error}
@@ -1018,64 +1093,83 @@ export function InstituteWorkspace() {
 
           {currentTab === "DEPARTMENTS" && rbac.permissions.departments.view && (
             <DataListShell>
-              <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                Departments &amp; Sub-Departments
-              </h3>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Add a department first, then add one or multiple sub-departments
-                directly underneath it.
-              </p>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                    Departments &amp; Sub-Departments ({parentDepartments.length})
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Add a department first, then add one or multiple
+                    sub-departments directly underneath it.
+                  </p>
+                </div>
 
-              {rbac.permissions.departments.manage && (
-                <form
-                  onSubmit={handleAddDepartment}
-                  className="mt-4 flex flex-col gap-2.5 sm:flex-row"
-                >
-                  <input
-                    type="text"
-                    required
-                    value={deptCode}
-                    onChange={(e) => setDeptCode(e.target.value.toUpperCase())}
-                    placeholder="Code (e.g. ENG)"
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase sm:w-36 dark:border-slate-700 dark:bg-slate-900"
+                <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+                  <DataListSearchInput
+                    value={deptSearch}
+                    onChange={setDeptSearch}
+                    placeholder="Search departments & sub-depts..."
                   />
-                  <input
-                    type="text"
-                    required
-                    value={deptName}
-                    onChange={(e) => setDeptName(e.target.value)}
-                    placeholder="Department Name (e.g. School of Engineering)"
-                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600"
-                  >
-                    Add Department
-                  </button>
-                </form>
-              )}
+                  {rbac.permissions.departments.manage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setShowAddDeptModal(true);
+                      }}
+                      className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                    >
+                      + Add Department
+                    </button>
+                  )}
+                </div>
+              </div>
 
-              <div className="mt-5">
-                <DataListContainer minWidthClass="min-w-[640px]">
-                  <DataListHeader columnsClass="grid-cols-[minmax(190px,1.8fr)_minmax(200px,2fr)_110px_175px]">
-                    <DataListHeaderCell label="Department" sortable />
-                    <DataListHeaderCell label="Sub-Departments" />
-                    <DataListHeaderCell label="Status" sortable />
-                    <DataListHeaderCell label="Actions" alignRight />
-                  </DataListHeader>
+              <DataListContainer minWidthClass="min-w-[700px]">
+                <DataListHeader columnsClass="grid-cols-[minmax(190px,1.8fr)_minmax(190px,1.8fr)_110px_270px]">
+                  <DataListHeaderCell label="Department" sortable />
+                  <DataListHeaderCell label="Sub-Departments" />
+                  <DataListHeaderCell label="Status" sortable />
+                  <DataListHeaderCell label="Actions" alignRight />
+                </DataListHeader>
 
-                  {departments.length === 0 ? (
-                    <DataListEmpty message="No departments added yet." />
-                  ) : (
+                {(() => {
+                  const q = deptSearch.trim().toLowerCase();
+                  const visibleParents = q
+                    ? parentDepartments.filter((p) => {
+                        const kids = subDeptsByParent.get(p.id) ?? [];
+                        const text = [
+                          p.name,
+                          p.code,
+                          ...kids.map((k) => `${k.name} ${k.code}`),
+                        ]
+                          .join(" ")
+                          .toLowerCase();
+                        return text.includes(q);
+                      })
+                    : parentDepartments;
+
+                  if (visibleParents.length === 0) {
+                    return (
+                      <DataListEmpty
+                        message={
+                          departments.length === 0
+                            ? "No departments added yet. Click '+ Add Department' to create one."
+                            : "No departments match your search."
+                        }
+                      />
+                    );
+                  }
+
+                  return (
                     <DataListBody>
-                      {parentDepartments.map((parent) => {
+                      {visibleParents.map((parent) => {
                         const children = subDeptsByParent.get(parent.id) ?? [];
                         const isAddingSub = activeSubDeptParentId === parent.id;
                         return (
                           <DataListRow
                             key={parent.id}
-                            columnsClass="grid-cols-[minmax(190px,1.8fr)_minmax(200px,2fr)_110px_175px]"
+                            columnsClass="grid-cols-[minmax(190px,1.8fr)_minmax(190px,1.8fr)_110px_270px]"
                             expandedContent={
                               children.length > 0 || isAddingSub ? (
                                 <div className="space-y-3">
@@ -1210,17 +1304,31 @@ export function InstituteWorkspace() {
                                 label="Active"
                               />
                             </div>
-                            <div className="flex justify-end">
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
                               {rbac.permissions.departments.manage ? (
-                                <button
-                                  type="button"
-                                  onClick={() => openSubDeptEditor(parent.id)}
-                                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300"
-                                >
-                                  {isAddingSub
-                                    ? "Cancel"
-                                    : "+ Sub-Departments"}
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => openSubDeptEditor(parent.id)}
+                                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300"
+                                  >
+                                    {isAddingSub ? "Cancel" : "+ Sub-Depts"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditDept(parent)}
+                                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                  >
+                                    Configure
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteDept(parent)}
+                                    className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                                  >
+                                    Delete
+                                  </button>
+                                </>
                               ) : (
                                 <span className="text-xs text-slate-400">
                                   View only
@@ -1231,9 +1339,134 @@ export function InstituteWorkspace() {
                         );
                       })}
                     </DataListBody>
-                  )}
-                </DataListContainer>
-              </div>
+                  );
+                })()}
+              </DataListContainer>
+
+              {/* Add Department Modal */}
+              <ActionModal
+                open={showAddDeptModal && rbac.permissions.departments.manage}
+                title="Add Institute Department"
+                subtitle="Create a parent department under your institute."
+                maxWidthClass="max-w-md"
+                onClose={() => setShowAddDeptModal(false)}
+              >
+                <form onSubmit={handleAddDepartment} className="space-y-4">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                      Department Code
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={deptCode}
+                      onChange={(e) =>
+                        setDeptCode(e.target.value.toUpperCase())
+                      }
+                      placeholder="Code (e.g. ENG)"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                      Department Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={deptName}
+                      onChange={(e) => setDeptName(e.target.value)}
+                      placeholder="Department Name (e.g. School of Engineering)"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddDeptModal(false)}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600"
+                    >
+                      Add Department
+                    </button>
+                  </div>
+                </form>
+              </ActionModal>
+
+              {/* Configure Department Modal */}
+              <ActionModal
+                open={
+                  editingDeptModal !== null &&
+                  rbac.permissions.departments.manage
+                }
+                title="Configure Department"
+                maxWidthClass="max-w-md"
+                onClose={() => setEditingDeptModal(null)}
+              >
+                <form onSubmit={handleSaveDeptModal} className="space-y-4">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                      Department Code
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editDeptCode}
+                      onChange={(e) =>
+                        setEditDeptCode(e.target.value.toUpperCase())
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                      Department Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editDeptName}
+                      onChange={(e) => setEditDeptName(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setEditingDeptModal(null)}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingDeptModal}
+                      className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600"
+                    >
+                      {savingDeptModal ? "Saving..." : "Save Changes"}
+                    </button>
+                  </div>
+                </form>
+              </ActionModal>
+
+              <ConfirmDeleteModal
+                open={confirmDeleteDept !== null}
+                title="Delete Department"
+                itemName={
+                  confirmDeleteDept
+                    ? `${confirmDeleteDept.name} (${confirmDeleteDept.code})`
+                    : ""
+                }
+                warningMessage="Deleting this department permanently removes it and all nested sub-departments (fails if courses are still assigned to them)."
+                busy={deletingDept}
+                onCancel={() => setConfirmDeleteDept(null)}
+                onConfirm={() => void handleConfirmDeleteDept()}
+              />
             </DataListShell>
           )}
 

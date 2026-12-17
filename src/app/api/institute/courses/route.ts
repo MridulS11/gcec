@@ -17,15 +17,26 @@ const CourseSchema = z.object({
   hasSpecialization: z.boolean().default(false),
   specializationName: z.string().max(100).optional(),
   departmentId: z.number().int().positive(),
+  startYear: z.number().int().min(2000).max(2100).default(2026),
   durationYears: z.number().int().min(1).max(8).default(4),
   termType: z.enum(["SEMESTER", "TRIMESTER"]).default("SEMESTER"),
 });
 
-const UpdateCourseSchema = z.object({
-  courseId: z.number().int().positive(),
-  durationYears: z.number().int().min(1).max(8),
-  termType: z.enum(["SEMESTER", "TRIMESTER"]),
-});
+const UpdateCourseSchema = z.union([
+  z.object({
+    courseId: z.number().int().positive(),
+    action: z.literal("TOGGLE_PAUSE"),
+    isActive: z.boolean(),
+  }),
+  z.object({
+    courseId: z.number().int().positive(),
+    action: z.literal("UPDATE").optional(),
+    durationYears: z.number().int().min(1).max(8),
+    termType: z.enum(["SEMESTER", "TRIMESTER"]),
+    startYear: z.number().int().min(2000).max(2100).optional(),
+    departmentId: z.number().int().positive().optional(),
+  }),
+]);
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession();
@@ -113,7 +124,7 @@ export async function POST(req: NextRequest) {
   const courseId = formatCourseId({
     instituteTag: ctx.institute.shortTag,
     courseCode: derived.courseCode,
-    year: 2000 + ctx.institute.academicYear,
+    year: parsed.data.startYear,
   });
 
   try {
@@ -129,6 +140,7 @@ export async function POST(req: NextRequest) {
         instituteId: ctx.institute.id,
         instituteDepartmentId: dept.id,
         academicYear: ctx.institute.academicYear,
+        startYear: parsed.data.startYear,
         durationYears: parsed.data.durationYears,
         termType: parsed.data.termType,
         isActive: true,
@@ -144,7 +156,7 @@ export async function POST(req: NextRequest) {
       entityType: "COURSE",
       entityLabel: `${created.title} (${created.courseId})`,
       departmentId: dept.id,
-      details: `${created.durationYears} yr(s) · ${created.termType} · Dept: ${dept.name}`,
+      details: `Starts ${created.startYear} · ${created.durationYears} yr(s) · ${created.termType} · Dept: ${dept.name}`,
     });
 
     return NextResponse.json({ ok: true, course: created });
@@ -222,12 +234,61 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  if ("action" in parsed.data && parsed.data.action === "TOGGLE_PAUSE") {
+    const [updated] = await db
+      .update(courses)
+      .set({ isActive: parsed.data.isActive })
+      .where(eq(courses.id, target.id))
+      .returning();
+
+    await recordInstituteActivity({
+      instituteId: ctx.institute.id,
+      actorEmail: session.email,
+      actorName: ctx.member?.fullName ?? session.name,
+      actorMemberCode: ctx.member?.memberCode ?? null,
+      action: parsed.data.isActive ? "COURSE_RESUMED" : "COURSE_PAUSED",
+      entityType: "COURSE",
+      entityLabel: `${updated.title} (${updated.courseId})`,
+      departmentId: target.instituteDepartmentId,
+      details: parsed.data.isActive
+        ? "Resumed course intake"
+        : "Paused course intake",
+    });
+
+    return NextResponse.json({ ok: true, course: updated });
+  }
+
+  let nextDeptId = target.instituteDepartmentId;
+  const nextDeptRequested =
+    "departmentId" in parsed.data ? parsed.data.departmentId : undefined;
+  if (nextDeptRequested) {
+    const targetDept = allDepts.find((d) => d.id === nextDeptRequested);
+    if (!targetDept || !canAccessDepartment(ctx, targetDept.id, allDepts)) {
+      return NextResponse.json(
+        { error: "Selected department is unavailable or forbidden." },
+        { status: 403 },
+      );
+    }
+    nextDeptId = targetDept.id;
+  }
+
+  const updateFields = {
+    durationYears:
+      "durationYears" in parsed.data
+        ? parsed.data.durationYears
+        : target.durationYears,
+    termType:
+      "termType" in parsed.data ? parsed.data.termType : target.termType,
+    startYear:
+      "startYear" in parsed.data && typeof parsed.data.startYear === "number"
+        ? parsed.data.startYear
+        : target.startYear,
+    instituteDepartmentId: nextDeptId,
+  };
+
   const [updated] = await db
     .update(courses)
-    .set({
-      durationYears: parsed.data.durationYears,
-      termType: parsed.data.termType,
-    })
+    .set(updateFields)
     .where(eq(courses.id, target.id))
     .returning();
 
@@ -239,9 +300,76 @@ export async function PATCH(req: NextRequest) {
     action: "COURSE_UPDATED",
     entityType: "COURSE",
     entityLabel: `${updated.title} (${updated.courseId})`,
-    departmentId: target.instituteDepartmentId,
-    details: `Updated structure to ${updated.durationYears} yr(s) · ${updated.termType}`,
+    departmentId: nextDeptId,
+    details: `Updated course (Starts ${updated.startYear} · ${updated.durationYears} yr(s) · ${updated.termType})`,
   });
 
   return NextResponse.json({ ok: true, course: updated });
+}
+
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "INSTITUTE") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveInstituteContext(session.email);
+  if (!ctx || ctx.institute.validationStatus !== "VALIDATED") {
+    return NextResponse.json(
+      { error: "Institute must be validated to delete courses." },
+      { status: 403 },
+    );
+  }
+
+  if (!ctx.permissions.courses.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to delete courses." },
+      { status: 403 },
+    );
+  }
+
+  const courseId = Number(new URL(req.url).searchParams.get("courseId"));
+  if (!Number.isInteger(courseId) || courseId <= 0) {
+    return NextResponse.json({ error: "Invalid courseId" }, { status: 400 });
+  }
+
+  const [target] = await db
+    .select()
+    .from(courses)
+    .where(
+      and(eq(courses.id, courseId), eq(courses.instituteId, ctx.institute.id)),
+    )
+    .limit(1);
+
+  if (!target) {
+    return NextResponse.json({ error: "Course not found" }, { status: 404 });
+  }
+
+  const allDepts = await db
+    .select()
+    .from(instituteDepartments)
+    .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+  if (!canAccessDepartment(ctx, target.instituteDepartmentId, allDepts)) {
+    return NextResponse.json(
+      { error: "You do not have permission to delete this course." },
+      { status: 403 },
+    );
+  }
+
+  await db.delete(courses).where(eq(courses.id, target.id));
+
+  await recordInstituteActivity({
+    instituteId: ctx.institute.id,
+    actorEmail: session.email,
+    actorName: ctx.member?.fullName ?? session.name,
+    actorMemberCode: ctx.member?.memberCode ?? null,
+    action: "COURSE_DELETED",
+    entityType: "COURSE",
+    entityLabel: `${target.title} (${target.courseId})`,
+    departmentId: target.instituteDepartmentId,
+    details: "Deleted course and associated subjects",
+  });
+
+  return NextResponse.json({ ok: true });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import {
   DataListBody,
@@ -10,6 +10,7 @@ import {
   DataListHeader,
   DataListHeaderCell,
   DataListRow,
+  DataListSearchInput,
   DataListShell,
   DataListStatusBadge,
   type DataListStatusTone,
@@ -207,6 +208,52 @@ export function AdminStudentsClient({
     Record<string, boolean>
   >({});
   const [viewingDoc, setViewingDoc] = useState<PortalDocumentItem | null>(null);
+  const [pendingSearch, setPendingSearch] = useState("");
+  const [validatedSearch, setValidatedSearch] = useState("");
+
+  const filteredPending = useMemo(() => {
+    const q = pendingSearch.trim().toLowerCase();
+    if (!q) return pending;
+    return pending.filter((s) =>
+      [
+        s.fullName,
+        s.applicantId,
+        s.email,
+        s.coursePreference || "",
+        (s.personalInfo?.nationality as string) || "",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [pending, pendingSearch]);
+
+  const filteredValidated = useMemo(() => {
+    const q = validatedSearch.trim().toLowerCase();
+    if (!q) return validated;
+    return validated.filter((s) => {
+      const mappingStr = (s.appliedPreferences?.mappings || [])
+        .map(
+          (m) =>
+            `${m.instituteName} ${m.instituteCode} ${m.courseTitle} ${m.courseCode} ${m.scholarshipTitle || ""}`,
+        )
+        .join(" ");
+      const refStr = (s.referrals || [])
+        .map((r) => `${r.instituteName} ${r.instituteCode} ${r.status}`)
+        .join(" ");
+      return [
+        s.fullName,
+        s.applicantId,
+        s.email,
+        s.applicationStatus,
+        mappingStr,
+        refStr,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [validated, validatedSearch]);
 
   function toggleSubjects(key: string) {
     setExpandedSubjects((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -785,7 +832,14 @@ export function AdminStudentsClient({
                 approving the applicant.
               </p>
             </div>
-            <DataListStatusBadge tone="warning" label="Pending Approval" />
+            <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+              <DataListSearchInput
+                value={pendingSearch}
+                onChange={setPendingSearch}
+                placeholder="Search applicants by name, ID, email..."
+              />
+              <DataListStatusBadge tone="warning" label="Pending Approval" />
+            </div>
           </div>
 
           <DataListContainer minWidthClass="min-w-[760px]">
@@ -797,11 +851,17 @@ export function AdminStudentsClient({
               <DataListHeaderCell label="Actions" alignRight />
             </DataListHeader>
 
-            {pending.length === 0 ? (
-              <DataListEmpty message="All student applications have been approved." />
+            {filteredPending.length === 0 ? (
+              <DataListEmpty
+                message={
+                  pending.length === 0
+                    ? "All student applications have been approved."
+                    : "No student applications match your search."
+                }
+              />
             ) : (
               <DataListBody>
-                {pending.map((s) => {
+                {filteredPending.map((s) => {
                   const isOpen = expandedPendingId === s.id;
                   const edu = (s.educationalInfo || {}) as Record<
                     string,
@@ -908,10 +968,17 @@ export function AdminStudentsClient({
                 institutes with scholarships.
               </p>
             </div>
-            <DataListStatusBadge
-              tone="success"
-              label="Verified & Referral Desk"
-            />
+            <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+              <DataListSearchInput
+                value={validatedSearch}
+                onChange={setValidatedSearch}
+                placeholder="Search students, IDs, courses, institutes..."
+              />
+              <DataListStatusBadge
+                tone="success"
+                label="Verified & Referral Desk"
+              />
+            </div>
           </div>
 
           <DataListContainer minWidthClass="min-w-[800px]">
@@ -923,11 +990,17 @@ export function AdminStudentsClient({
               <DataListHeaderCell label="Actions" alignRight />
             </DataListHeader>
 
-            {validated.length === 0 ? (
-              <DataListEmpty message="No verified students yet." />
+            {filteredValidated.length === 0 ? (
+              <DataListEmpty
+                message={
+                  validated.length === 0
+                    ? "No verified students yet."
+                    : "No verified students match your search."
+                }
+              />
             ) : (
               <DataListBody>
-                {validated.map((s) => {
+                {filteredValidated.map((s) => {
                   const isOpen = expandedValidatedId === s.id;
                   const badge = STATUS_BADGE[s.applicationStatus];
                   const statusTone: DataListStatusTone =

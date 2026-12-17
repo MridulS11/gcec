@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
   DataListCell,
@@ -10,6 +11,7 @@ import {
   DataListHeader,
   DataListHeaderCell,
   DataListRow,
+  DataListSearchInput,
   DataListShell,
   DataListStatusBadge,
 } from "./DataList";
@@ -231,7 +233,41 @@ export function InstituteRolesSection({
   const [assignScopeIds, setAssignScopeIds] = useState<number[]>([]);
   const [savingAssignment, setSavingAssignment] = useState(false);
 
+  const [roleSearch, setRoleSearch] = useState("");
+  const [staffSearch, setStaffSearch] = useState("");
+  const [confirmDeleteRole, setConfirmDeleteRole] =
+    useState<RoleRecord | null>(null);
+  const [deletingRole, setDeletingRole] = useState(false);
+
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const filteredRoles = useMemo(() => {
+    const q = roleSearch.trim().toLowerCase();
+    if (!q) return roles;
+    return roles.filter((r) =>
+      [r.name, r.description || "", r.accessLevel]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [roles, roleSearch]);
+
+  const filteredMembers = useMemo(() => {
+    const q = staffSearch.trim().toLowerCase();
+    if (!q) return members;
+    return members.filter((m) =>
+      [
+        m.fullName || "",
+        m.email,
+        m.memberCode || "",
+        m.designation,
+        m.roleName || "",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [members, staffSearch]);
 
   async function handleCreateRole(e: React.FormEvent) {
     e.preventDefault();
@@ -335,21 +371,27 @@ export function InstituteRolesSection({
   async function handleDeleteRole(role: RoleRecord) {
     onError(null);
     setSuccessMsg(null);
-    const res = await fetch(`/api/institute/roles?roleId=${role.id}`, {
-      method: "DELETE",
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      const msg = data.error || "Failed to delete role.";
-      onError(msg);
-      showSnackbar(msg, "error");
-      return;
+    setDeletingRole(true);
+    try {
+      const res = await fetch(`/api/institute/roles?roleId=${role.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to delete role.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      if (editingRoleId === role.id) setEditingRoleId(null);
+      setConfirmDeleteRole(null);
+      const deletedMsg = `Deleted role "${role.name}".`;
+      setSuccessMsg(deletedMsg);
+      showSnackbar(deletedMsg);
+      await onReload();
+    } finally {
+      setDeletingRole(false);
     }
-    if (editingRoleId === role.id) setEditingRoleId(null);
-    const deletedMsg = `Deleted role "${role.name}".`;
-    setSuccessMsg(deletedMsg);
-    showSnackbar(deletedMsg);
-    await onReload();
   }
 
   function startAssignMember(m: MemberRecord) {
@@ -458,97 +500,45 @@ export function InstituteRolesSection({
   return (
     <div className="space-y-6">
       {/* Reusable Role Builder & Directory */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <DataListShell>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-[#0B1F3A]">
-              Roles &amp; Access Control
+            <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Roles &amp; Access Control ({roles.length})
             </h3>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Create reusable, configurable roles and assign them to institute
               staff or member invitations.
             </p>
           </div>
-          {canManageRoles && (
-            <button
-              type="button"
-              onClick={() => {
-                onError(null);
-                setShowCreateForm((prev) => !prev);
-              }}
-              className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
-            >
-              {showCreateForm ? "Cancel" : "+ Create New Role"}
-            </button>
-          )}
+          <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <DataListSearchInput
+              value={roleSearch}
+              onChange={setRoleSearch}
+              placeholder="Search institute roles..."
+            />
+            {canManageRoles && (
+              <button
+                type="button"
+                onClick={() => {
+                  onError(null);
+                  setShowCreateForm(true);
+                }}
+                className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                + Create New Role
+              </button>
+            )}
+          </div>
         </div>
 
         {successMsg && (
-          <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+          <p className="mt-3 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
             {successMsg}
           </p>
         )}
 
-        {showCreateForm && canManageRoles && (
-          <form
-            onSubmit={handleCreateRole}
-            className="mt-4 space-y-4 rounded-xl border border-blue-200 bg-blue-50/30 p-4"
-          >
-            <p className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A]">
-              New Institute Role
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Role Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="e.g. Admissions Coordinator"
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Description (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="e.g. Reviews referred applicants and manages courses"
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                />
-              </div>
-            </div>
-
-            <PermissionMatrixEditor
-              accessLevel={newAccessLevel}
-              onAccessLevelChange={setNewAccessLevel}
-              permissions={newPerms}
-              onPermissionsChange={setNewPerms}
-              departments={allDepartments}
-              scopedDepartmentIds={newScopeIds}
-              onScopedDepartmentIdsChange={setNewScopeIds}
-            />
-
-            <button
-              type="submit"
-              disabled={creating}
-              className="rounded-lg bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-            >
-              {creating ? "Creating..." : "Create Role"}
-            </button>
-          </form>
-        )}
-
         <div className="mt-5">
-          <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Configured Roles ({roles.length})
-          </p>
           <DataListContainer minWidthClass="min-w-[780px]">
             <DataListHeader columnsClass="grid-cols-[minmax(190px,1.8fr)_150px_minmax(200px,1.8fr)_120px_170px]">
               <DataListHeaderCell label="Role" sortable />
@@ -558,11 +548,17 @@ export function InstituteRolesSection({
               <DataListHeaderCell label="Actions" alignRight />
             </DataListHeader>
 
-            {roles.length === 0 ? (
-              <DataListEmpty message='No roles configured yet. Click "+ Create New Role" to define your first role.' />
+            {filteredRoles.length === 0 ? (
+              <DataListEmpty
+                message={
+                  roles.length === 0
+                    ? 'No roles configured yet. Click "+ Create New Role" to define your first role.'
+                    : "No roles match your search."
+                }
+              />
             ) : (
               <DataListBody>
-                {roles.map((role) => {
+                {filteredRoles.map((role) => {
                   const isEditing = editingRoleId === role.id;
                   const assignedCount = members.filter(
                     (m) => m.roleId === role.id,
@@ -676,7 +672,7 @@ export function InstituteRolesSection({
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleDeleteRole(role)}
+                              onClick={() => setConfirmDeleteRole(role)}
                               className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
                             >
                               Delete
@@ -695,19 +691,26 @@ export function InstituteRolesSection({
             )}
           </DataListContainer>
         </div>
-      </div>
+      </DataListShell>
 
       {/* Staff Role Assignments */}
       <DataListShell>
-        <div className="mb-4">
-          <h4 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Staff Role Assignments ({members.length})
-          </h4>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Assign any configured role to institute staff, with optional extra
-            access tagged as <code>(custom)</code>. Every user remains
-            configurable at all times.
-          </p>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h4 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Staff Role Assignments ({members.length})
+            </h4>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Assign any configured role to institute staff, with optional extra
+              access tagged as <code>(custom)</code>. Every user remains
+              configurable at all times.
+            </p>
+          </div>
+          <DataListSearchInput
+            value={staffSearch}
+            onChange={setStaffSearch}
+            placeholder="Search staff assignments..."
+          />
         </div>
 
         <DataListContainer minWidthClass="min-w-[760px]">
@@ -719,11 +722,17 @@ export function InstituteRolesSection({
             <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {members.length === 0 ? (
-            <DataListEmpty message="No institute members available." />
+          {filteredMembers.length === 0 ? (
+            <DataListEmpty
+              message={
+                members.length === 0
+                  ? "No institute members available."
+                  : "No staff assignments match your search."
+              }
+            />
           ) : (
             <DataListBody>
-              {members.map((m) => {
+              {filteredMembers.map((m) => {
                 const isEditing = assignMemberId === m.id;
                 const roleTag = formatMemberRoleTag({
                   roleName: m.roleName,
@@ -866,6 +875,84 @@ export function InstituteRolesSection({
           )}
         </DataListContainer>
       </DataListShell>
+
+      {/* Create Institute Role Modal */}
+      <ActionModal
+        open={showCreateForm && canManageRoles}
+        title="Create Institute Role"
+        subtitle="Define reusable permissions and department scope for staff."
+        maxWidthClass="max-w-3xl"
+        onClose={() => setShowCreateForm(false)}
+      >
+        <form onSubmit={handleCreateRole} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Role Name
+              </label>
+              <input
+                type="text"
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g. Admissions Coordinator"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Description (Optional)
+              </label>
+              <input
+                type="text"
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+                placeholder="e.g. Reviews referred applicants and manages courses"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+          </div>
+
+          <PermissionMatrixEditor
+            accessLevel={newAccessLevel}
+            onAccessLevelChange={setNewAccessLevel}
+            permissions={newPerms}
+            onPermissionsChange={setNewPerms}
+            departments={allDepartments}
+            scopedDepartmentIds={newScopeIds}
+            onScopedDepartmentIdsChange={setNewScopeIds}
+          />
+
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setShowCreateForm(false)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={creating}
+              className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+            >
+              {creating ? "Creating..." : "Create Role"}
+            </button>
+          </div>
+        </form>
+      </ActionModal>
+
+      <ConfirmDeleteModal
+        open={confirmDeleteRole !== null}
+        title="Delete Institute Role"
+        itemName={confirmDeleteRole?.name || ""}
+        warningMessage="Deleting this role permanently removes it from your role directory."
+        busy={deletingRole}
+        onCancel={() => setConfirmDeleteRole(null)}
+        onConfirm={() => {
+          if (confirmDeleteRole) void handleDeleteRole(confirmDeleteRole);
+        }}
+      />
     </div>
   );
 }

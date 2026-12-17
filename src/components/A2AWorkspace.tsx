@@ -316,8 +316,8 @@ export function A2AWorkspace({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 bg-slate-50/70 p-6 lg:p-10">
-        <div className="mx-auto max-w-5xl space-y-6">
+      <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:p-6 dark:bg-[#07111f]">
+        <div className="w-full space-y-5">
           {error && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
               <span>{error}</span>

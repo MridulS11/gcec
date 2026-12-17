@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { institutes } from "@/db/schema";
 
@@ -14,7 +14,12 @@ export async function GET() {
       cityCode: institutes.cityCode,
     })
     .from(institutes)
-    .where(eq(institutes.validationStatus, "VALIDATED"));
+    .where(
+      and(
+        eq(institutes.validationStatus, "VALIDATED"),
+        eq(institutes.isActive, true),
+      ),
+    );
 
   return NextResponse.json({ institutes: rows });
 }

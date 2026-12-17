@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
   DataListCell,
@@ -10,6 +11,7 @@ import {
   DataListHeader,
   DataListHeaderCell,
   DataListRow,
+  DataListSearchInput,
   DataListStatusBadge,
 } from "./DataList";
 
@@ -428,10 +430,17 @@ export function A2AStaffSection({
     A2A_DEFAULT_CUSTOM_MATRIX,
   );
   const [staffScopeIds, setStaffScopeIds] = useState<number[]>([]);
-  const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null);
+  const [confirmRemoveStaff, setConfirmRemoveStaff] =
+    useState<A2AStaffMemberRecord | null>(null);
   const [removingId, setRemovingId] = useState<number | null>(null);
 
-  // Send Invite
+  // Search filters
+  const [inviteSearch, setInviteSearch] = useState("");
+  const [roleSearch, setRoleSearch] = useState("");
+  const [deptSearch, setDeptSearch] = useState("");
+
+  // Send Invite Modal & Form
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteDesignation, setInviteDesignation] = useState("");
   const [inviteRoleId, setInviteRoleId] = useState<number>(0);
@@ -478,11 +487,24 @@ export function A2AStaffSection({
     A2A_DEFAULT_CUSTOM_MATRIX,
   );
   const [editRoleScopeIds, setEditRoleScopeIds] = useState<number[]>([]);
+  const [confirmDeleteRole, setConfirmDeleteRole] =
+    useState<A2ARoleRecord | null>(null);
+  const [deletingRole, setDeletingRole] = useState(false);
 
   // Departments Tab State
+  const [showAddDeptModal, setShowAddDeptModal] = useState(false);
   const [deptCode, setDeptCode] = useState("");
   const [deptName, setDeptName] = useState("");
   const [deptScope, setDeptScope] = useState("");
+  const [editingDept, setEditingDept] = useState<A2ADepartmentItem | null>(
+    null,
+  );
+  const [editDeptCode, setEditDeptCode] = useState("");
+  const [editDeptName, setEditDeptName] = useState("");
+  const [editDeptScope, setEditDeptScope] = useState("");
+  const [confirmDeleteDept, setConfirmDeleteDept] =
+    useState<A2ADepartmentItem | null>(null);
+  const [deletingDept, setDeletingDept] = useState(false);
 
   const [saving, setSaving] = useState(false);
 
@@ -552,10 +574,43 @@ export function A2AStaffSection({
       selectedInviteRole!.scopedDepartmentIds || [],
     );
 
+  const filteredInvitations = useMemo(() => {
+    const q = inviteSearch.trim().toLowerCase();
+    if (!q) return invitations;
+    return invitations.filter((inv) =>
+      [inv.invitedEmail, inv.designation, inv.roleName || "", inv.status]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [invitations, inviteSearch]);
+
+  const filteredRoles = useMemo(() => {
+    const q = roleSearch.trim().toLowerCase();
+    if (!q) return roles;
+    return roles.filter((r) =>
+      [r.name, r.description || "", r.accessLevel]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [roles, roleSearch]);
+
+  const filteredDepartments = useMemo(() => {
+    const q = deptSearch.trim().toLowerCase();
+    if (!q) return departments;
+    return departments.filter((d) =>
+      [d.name, d.code, d.regionOrCountryScope || ""]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [departments, deptSearch]);
+
   function startEditStaff(m: A2AStaffMemberRecord) {
     onError(null);
     setSuccessMsg(null);
-    setConfirmRemoveId(null);
+    setConfirmRemoveStaff(null);
     setEditingStaffId(m.id);
     const matched =
       m.roleId && roles.some((r) => r.id === m.roleId)
@@ -632,7 +687,7 @@ export function A2AStaffSection({
         showSnackbar(msg, "error");
         return;
       }
-      setConfirmRemoveId(null);
+      setConfirmRemoveStaff(null);
       const removeMsg = `Removed ${m.fullName || m.email} from A2A staff.`;
       setSuccessMsg(removeMsg);
       showSnackbar(removeMsg);
@@ -687,6 +742,7 @@ export function A2AStaffSection({
       setInviteDesignation("");
       setAddExtraAccess(false);
       setInviteScopeIds([]);
+      setShowInviteModal(false);
       await onReload();
     } finally {
       setSendingInvite(false);
@@ -857,21 +913,27 @@ export function A2AStaffSection({
   async function handleDeleteRoleDef(role: A2ARoleRecord) {
     onError(null);
     setSuccessMsg(null);
-    const res = await fetch(`/api/a2a/roles?roleId=${role.id}`, {
-      method: "DELETE",
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      const msg = data.error || "Failed to delete role.";
-      onError(msg);
-      showSnackbar(msg, "error");
-      return;
+    setDeletingRole(true);
+    try {
+      const res = await fetch(`/api/a2a/roles?roleId=${role.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to delete role.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      if (editingRoleId === role.id) setEditingRoleId(null);
+      setConfirmDeleteRole(null);
+      const deletedRoleMsg = `Deleted A2A role "${role.name}".`;
+      setSuccessMsg(deletedRoleMsg);
+      showSnackbar(deletedRoleMsg);
+      await onReload();
+    } finally {
+      setDeletingRole(false);
     }
-    if (editingRoleId === role.id) setEditingRoleId(null);
-    const deletedRoleMsg = `Deleted A2A role "${role.name}".`;
-    setSuccessMsg(deletedRoleMsg);
-    showSnackbar(deletedRoleMsg);
-    await onReload();
   }
 
   async function handleAddDepartment(e: React.FormEvent) {
@@ -899,12 +961,80 @@ export function A2AStaffSection({
       setDeptCode("");
       setDeptName("");
       setDeptScope("");
+      setShowAddDeptModal(false);
       const deptMsg = `Added A2A department "${data.department?.name || deptName}".`;
       setSuccessMsg(deptMsg);
       showSnackbar(deptMsg);
       await onReload();
     } finally {
       setSaving(false);
+    }
+  }
+
+  function startEditDept(d: A2ADepartmentItem) {
+    onError(null);
+    setEditingDept(d);
+    setEditDeptCode(d.code);
+    setEditDeptName(d.name);
+    setEditDeptScope(d.regionOrCountryScope || "");
+  }
+
+  async function handleSaveDept(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingDept) return;
+    onError(null);
+    setSuccessMsg(null);
+    setSaving(true);
+    try {
+      const res = await fetch("/api/a2a/departments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          departmentId: editingDept.id,
+          code: editDeptCode,
+          name: editDeptName,
+          regionOrCountryScope: editDeptScope || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to update A2A department.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = `Updated A2A department "${data.department?.name || editDeptName}".`;
+      setEditingDept(null);
+      setSuccessMsg(msg);
+      showSnackbar(msg);
+      await onReload();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteDept(d: A2ADepartmentItem) {
+    onError(null);
+    setSuccessMsg(null);
+    setDeletingDept(true);
+    try {
+      const res = await fetch(`/api/a2a/departments?departmentId=${d.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to delete A2A department.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setConfirmDeleteDept(null);
+      const msg = `Deleted A2A department "${d.name}".`;
+      setSuccessMsg(msg);
+      showSnackbar(msg);
+      await onReload();
+    } finally {
+      setDeletingDept(false);
     }
   }
 
@@ -1241,34 +1371,16 @@ export function A2AStaffSection({
                                 >
                                   {isEditing ? "Cancel" : "Access"}
                                 </button>
-                                {!m.isSuperAdmin &&
-                                  (confirmRemoveId === m.id ? (
-                                    <>
-                                      <button
-                                        type="button"
-                                        disabled={removingId === m.id}
-                                        onClick={() => handleRemoveStaff(m)}
-                                        className="rounded-xl bg-red-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-red-700"
-                                      >
-                                        Confirm
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setConfirmRemoveId(null)}
-                                        className="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-                                      >
-                                        No
-                                      </button>
-                                    </>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmRemoveId(m.id)}
-                                      className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                                    >
-                                      Remove
-                                    </button>
-                                  ))}
+                                {!m.isSuperAdmin && (
+                                  <button
+                                    type="button"
+                                    disabled={removingId === m.id}
+                                    onClick={() => setConfirmRemoveStaff(m)}
+                                    className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
                               </>
                             )}
                           </div>
@@ -1282,297 +1394,188 @@ export function A2AStaffSection({
           )}
 
           {division === "SEND_INVITES" && (
-            <div className="mt-5 space-y-6">
-              {canManageStaff && (
-                <form
-                  onSubmit={handleSendInvite}
-                  className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4"
-                >
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                        Staff Email
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={inviteEmail}
-                        onChange={(e) => setInviteEmail(e.target.value)}
-                        placeholder="officer@gcec.gov.in"
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                        Designation
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={inviteDesignation}
-                        onChange={(e) => setInviteDesignation(e.target.value)}
-                        placeholder="e.g. HQ Scrutiny Officer, Zonal Lead"
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                        Attach A2A Role (Required)
-                      </label>
-                      {selectedInviteRole && (
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                            previewInviteCustom
-                              ? "border border-amber-300 bg-amber-100 text-amber-900"
-                              : "bg-blue-100 text-blue-900"
-                          }`}
-                        >
-                          Role Tag Preview: {selectedInviteRole.name}
-                          {previewInviteCustom ? " (custom)" : ""}
-                        </span>
-                      )}
-                    </div>
-                    <select
-                      required
-                      value={effectiveInviteRoleId}
-                      onChange={(e) => {
-                        const nextId = Number(e.target.value);
-                        setInviteRoleId(nextId);
-                        const r = roles.find((item) => item.id === nextId);
-                        if (r) {
-                          setInviteAccessLevel(r.accessLevel);
-                          setInvitePerms(
-                            r.accessLevel === "SUPER_ADMIN"
-                              ? A2A_FULL_MATRIX
-                              : r.permissions || A2A_DEFAULT_CUSTOM_MATRIX,
-                          );
-                          setInviteScopeIds(r.scopedDepartmentIds || []);
-                        }
-                      }}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                    >
-                      {roles.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
-                    <input
-                      type="checkbox"
-                      checked={addExtraAccess}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setAddExtraAccess(checked);
-                        if (checked && selectedInviteRole) {
-                          setInviteAccessLevel(selectedInviteRole.accessLevel);
-                          setInvitePerms(
-                            selectedInviteRole.accessLevel === "SUPER_ADMIN"
-                              ? A2A_FULL_MATRIX
-                              : selectedInviteRole.permissions ||
-                                  A2A_DEFAULT_CUSTOM_MATRIX,
-                          );
-                          setInviteScopeIds(
-                            selectedInviteRole.scopedDepartmentIds || [],
-                          );
-                        }
-                      }}
-                      className="accent-[#0B1F3A]"
-                    />
-                    <span>
-                      Add extra access on top of this role (shows{" "}
-                      <code>(custom)</code>)
-                    </span>
-                  </label>
-
-                  {addExtraAccess && (
-                    <A2APermissionMatrixEditor
-                      accessLevel={inviteAccessLevel}
-                      onAccessLevelChange={setInviteAccessLevel}
-                      permissions={invitePerms}
-                      onPermissionsChange={setInvitePerms}
-                      departments={departments}
-                      scopedDepartmentIds={inviteScopeIds}
-                      onScopedDepartmentIdsChange={setInviteScopeIds}
-                    />
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={sendingInvite}
-                    className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                  >
-                    {sendingInvite ? "Sending..." : "Send A2A Staff Invite"}
-                  </button>
-                </form>
-              )}
-
-              <div>
-                <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="mt-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Sent A2A Invitations ({invitations.length})
                 </p>
-                <DataListContainer minWidthClass="min-w-[740px]">
-                  <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(150px,1.3fr)_120px_170px]">
-                    <DataListHeaderCell label="Invited User" sortable />
-                    <DataListHeaderCell label="Designation" sortable />
-                    <DataListHeaderCell label="Assigned Role" sortable />
-                    <DataListHeaderCell label="Status" sortable />
-                    <DataListHeaderCell label="Actions" alignRight />
-                  </DataListHeader>
+                <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+                  <DataListSearchInput
+                    value={inviteSearch}
+                    onChange={setInviteSearch}
+                    placeholder="Search invitations..."
+                  />
+                  {canManageStaff && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onError(null);
+                        setShowInviteModal(true);
+                      }}
+                      className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                    >
+                      + Send A2A Invite
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                  {invitations.length === 0 ? (
-                    <DataListEmpty message="No A2A invitations sent yet." />
-                  ) : (
-                    <DataListBody>
-                      {invitations.map((inv) => {
-                        const isEditing = editingInviteId === inv.id;
-                        const roleTag = formatA2ARoleTag({
-                          roleName: inv.roleName,
-                          accessLevel: inv.accessLevel,
-                          hasCustomAccess: inv.hasCustomAccess,
-                        });
-                        const selectedInvRole =
-                          roles.find((r) => r.id === invRoleId) ?? null;
+              <DataListContainer minWidthClass="min-w-[740px]">
+                <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(150px,1.3fr)_120px_170px]">
+                  <DataListHeaderCell label="Invited User" sortable />
+                  <DataListHeaderCell label="Designation" sortable />
+                  <DataListHeaderCell label="Assigned Role" sortable />
+                  <DataListHeaderCell label="Status" sortable />
+                  <DataListHeaderCell label="Actions" alignRight />
+                </DataListHeader>
 
-                        return (
-                          <DataListRow
-                            key={inv.id}
-                            columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(150px,1.3fr)_120px_170px]"
-                            expandedContent={
-                              isEditing ? (
-                                <div className="space-y-3">
-                                  <select
-                                    value={invRoleId}
-                                    onChange={(e) =>
-                                      setInvRoleId(Number(e.target.value))
-                                    }
-                                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:max-w-sm dark:border-slate-700 dark:bg-slate-900"
-                                  >
-                                    {roles.map((r) => (
-                                      <option key={r.id} value={r.id}>
-                                        {r.name}
-                                      </option>
-                                    ))}
-                                  </select>
+                {filteredInvitations.length === 0 ? (
+                  <DataListEmpty
+                    message={
+                      invitations.length === 0
+                        ? "No A2A invitations sent yet."
+                        : "No invitations match your search."
+                    }
+                  />
+                ) : (
+                  <DataListBody>
+                    {filteredInvitations.map((inv) => {
+                      const isEditing = editingInviteId === inv.id;
+                      const roleTag = formatA2ARoleTag({
+                        roleName: inv.roleName,
+                        accessLevel: inv.accessLevel,
+                        hasCustomAccess: inv.hasCustomAccess,
+                      });
+                      const selectedInvRole =
+                        roles.find((r) => r.id === invRoleId) ?? null;
 
-                                  {selectedInvRole && (
-                                    <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
-                                      <input
-                                        type="checkbox"
-                                        checked={invExtraAccess}
-                                        onChange={(e) => {
-                                          const checked = e.target.checked;
-                                          setInvExtraAccess(checked);
-                                          setInvAccessLevel(
-                                            selectedInvRole.accessLevel,
-                                          );
-                                          setInvPerms(
-                                            selectedInvRole.accessLevel ===
-                                              "SUPER_ADMIN"
-                                              ? A2A_FULL_MATRIX
-                                              : selectedInvRole.permissions ||
-                                                  A2A_DEFAULT_CUSTOM_MATRIX,
-                                          );
-                                          setInvScopeIds(
-                                            selectedInvRole
-                                              .scopedDepartmentIds || [],
-                                          );
-                                        }}
-                                        className="accent-[#0B1F3A]"
-                                      />
-                                      <span>
-                                        Add extra access on top of this role
-                                        (shows <code>(custom)</code>)
-                                      </span>
-                                    </label>
-                                  )}
+                      return (
+                        <DataListRow
+                          key={inv.id}
+                          columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(150px,1.3fr)_120px_170px]"
+                          expandedContent={
+                            isEditing ? (
+                              <div className="space-y-3">
+                                <select
+                                  value={invRoleId}
+                                  onChange={(e) =>
+                                    setInvRoleId(Number(e.target.value))
+                                  }
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:max-w-sm dark:border-slate-700 dark:bg-slate-900"
+                                >
+                                  {roles.map((r) => (
+                                    <option key={r.id} value={r.id}>
+                                      {r.name}
+                                    </option>
+                                  ))}
+                                </select>
 
-                                  {(invExtraAccess || !selectedInvRole) && (
-                                    <A2APermissionMatrixEditor
-                                      accessLevel={invAccessLevel}
-                                      onAccessLevelChange={setInvAccessLevel}
-                                      permissions={invPerms}
-                                      onPermissionsChange={setInvPerms}
-                                      departments={departments}
-                                      scopedDepartmentIds={invScopeIds}
-                                      onScopedDepartmentIdsChange={
-                                        setInvScopeIds
-                                      }
+                                {selectedInvRole && (
+                                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+                                    <input
+                                      type="checkbox"
+                                      checked={invExtraAccess}
+                                      onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        setInvExtraAccess(checked);
+                                        setInvAccessLevel(
+                                          selectedInvRole.accessLevel,
+                                        );
+                                        setInvPerms(
+                                          selectedInvRole.accessLevel ===
+                                            "SUPER_ADMIN"
+                                            ? A2A_FULL_MATRIX
+                                            : selectedInvRole.permissions ||
+                                                A2A_DEFAULT_CUSTOM_MATRIX,
+                                        );
+                                        setInvScopeIds(
+                                          selectedInvRole.scopedDepartmentIds ||
+                                            [],
+                                        );
+                                      }}
+                                      className="accent-[#0B1F3A]"
                                     />
-                                  )}
+                                    <span>
+                                      Add extra access on top of this role
+                                      (shows <code>(custom)</code>)
+                                    </span>
+                                  </label>
+                                )}
 
-                                  <button
-                                    type="button"
-                                    disabled={saving}
-                                    onClick={() => handleSaveInviteRole(inv.id)}
-                                    className="rounded-xl bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white dark:bg-blue-600"
-                                  >
-                                    {saving
-                                      ? "Saving..."
-                                      : "Save Invite Access"}
-                                  </button>
-                                </div>
-                              ) : undefined
-                            }
-                          >
-                            <DataListCell
-                              primary={inv.invitedEmail}
-                              secondary="A2A Invitation"
-                            />
-                            <DataListCell primary={inv.designation} />
-                            <DataListCell
-                              primary={roleTag}
-                              secondary={
-                                inv.hasCustomAccess
-                                  ? "Custom access"
-                                  : "Standard role"
-                              }
-                            />
-                            <div>
-                              <DataListStatusBadge
-                                tone={
-                                  inv.status === "ACCEPTED"
-                                    ? "success"
-                                    : inv.status === "REJECTED" ||
-                                        inv.status === "REMOVED"
-                                      ? "danger"
-                                      : "warning"
-                                }
-                                label={inv.status}
-                              />
-                            </div>
-                            <div className="flex justify-end">
-                              {inv.status === "PENDING" &&
-                              (canManageRoles || canManageStaff) ? (
+                                {(invExtraAccess || !selectedInvRole) && (
+                                  <A2APermissionMatrixEditor
+                                    accessLevel={invAccessLevel}
+                                    onAccessLevelChange={setInvAccessLevel}
+                                    permissions={invPerms}
+                                    onPermissionsChange={setInvPerms}
+                                    departments={departments}
+                                    scopedDepartmentIds={invScopeIds}
+                                    onScopedDepartmentIdsChange={setInvScopeIds}
+                                  />
+                                )}
+
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    isEditing
-                                      ? setEditingInviteId(null)
-                                      : startEditInvite(inv)
-                                  }
-                                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                  disabled={saving}
+                                  onClick={() => handleSaveInviteRole(inv.id)}
+                                  className="rounded-xl bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white dark:bg-blue-600"
                                 >
-                                  {isEditing ? "Cancel" : "Configure"}
+                                  {saving ? "Saving..." : "Save Invite Access"}
                                 </button>
-                              ) : (
-                                <span className="text-xs text-slate-400">
-                                  —
-                                </span>
-                              )}
-                            </div>
-                          </DataListRow>
-                        );
-                      })}
-                    </DataListBody>
-                  )}
-                </DataListContainer>
-              </div>
+                              </div>
+                            ) : undefined
+                          }
+                        >
+                          <DataListCell
+                            primary={inv.invitedEmail}
+                            secondary="A2A Invitation"
+                          />
+                          <DataListCell primary={inv.designation} />
+                          <DataListCell
+                            primary={roleTag}
+                            secondary={
+                              inv.hasCustomAccess
+                                ? "Custom access"
+                                : "Standard role"
+                            }
+                          />
+                          <div>
+                            <DataListStatusBadge
+                              tone={
+                                inv.status === "ACCEPTED"
+                                  ? "success"
+                                  : inv.status === "REJECTED" ||
+                                      inv.status === "REMOVED"
+                                    ? "danger"
+                                    : "warning"
+                              }
+                              label={inv.status}
+                            />
+                          </div>
+                          <div className="flex justify-end">
+                            {inv.status === "PENDING" &&
+                            (canManageRoles || canManageStaff) ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  isEditing
+                                    ? setEditingInviteId(null)
+                                    : startEditInvite(inv)
+                                }
+                                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                              >
+                                {isEditing ? "Cancel" : "Configure"}
+                              </button>
+                            ) : (
+                              <span className="text-xs text-slate-400">—</span>
+                            )}
+                          </div>
+                        </DataListRow>
+                      );
+                    })}
+                  </DataListBody>
+                )}
+              </DataListContainer>
             </div>
           )}
         </div>
@@ -1580,70 +1583,37 @@ export function A2AStaffSection({
 
       {/* SUBTAB 2: ROLES & ACCESS */}
       {subTab === "ROLES_ACCESS" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h4 className="text-sm font-bold text-[#0B1F3A]">
+              <h4 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
                 A2A Roles &amp; Access Definitions ({roles.length})
               </h4>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Create configurable roles for A2A Portal operations and assign
                 them to staff.
               </p>
             </div>
-            {canManageRoles && (
-              <button
-                type="button"
-                onClick={() => setShowCreateRole((prev) => !prev)}
-                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
-              >
-                {showCreateRole ? "Cancel" : "+ Create A2A Role"}
-              </button>
-            )}
-          </div>
-
-          {showCreateRole && canManageRoles && (
-            <form
-              onSubmit={handleCreateRole}
-              className="mt-4 space-y-4 rounded-xl border border-blue-200 bg-blue-50/30 p-4"
-            >
-              <div className="grid gap-3 sm:grid-cols-2">
-                <input
-                  type="text"
-                  required
-                  value={newRoleName}
-                  onChange={(e) => setNewRoleName(e.target.value)}
-                  placeholder="Role Name (e.g. Student Scrutiny Officer)"
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                />
-                <input
-                  type="text"
-                  value={newRoleDesc}
-                  onChange={(e) => setNewRoleDesc(e.target.value)}
-                  placeholder="Description (optional)"
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                />
-              </div>
-
-              <A2APermissionMatrixEditor
-                accessLevel={newRoleLevel}
-                onAccessLevelChange={setNewRoleLevel}
-                permissions={newRolePerms}
-                onPermissionsChange={setNewRolePerms}
-                departments={departments}
-                scopedDepartmentIds={newRoleScopeIds}
-                onScopedDepartmentIdsChange={setNewRoleScopeIds}
+            <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+              <DataListSearchInput
+                value={roleSearch}
+                onChange={setRoleSearch}
+                placeholder="Search A2A roles..."
               />
-
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-lg bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white"
-              >
-                {saving ? "Creating..." : "Create A2A Role"}
-              </button>
-            </form>
-          )}
+              {canManageRoles && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onError(null);
+                    setShowCreateRole(true);
+                  }}
+                  className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                >
+                  + Create A2A Role
+                </button>
+              )}
+            </div>
+          </div>
 
           <div className="mt-5">
             <DataListContainer minWidthClass="min-w-[780px]">
@@ -1655,11 +1625,17 @@ export function A2AStaffSection({
                 <DataListHeaderCell label="Actions" alignRight />
               </DataListHeader>
 
-              {roles.length === 0 ? (
-                <DataListEmpty message="No A2A roles defined yet." />
+              {filteredRoles.length === 0 ? (
+                <DataListEmpty
+                  message={
+                    roles.length === 0
+                      ? "No A2A roles defined yet."
+                      : "No roles match your search."
+                  }
+                />
               ) : (
                 <DataListBody>
-                  {roles.map((role) => {
+                  {filteredRoles.map((role) => {
                     const isEditing = editingRoleId === role.id;
                     const pills = getA2APermissionPills(
                       role.accessLevel,
@@ -1760,7 +1736,7 @@ export function A2AStaffSection({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDeleteRoleDef(role)}
+                                onClick={() => setConfirmDeleteRole(role)}
                                 className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
                               >
                                 Delete
@@ -1784,69 +1760,61 @@ export function A2AStaffSection({
 
       {/* SUBTAB 3: A2A DEPARTMENTS */}
       {subTab === "DEPARTMENTS" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <h4 className="text-sm font-bold text-[#0B1F3A]">
-            A2A Departments ({departments.length})
-          </h4>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Departments used for scoping A2A staff permissions and activity
-            logs.
-          </p>
-
-          {canManageStaff && (
-            <form
-              onSubmit={handleAddDepartment}
-              className="mt-4 grid gap-2.5 sm:grid-cols-4"
-            >
-              <input
-                type="text"
-                required
-                value={deptCode}
-                onChange={(e) => setDeptCode(e.target.value.toUpperCase())}
-                placeholder="Code (e.g. SCHEME_EU)"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase"
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h4 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
+                A2A Departments ({departments.length})
+              </h4>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Departments used for scoping A2A staff permissions and activity
+                logs.
+              </p>
+            </div>
+            <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+              <DataListSearchInput
+                value={deptSearch}
+                onChange={setDeptSearch}
+                placeholder="Search departments..."
               />
-              <input
-                type="text"
-                required
-                value={deptName}
-                onChange={(e) => setDeptName(e.target.value)}
-                placeholder="Department Name"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-              />
-              <input
-                type="text"
-                value={deptScope}
-                onChange={(e) => setDeptScope(e.target.value)}
-                placeholder="Region / Scope (optional)"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-              />
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
-              >
-                Add Department
-              </button>
-            </form>
-          )}
+              {canManageStaff && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onError(null);
+                    setShowAddDeptModal(true);
+                  }}
+                  className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                >
+                  + Add Department
+                </button>
+              )}
+            </div>
+          </div>
 
           <div className="mt-5">
-            <DataListContainer minWidthClass="min-w-[540px]">
-              <DataListHeader columnsClass="grid-cols-[minmax(220px,2fr)_minmax(180px,1.5fr)_130px]">
+            <DataListContainer minWidthClass="min-w-[640px]">
+              <DataListHeader columnsClass="grid-cols-[minmax(220px,2fr)_minmax(180px,1.5fr)_110px_170px]">
                 <DataListHeaderCell label="Department" sortable />
                 <DataListHeaderCell label="Region / Scope" sortable />
                 <DataListHeaderCell label="Status" sortable />
+                <DataListHeaderCell label="Actions" alignRight />
               </DataListHeader>
 
-              {departments.length === 0 ? (
-                <DataListEmpty message="No A2A departments added yet." />
+              {filteredDepartments.length === 0 ? (
+                <DataListEmpty
+                  message={
+                    departments.length === 0
+                      ? "No A2A departments added yet."
+                      : "No departments match your search."
+                  }
+                />
               ) : (
                 <DataListBody>
-                  {departments.map((d) => (
+                  {filteredDepartments.map((d) => (
                     <DataListRow
                       key={d.id}
-                      columnsClass="grid-cols-[minmax(220px,2fr)_minmax(180px,1.5fr)_130px]"
+                      columnsClass="grid-cols-[minmax(220px,2fr)_minmax(180px,1.5fr)_110px_170px]"
                     >
                       <DataListCell
                         primary={d.name}
@@ -1859,6 +1827,30 @@ export function A2AStaffSection({
                       <div>
                         <DataListStatusBadge tone="success" label="Active" />
                       </div>
+                      <div className="flex items-center justify-end gap-1.5">
+                        {canManageStaff ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => startEditDept(d)}
+                              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                            >
+                              Configure
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteDept(d)}
+                              className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                            >
+                              Delete
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            View only
+                          </span>
+                        )}
+                      </div>
                     </DataListRow>
                   ))}
                 </DataListBody>
@@ -1867,6 +1859,377 @@ export function A2AStaffSection({
           </div>
         </div>
       )}
+
+      {/* Send A2A Staff Invite Modal */}
+      <ActionModal
+        open={showInviteModal && canManageStaff}
+        title="Send A2A Staff Invite"
+        subtitle="Invite a staff member by email and attach an A2A role."
+        maxWidthClass="max-w-2xl"
+        onClose={() => setShowInviteModal(false)}
+      >
+        <form onSubmit={handleSendInvite} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Staff Email
+              </label>
+              <input
+                type="email"
+                required
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                placeholder="officer@gcec.gov.in"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Designation
+              </label>
+              <input
+                type="text"
+                required
+                value={inviteDesignation}
+                onChange={(e) => setInviteDesignation(e.target.value)}
+                placeholder="e.g. HQ Scrutiny Officer, Zonal Lead"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Attach A2A Role (Required)
+              </label>
+              {selectedInviteRole && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                    previewInviteCustom
+                      ? "border border-amber-300 bg-amber-100 text-amber-900"
+                      : "bg-blue-100 text-blue-900"
+                  }`}
+                >
+                  Role Tag Preview: {selectedInviteRole.name}
+                  {previewInviteCustom ? " (custom)" : ""}
+                </span>
+              )}
+            </div>
+            <select
+              required
+              value={effectiveInviteRoleId}
+              onChange={(e) => {
+                const nextId = Number(e.target.value);
+                setInviteRoleId(nextId);
+                const r = roles.find((item) => item.id === nextId);
+                if (r) {
+                  setInviteAccessLevel(r.accessLevel);
+                  setInvitePerms(
+                    r.accessLevel === "SUPER_ADMIN"
+                      ? A2A_FULL_MATRIX
+                      : r.permissions || A2A_DEFAULT_CUSTOM_MATRIX,
+                  );
+                  setInviteScopeIds(r.scopedDepartmentIds || []);
+                }
+              }}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            >
+              {roles.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={addExtraAccess}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setAddExtraAccess(checked);
+                if (checked && selectedInviteRole) {
+                  setInviteAccessLevel(selectedInviteRole.accessLevel);
+                  setInvitePerms(
+                    selectedInviteRole.accessLevel === "SUPER_ADMIN"
+                      ? A2A_FULL_MATRIX
+                      : selectedInviteRole.permissions ||
+                          A2A_DEFAULT_CUSTOM_MATRIX,
+                  );
+                  setInviteScopeIds(
+                    selectedInviteRole.scopedDepartmentIds || [],
+                  );
+                }
+              }}
+              className="accent-[#0B1F3A]"
+            />
+            <span>
+              Add extra access on top of this role (shows{" "}
+              <code>(custom)</code>)
+            </span>
+          </label>
+
+          {addExtraAccess && (
+            <A2APermissionMatrixEditor
+              accessLevel={inviteAccessLevel}
+              onAccessLevelChange={setInviteAccessLevel}
+              permissions={invitePerms}
+              onPermissionsChange={setInvitePerms}
+              departments={departments}
+              scopedDepartmentIds={inviteScopeIds}
+              onScopedDepartmentIdsChange={setInviteScopeIds}
+            />
+          )}
+
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setShowInviteModal(false)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={sendingInvite}
+              className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+            >
+              {sendingInvite ? "Sending..." : "Send A2A Staff Invite"}
+            </button>
+          </div>
+        </form>
+      </ActionModal>
+
+      {/* Create A2A Role Modal */}
+      <ActionModal
+        open={showCreateRole && canManageRoles}
+        title="Create A2A Role"
+        subtitle="Define granular module permissions and department scoping for A2A staff."
+        maxWidthClass="max-w-3xl"
+        onClose={() => setShowCreateRole(false)}
+      >
+        <form onSubmit={handleCreateRole} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              required
+              value={newRoleName}
+              onChange={(e) => setNewRoleName(e.target.value)}
+              placeholder="Role Name (e.g. Student Scrutiny Officer)"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+            <input
+              type="text"
+              value={newRoleDesc}
+              onChange={(e) => setNewRoleDesc(e.target.value)}
+              placeholder="Description (optional)"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+
+          <A2APermissionMatrixEditor
+            accessLevel={newRoleLevel}
+            onAccessLevelChange={setNewRoleLevel}
+            permissions={newRolePerms}
+            onPermissionsChange={setNewRolePerms}
+            departments={departments}
+            scopedDepartmentIds={newRoleScopeIds}
+            onScopedDepartmentIdsChange={setNewRoleScopeIds}
+          />
+
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setShowCreateRole(false)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white dark:bg-blue-600"
+            >
+              {saving ? "Creating..." : "Create A2A Role"}
+            </button>
+          </div>
+        </form>
+      </ActionModal>
+
+      {/* Add A2A Department Modal */}
+      <ActionModal
+        open={showAddDeptModal && canManageStaff}
+        title="Add A2A Department"
+        subtitle="Create a regional or functional department for A2A scoping."
+        maxWidthClass="max-w-md"
+        onClose={() => setShowAddDeptModal(false)}
+      >
+        <form onSubmit={handleAddDepartment} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Department Code
+            </label>
+            <input
+              type="text"
+              required
+              value={deptCode}
+              onChange={(e) => setDeptCode(e.target.value.toUpperCase())}
+              placeholder="Code (e.g. SCHEME_EU)"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Department Name
+            </label>
+            <input
+              type="text"
+              required
+              value={deptName}
+              onChange={(e) => setDeptName(e.target.value)}
+              placeholder="Department Name"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Region / Scope (Optional)
+            </label>
+            <input
+              type="text"
+              value={deptScope}
+              onChange={(e) => setDeptScope(e.target.value)}
+              placeholder="Region / Scope (optional)"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setShowAddDeptModal(false)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600"
+            >
+              {saving ? "Adding..." : "Add Department"}
+            </button>
+          </div>
+        </form>
+      </ActionModal>
+
+      {/* Configure A2A Department Modal */}
+      <ActionModal
+        open={editingDept !== null && canManageStaff}
+        title="Configure A2A Department"
+        maxWidthClass="max-w-md"
+        onClose={() => setEditingDept(null)}
+      >
+        <form onSubmit={handleSaveDept} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Department Code
+            </label>
+            <input
+              type="text"
+              required
+              value={editDeptCode}
+              onChange={(e) => setEditDeptCode(e.target.value.toUpperCase())}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Department Name
+            </label>
+            <input
+              type="text"
+              required
+              value={editDeptName}
+              onChange={(e) => setEditDeptName(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Region / Scope
+            </label>
+            <input
+              type="text"
+              value={editDeptScope}
+              onChange={(e) => setEditDeptScope(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setEditingDept(null)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600"
+            >
+              {saving ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </ActionModal>
+
+      <ConfirmDeleteModal
+        open={confirmRemoveStaff !== null}
+        title="Remove A2A Staff Member"
+        itemName={
+          confirmRemoveStaff
+            ? `${confirmRemoveStaff.fullName || confirmRemoveStaff.email} (${confirmRemoveStaff.email})`
+            : ""
+        }
+        warningMessage="Removing this staff member revokes their access to the A2A Portal immediately."
+        busy={removingId !== null}
+        confirmLabel="Remove Staff"
+        onCancel={() => setConfirmRemoveStaff(null)}
+        onConfirm={() => {
+          if (confirmRemoveStaff) void handleRemoveStaff(confirmRemoveStaff);
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={confirmDeleteRole !== null}
+        title="Delete A2A Role"
+        itemName={confirmDeleteRole?.name || ""}
+        warningMessage="Deleting this role removes it from the role catalog and clears its default role assignment."
+        busy={deletingRole}
+        onCancel={() => setConfirmDeleteRole(null)}
+        onConfirm={() => {
+          if (confirmDeleteRole) void handleDeleteRoleDef(confirmDeleteRole);
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={confirmDeleteDept !== null}
+        title="Delete A2A Department"
+        itemName={
+          confirmDeleteDept
+            ? `${confirmDeleteDept.name} (${confirmDeleteDept.code})`
+            : ""
+        }
+        warningMessage="Deleting this A2A department removes it from permission scopes and filters."
+        busy={deletingDept}
+        onCancel={() => setConfirmDeleteDept(null)}
+        onConfirm={() => {
+          if (confirmDeleteDept) void handleDeleteDept(confirmDeleteDept);
+        }}
+      />
     </div>
   );
 }

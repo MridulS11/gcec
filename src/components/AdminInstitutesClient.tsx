@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
   DataListCell,
@@ -10,6 +11,7 @@ import {
   DataListHeader,
   DataListHeaderCell,
   DataListRow,
+  DataListSearchInput,
   DataListShell,
   DataListStatusBadge,
 } from "./DataList";
@@ -36,6 +38,7 @@ interface InstituteItem {
   website: string | null;
   address: string | null;
   validationStatus: string;
+  isActive?: boolean;
   documents: DocItem[];
 }
 
@@ -58,15 +61,88 @@ export function AdminInstitutesClient({
   const [validated, setValidated] = useState<InstituteItem[]>([]);
   const [masterCourses, setMasterCourses] = useState<MasterCourseRecord[]>([]);
   const [validatingId, setValidatingId] = useState<number | null>(null);
+  const [busyInstId, setBusyInstId] = useState<number | null>(null);
 
-  // Add Master Course State
+  // Search filters
+  const [pendingSearch, setPendingSearch] = useState("");
+  const [validatedSearch, setValidatedSearch] = useState("");
+  const [courseSearch, setCourseSearch] = useState("");
+
+  // Institute Configure / Delete Modals
+  const [editingInst, setEditingInst] = useState<InstituteItem | null>(null);
+  const [editInstName, setEditInstName] = useState("");
+  const [editInstOfficial, setEditInstOfficial] = useState("");
+  const [editInstPhone, setEditInstPhone] = useState("");
+  const [editInstWebsite, setEditInstWebsite] = useState("");
+  const [editInstAddress, setEditInstAddress] = useState("");
+  const [savingInst, setSavingInst] = useState(false);
+  const [confirmDeleteInst, setConfirmDeleteInst] =
+    useState<InstituteItem | null>(null);
+  const [deletingInst, setDeletingInst] = useState(false);
+
+  // Master Course Add / Edit / Delete Modals
+  const [showAddMasterModal, setShowAddMasterModal] = useState(false);
   const [mcCode, setMcCode] = useState("");
   const [mcName, setMcName] = useState("");
   const [mcLevel, setMcLevel] = useState("UNDERGRADUATE");
   const [addingMaster, setAddingMaster] = useState(false);
+
+  const [editingCourse, setEditingCourse] =
+    useState<MasterCourseRecord | null>(null);
+  const [editMcCode, setEditMcCode] = useState("");
+  const [editMcName, setEditMcName] = useState("");
+  const [editMcLevel, setEditMcLevel] = useState("UNDERGRADUATE");
+  const [savingCourse, setSavingCourse] = useState(false);
+  const [confirmDeleteCourse, setConfirmDeleteCourse] =
+    useState<MasterCourseRecord | null>(null);
+  const [deletingCourse, setDeletingCourse] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [viewingDoc, setViewingDoc] = useState<PortalDocumentItem | null>(null);
+
+  const filteredPending = useMemo(() => {
+    const q = pendingSearch.trim().toLowerCase();
+    if (!q) return pending;
+    return pending.filter((inst) =>
+      [
+        inst.name,
+        inst.instituteCode,
+        inst.ownerEmail || "",
+        inst.officialName || "",
+        inst.address || "",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [pending, pendingSearch]);
+
+  const filteredValidated = useMemo(() => {
+    const q = validatedSearch.trim().toLowerCase();
+    if (!q) return validated;
+    return validated.filter((inst) =>
+      [
+        inst.name,
+        inst.instituteCode,
+        inst.ownerEmail || "",
+        inst.officialName || "",
+        inst.address || "",
+        inst.isActive === false ? "paused" : "validated active",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [validated, validatedSearch]);
+
+  const filteredMasterCourses = useMemo(() => {
+    const q = courseSearch.trim().toLowerCase();
+    if (!q) return masterCourses;
+    return masterCourses.filter((mc) =>
+      `${mc.name} ${mc.code} ${mc.level}`.toLowerCase().includes(q),
+    );
+  }, [masterCourses, courseSearch]);
 
   const loadInstitutes = useCallback(async () => {
     try {
@@ -142,6 +218,7 @@ export function AdminInstitutesClient({
       }
       setMcCode("");
       setMcName("");
+      setShowAddMasterModal(false);
       const addedLabel = `Added "${data.masterCourse?.name || mcName}" to standardized catalog.`;
       setSuccessMsg(addedLabel);
       showSnackbar(addedLabel);
@@ -149,6 +226,187 @@ export function AdminInstitutesClient({
       if (onActivity) await onActivity();
     } finally {
       setAddingMaster(false);
+    }
+  }
+
+  async function handleTogglePauseInstitute(inst: InstituteItem) {
+    setError(null);
+    setSuccessMsg(null);
+    setBusyInstId(inst.id);
+    const nextActive = inst.isActive === false;
+    try {
+      const res = await fetch("/api/a2a/institutes", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          instituteId: inst.id,
+          action: "TOGGLE_PAUSE",
+          isActive: nextActive,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to update institute status.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = nextActive
+        ? `Resumed "${inst.name}".`
+        : `Paused "${inst.name}".`;
+      setSuccessMsg(msg);
+      showSnackbar(msg, nextActive ? "success" : "info");
+      await loadInstitutes();
+      if (onActivity) await onActivity();
+    } finally {
+      setBusyInstId(null);
+    }
+  }
+
+  function startEditInstitute(inst: InstituteItem) {
+    setError(null);
+    setEditingInst(inst);
+    setEditInstName(inst.name);
+    setEditInstOfficial(inst.officialName || "");
+    setEditInstPhone(inst.registrarPhone || "");
+    setEditInstWebsite(inst.website || "");
+    setEditInstAddress(inst.address || "");
+  }
+
+  async function handleSaveInstitute(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingInst) return;
+    setError(null);
+    setSuccessMsg(null);
+    setSavingInst(true);
+    try {
+      const res = await fetch("/api/a2a/institutes", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          instituteId: editingInst.id,
+          action: "UPDATE",
+          name: editInstName,
+          officialName: editInstOfficial || null,
+          registrarPhone: editInstPhone || null,
+          website: editInstWebsite || null,
+          address: editInstAddress || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to update institute.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = `Updated institute "${editInstName}".`;
+      setEditingInst(null);
+      setSuccessMsg(msg);
+      showSnackbar(msg);
+      await loadInstitutes();
+      if (onActivity) await onActivity();
+    } finally {
+      setSavingInst(false);
+    }
+  }
+
+  async function handleConfirmDeleteInstitute() {
+    if (!confirmDeleteInst) return;
+    setError(null);
+    setSuccessMsg(null);
+    setDeletingInst(true);
+    try {
+      const res = await fetch(
+        `/api/a2a/institutes?instituteId=${confirmDeleteInst.id}`,
+        { method: "DELETE" },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to delete institute.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = `Deleted institute "${confirmDeleteInst.name}".`;
+      setConfirmDeleteInst(null);
+      setSuccessMsg(msg);
+      showSnackbar(msg);
+      await loadInstitutes();
+      if (onActivity) await onActivity();
+    } finally {
+      setDeletingInst(false);
+    }
+  }
+
+  function startEditMasterCourse(mc: MasterCourseRecord) {
+    setError(null);
+    setEditingCourse(mc);
+    setEditMcCode(mc.code);
+    setEditMcName(mc.name);
+    setEditMcLevel(mc.level);
+  }
+
+  async function handleSaveMasterCourse(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingCourse) return;
+    setError(null);
+    setSuccessMsg(null);
+    setSavingCourse(true);
+    try {
+      const res = await fetch("/api/master-courses", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          masterCourseId: editingCourse.id,
+          code: editMcCode,
+          name: editMcName,
+          level: editMcLevel,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to update master course.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = `Updated master course "${editMcName}".`;
+      setEditingCourse(null);
+      setSuccessMsg(msg);
+      showSnackbar(msg);
+      await loadInstitutes();
+      if (onActivity) await onActivity();
+    } finally {
+      setSavingCourse(false);
+    }
+  }
+
+  async function handleConfirmDeleteMasterCourse() {
+    if (!confirmDeleteCourse) return;
+    setError(null);
+    setSuccessMsg(null);
+    setDeletingCourse(true);
+    try {
+      const res = await fetch(
+        `/api/master-courses?masterCourseId=${confirmDeleteCourse.id}`,
+        { method: "DELETE" },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to delete master course.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = `Deleted master course "${confirmDeleteCourse.name}".`;
+      setConfirmDeleteCourse(null);
+      setSuccessMsg(msg);
+      showSnackbar(msg);
+      await loadInstitutes();
+      if (onActivity) await onActivity();
+    } finally {
+      setDeletingCourse(false);
     }
   }
 
@@ -185,26 +443,39 @@ export function AdminInstitutesClient({
               before approving operations.
             </p>
           </div>
-          <DataListStatusBadge tone="warning" label="Action Required" />
+          <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <DataListSearchInput
+              value={pendingSearch}
+              onChange={setPendingSearch}
+              placeholder="Search pending institutes..."
+            />
+            <DataListStatusBadge tone="warning" label="Action Required" />
+          </div>
         </div>
 
-        <DataListContainer minWidthClass="min-w-[780px]">
-          <DataListHeader columnsClass="grid-cols-[minmax(200px,2fr)_minmax(180px,1.5fr)_minmax(160px,1.4fr)_130px_140px]">
+        <DataListContainer minWidthClass="min-w-[820px]">
+          <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.5fr)_minmax(150px,1.3fr)_120px_220px]">
             <DataListHeaderCell label="Institute" sortable />
             <DataListHeaderCell label="Contact & Location" sortable />
             <DataListHeaderCell label="Documents" />
             <DataListHeaderCell label="Status" sortable />
-            <DataListHeaderCell label="Action" alignRight />
+            <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {pending.length === 0 ? (
-            <DataListEmpty message="No institutes awaiting validation." />
+          {filteredPending.length === 0 ? (
+            <DataListEmpty
+              message={
+                pending.length === 0
+                  ? "No institutes awaiting validation."
+                  : "No pending institutes match your search."
+              }
+            />
           ) : (
             <DataListBody>
-              {pending.map((inst) => (
+              {filteredPending.map((inst) => (
                 <DataListRow
                   key={inst.id}
-                  columnsClass="grid-cols-[minmax(200px,2fr)_minmax(180px,1.5fr)_minmax(160px,1.4fr)_130px_140px]"
+                  columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.5fr)_minmax(150px,1.3fr)_120px_220px]"
                 >
                   <DataListCell
                     primary={inst.name}
@@ -240,18 +511,32 @@ export function AdminInstitutesClient({
                   <div>
                     <DataListStatusBadge tone="warning" label="Pending" />
                   </div>
-                  <div className="flex justify-end">
+                  <div className="flex items-center justify-end gap-1.5">
                     {canManage ? (
-                      <button
-                        type="button"
-                        disabled={validatingId === inst.id}
-                        onClick={() => handleValidate(inst.id)}
-                        className="rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-                      >
-                        {validatingId === inst.id
-                          ? "Validating..."
-                          : "Validate"}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={validatingId === inst.id}
+                          onClick={() => handleValidate(inst.id)}
+                          className="rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                        >
+                          {validatingId === inst.id ? "..." : "Validate"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startEditInstitute(inst)}
+                          className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                        >
+                          Configure
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteInst(inst)}
+                          className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                        >
+                          Delete
+                        </button>
+                      </>
                     ) : (
                       <span className="text-xs text-slate-400">View only</span>
                     )}
@@ -272,64 +557,119 @@ export function AdminInstitutesClient({
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Listed to students and permitted to add departments and courses.
+              Paused institutes are hidden from student discovery.
             </p>
           </div>
-          <DataListStatusBadge tone="success" label="Active & Listed" />
+          <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <DataListSearchInput
+              value={validatedSearch}
+              onChange={setValidatedSearch}
+              placeholder="Search validated institutes..."
+            />
+            <DataListStatusBadge tone="success" label="Active & Listed" />
+          </div>
         </div>
 
-        <DataListContainer minWidthClass="min-w-[720px]">
-          <DataListHeader columnsClass="grid-cols-[minmax(200px,2fr)_minmax(180px,1.6fr)_minmax(170px,1.4fr)_130px]">
+        <DataListContainer minWidthClass="min-w-[820px]">
+          <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.5fr)_minmax(150px,1.3fr)_120px_220px]">
             <DataListHeaderCell label="Institute" sortable />
             <DataListHeaderCell label="Contact & Address" sortable />
             <DataListHeaderCell label="Documents" />
             <DataListHeaderCell label="Status" sortable />
+            <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {validated.length === 0 ? (
-            <DataListEmpty message="No validated institutes yet." />
+          {filteredValidated.length === 0 ? (
+            <DataListEmpty
+              message={
+                validated.length === 0
+                  ? "No validated institutes yet."
+                  : "No validated institutes match your search."
+              }
+            />
           ) : (
             <DataListBody>
-              {validated.map((inst) => (
-                <DataListRow
-                  key={inst.id}
-                  columnsClass="grid-cols-[minmax(200px,2fr)_minmax(180px,1.6fr)_minmax(170px,1.4fr)_130px]"
-                >
-                  <DataListCell
-                    primary={inst.name}
-                    secondary={inst.instituteCode}
-                  />
-                  <DataListCell
-                    primary={inst.ownerEmail || inst.officialName || "Official"}
-                    secondary={inst.address || "Address N/A"}
-                  />
-                  <div className="flex flex-wrap gap-1.5">
-                    {inst.documents?.length > 0 ? (
-                      inst.documents.map((d, idx) => (
-                        <button
-                          key={`${d.name}-${idx}`}
-                          type="button"
-                          onClick={() =>
-                            setViewingDoc({
-                              title: `${inst.name} — Verification Document`,
-                              fileName: d.name,
-                              mimeType: d.mimeType,
-                              url: d.url,
-                            })
-                          }
-                          className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
-                        >
-                          {d.name} ({(d.sizeBytes / (1024 * 1024)).toFixed(1)} MB)
-                        </button>
-                      ))
-                    ) : (
-                      <span className="text-xs text-slate-400">No docs</span>
-                    )}
-                  </div>
-                  <div>
-                    <DataListStatusBadge tone="success" label="Validated" />
-                  </div>
-                </DataListRow>
-              ))}
+              {filteredValidated.map((inst) => {
+                const isPaused = inst.isActive === false;
+                return (
+                  <DataListRow
+                    key={inst.id}
+                    columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.5fr)_minmax(150px,1.3fr)_120px_220px]"
+                  >
+                    <DataListCell
+                      primary={inst.name}
+                      secondary={inst.instituteCode}
+                    />
+                    <DataListCell
+                      primary={inst.ownerEmail || inst.officialName || "Official"}
+                      secondary={inst.address || "Address N/A"}
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {inst.documents?.length > 0 ? (
+                        inst.documents.map((d, idx) => (
+                          <button
+                            key={`${d.name}-${idx}`}
+                            type="button"
+                            onClick={() =>
+                              setViewingDoc({
+                                title: `${inst.name} — Verification Document`,
+                                fileName: d.name,
+                                mimeType: d.mimeType,
+                                url: d.url,
+                              })
+                            }
+                            className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
+                          >
+                            {d.name} ({(d.sizeBytes / (1024 * 1024)).toFixed(1)} MB)
+                          </button>
+                        ))
+                      ) : (
+                        <span className="text-xs text-slate-400">No docs</span>
+                      )}
+                    </div>
+                    <div>
+                      <DataListStatusBadge
+                        tone={isPaused ? "warning" : "success"}
+                        label={isPaused ? "Paused" : "Validated"}
+                      />
+                    </div>
+                    <div className="flex items-center justify-end gap-1.5">
+                      {canManage ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyInstId === inst.id}
+                            onClick={() => handleTogglePauseInstitute(inst)}
+                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          >
+                            {busyInstId === inst.id
+                              ? "..."
+                              : isPaused
+                                ? "Resume"
+                                : "Pause"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startEditInstitute(inst)}
+                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          >
+                            Configure
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteInst(inst)}
+                            className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                          >
+                            Delete
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-slate-400">View only</span>
+                      )}
+                    </div>
+                  </DataListRow>
+                );
+              })}
             </DataListBody>
           )}
         </DataListContainer>
@@ -347,72 +687,77 @@ export function AdminInstitutesClient({
               catalog and may attach an optional specialization name.
             </p>
           </div>
-          <DataListStatusBadge tone="info" label="Standardized Catalog" />
+
+          <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <DataListSearchInput
+              value={courseSearch}
+              onChange={setCourseSearch}
+              placeholder="Search master courses..."
+            />
+            {canManage && (
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setShowAddMasterModal(true);
+                }}
+                className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                + Add Master Course
+              </button>
+            )}
+          </div>
         </div>
 
-        {canManage && (
-          <form
-            onSubmit={handleAddMasterCourse}
-            className="mb-5 grid gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-900/40"
-          >
-            <input
-              type="text"
-              required
-              value={mcCode}
-              onChange={(e) => setMcCode(e.target.value.toUpperCase())}
-              placeholder="Code (e.g. BDS)"
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
-            />
-            <input
-              type="text"
-              required
-              value={mcName}
-              onChange={(e) => setMcName(e.target.value)}
-              placeholder="Course Name (e.g. Bachelor of Dental Surgery)"
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:col-span-2 dark:border-slate-700 dark:bg-slate-900"
-            />
-            <div className="flex gap-2">
-              <select
-                value={mcLevel}
-                onChange={(e) => setMcLevel(e.target.value)}
-                className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-              >
-                <option value="UNDERGRADUATE">Undergraduate</option>
-                <option value="POSTGRADUATE">Postgraduate</option>
-                <option value="DIPLOMA">Diploma</option>
-                <option value="DOCTORAL">Doctoral</option>
-              </select>
-              <button
-                type="submit"
-                disabled={addingMaster}
-                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-              >
-                Add
-              </button>
-            </div>
-          </form>
-        )}
-
-        <DataListContainer minWidthClass="min-w-[540px]">
-          <DataListHeader columnsClass="grid-cols-[minmax(240px,2.5fr)_160px_140px]">
+        <DataListContainer minWidthClass="min-w-[640px]">
+          <DataListHeader columnsClass="grid-cols-[minmax(220px,2.5fr)_150px_120px_170px]">
             <DataListHeaderCell label="Course" sortable />
             <DataListHeaderCell label="Degree Level" sortable />
             <DataListHeaderCell label="Status" sortable />
+            <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {masterCourses.length === 0 ? (
-            <DataListEmpty message="No master courses added yet." />
+          {filteredMasterCourses.length === 0 ? (
+            <DataListEmpty
+              message={
+                masterCourses.length === 0
+                  ? "No master courses added yet."
+                  : "No master courses match your search."
+              }
+            />
           ) : (
             <DataListBody>
-              {masterCourses.map((mc) => (
+              {filteredMasterCourses.map((mc) => (
                 <DataListRow
                   key={mc.id}
-                  columnsClass="grid-cols-[minmax(240px,2.5fr)_160px_140px]"
+                  columnsClass="grid-cols-[minmax(220px,2.5fr)_150px_120px_170px]"
                 >
                   <DataListCell primary={mc.name} secondary={`Code: ${mc.code}`} />
                   <DataListCell primary={mc.level} secondary="Standardized" />
                   <div>
                     <DataListStatusBadge tone="success" label="Active" />
+                  </div>
+                  <div className="flex items-center justify-end gap-1.5">
+                    {canManage ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => startEditMasterCourse(mc)}
+                          className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                        >
+                          Configure
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteCourse(mc)}
+                          className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                        >
+                          Delete
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-xs text-slate-400">View only</span>
+                    )}
                   </div>
                 </DataListRow>
               ))}
@@ -420,6 +765,264 @@ export function AdminInstitutesClient({
           )}
         </DataListContainer>
       </DataListShell>
+
+      {/* Add Master Course Modal */}
+      <ActionModal
+        open={showAddMasterModal && canManage}
+        title="Add Standardized Master Course"
+        subtitle="Add an approved degree program to the global master catalog."
+        maxWidthClass="max-w-lg"
+        onClose={() => setShowAddMasterModal(false)}
+      >
+        <form onSubmit={handleAddMasterCourse} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Course Code
+              </label>
+              <input
+                type="text"
+                required
+                value={mcCode}
+                onChange={(e) => setMcCode(e.target.value.toUpperCase())}
+                placeholder="e.g. BDS"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Degree Level
+              </label>
+              <select
+                value={mcLevel}
+                onChange={(e) => setMcLevel(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value="UNDERGRADUATE">Undergraduate</option>
+                <option value="POSTGRADUATE">Postgraduate</option>
+                <option value="DIPLOMA">Diploma</option>
+                <option value="DOCTORAL">Doctoral</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Course Name
+            </label>
+            <input
+              type="text"
+              required
+              value={mcName}
+              onChange={(e) => setMcName(e.target.value)}
+              placeholder="e.g. Bachelor of Dental Surgery"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setShowAddMasterModal(false)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={addingMaster}
+              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+            >
+              {addingMaster ? "Adding..." : "Add Master Course"}
+            </button>
+          </div>
+        </form>
+      </ActionModal>
+
+      {/* Configure Master Course Modal */}
+      <ActionModal
+        open={editingCourse !== null && canManage}
+        title="Configure Master Course"
+        subtitle="Update standardized course code, title, or degree level."
+        maxWidthClass="max-w-lg"
+        onClose={() => setEditingCourse(null)}
+      >
+        <form onSubmit={handleSaveMasterCourse} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Course Code
+              </label>
+              <input
+                type="text"
+                required
+                value={editMcCode}
+                onChange={(e) => setEditMcCode(e.target.value.toUpperCase())}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Degree Level
+              </label>
+              <select
+                value={editMcLevel}
+                onChange={(e) => setEditMcLevel(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value="UNDERGRADUATE">Undergraduate</option>
+                <option value="POSTGRADUATE">Postgraduate</option>
+                <option value="DIPLOMA">Diploma</option>
+                <option value="DOCTORAL">Doctoral</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Course Name
+            </label>
+            <input
+              type="text"
+              required
+              value={editMcName}
+              onChange={(e) => setEditMcName(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setEditingCourse(null)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingCourse}
+              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+            >
+              {savingCourse ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </ActionModal>
+
+      {/* Configure Institute Modal */}
+      <ActionModal
+        open={editingInst !== null && canManage}
+        title="Configure Institute"
+        subtitle={
+          editingInst
+            ? `${editingInst.name} (${editingInst.instituteCode})`
+            : undefined
+        }
+        maxWidthClass="max-w-lg"
+        onClose={() => setEditingInst(null)}
+      >
+        <form onSubmit={handleSaveInstitute} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Institute Name
+            </label>
+            <input
+              type="text"
+              required
+              value={editInstName}
+              onChange={(e) => setEditInstName(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Head / VC / Registrar Name
+              </label>
+              <input
+                type="text"
+                value={editInstOfficial}
+                onChange={(e) => setEditInstOfficial(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Registrar Contact
+              </label>
+              <input
+                type="text"
+                value={editInstPhone}
+                onChange={(e) => setEditInstPhone(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Website
+            </label>
+            <input
+              type="text"
+              value={editInstWebsite}
+              onChange={(e) => setEditInstWebsite(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Address
+            </label>
+            <input
+              type="text"
+              value={editInstAddress}
+              onChange={(e) => setEditInstAddress(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setEditingInst(null)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingInst}
+              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+            >
+              {savingInst ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </ActionModal>
+
+      <ConfirmDeleteModal
+        open={confirmDeleteInst !== null}
+        title="Delete Institute"
+        itemName={
+          confirmDeleteInst
+            ? `${confirmDeleteInst.name} (${confirmDeleteInst.instituteCode})`
+            : ""
+        }
+        warningMessage="Deleting this institute permanently removes its courses, departments, staff memberships, and referrals. Consider pausing it instead if this is temporary."
+        busy={deletingInst}
+        onCancel={() => setConfirmDeleteInst(null)}
+        onConfirm={() => void handleConfirmDeleteInstitute()}
+      />
+
+      <ConfirmDeleteModal
+        open={confirmDeleteCourse !== null}
+        title="Delete Master Course"
+        itemName={
+          confirmDeleteCourse
+            ? `${confirmDeleteCourse.name} (${confirmDeleteCourse.code})`
+            : ""
+        }
+        warningMessage="Removing a standardized master course may affect new institute course selections and scholarship eligibility links."
+        busy={deletingCourse}
+        onCancel={() => setConfirmDeleteCourse(null)}
+        onConfirm={() => void handleConfirmDeleteMasterCourse()}
+      />
 
       <PortalDocumentModal
         doc={viewingDoc}

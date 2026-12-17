@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   DataListBody,
   DataListCell,
@@ -9,6 +9,7 @@ import {
   DataListHeader,
   DataListHeaderCell,
   DataListRow,
+  DataListSearchInput,
   DataListShell,
   DataListStatusBadge,
   type DataListStatusTone,
@@ -114,6 +115,25 @@ export function InstituteReferredStudentsSection({
     Record<string, boolean>
   >({});
   const [viewingDoc, setViewingDoc] = useState<PortalDocumentItem | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const filteredStudents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return students;
+    return students.filter((st) =>
+      [
+        st.fullName,
+        st.applicantId,
+        st.email,
+        st.scholarshipTitle || "",
+        st.coursePreference || "",
+        st.referralStatus || "",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [students, searchQuery]);
 
   function toggleSubjects(key: string) {
     setExpandedSubjects((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -542,6 +562,11 @@ export function InstituteReferredStudentsSection({
             and documents before extending an offer.
           </p>
         </div>
+        <DataListSearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search referred students, ID, scholarship..."
+        />
       </div>
 
       <DataListContainer minWidthClass="min-w-[780px]">
@@ -553,11 +578,17 @@ export function InstituteReferredStudentsSection({
           <DataListHeaderCell label="Actions" alignRight />
         </DataListHeader>
 
-        {students.length === 0 ? (
-          <DataListEmpty message="No students have been referred to your institute yet." />
+        {filteredStudents.length === 0 ? (
+          <DataListEmpty
+            message={
+              students.length === 0
+                ? "No students have been referred to your institute yet."
+                : "No referred students match your search."
+            }
+          />
         ) : (
           <DataListBody>
-            {students.map((st) => {
+            {filteredStudents.map((st) => {
               const rowKey = `${st.id}-${st.referralId ?? 0}`;
               const isOpen = expandedKey === rowKey;
               const prefs = st.appliedPreferences;

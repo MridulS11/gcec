@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
   DataListCell,
@@ -10,6 +11,7 @@ import {
   DataListHeader,
   DataListHeaderCell,
   DataListRow,
+  DataListSearchInput,
   DataListStatusBadge,
 } from "./DataList";
 import {
@@ -61,6 +63,8 @@ export function InstituteMembersSection({
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
 
   // Send Invite state
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [inviteSearch, setInviteSearch] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteDesignation, setInviteDesignation] = useState("");
   const [selectedRoleId, setSelectedRoleId] = useState<number>(0);
@@ -96,9 +100,21 @@ export function InstituteMembersSection({
   const [invScopeIds, setInvScopeIds] = useState<number[]>([]);
 
   const [savingUpdate, setSavingUpdate] = useState(false);
-  const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null);
+  const [confirmRemoveMember, setConfirmRemoveMember] =
+    useState<MemberRecord | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<number | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+  const filteredInvitations = useMemo(() => {
+    const q = inviteSearch.trim().toLowerCase();
+    if (!q) return invitations;
+    return invitations.filter((inv) =>
+      [inv.invitedEmail, inv.designation, inv.roleName || "", inv.status]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [invitations, inviteSearch]);
 
   const effectiveInviteRoleId =
     selectedRoleId && roles.some((r) => r.id === selectedRoleId)
@@ -294,6 +310,7 @@ export function InstituteMembersSection({
       setInviteDesignation("");
       setAddExtraAccess(false);
       setInviteScopedDeptIds([]);
+      setShowInviteModal(false);
       await onReload();
     } finally {
       setSendingInvite(false);
@@ -445,7 +462,7 @@ export function InstituteMembersSection({
         showSnackbar(msg, "error");
         return;
       }
-      setConfirmRemoveId(null);
+      setConfirmRemoveMember(null);
       if (editingMemberId === m.id) setEditingMemberId(null);
       const removedMsg = `Removed ${m.fullName || m.email} from the institute.`;
       setActionSuccess(removedMsg);
@@ -776,7 +793,7 @@ export function InstituteMembersSection({
                             <button
                               type="button"
                               onClick={() => {
-                                setConfirmRemoveId(null);
+                                setConfirmRemoveMember(null);
                                 if (isEditing) {
                                   setEditingMemberId(null);
                                 } else {
@@ -787,37 +804,16 @@ export function InstituteMembersSection({
                             >
                               {isEditing ? "Cancel" : "Access"}
                             </button>
-                            {!m.isCreator &&
-                              (confirmRemoveId === m.id ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={removingMemberId === m.id}
-                                    onClick={() => handleRemoveMember(m)}
-                                    className="rounded-xl bg-red-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-                                  >
-                                    {removingMemberId === m.id
-                                      ? "..."
-                                      : "Confirm"}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={removingMemberId === m.id}
-                                    onClick={() => setConfirmRemoveId(null)}
-                                    className="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-                                  >
-                                    No
-                                  </button>
-                                </>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmRemoveId(m.id)}
-                                  className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                                >
-                                  Remove
-                                </button>
-                              ))}
+                            {!m.isCreator && (
+                              <button
+                                type="button"
+                                disabled={removingMemberId === m.id}
+                                onClick={() => setConfirmRemoveMember(m)}
+                                className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                              >
+                                Remove
+                              </button>
+                            )}
                           </>
                         )}
                       </div>
@@ -832,176 +828,52 @@ export function InstituteMembersSection({
 
       {/* DIVISION 2: SEND INVITES */}
       {division === "SEND_INVITES" && (
-        <div className="mt-5 space-y-6">
-          {canManageMembers ? (
-            roles.length === 0 ? (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-900">
-                <p className="font-bold">Create a role before sending invites</p>
-                <p className="mt-1 text-amber-800">
-                  Every member invitation requires attaching an institute role.
-                </p>
-                <button
-                  type="button"
-                  onClick={onNavigateToRoles}
-                  className="mt-3 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
-                >
-                  Go to Roles &amp; Access →
-                </button>
-              </div>
-            ) : (
-              <form
-                onSubmit={handleSendInvite}
-                className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4"
-              >
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                      Member Email
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      value={inviteEmail}
-                      onChange={(e) => setInviteEmail(e.target.value)}
-                      placeholder="member@institute.edu"
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                      Designation
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={inviteDesignation}
-                      onChange={(e) => setInviteDesignation(e.target.value)}
-                      placeholder="e.g. HOD Computer Science, ISA"
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                      Attach Role (Required)
-                    </label>
-                    {selectedInviteRole && (
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                          previewInviteCustom
-                            ? "border border-amber-300 bg-amber-100 text-amber-900"
-                            : "bg-blue-100 text-blue-900"
-                        }`}
-                      >
-                        Role Tag Preview: {selectedInviteRole.name}
-                        {previewInviteCustom ? " (custom)" : ""}
-                      </span>
-                    )}
-                  </div>
-                  <select
-                    required
-                    value={effectiveInviteRoleId}
-                    onChange={(e) =>
-                      handleSelectInviteRole(Number(e.target.value))
-                    }
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                  >
-                    {roles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} (
-                        {r.accessLevel === "VC_REGISTRAR"
-                          ? "Full Access"
-                          : "Configured Role"}
-                        )
-                      </option>
-                    ))}
-                  </select>
-
-                  {selectedInviteRole && (
-                    <div className="mt-2 flex flex-wrap gap-1.5 rounded-lg border border-slate-200 bg-white p-2.5">
-                      {getPermissionPills(
-                        selectedInviteRole.accessLevel,
-                        selectedInviteRole.permissions,
-                      ).map((pill) => (
-                        <span
-                          key={pill}
-                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-700"
-                        >
-                          {pill}
-                        </span>
-                      ))}
-                      <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-800">
-                        {getScopeSummary(
-                          selectedInviteRole.accessLevel,
-                          selectedInviteRole.scopedDepartmentIds,
-                          allDepartments,
-                        )}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
-                  <input
-                    type="checkbox"
-                    checked={addExtraAccess}
-                    onChange={(e) => handleToggleInviteExtra(e.target.checked)}
-                    className="accent-[#0B1F3A]"
-                  />
-                  <span>
-                    Add extra access on top of selected role (tags user role as{" "}
-                    <code>(custom)</code>)
-                  </span>
-                </label>
-
-                {addExtraAccess && (
-                  <PermissionMatrixEditor
-                    accessLevel={inviteAccessLevel}
-                    onAccessLevelChange={setInviteAccessLevel}
-                    permissions={invitePermissions}
-                    onPermissionsChange={setInvitePermissions}
-                    departments={allDepartments}
-                    scopedDepartmentIds={inviteScopedDeptIds}
-                    onScopedDepartmentIdsChange={setInviteScopedDeptIds}
-                  />
-                )}
-
-                <button
-                  type="submit"
-                  disabled={sendingInvite}
-                  className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                >
-                  {sendingInvite ? "Sending Invite..." : "Send Member Invite"}
-                </button>
-              </form>
-            )
-          ) : (
-            <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
-              You have view-only access for Member Invitations.
-            </p>
-          )}
-
-          {/* Sent Invitations History */}
-          <div>
-            <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+        <div className="mt-5 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
               Sent Invitations ({invitations.length})
             </p>
-            <DataListContainer minWidthClass="min-w-[740px]">
-              <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(150px,1.3fr)_120px_170px]">
-                <DataListHeaderCell label="Invited User" sortable />
-                <DataListHeaderCell label="Designation" sortable />
-                <DataListHeaderCell label="Assigned Role" sortable />
-                <DataListHeaderCell label="Status" sortable />
-                <DataListHeaderCell label="Actions" alignRight />
-              </DataListHeader>
+            <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+              <DataListSearchInput
+                value={inviteSearch}
+                onChange={setInviteSearch}
+                placeholder="Search invitations..."
+              />
+              {canManageMembers && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onError(null);
+                    setShowInviteModal(true);
+                  }}
+                  className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                >
+                  + Send Member Invite
+                </button>
+              )}
+            </div>
+          </div>
 
-              {invitations.length === 0 ? (
-                <DataListEmpty message="No invitations sent yet." />
-              ) : (
-                <DataListBody>
-                  {invitations.map((inv) => {
+          <DataListContainer minWidthClass="min-w-[740px]">
+            <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(150px,1.3fr)_120px_170px]">
+              <DataListHeaderCell label="Invited User" sortable />
+              <DataListHeaderCell label="Designation" sortable />
+              <DataListHeaderCell label="Assigned Role" sortable />
+              <DataListHeaderCell label="Status" sortable />
+              <DataListHeaderCell label="Actions" alignRight />
+            </DataListHeader>
+
+            {filteredInvitations.length === 0 ? (
+              <DataListEmpty
+                message={
+                  invitations.length === 0
+                    ? "No invitations sent yet."
+                    : "No invitations match your search."
+                }
+              />
+            ) : (
+              <DataListBody>
+                {filteredInvitations.map((inv) => {
                     const isEditing = editingInviteId === inv.id;
                     const roleTag = formatMemberRoleTag({
                       roleName: inv.roleName,
@@ -1163,9 +1035,187 @@ export function InstituteMembersSection({
                 </DataListBody>
               )}
             </DataListContainer>
-          </div>
         </div>
       )}
+
+      {/* Send Member Invite Modal */}
+      <ActionModal
+        open={showInviteModal && canManageMembers}
+        title="Invite Institute Member"
+        subtitle="Send a role-based invitation to join your institute workspace."
+        maxWidthClass="max-w-2xl"
+        onClose={() => setShowInviteModal(false)}
+      >
+        {roles.length === 0 ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+            <p className="font-bold">Create a role before sending invites</p>
+            <p className="mt-1 opacity-90">
+              Every member invitation requires attaching an institute role.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setShowInviteModal(false);
+                onNavigateToRoles();
+              }}
+              className="mt-3 rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+            >
+              Go to Roles &amp; Access →
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSendInvite} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Member Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="member@institute.edu"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Designation
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={inviteDesignation}
+                  onChange={(e) => setInviteDesignation(e.target.value)}
+                  placeholder="e.g. HOD Computer Science, ISA"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Attach Role (Required)
+                </label>
+                {selectedInviteRole && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                      previewInviteCustom
+                        ? "border border-amber-300 bg-amber-100 text-amber-900"
+                        : "bg-blue-100 text-blue-900"
+                    }`}
+                  >
+                    Role Tag Preview: {selectedInviteRole.name}
+                    {previewInviteCustom ? " (custom)" : ""}
+                  </span>
+                )}
+              </div>
+              <select
+                required
+                value={effectiveInviteRoleId}
+                onChange={(e) =>
+                  handleSelectInviteRole(Number(e.target.value))
+                }
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} (
+                    {r.accessLevel === "VC_REGISTRAR"
+                      ? "Full Access"
+                      : "Configured Role"}
+                    )
+                  </option>
+                ))}
+              </select>
+
+              {selectedInviteRole && (
+                <div className="mt-2 flex flex-wrap gap-1.5 rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
+                  {getPermissionPills(
+                    selectedInviteRole.accessLevel,
+                    selectedInviteRole.permissions,
+                  ).map((pill) => (
+                    <span
+                      key={pill}
+                      className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      {pill}
+                    </span>
+                  ))}
+                  <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                    {getScopeSummary(
+                      selectedInviteRole.accessLevel,
+                      selectedInviteRole.scopedDepartmentIds,
+                      allDepartments,
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={addExtraAccess}
+                onChange={(e) => handleToggleInviteExtra(e.target.checked)}
+                className="accent-[#0B1F3A]"
+              />
+              <span>
+                Add extra access on top of selected role (tags user role as{" "}
+                <code>(custom)</code>)
+              </span>
+            </label>
+
+            {addExtraAccess && (
+              <PermissionMatrixEditor
+                accessLevel={inviteAccessLevel}
+                onAccessLevelChange={setInviteAccessLevel}
+                permissions={invitePermissions}
+                onPermissionsChange={setInvitePermissions}
+                departments={allDepartments}
+                scopedDepartmentIds={inviteScopedDeptIds}
+                onScopedDepartmentIdsChange={setInviteScopedDeptIds}
+              />
+            )}
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowInviteModal(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={sendingInvite}
+                className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                {sendingInvite ? "Sending Invite..." : "Send Member Invite"}
+              </button>
+            </div>
+          </form>
+        )}
+      </ActionModal>
+
+      <ConfirmDeleteModal
+        open={confirmRemoveMember !== null}
+        title="Remove Institute Member"
+        itemName={
+          confirmRemoveMember
+            ? `${confirmRemoveMember.fullName || confirmRemoveMember.email} (${confirmRemoveMember.email})`
+            : ""
+        }
+        warningMessage="Removing this member revokes their institute access immediately."
+        busy={removingMemberId !== null}
+        confirmLabel="Remove Member"
+        onCancel={() => setConfirmRemoveMember(null)}
+        onConfirm={() => {
+          if (confirmRemoveMember) void handleRemoveMember(confirmRemoveMember);
+        }}
+      />
     </div>
   );
 }
