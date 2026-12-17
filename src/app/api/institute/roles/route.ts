@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { instituteMembers } from "@/db/schema";
+import { instituteInvitations, instituteMembers } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
   normalizePermissions,
@@ -14,19 +14,30 @@ const SectionPermSchema = z.object({
   manage: z.boolean(),
 });
 
-const UpdateRoleSchema = z.object({
-  memberId: z.number().int().positive(),
-  accessLevel: z.enum(["VC_REGISTRAR", "CUSTOM"]),
-  designation: z.string().min(2).max(80).optional(),
-  permissions: z.object({
-    departments: SectionPermSchema,
-    courses: SectionPermSchema,
-    members: SectionPermSchema,
-    referredStudents: SectionPermSchema,
-    rolesAccess: SectionPermSchema,
-  }),
-  scopedDepartmentIds: z.array(z.number().int().positive()),
+const PermissionsSchema = z.object({
+  departments: SectionPermSchema,
+  courses: SectionPermSchema,
+  members: SectionPermSchema,
+  referredStudents: SectionPermSchema,
+  rolesAccess: SectionPermSchema,
 });
+
+const UpdateRoleSchema = z.union([
+  z.object({
+    memberId: z.number().int().positive(),
+    accessLevel: z.enum(["SUPER_ADMIN", "VC_REGISTRAR", "CUSTOM"]),
+    designation: z.string().min(2).max(80).optional(),
+    permissions: PermissionsSchema,
+    scopedDepartmentIds: z.array(z.number().int().positive()),
+  }),
+  z.object({
+    invitationId: z.number().int().positive(),
+    accessLevel: z.enum(["VC_REGISTRAR", "CUSTOM"]),
+    designation: z.string().min(2).max(80).optional(),
+    permissions: PermissionsSchema,
+    scopedDepartmentIds: z.array(z.number().int().positive()),
+  }),
+]);
 
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession();
@@ -57,9 +68,55 @@ export async function PATCH(req: NextRequest) {
   const parsed = UpdateRoleSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid role update payload" },
+      {
+        error:
+          parsed.error.issues[0]?.message || "Invalid role update payload",
+      },
       { status: 400 },
     );
+  }
+
+  if ("invitationId" in parsed.data) {
+    const [targetInv] = await db
+      .select()
+      .from(instituteInvitations)
+      .where(
+        and(
+          eq(instituteInvitations.id, parsed.data.invitationId),
+          eq(instituteInvitations.instituteId, ctx.institute.id),
+        ),
+      )
+      .limit(1);
+
+    if (!targetInv) {
+      return NextResponse.json(
+        { error: "Invitation not found" },
+        { status: 404 },
+      );
+    }
+
+    const normalizedPerms = normalizePermissions(
+      parsed.data.accessLevel,
+      parsed.data.permissions,
+    );
+    const scopedIds =
+      parsed.data.accessLevel === "VC_REGISTRAR"
+        ? []
+        : parsed.data.scopedDepartmentIds;
+
+    const [updatedInv] = await db
+      .update(instituteInvitations)
+      .set({
+        accessLevel: parsed.data.accessLevel,
+        designation:
+          parsed.data.designation?.trim() || targetInv.designation,
+        permissions: normalizedPerms,
+        scopedDepartmentIds: scopedIds,
+      })
+      .where(eq(instituteInvitations.id, targetInv.id))
+      .returning();
+
+    return NextResponse.json({ ok: true, invitation: updatedInv });
   }
 
   const [target] = await db
@@ -77,18 +134,12 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Member not found" }, { status: 404 });
   }
 
-  if (target.isCreator) {
-    return NextResponse.json(
-      { error: "Cannot modify the Institute Super-Admin creator." },
-      { status: 403 },
-    );
-  }
-
   const normalizedPerms = normalizePermissions(
     parsed.data.accessLevel,
     parsed.data.permissions,
   );
   const scopedIds =
+    parsed.data.accessLevel === "SUPER_ADMIN" ||
     parsed.data.accessLevel === "VC_REGISTRAR"
       ? []
       : parsed.data.scopedDepartmentIds;

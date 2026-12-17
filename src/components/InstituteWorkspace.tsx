@@ -54,6 +54,8 @@ interface InvitationRecord {
   invitedEmail: string;
   designation: string;
   accessLevel: string;
+  permissions?: PermissionsMatrixState;
+  scopedDepartmentIds?: number[];
   status: string;
 }
 
@@ -153,10 +155,16 @@ export function InstituteWorkspace() {
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Department, Course, Member Invite & Role Editor State (only active after validation)
+  // Department, Sub-Department Batch, Course, Member Invite & Role Editor State
   const [deptCode, setDeptCode] = useState("");
   const [deptName, setDeptName] = useState("");
-  const [parentDeptId, setParentDeptId] = useState<number>(0);
+  const [activeSubDeptParentId, setActiveSubDeptParentId] = useState<
+    number | null
+  >(null);
+  const [subDeptRows, setSubDeptRows] = useState<
+    { code: string; name: string }[]
+  >([{ code: "", name: "" }]);
+  const [savingSubDepts, setSavingSubDepts] = useState(false);
   const [courseCode, setCourseCode] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
   const [courseDeptId, setCourseDeptId] = useState<number>(0);
@@ -169,8 +177,9 @@ export function InstituteWorkspace() {
   const [inviteScopedDeptIds, setInviteScopedDeptIds] = useState<number[]>([]);
   const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
 
-  // Roles & Access Member Editor
+  // Roles & Access Member / Pending Invite Editor
   const [editingMemberId, setEditingMemberId] = useState<number | null>(null);
+  const [editingInviteId, setEditingInviteId] = useState<number | null>(null);
   const [editAccessLevel, setEditAccessLevel] =
     useState<AccessLevelChoice>("CUSTOM");
   const [editPermissions, setEditPermissions] =
@@ -334,7 +343,7 @@ export function InstituteWorkspace() {
       body: JSON.stringify({
         code: deptCode,
         name: deptName,
-        parentDepartmentId: parentDeptId > 0 ? parentDeptId : null,
+        parentDepartmentId: null,
       }),
     });
     const data = await res.json();
@@ -344,9 +353,68 @@ export function InstituteWorkspace() {
     }
     setDeptCode("");
     setDeptName("");
-    setParentDeptId(0);
     await loadData();
-    setCourseDeptId(data.department.id);
+    if (data.department?.id) {
+      setCourseDeptId(data.department.id);
+    }
+  }
+
+  function openSubDeptEditor(parentId: number) {
+    setError(null);
+    if (activeSubDeptParentId === parentId) {
+      setActiveSubDeptParentId(null);
+      return;
+    }
+    setActiveSubDeptParentId(parentId);
+    setSubDeptRows([{ code: "", name: "" }]);
+  }
+
+  function updateSubDeptRow(
+    idx: number,
+    field: "code" | "name",
+    value: string,
+  ) {
+    setSubDeptRows((prev) =>
+      prev.map((row, i) =>
+        i === idx
+          ? { ...row, [field]: field === "code" ? value.toUpperCase() : value }
+          : row,
+      ),
+    );
+  }
+
+  async function handleSaveSubDepartments(
+    e: React.FormEvent,
+    parentDepartmentId: number,
+  ) {
+    e.preventDefault();
+    setError(null);
+    const valid = subDeptRows.filter((r) => r.code.trim() && r.name.trim());
+    if (valid.length === 0) {
+      setError("Please fill in at least one sub-department code and name.");
+      return;
+    }
+    setSavingSubDepts(true);
+    try {
+      const res = await fetch("/api/institute/departments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          parentDepartmentId,
+          subDepartments: valid,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to add sub-departments.");
+        return;
+      }
+      setActiveSubDeptParentId(null);
+      setSubDeptRows([{ code: "", name: "" }]);
+      await loadData();
+    } finally {
+      setSavingSubDepts(false);
+    }
   }
 
   async function handleAddCourse(e: React.FormEvent) {
@@ -403,13 +471,30 @@ export function InstituteWorkspace() {
   function startEditingMember(m: MemberRecord) {
     setRoleSaveSuccess(null);
     setError(null);
+    setEditingInviteId(null);
     setEditingMemberId(m.id);
     setEditAccessLevel(
-      m.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM",
+      m.accessLevel === "VC_REGISTRAR" || m.accessLevel === "SUPER_ADMIN"
+        ? "VC_REGISTRAR"
+        : "CUSTOM",
     );
     setEditPermissions(m.permissions || DEFAULT_CUSTOM_INVITE_PERMS);
     setEditScopedDeptIds(
       Array.isArray(m.scopedDepartmentIds) ? m.scopedDepartmentIds : [],
+    );
+  }
+
+  function startEditingInvite(inv: InvitationRecord) {
+    setRoleSaveSuccess(null);
+    setError(null);
+    setEditingMemberId(null);
+    setEditingInviteId(inv.id);
+    setEditAccessLevel(
+      inv.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM",
+    );
+    setEditPermissions(inv.permissions || DEFAULT_CUSTOM_INVITE_PERMS);
+    setEditScopedDeptIds(
+      Array.isArray(inv.scopedDepartmentIds) ? inv.scopedDepartmentIds : [],
     );
   }
 
@@ -436,6 +521,35 @@ export function InstituteWorkspace() {
       }
       setEditingMemberId(null);
       setRoleSaveSuccess("Member access and permissions updated.");
+      await loadData();
+    } finally {
+      setSavingRole(false);
+    }
+  }
+
+  async function handleSaveInviteRole(invitationId: number) {
+    setError(null);
+    setRoleSaveSuccess(null);
+    setSavingRole(true);
+    try {
+      const res = await fetch("/api/institute/roles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invitationId,
+          accessLevel: editAccessLevel,
+          permissions: editPermissions,
+          scopedDepartmentIds:
+            editAccessLevel === "VC_REGISTRAR" ? [] : editScopedDeptIds,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to update invitation access.");
+        return;
+      }
+      setEditingInviteId(null);
+      setRoleSaveSuccess("Pending invitation access updated.");
       await loadData();
     } finally {
       setSavingRole(false);
@@ -1037,53 +1151,41 @@ export function InstituteWorkspace() {
                 Departments &amp; Sub-Departments
               </h3>
               <p className="mt-1 text-xs text-slate-500">
-                Create top-level departments or bind sub-departments to a parent
-                department.
+                Add a department first, then add one or multiple sub-departments
+                directly underneath it.
               </p>
 
               {rbac.permissions.departments.manage && (
                 <form
                   onSubmit={handleAddDepartment}
-                  className="mt-4 grid gap-2.5 sm:grid-cols-12"
+                  className="mt-4 flex flex-col gap-2.5 sm:flex-row"
                 >
-                  <select
-                    value={parentDeptId}
-                    onChange={(e) => setParentDeptId(Number(e.target.value))}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:col-span-4"
-                  >
-                    <option value={0}>Top-Level Department (No Parent)</option>
-                    {departments.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        Sub-Dept under: {formatDeptLabel(d)}
-                      </option>
-                    ))}
-                  </select>
                   <input
                     type="text"
                     required
                     value={deptCode}
                     onChange={(e) => setDeptCode(e.target.value.toUpperCase())}
-                    placeholder="Code (e.g. AI_CS)"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase sm:col-span-2"
+                    placeholder="Code (e.g. ENG)"
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase sm:w-36"
                   />
                   <input
                     type="text"
                     required
                     value={deptName}
                     onChange={(e) => setDeptName(e.target.value)}
-                    placeholder="Department or Sub-Department Name"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs sm:col-span-4"
+                    placeholder="Department Name (e.g. School of Engineering)"
+                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] sm:col-span-2"
+                    className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
                   >
-                    Add
+                    Add Department
                   </button>
                 </form>
               )}
 
-              <div className="mt-5 space-y-2 text-xs">
+              <div className="mt-5 space-y-3 text-xs">
                 {departments.length === 0 ? (
                   <p className="py-3 text-slate-400">
                     No departments added yet.
@@ -1091,25 +1193,40 @@ export function InstituteWorkspace() {
                 ) : (
                   parentDepartments.map((parent) => {
                     const children = subDeptsByParent.get(parent.id) ?? [];
+                    const isAddingSub = activeSubDeptParentId === parent.id;
                     return (
                       <div
                         key={parent.id}
-                        className="rounded-xl border border-slate-200 bg-slate-50/50 p-3"
+                        className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-[#0B1F3A]">
-                            {parent.name}
-                          </span>
-                          <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600 border border-slate-200">
-                            {parent.code}
-                          </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-[#0B1F3A]">
+                              {parent.name}
+                            </span>
+                            <span className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600">
+                              {parent.code}
+                            </span>
+                          </div>
+                          {rbac.permissions.departments.manage && (
+                            <button
+                              type="button"
+                              onClick={() => openSubDeptEditor(parent.id)}
+                              className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-50"
+                            >
+                              {isAddingSub
+                                ? "Cancel"
+                                : "+ Add Sub-Departments"}
+                            </button>
+                          )}
                         </div>
+
                         {children.length > 0 && (
-                          <ul className="mt-2.5 space-y-1.5 border-l-2 border-amber-400 pl-3">
+                          <ul className="mt-3 space-y-1.5 border-l-2 border-amber-400 pl-3">
                             {children.map((sub) => (
                               <li
                                 key={sub.id}
-                                className="flex items-center justify-between rounded-lg bg-white px-3 py-1.5 border border-slate-100"
+                                className="flex items-center justify-between rounded-lg border border-slate-100 bg-white px-3 py-1.5"
                               >
                                 <span className="flex items-center gap-2 font-semibold text-slate-700">
                                   <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
@@ -1123,6 +1240,91 @@ export function InstituteWorkspace() {
                               </li>
                             ))}
                           </ul>
+                        )}
+
+                        {isAddingSub && (
+                          <form
+                            onSubmit={(e) =>
+                              handleSaveSubDepartments(e, parent.id)
+                            }
+                            className="mt-3 space-y-2.5 rounded-xl border border-blue-200 bg-white p-3.5"
+                          >
+                            <div className="flex items-center justify-between">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-800">
+                                Add Sub-Departments under {parent.name}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSubDeptRows((prev) => [
+                                    ...prev,
+                                    { code: "", name: "" },
+                                  ])
+                                }
+                                className="text-[11px] font-bold text-blue-700 hover:underline"
+                              >
+                                + Add another row
+                              </button>
+                            </div>
+
+                            <div className="space-y-2">
+                              {subDeptRows.map((row, idx) => (
+                                <div key={idx} className="flex gap-2">
+                                  <input
+                                    type="text"
+                                    required
+                                    value={row.code}
+                                    onChange={(e) =>
+                                      updateSubDeptRow(
+                                        idx,
+                                        "code",
+                                        e.target.value,
+                                      )
+                                    }
+                                    placeholder="Code (e.g. AI_ML)"
+                                    className="w-32 rounded-lg border border-slate-300 px-3 py-1.5 text-xs uppercase"
+                                  />
+                                  <input
+                                    type="text"
+                                    required
+                                    value={row.name}
+                                    onChange={(e) =>
+                                      updateSubDeptRow(
+                                        idx,
+                                        "name",
+                                        e.target.value,
+                                      )
+                                    }
+                                    placeholder="Sub-Department Name"
+                                    className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                                  />
+                                  {subDeptRows.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSubDeptRows((prev) =>
+                                          prev.filter((_, i) => i !== idx),
+                                        )
+                                      }
+                                      className="rounded-lg border border-slate-200 px-2.5 text-xs text-slate-500 hover:bg-slate-50"
+                                    >
+                                      ✕
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+
+                            <button
+                              type="submit"
+                              disabled={savingSubDepts}
+                              className="rounded-lg bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                            >
+                              {savingSubDepts
+                                ? "Saving..."
+                                : `Save ${subDeptRows.length} Sub-Department${subDeptRows.length > 1 ? "s" : ""}`}
+                            </button>
+                          </form>
                         )}
                       </div>
                     );
@@ -1385,10 +1587,9 @@ export function InstituteWorkspace() {
                   {members.map((m) => {
                     const isEditing = editingMemberId === m.id;
                     const canEdit =
-                      !m.isCreator &&
-                      (rbac.isSuperAdmin ||
-                        rbac.accessLevel === "VC_REGISTRAR" ||
-                        rbac.permissions.rolesAccess.manage);
+                      rbac.isSuperAdmin ||
+                      rbac.accessLevel === "VC_REGISTRAR" ||
+                      rbac.permissions.rolesAccess.manage;
 
                     return (
                       <div
@@ -1461,6 +1662,96 @@ export function InstituteWorkspace() {
                       </div>
                     );
                   })}
+
+                  {invitations.filter((inv) => inv.status === "PENDING")
+                    .length > 0 && (
+                    <div className="pt-4">
+                      <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Pending Invitations (Pre-Configure Access)
+                      </p>
+                      <div className="space-y-3">
+                        {invitations
+                          .filter((inv) => inv.status === "PENDING")
+                          .map((inv) => {
+                            const isEditing = editingInviteId === inv.id;
+                            const canEdit =
+                              rbac.isSuperAdmin ||
+                              rbac.accessLevel === "VC_REGISTRAR" ||
+                              rbac.permissions.rolesAccess.manage;
+
+                            return (
+                              <div
+                                key={inv.id}
+                                className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                  <div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="text-sm font-bold text-[#0B1F3A]">
+                                        {inv.invitedEmail}
+                                      </span>
+                                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-900">
+                                        Pending Invite ·{" "}
+                                        {inv.accessLevel === "VC_REGISTRAR"
+                                          ? "VC / Registrar"
+                                          : "Custom"}
+                                      </span>
+                                    </div>
+                                    <p className="mt-0.5 text-xs text-slate-500">
+                                      {inv.designation}
+                                    </p>
+                                  </div>
+
+                                  {canEdit && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        isEditing
+                                          ? setEditingInviteId(null)
+                                          : startEditingInvite(inv)
+                                      }
+                                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                    >
+                                      {isEditing
+                                        ? "Cancel"
+                                        : "Configure Access"}
+                                    </button>
+                                  )}
+                                </div>
+
+                                {isEditing && (
+                                  <div className="mt-4 space-y-4 border-t border-amber-200/70 pt-4">
+                                    <PermissionMatrixEditor
+                                      accessLevel={editAccessLevel}
+                                      onAccessLevelChange={setEditAccessLevel}
+                                      permissions={editPermissions}
+                                      onPermissionsChange={setEditPermissions}
+                                      departments={allDepartments}
+                                      scopedDepartmentIds={editScopedDeptIds}
+                                      onScopedDepartmentIdsChange={
+                                        setEditScopedDeptIds
+                                      }
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={savingRole}
+                                      onClick={() =>
+                                        handleSaveInviteRole(inv.id)
+                                      }
+                                      className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                                    >
+                                      {savingRole
+                                        ? "Saving..."
+                                        : "Save Invite Access"}
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

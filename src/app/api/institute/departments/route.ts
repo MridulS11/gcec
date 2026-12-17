@@ -9,11 +9,22 @@ import {
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 
-const DeptSchema = z.object({
+const DeptItemSchema = z.object({
   code: z.string().min(2).max(16),
   name: z.string().min(2).max(120),
-  parentDepartmentId: z.number().int().positive().nullable().optional(),
 });
+
+const DeptRequestSchema = z.union([
+  z.object({
+    parentDepartmentId: z.number().int().positive(),
+    subDepartments: z.array(DeptItemSchema).min(1),
+  }),
+  z.object({
+    code: z.string().min(2).max(16),
+    name: z.string().min(2).max(120),
+    parentDepartmentId: z.number().int().positive().nullable().optional(),
+  }),
+]);
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession();
@@ -40,7 +51,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null);
-  const parsed = DeptSchema.safeParse(body);
+  const parsed = DeptRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid department details" },
@@ -48,7 +59,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const parentId = parsed.data.parentDepartmentId ?? null;
+  const parentId =
+    "subDepartments" in parsed.data
+      ? parsed.data.parentDepartmentId
+      : (parsed.data.parentDepartmentId ?? null);
+
   if (parentId !== null) {
     const allDepts = await db
       .select()
@@ -71,15 +86,44 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const [created] = await db
-    .insert(instituteDepartments)
-    .values({
-      instituteId: ctx.institute.id,
-      parentDepartmentId: parentId,
-      code: parsed.data.code.trim().toUpperCase(),
-      name: parsed.data.name.trim(),
-    })
-    .returning();
+  try {
+    if ("subDepartments" in parsed.data) {
+      const values = parsed.data.subDepartments.map((sub) => ({
+        instituteId: ctx.institute.id,
+        parentDepartmentId: parentId,
+        code: sub.code.trim().toUpperCase(),
+        name: sub.name.trim(),
+      }));
 
-  return NextResponse.json({ ok: true, department: created });
+      const created = await db
+        .insert(instituteDepartments)
+        .values(values)
+        .returning();
+
+      return NextResponse.json({ ok: true, departments: created });
+    }
+
+    const [created] = await db
+      .insert(instituteDepartments)
+      .values({
+        instituteId: ctx.institute.id,
+        parentDepartmentId: parentId,
+        code: parsed.data.code.trim().toUpperCase(),
+        name: parsed.data.name.trim(),
+      })
+      .returning();
+
+    return NextResponse.json({ ok: true, department: created });
+  } catch (err) {
+    const causeMsg = (err as { cause?: { message?: string } })?.cause?.message;
+    return NextResponse.json(
+      {
+        error:
+          causeMsg && causeMsg.toLowerCase().includes("duplicate")
+            ? "A department or sub-department with that code already exists."
+            : causeMsg || "Failed to save department(s).",
+      },
+      { status: 409 },
+    );
+  }
 }
