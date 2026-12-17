@@ -1,27 +1,150 @@
 import { NextRequest, NextResponse } from "next/server";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { db } from "@/db";
+import {
+  a2aStaffInvitations,
+  a2aStaffMembers,
+  users,
+} from "@/db/schema";
 import { verifyOtp } from "@/lib/otp";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/demo-session";
 
 const VerifyOtpSchema = z.object({
   email: z.string().email(),
   purpose: z.enum(["LOGIN", "SIGNUP"]),
+  portal: z.enum(["STUDENT", "INSTITUTE", "A2A"]),
   otp: z.string().min(6).max(6),
 });
+
+const PORTAL_TO_CATEGORY: Record<
+  "STUDENT" | "INSTITUTE" | "A2A",
+  "APPLICANT" | "INSTITUTE_STAFF" | "A2A_STAFF"
+> = {
+  STUDENT: "APPLICANT",
+  INSTITUTE: "INSTITUTE_STAFF",
+  A2A: "A2A_STAFF",
+};
+
+async function hasA2AInviteOrMembership(email: string): Promise<boolean> {
+  const [staff] = await db
+    .select({ id: a2aStaffMembers.id })
+    .from(a2aStaffMembers)
+    .where(eq(a2aStaffMembers.email, email))
+    .limit(1);
+
+  if (staff) return true;
+
+  const [invite] = await db
+    .select({ id: a2aStaffInvitations.id })
+    .from(a2aStaffInvitations)
+    .where(
+      and(
+        eq(a2aStaffInvitations.invitedEmail, email),
+        inArray(a2aStaffInvitations.status, ["PENDING", "ACCEPTED"]),
+      ),
+    )
+    .limit(1);
+
+  return Boolean(invite);
+}
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const parsed = VerifyOtpSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Please enter a valid 6-digit OTP." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Please enter a valid 6-digit OTP." },
+      { status: 400 },
+    );
   }
 
-  const result = verifyOtp(parsed.data);
+  const email = parsed.data.email.trim().toLowerCase();
+  const result = verifyOtp({
+    email,
+    purpose: parsed.data.purpose,
+    portal: parsed.data.portal,
+    otp: parsed.data.otp,
+  });
+
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 400 });
   }
 
   const { pendingSession } = result;
+  const userCategory = PORTAL_TO_CATEGORY[pendingSession.portal];
+
+  if (pendingSession.portal === "A2A") {
+    const allowed = await hasA2AInviteOrMembership(email);
+    if (!allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "A2A Portal is invite-only. You need an official A2A staff invitation to access this portal.",
+        },
+        { status: 403 },
+      );
+    }
+  }
+
+  let dbUser: typeof users.$inferSelect | undefined;
+
+  if (parsed.data.purpose === "SIGNUP") {
+    const [existing] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.email, email), eq(users.userCategory, userCategory)))
+      .limit(1);
+
+    if (existing) {
+      return NextResponse.json(
+        {
+          error:
+            "An account with this email already exists for this portal. Please log in instead.",
+        },
+        { status: 409 },
+      );
+    }
+
+    if (!pendingSession.passwordHash) {
+      return NextResponse.json(
+        { error: "Signup session expired. Please sign up again." },
+        { status: 400 },
+      );
+    }
+
+    const [inserted] = await db
+      .insert(users)
+      .values({
+        email,
+        passwordHash: pendingSession.passwordHash,
+        fullName: pendingSession.name,
+        userCategory,
+        isEmailVerified: true,
+        isActive: true,
+      })
+      .returning();
+
+    dbUser = inserted;
+  } else {
+    const [existing] = await db
+      .select()
+      .from(users)
+      .where(and(eq(users.email, email), eq(users.userCategory, userCategory)))
+      .limit(1);
+
+    if (!existing || !existing.isActive) {
+      return NextResponse.json(
+        {
+          error:
+            "Account not found or inactive for this portal. Please sign up first.",
+        },
+        { status: 403 },
+      );
+    }
+    dbUser = existing;
+  }
+
   const redirectTo =
     pendingSession.portal === "STUDENT"
       ? "/student"
@@ -30,9 +153,9 @@ export async function POST(req: NextRequest) {
         : "/a2a";
 
   const token = signSessionToken({
-    userId: `user-${Buffer.from(parsed.data.email).toString("hex").slice(0, 12)}`,
-    name: pendingSession.name,
-    email: parsed.data.email.trim().toLowerCase(),
+    userId: `user-${dbUser.id}`,
+    name: dbUser.fullName,
+    email,
     portal: pendingSession.portal,
     role: pendingSession.role,
     organizationLabel: pendingSession.organizationLabel,

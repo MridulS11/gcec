@@ -54,7 +54,7 @@ export function OtpVerificationStep({
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, purpose, otp }),
+        body: JSON.stringify({ email, purpose, portal, otp }),
       });
       const data = await res.json();
       if (!res.ok) {
