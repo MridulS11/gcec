@@ -20,6 +20,10 @@ import {
   type MemberRecord,
   type RoleRecord,
 } from "./InstituteRolesSection";
+import {
+  InstituteReferredStudentsSection,
+  type ReferredStudentRecord,
+} from "./InstituteReferredStudentsSection";
 
 interface ValidatedInstituteOption {
   id: number;
@@ -60,20 +64,6 @@ interface RbacState {
   isSuperAdmin: boolean;
   permissions: PermissionsMatrixState;
   scopedDepartmentIds: number[];
-}
-
-interface ReferredStudentRecord {
-  id: number;
-  referralId?: number;
-  referralStatus?: string;
-  scholarshipTitle?: string | null;
-  scholarshipPercentage?: number | null;
-  applicantId: string;
-  fullName: string;
-  email: string;
-  coursePreference: string;
-  subjectPreferences: string[];
-  educationalInfo: Record<string, string>;
 }
 
 type SidebarTab =
@@ -1219,97 +1209,12 @@ export function InstituteWorkspace() {
 
           {currentTab === "REFERRED_STUDENTS" &&
             rbac.permissions.referredStudents.view && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-                <h3 className="text-base font-bold text-[#0B1F3A]">
-                  Referred Students ({referredStudents.length})
-                </h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  Validated scholarship applicants referred to your institute by
-                  A2A staff.
-                </p>
-
-                {referredStudents.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-slate-400">
-                    No students have been referred to your institute yet.
-                  </p>
-                ) : (
-                  <div className="mt-4 divide-y divide-slate-100">
-                    {referredStudents.map((st) => (
-                      <div key={`${st.id}-${st.referralId ?? 0}`} className="py-3.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-bold text-[#0B1F3A]">
-                              {st.fullName}
-                            </span>
-                            <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
-                              {st.applicantId}
-                            </span>
-                            {st.referralStatus && (
-                              <span
-                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                                  st.referralStatus === "ACCEPTED"
-                                    ? "bg-[#0B1F3A] text-amber-300"
-                                    : st.referralStatus === "OFFERED"
-                                      ? "bg-purple-100 text-purple-900"
-                                      : st.referralStatus === "DECLINED"
-                                        ? "bg-slate-100 text-slate-500"
-                                        : "bg-blue-50 text-blue-800"
-                                }`}
-                              >
-                                {st.referralStatus}
-                              </span>
-                            )}
-                            {st.scholarshipTitle && (
-                              <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                                {st.scholarshipTitle} (
-                                {st.scholarshipPercentage}%)
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-medium text-blue-700">
-                              {st.coursePreference}
-                            </span>
-                            {st.referralId &&
-                              st.referralId > 0 &&
-                              st.referralStatus === "REFERRED" &&
-                              rbac.permissions.referredStudents.manage && (
-                                <button
-                                  type="button"
-                                  disabled={extendingOfferId === st.referralId}
-                                  onClick={() =>
-                                    handleExtendOffer(st.referralId!)
-                                  }
-                                  className="rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                                >
-                                  {extendingOfferId === st.referralId
-                                    ? "Offering..."
-                                    : "Extend Offer"}
-                                </button>
-                              )}
-                          </div>
-                        </div>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {st.email}
-                        </p>
-                        {st.subjectPreferences?.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {st.subjectPreferences.map((sub) => (
-                              <span
-                                key={sub}
-                                className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
-                              >
-                                {sub}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <InstituteReferredStudentsSection
+                students={referredStudents}
+                canManage={rbac.permissions.referredStudents.manage}
+                extendingOfferId={extendingOfferId}
+                onExtendOffer={handleExtendOffer}
+              />
             )}
 
           {currentTab === "ROLES_ACCESS" &&

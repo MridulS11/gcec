@@ -40,9 +40,12 @@ export async function GET() {
       applicantId: studentSubmissions.applicantId,
       fullName: studentSubmissions.fullName,
       email: studentSubmissions.email,
+      personalInfo: studentSubmissions.personalInfo,
+      meritCredentials: studentSubmissions.meritCredentials,
       coursePreference: studentSubmissions.coursePreference,
       subjectPreferences: studentSubmissions.subjectPreferences,
       educationalInfo: studentSubmissions.educationalInfo,
+      appliedPreferences: studentSubmissions.appliedPreferences,
     })
     .from(studentReferrals)
     .innerJoin(
@@ -76,12 +79,17 @@ export async function GET() {
         applicantId: s.applicantId,
         fullName: s.fullName,
         email: s.email,
+        personalInfo: (s.personalInfo as Record<string, string>) ?? {},
+        meritCredentials:
+          (s.meritCredentials as Record<string, unknown>) ?? {},
         coursePreference: s.coursePreference,
         subjectPreferences: Array.isArray(s.subjectPreferences)
           ? (s.subjectPreferences as string[])
           : [],
         educationalInfo:
           (s.educationalInfo as Record<string, string>) ?? {},
+        appliedPreferences:
+          (s.appliedPreferences as Record<string, unknown>) ?? {},
       });
     }
   }

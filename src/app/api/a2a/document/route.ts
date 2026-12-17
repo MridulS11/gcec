@@ -1,31 +1,50 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "@/lib/demo-session";
 import { resolveA2AContext } from "@/lib/a2a-rbac";
+import { resolveInstituteContext } from "@/lib/institute-rbac";
 import { getSignedCloudinaryDownloadUrl } from "@/lib/cloudinary";
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
-  if (!session || session.portal !== "A2A") {
+  if (!session || (session.portal !== "A2A" && session.portal !== "INSTITUTE")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
-    const ctx = await resolveA2AContext(
-      session.email,
-      session.role,
-      session.name,
-    );
-    if (
-      !ctx.isAuthorized ||
-      (!ctx.isSuperAdmin &&
-        !ctx.permissions.students.view &&
-        !ctx.permissions.institutes.view)
-    ) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
     const rawUrl = req.nextUrl.searchParams.get("url") || "";
     const rawName = req.nextUrl.searchParams.get("name") || "document";
+
+    if (session.portal === "A2A") {
+      const ctx = await resolveA2AContext(
+        session.email,
+        session.role,
+        session.name,
+      );
+      if (
+        !ctx.isAuthorized ||
+        (!ctx.isSuperAdmin &&
+          !ctx.permissions.students.view &&
+          !ctx.permissions.institutes.view)
+      ) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    } else {
+      const instCtx = await resolveInstituteContext(session.email);
+      if (
+        !instCtx ||
+        instCtx.institute.validationStatus !== "VALIDATED" ||
+        !instCtx.permissions.referredStudents.view
+      ) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      if (!/\/gcec\/student\//i.test(rawUrl)) {
+        return NextResponse.json(
+          { error: "Institutes may only access student academic documents." },
+          { status: 403 },
+        );
+      }
+    }
+
     const signed = getSignedCloudinaryDownloadUrl(rawUrl);
 
     if (!signed) {
