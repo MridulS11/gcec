@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 
 interface OtpVerificationStepProps {
   email: string;
@@ -14,6 +13,7 @@ interface OtpVerificationStepProps {
   maxTries: number;
   dark?: boolean;
   onBack: () => void;
+  onVerified?: () => void;
 }
 
 export function OtpVerificationStep({
@@ -27,8 +27,8 @@ export function OtpVerificationStep({
   maxTries,
   dark = false,
   onBack,
+  onVerified,
 }: OtpVerificationStepProps) {
-  const router = useRouter();
   const [otp, setOtp] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(initialCooldownSec);
   const [triesUsed, setTriesUsed] = useState(initialTriesUsed);
@@ -61,8 +61,9 @@ export function OtpVerificationStep({
         setError(data.error || "Invalid or expired OTP.");
         return;
       }
-      router.push(data.redirectTo);
-      router.refresh();
+      setOtp("");
+      onVerified?.();
+      window.location.replace(data.redirectTo);
     } finally {
       setSubmitting(false);
     }
@@ -146,6 +147,7 @@ export function OtpVerificationStep({
         <input
           type="text"
           inputMode="numeric"
+          autoComplete="off"
           pattern="[0-9]{6}"
           maxLength={6}
           required

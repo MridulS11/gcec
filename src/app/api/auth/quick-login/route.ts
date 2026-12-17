@@ -60,15 +60,21 @@ export async function POST(req: NextRequest) {
   const preset = PRESETS[parsed.data.preset];
   const sessionData: Omit<SessionPayload, "exp"> = {
     ...preset.session,
-    email: parsed.data.email?.trim().toLowerCase() || preset.session.email,
+    email:
+      parsed.data.preset === "SUPER_ADMIN"
+        ? preset.session.email
+        : parsed.data.email?.trim().toLowerCase() || preset.session.email,
   };
   const token = signSessionToken(sessionData);
 
-  const res = NextResponse.json({
-    ok: true,
-    redirectTo: preset.redirectTo,
-    user: sessionData,
-  });
+  const res = NextResponse.json(
+    {
+      ok: true,
+      redirectTo: preset.redirectTo,
+      user: sessionData,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 
   res.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,

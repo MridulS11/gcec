@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
-  const result = verifyOtp({
+  const result = await verifyOtp({
     email,
     purpose: parsed.data.purpose,
     portal: parsed.data.portal,
@@ -161,7 +161,10 @@ export async function POST(req: NextRequest) {
     organizationLabel: pendingSession.organizationLabel,
   });
 
-  const res = NextResponse.json({ ok: true, redirectTo });
+  const res = NextResponse.json(
+    { ok: true, redirectTo },
+    { headers: { "Cache-Control": "no-store" } },
+  );
   res.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",

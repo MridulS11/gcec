@@ -121,6 +121,8 @@ export default function A2AAdminLoginPage() {
               disabled={otpState !== null}
               onClick={() => {
                 setFormError(null);
+                setPassword("");
+                setConfirmPassword("");
                 setMode("LOGIN");
               }}
               className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
@@ -136,6 +138,8 @@ export default function A2AAdminLoginPage() {
               disabled={otpState !== null}
               onClick={() => {
                 setFormError(null);
+                setPassword("");
+                setConfirmPassword("");
                 setMode("SIGNUP");
               }}
               className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
@@ -160,6 +164,11 @@ export default function A2AAdminLoginPage() {
               maxTries={otpState.maxTries}
               dark
               onBack={() => setOtpState(null)}
+              onVerified={() => {
+                setOtpState(null);
+                setPassword("");
+                setConfirmPassword("");
+              }}
             />
           ) : (
             <form onSubmit={handleSubmitCredentials} className="mt-6 space-y-4">
@@ -285,6 +294,8 @@ export default function A2AAdminLoginPage() {
                     type="button"
                     onClick={() => {
                       setFormError(null);
+                      setPassword("");
+                      setConfirmPassword("");
                       setMode("SIGNUP");
                     }}
                     className="font-semibold text-blue-400 hover:underline"
@@ -299,6 +310,8 @@ export default function A2AAdminLoginPage() {
                     type="button"
                     onClick={() => {
                       setFormError(null);
+                      setPassword("");
+                      setConfirmPassword("");
                       setMode("LOGIN");
                     }}
                     className="font-semibold text-blue-400 hover:underline"

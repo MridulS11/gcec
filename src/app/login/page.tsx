@@ -126,6 +126,8 @@ export default function LoginPage() {
               disabled={otpState !== null}
               onClick={() => {
                 setFormError(null);
+                setPassword("");
+                setConfirmPassword("");
                 setRole("STUDENT");
               }}
               className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
@@ -141,6 +143,8 @@ export default function LoginPage() {
               disabled={otpState !== null}
               onClick={() => {
                 setFormError(null);
+                setPassword("");
+                setConfirmPassword("");
                 setRole("INSTITUTE");
               }}
               className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
@@ -163,6 +167,11 @@ export default function LoginPage() {
               initialTriesUsed={otpState.triesUsed}
               maxTries={otpState.maxTries}
               onBack={() => setOtpState(null)}
+              onVerified={() => {
+                setOtpState(null);
+                setPassword("");
+                setConfirmPassword("");
+              }}
             />
           ) : (
             <form onSubmit={handleSubmitCredentials} className="mt-6 space-y-4">
@@ -263,6 +272,8 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => {
                       setFormError(null);
+                      setPassword("");
+                      setConfirmPassword("");
                       setMode("SIGNUP");
                     }}
                     className="font-semibold text-blue-700 hover:underline"
@@ -277,6 +288,8 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => {
                       setFormError(null);
+                      setPassword("");
+                      setConfirmPassword("");
                       setMode("LOGIN");
                     }}
                     className="font-semibold text-blue-700 hover:underline"

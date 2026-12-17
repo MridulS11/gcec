@@ -54,9 +54,10 @@ export const otpTokens = pgTable(
     id: serial("id").primaryKey(),
     email: text("email").notNull(),
     otpHash: text("otp_hash").notNull(),
-    purpose: text("purpose").notNull(), // REGISTRATION | LOGIN | PASSWORD_RESET
+    purpose: text("purpose").notNull(), // STUDENT:LOGIN | STUDENT:SIGNUP | ...
     attempts: integer("attempts").notNull().default(0),
     used: boolean("used").notNull().default(false),
+    metadata: jsonb("metadata").notNull().default({}),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
