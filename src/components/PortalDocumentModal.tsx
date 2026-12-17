@@ -1,10 +1,19 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 export interface PortalDocumentItem {
   title: string;
   fileName: string;
   mimeType?: string;
   url: string;
+}
+
+interface LoadedDocState {
+  url: string | null;
+  blobUrl: string | null;
+  mimeType: string | null;
+  error: string | null;
 }
 
 export function PortalDocumentModal({
@@ -14,13 +23,87 @@ export function PortalDocumentModal({
   doc: PortalDocumentItem | null;
   onClose: () => void;
 }) {
+  const [loaded, setLoaded] = useState<LoadedDocState>({
+    url: null,
+    blobUrl: null,
+    mimeType: null,
+    error: null,
+  });
+
+  useEffect(() => {
+    if (!doc || doc.url.startsWith("pending-storage://")) return;
+
+    let cancelled = false;
+    let objectUrl: string | null = null;
+
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/a2a/document?url=${encodeURIComponent(doc.url)}&name=${encodeURIComponent(doc.fileName)}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok) {
+          const errData = await res.json().catch(() => null);
+          if (!cancelled) {
+            setLoaded({
+              url: doc.url,
+              blobUrl: null,
+              mimeType: null,
+              error:
+                errData?.error ||
+                `Failed to load document (HTTP ${res.status}).`,
+            });
+          }
+          return;
+        }
+        const blob = await res.blob();
+        objectUrl = URL.createObjectURL(blob);
+        if (!cancelled) {
+          setLoaded({
+            url: doc.url,
+            blobUrl: objectUrl,
+            mimeType: blob.type || doc.mimeType || null,
+            error: null,
+          });
+        } else {
+          URL.revokeObjectURL(objectUrl);
+          objectUrl = null;
+        }
+      } catch {
+        if (!cancelled) {
+          setLoaded({
+            url: doc.url,
+            blobUrl: null,
+            mimeType: null,
+            error: "Network error while loading document.",
+          });
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [doc]);
+
   if (!doc) return null;
 
   const isPendingStorage = doc.url.startsWith("pending-storage://");
+  const isLoading = !isPendingStorage && loaded.url !== doc.url;
+  const activeError =
+    !isPendingStorage && loaded.url === doc.url ? loaded.error : null;
+  const activeBlobUrl =
+    !isPendingStorage && loaded.url === doc.url ? loaded.blobUrl : null;
+  const resolvedMime =
+    loaded.url === doc.url
+      ? loaded.mimeType || doc.mimeType
+      : doc.mimeType;
   const isImage =
-    Boolean(doc.mimeType?.startsWith("image/")) ||
+    Boolean(resolvedMime?.startsWith("image/")) ||
     /\.(png|jpe?g|webp|gif)(\?|$)/i.test(doc.url);
-  const proxySrc = `/api/a2a/document?url=${encodeURIComponent(doc.url)}&name=${encodeURIComponent(doc.fileName)}`;
 
   return (
     <div
@@ -57,20 +140,29 @@ export function PortalDocumentModal({
                 storage was configured, without an active cloud preview asset.
               </p>
             </div>
-          ) : isImage ? (
+          ) : isLoading ? (
+            <div className="flex h-[50vh] items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-500">
+              Loading document...
+            </div>
+          ) : activeError ? (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center text-xs text-red-700">
+              <p className="font-semibold">Unable to display document</p>
+              <p className="mt-1">{activeError}</p>
+            </div>
+          ) : activeBlobUrl && isImage ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={proxySrc}
+              src={activeBlobUrl}
               alt={doc.fileName}
               className="mx-auto max-h-[75vh] w-auto rounded-lg border border-slate-200 bg-white object-contain"
             />
-          ) : (
+          ) : activeBlobUrl ? (
             <iframe
-              src={proxySrc}
+              src={activeBlobUrl}
               title={doc.title}
               className="h-[75vh] w-full rounded-lg border border-slate-200 bg-white"
             />
-          )}
+          ) : null}
         </div>
       </div>
     </div>
