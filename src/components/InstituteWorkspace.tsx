@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
 import { type PermissionsMatrixState } from "./PermissionMatrixEditor";
 import {
   InstituteActivitySection,
@@ -223,10 +224,13 @@ export function InstituteWorkspace() {
         });
         const data = await res.json();
         if (!res.ok) {
-          setError(data.error || "Document upload failed.");
+          const msg = data.error || "Document upload failed.";
+          setError(msg);
+          showSnackbar(msg, "error");
           continue;
         }
         setDocuments((prev) => [...prev, data.document]);
+        showSnackbar(`Uploaded "${file.name}".`);
       }
     } finally {
       setUploading(false);
@@ -268,12 +272,15 @@ export function InstituteWorkspace() {
         return;
       }
       if (!res.ok) {
-        setError(data.error || `Submission failed (${res.status}).`);
+        const msg = data.error || `Submission failed (${res.status}).`;
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       if (data.institute) {
         setInstitute(data.institute);
       }
+      showSnackbar("Institute submitted for A2A validation.");
       await loadData();
     } catch (err) {
       setError(
@@ -300,11 +307,15 @@ export function InstituteWorkspace() {
     });
     const data = await res.json();
     if (!res.ok) {
-      setError(data.error || "Failed to add department.");
+      const msg = data.error || "Failed to add department.";
+      setError(msg);
+      showSnackbar(msg, "error");
       return;
     }
+    const addedDeptName = data.department?.name || deptName;
     setDeptCode("");
     setDeptName("");
+    showSnackbar(`Department "${addedDeptName}" added.`);
     await loadData();
   }
 
@@ -355,11 +366,16 @@ export function InstituteWorkspace() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to add sub-departments.");
+        const msg = data.error || "Failed to add sub-departments.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setActiveSubDeptParentId(null);
       setSubDeptRows([{ code: "", name: "" }]);
+      showSnackbar(
+        `Added ${valid.length} sub-department${valid.length > 1 ? "s" : ""}.`,
+      );
       await loadData();
     } finally {
       setSavingSubDepts(false);
@@ -377,9 +393,12 @@ export function InstituteWorkspace() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to extend admission offer.");
+        const msg = data.error || "Failed to extend admission offer.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
+      showSnackbar("Admission offer extended to student.");
       await loadData();
     } finally {
       setExtendingOfferId(null);

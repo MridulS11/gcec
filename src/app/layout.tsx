@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DM_Sans, Fraunces } from "next/font/google";
+import { SnackbarHost } from "@/components/SnackbarHost";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col font-sans bg-white text-slate-900 dark:bg-[#07111f] dark:text-slate-100 transition-colors">
         {children}
+        <SnackbarHost />
       </body>
     </html>
   );

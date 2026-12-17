@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
 import {
   PermissionMatrixEditor,
   type AccessLevelChoice,
@@ -242,7 +243,9 @@ export function InstituteRolesSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to create role.");
+        const msg = data.error || "Failed to create role.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setNewName("");
@@ -251,7 +254,9 @@ export function InstituteRolesSection({
       setNewPerms(DEFAULT_CUSTOM_PERMS_MATRIX);
       setNewScopeIds([]);
       setShowCreateForm(false);
-      setSuccessMsg(`Created role "${data.role?.name || newName}".`);
+      const createdMsg = `Created role "${data.role?.name || newName}".`;
+      setSuccessMsg(createdMsg);
+      showSnackbar(createdMsg);
       await onReload();
     } finally {
       setCreating(false);
@@ -301,13 +306,15 @@ export function InstituteRolesSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to update role.");
+        const msg = data.error || "Failed to update role.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setEditingRoleId(null);
-      setSuccessMsg(
-        `Role "${data.role?.name || editRoleName}" updated and synced to assigned staff.`,
-      );
+      const roleUpdatedMsg = `Role "${data.role?.name || editRoleName}" updated and synced to assigned staff.`;
+      setSuccessMsg(roleUpdatedMsg);
+      showSnackbar(roleUpdatedMsg);
       await onReload();
     } finally {
       setSavingRoleDef(false);
@@ -322,11 +329,15 @@ export function InstituteRolesSection({
     });
     const data = await res.json();
     if (!res.ok) {
-      onError(data.error || "Failed to delete role.");
+      const msg = data.error || "Failed to delete role.";
+      onError(msg);
+      showSnackbar(msg, "error");
       return;
     }
     if (editingRoleId === role.id) setEditingRoleId(null);
-    setSuccessMsg(`Deleted role "${role.name}".`);
+    const deletedMsg = `Deleted role "${role.name}".`;
+    setSuccessMsg(deletedMsg);
+    showSnackbar(deletedMsg);
     await onReload();
   }
 
@@ -419,11 +430,14 @@ export function InstituteRolesSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to update staff role assignment.");
+        const msg = data.error || "Failed to update staff role assignment.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setAssignMemberId(null);
       setSuccessMsg("Staff role & access assignment updated.");
+      showSnackbar("Staff role & access assignment updated.");
       await onReload();
     } finally {
       setSavingAssignment(false);

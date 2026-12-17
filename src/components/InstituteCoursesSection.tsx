@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
 
 export interface CourseDepartmentItem {
   id: number;
@@ -232,12 +233,16 @@ export function InstituteCoursesSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to add course.");
+        const msg = data.error || "Failed to add course.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setHasSpecialization(false);
       setSpecializationName("");
-      setSuccessMsg(`Added course ${data.course?.courseId || ""}.`);
+      const courseMsg = `Added course ${data.course?.courseId || ""}.`;
+      setSuccessMsg(courseMsg);
+      showSnackbar(courseMsg);
       await onReload();
     } finally {
       setAddingCourse(false);
@@ -274,12 +279,15 @@ export function InstituteCoursesSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to update course duration & term type.");
+        const msg = data.error || "Failed to update course duration & term type.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       if (selectedYear > editDuration) setSelectedYear(1);
       if (editTermType === "SEMESTER" && selectedTerm > 2) setSelectedTerm(1);
       setSuccessMsg("Course duration & term structure updated.");
+      showSnackbar("Course duration & term structure updated.");
       await onReload();
     } finally {
       setSavingCourseMeta(false);
@@ -319,15 +327,17 @@ export function InstituteCoursesSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to add subject.");
+        const msg = data.error || "Failed to add subject.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setSubjectCode("");
       setSubjectName("");
       setTopicsInput("");
-      setSuccessMsg(
-        `Added subject "${data.subject?.subjectName || subjectName}" to ${formatOrdinalYear(activeYear)}, ${course.termType === "TRIMESTER" ? "Trimester" : "Semester"} ${activeTerm}.`,
-      );
+      const subMsg = `Added subject "${data.subject?.subjectName || subjectName}" to ${formatOrdinalYear(activeYear)}, ${course.termType === "TRIMESTER" ? "Trimester" : "Semester"} ${activeTerm}.`;
+      setSuccessMsg(subMsg);
+      showSnackbar(subMsg);
       await onReload();
     } finally {
       setAddingSubject(false);
@@ -343,10 +353,13 @@ export function InstituteCoursesSection({
     );
     const data = await res.json();
     if (!res.ok) {
-      onError(data.error || "Failed to delete subject.");
+      const msg = data.error || "Failed to delete subject.";
+      onError(msg);
+      showSnackbar(msg, "error");
       return;
     }
     setSuccessMsg("Subject removed from curriculum.");
+    showSnackbar("Subject removed from curriculum.");
     await onReload();
   }
 

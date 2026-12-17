@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
 import {
   PermissionMatrixEditor,
   type AccessLevelChoice,
@@ -271,10 +272,14 @@ export function InstituteMembersSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to send invite.");
+        const msg = data.error || "Failed to send invite.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
-      setInviteSuccess(`Invitation sent to ${inviteEmail}`);
+      const invMsg = `Invitation sent to ${inviteEmail}.`;
+      setInviteSuccess(invMsg);
+      showSnackbar(invMsg);
       setInviteEmail("");
       setInviteDesignation("");
       setAddExtraAccess(false);
@@ -337,11 +342,14 @@ export function InstituteMembersSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to update member role.");
+        const msg = data.error || "Failed to update member role.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setEditingMemberId(null);
       setActionSuccess("Member role and access updated.");
+      showSnackbar("Member role and access updated.");
       await onReload();
     } finally {
       setSavingUpdate(false);
@@ -398,11 +406,14 @@ export function InstituteMembersSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to update invitation.");
+        const msg = data.error || "Failed to update invitation.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setEditingInviteId(null);
       setActionSuccess("Pending invitation access updated.");
+      showSnackbar("Pending invitation access updated.");
       await onReload();
     } finally {
       setSavingUpdate(false);
@@ -419,14 +430,16 @@ export function InstituteMembersSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to remove member.");
+        const msg = data.error || "Failed to remove member.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setConfirmRemoveId(null);
       if (editingMemberId === m.id) setEditingMemberId(null);
-      setActionSuccess(
-        `Removed ${m.fullName || m.email} from the institute.`,
-      );
+      const removedMsg = `Removed ${m.fullName || m.email} from the institute.`;
+      setActionSuccess(removedMsg);
+      showSnackbar(removedMsg);
       await onReload();
     } finally {
       setRemovingMemberId(null);
