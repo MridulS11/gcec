@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import {
   a2aActivities,
@@ -7,6 +7,7 @@ import {
   a2aRoles,
   a2aStaffInvitations,
   a2aStaffMembers,
+  courses,
   institutes,
   scholarships,
 } from "@/db/schema";
@@ -31,7 +32,7 @@ export async function GET() {
     session.name,
   );
 
-  const [departments, allMasterCourses, validatedInstitutes] =
+  const [departments, allMasterCourses, rawValidatedInstitutes, activeCourseRows] =
     await Promise.all([
       db.select().from(a2aDepartments).orderBy(asc(a2aDepartments.name)),
       ensureMasterCourses(),
@@ -44,7 +45,30 @@ export async function GET() {
         .from(institutes)
         .where(eq(institutes.validationStatus, "VALIDATED"))
         .orderBy(asc(institutes.name)),
+      db
+        .select({
+          instituteId: courses.instituteId,
+          masterCourseId: courses.masterCourseId,
+        })
+        .from(courses)
+        .where(and(eq(courses.isActive, true), isNotNull(courses.masterCourseId))),
     ]);
+
+  const offeredMap = new Map<number, Set<number>>();
+  for (const row of activeCourseRows) {
+    if (row.masterCourseId === null) continue;
+    let set = offeredMap.get(row.instituteId);
+    if (!set) {
+      set = new Set<number>();
+      offeredMap.set(row.instituteId, set);
+    }
+    set.add(row.masterCourseId);
+  }
+
+  const validatedInstitutes = rawValidatedInstitutes.map((inst) => ({
+    ...inst,
+    offeredMasterCourseIds: Array.from(offeredMap.get(inst.id) ?? []),
+  }));
 
   const canViewRolesOrStaff =
     ctx.isSuperAdmin ||

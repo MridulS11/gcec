@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { scholarships } from "@/db/schema";
+import { courses, institutes, scholarships } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
 
@@ -22,6 +22,62 @@ const UpdateScholarshipSchema = z.object({
   eligibleInstituteIds: z.array(z.number().int().positive()).optional(),
   isPublished: z.boolean().optional(),
 });
+
+async function validateInstituteCourseEligibility(
+  masterCourseIds: number[],
+  instituteIds: number[],
+): Promise<string | null> {
+  if (instituteIds.length === 0) {
+    return null;
+  }
+
+  const rows = await db
+    .select({ instituteId: courses.instituteId })
+    .from(courses)
+    .where(
+      masterCourseIds.length > 0
+        ? and(
+            eq(courses.isActive, true),
+            inArray(courses.instituteId, instituteIds),
+            inArray(courses.masterCourseId, masterCourseIds),
+          )
+        : and(
+            eq(courses.isActive, true),
+            inArray(courses.instituteId, instituteIds),
+            isNotNull(courses.masterCourseId),
+          ),
+    );
+
+  const eligibleIds = new Set(rows.map((r) => r.instituteId));
+  const ineligibleIds = instituteIds.filter((id) => !eligibleIds.has(id));
+  if (ineligibleIds.length === 0) {
+    return null;
+  }
+
+  const ineligibleRows = await db
+    .select({
+      id: institutes.id,
+      name: institutes.name,
+      instituteCode: institutes.instituteCode,
+    })
+    .from(institutes)
+    .where(inArray(institutes.id, ineligibleIds));
+
+  const labelMap = new Map(
+    ineligibleRows.map((inst) => [
+      inst.id,
+      `${inst.name} (${inst.instituteCode})`,
+    ]),
+  );
+  const labels = ineligibleIds
+    .map((id) => labelMap.get(id) ?? `#${id}`)
+    .join(", ");
+
+  if (masterCourseIds.length > 0) {
+    return `These institute(s) do not offer any of the selected courses: ${labels}.`;
+  }
+  return `These institute(s) have no active catalog courses yet: ${labels}.`;
+}
 
 export async function GET() {
   const session = await getServerSession();
@@ -75,6 +131,14 @@ export async function POST(req: NextRequest) {
       { error: parsed.error.issues[0]?.message || "Invalid scholarship payload" },
       { status: 400 },
     );
+  }
+
+  const eligibilityError = await validateInstituteCourseEligibility(
+    parsed.data.eligibleMasterCourseIds,
+    parsed.data.eligibleInstituteIds,
+  );
+  if (eligibilityError) {
+    return NextResponse.json({ error: eligibilityError }, { status: 400 });
   }
 
   const [created] = await db
@@ -143,15 +207,38 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  const toNumberArray = (val: unknown): number[] =>
+    Array.isArray(val)
+      ? val.filter((item): item is number => typeof item === "number")
+      : [];
+
+  const nextCourseIds =
+    parsed.data.eligibleMasterCourseIds ??
+    toNumberArray(existing.eligibleMasterCourseIds);
+  const nextInstIds =
+    parsed.data.eligibleInstituteIds ??
+    toNumberArray(existing.eligibleInstituteIds);
+
+  if (
+    parsed.data.eligibleMasterCourseIds !== undefined ||
+    parsed.data.eligibleInstituteIds !== undefined
+  ) {
+    const eligibilityError = await validateInstituteCourseEligibility(
+      nextCourseIds,
+      nextInstIds,
+    );
+    if (eligibilityError) {
+      return NextResponse.json({ error: eligibilityError }, { status: 400 });
+    }
+  }
+
   const [updated] = await db
     .update(scholarships)
     .set({
       title: parsed.data.title ?? existing.title,
       percentage: parsed.data.percentage ?? existing.percentage,
-      eligibleMasterCourseIds:
-        parsed.data.eligibleMasterCourseIds ?? existing.eligibleMasterCourseIds,
-      eligibleInstituteIds:
-        parsed.data.eligibleInstituteIds ?? existing.eligibleInstituteIds,
+      eligibleMasterCourseIds: nextCourseIds,
+      eligibleInstituteIds: nextInstIds,
       isPublished:
         parsed.data.isPublished !== undefined
           ? parsed.data.isPublished

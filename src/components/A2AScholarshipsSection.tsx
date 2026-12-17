@@ -24,6 +24,38 @@ export interface A2AValidatedInstituteOption {
   id: number;
   instituteCode: string;
   name: string;
+  offeredMasterCourseIds?: number[];
+}
+
+function getEligibleInstitutes(
+  validatedInstitutes: A2AValidatedInstituteOption[],
+  selectedCourseIds: number[],
+): A2AValidatedInstituteOption[] {
+  if (selectedCourseIds.length > 0) {
+    return validatedInstitutes.filter((inst) =>
+      (inst.offeredMasterCourseIds ?? []).some((mcId) =>
+        selectedCourseIds.includes(mcId),
+      ),
+    );
+  }
+  return validatedInstitutes.filter(
+    (inst) => (inst.offeredMasterCourseIds ?? []).length > 0,
+  );
+}
+
+function getMatchingCourseCodes(
+  inst: A2AValidatedInstituteOption,
+  selectedCourseIds: number[],
+  masterCourseCodeMap: Map<number, string>,
+): string[] {
+  const offered = inst.offeredMasterCourseIds ?? [];
+  const relevantIds =
+    selectedCourseIds.length > 0
+      ? offered.filter((id) => selectedCourseIds.includes(id))
+      : offered;
+  return relevantIds
+    .map((id) => masterCourseCodeMap.get(id))
+    .filter((code): code is string => Boolean(code));
 }
 
 export function A2AScholarshipsSection({
@@ -57,6 +89,18 @@ export function A2AScholarshipsSection({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const masterCourseCodeMap = new Map(
+    masterCourses.map((mc) => [mc.id, mc.code] as const),
+  );
+  const eligibleInstitutesForCreate = getEligibleInstitutes(
+    validatedInstitutes,
+    selectedCourseIds,
+  );
+  const eligibleInstitutesForEdit = getEligibleInstitutes(
+    validatedInstitutes,
+    editCourseIds,
+  );
+
   function toggleId(
     list: number[],
     setter: (next: number[]) => void,
@@ -64,6 +108,40 @@ export function A2AScholarshipsSection({
   ) {
     if (list.includes(id)) setter(list.filter((item) => item !== id));
     else setter([...list, id]);
+  }
+
+  function handleToggleCreateCourse(courseId: number) {
+    const nextCourseIds = selectedCourseIds.includes(courseId)
+      ? selectedCourseIds.filter((id) => id !== courseId)
+      : [...selectedCourseIds, courseId];
+    setSelectedCourseIds(nextCourseIds);
+    const allowedIds = new Set(
+      getEligibleInstitutes(validatedInstitutes, nextCourseIds).map(
+        (inst) => inst.id,
+      ),
+    );
+    setSelectedInstIds((prev) => prev.filter((id) => allowedIds.has(id)));
+  }
+
+  function handleClearCreateCourses() {
+    setSelectedCourseIds([]);
+    const allowedIds = new Set(
+      getEligibleInstitutes(validatedInstitutes, []).map((inst) => inst.id),
+    );
+    setSelectedInstIds((prev) => prev.filter((id) => allowedIds.has(id)));
+  }
+
+  function handleToggleEditCourse(courseId: number) {
+    const nextCourseIds = editCourseIds.includes(courseId)
+      ? editCourseIds.filter((id) => id !== courseId)
+      : [...editCourseIds, courseId];
+    setEditCourseIds(nextCourseIds);
+    const allowedIds = new Set(
+      getEligibleInstitutes(validatedInstitutes, nextCourseIds).map(
+        (inst) => inst.id,
+      ),
+    );
+    setEditInstIds((prev) => prev.filter((id) => allowedIds.has(id)));
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -108,14 +186,19 @@ export function A2AScholarshipsSection({
     setEditingId(sch.id);
     setEditTitle(sch.title);
     setEditPercentage(sch.percentage);
-    setEditCourseIds(
-      Array.isArray(sch.eligibleMasterCourseIds)
-        ? sch.eligibleMasterCourseIds
-        : [],
+    const initialCourseIds = Array.isArray(sch.eligibleMasterCourseIds)
+      ? sch.eligibleMasterCourseIds
+      : [];
+    const initialInstIds = Array.isArray(sch.eligibleInstituteIds)
+      ? sch.eligibleInstituteIds
+      : [];
+    const allowedIds = new Set(
+      getEligibleInstitutes(validatedInstitutes, initialCourseIds).map(
+        (inst) => inst.id,
+      ),
     );
-    setEditInstIds(
-      Array.isArray(sch.eligibleInstituteIds) ? sch.eligibleInstituteIds : [],
-    );
+    setEditCourseIds(initialCourseIds);
+    setEditInstIds(initialInstIds.filter((id) => allowedIds.has(id)));
     setEditPublished(sch.isPublished);
   }
 
@@ -257,7 +340,7 @@ export function A2AScholarshipsSection({
                   {selectedCourseIds.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setSelectedCourseIds([])}
+                      onClick={handleClearCreateCourses}
                       className="text-[11px] font-semibold text-blue-700 hover:underline"
                     >
                       All Courses
@@ -277,13 +360,7 @@ export function A2AScholarshipsSection({
                       <input
                         type="checkbox"
                         checked={selectedCourseIds.includes(mc.id)}
-                        onChange={() =>
-                          toggleId(
-                            selectedCourseIds,
-                            setSelectedCourseIds,
-                            mc.id,
-                          )
-                        }
+                        onChange={() => handleToggleCreateCourse(mc.id)}
                         className="accent-[#0B1F3A]"
                       />
                       <span className="truncate">
@@ -300,7 +377,8 @@ export function A2AScholarshipsSection({
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="flex items-center justify-between">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    Institutes Eligible ({selectedInstIds.length} selected)
+                    Institutes Eligible ({selectedInstIds.length} selected ·{" "}
+                    {eligibleInstitutesForCreate.length} eligible)
                   </p>
                   {selectedInstIds.length > 0 && (
                     <button
@@ -308,45 +386,62 @@ export function A2AScholarshipsSection({
                       onClick={() => setSelectedInstIds([])}
                       className="text-[11px] font-semibold text-blue-700 hover:underline"
                     >
-                      All Institutes
+                      All Eligible
                     </button>
                   )}
                 </div>
                 <p className="mt-0.5 text-[11px] text-slate-500">
-                  Leave unchecked for all validated institutes, or select
-                  specific institutes.
+                  {selectedCourseIds.length > 0
+                    ? "Showing only validated institutes that offer the selected course(s). Leave unchecked for all eligible."
+                    : "Showing validated institutes with at least one active catalog course. Leave unchecked for all eligible."}
                 </p>
                 <div className="mt-2 max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
-                  {validatedInstitutes.length === 0 ? (
+                  {eligibleInstitutesForCreate.length === 0 ? (
                     <p className="text-slate-400">
-                      No validated institutes yet.
+                      {selectedCourseIds.length > 0
+                        ? "No validated institutes currently offer the selected course(s)."
+                        : "No validated institutes have added catalog courses yet."}
                     </p>
                   ) : (
-                    validatedInstitutes.map((inst) => (
-                      <label
-                        key={inst.id}
-                        className="flex cursor-pointer items-center gap-2 text-slate-700"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedInstIds.includes(inst.id)}
-                          onChange={() =>
-                            toggleId(
-                              selectedInstIds,
-                              setSelectedInstIds,
-                              inst.id,
-                            )
-                          }
-                          className="accent-[#0B1F3A]"
-                        />
-                        <span className="truncate">
-                          {inst.name}{" "}
-                          <span className="font-mono text-[10px] text-slate-400">
-                            ({inst.instituteCode})
+                    eligibleInstitutesForCreate.map((inst) => {
+                      const matchingCodes = getMatchingCourseCodes(
+                        inst,
+                        selectedCourseIds,
+                        masterCourseCodeMap,
+                      );
+                      return (
+                        <label
+                          key={inst.id}
+                          className="flex cursor-pointer items-center justify-between gap-2 text-slate-700"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={selectedInstIds.includes(inst.id)}
+                              onChange={() =>
+                                toggleId(
+                                  selectedInstIds,
+                                  setSelectedInstIds,
+                                  inst.id,
+                                )
+                              }
+                              className="accent-[#0B1F3A]"
+                            />
+                            <span className="truncate">
+                              {inst.name}{" "}
+                              <span className="font-mono text-[10px] text-slate-400">
+                                ({inst.instituteCode})
+                              </span>
+                            </span>
                           </span>
-                        </span>
-                      </label>
-                    ))
+                          {matchingCodes.length > 0 && (
+                            <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700">
+                              {matchingCodes.join(", ")}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -533,7 +628,7 @@ export function A2AScholarshipsSection({
                       <div className="grid gap-3 md:grid-cols-2">
                         <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5">
                           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                            Eligible Courses
+                            Eligible Courses ({editCourseIds.length} selected)
                           </p>
                           {masterCourses.map((mc) => (
                             <label
@@ -543,13 +638,7 @@ export function A2AScholarshipsSection({
                               <input
                                 type="checkbox"
                                 checked={editCourseIds.includes(mc.id)}
-                                onChange={() =>
-                                  toggleId(
-                                    editCourseIds,
-                                    setEditCourseIds,
-                                    mc.id,
-                                  )
-                                }
+                                onChange={() => handleToggleEditCourse(mc.id)}
                                 className="accent-[#0B1F3A]"
                               />
                               <span>
@@ -560,30 +649,53 @@ export function A2AScholarshipsSection({
                         </div>
                         <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5">
                           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                            Eligible Institutes
+                            Eligible Institutes ({editInstIds.length} selected ·{" "}
+                            {eligibleInstitutesForEdit.length} eligible)
                           </p>
-                          {validatedInstitutes.map((inst) => (
-                            <label
-                              key={inst.id}
-                              className="flex cursor-pointer items-center gap-2 text-xs text-slate-700"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={editInstIds.includes(inst.id)}
-                                onChange={() =>
-                                  toggleId(
-                                    editInstIds,
-                                    setEditInstIds,
-                                    inst.id,
-                                  )
-                                }
-                                className="accent-[#0B1F3A]"
-                              />
-                              <span>
-                                {inst.name} ({inst.instituteCode})
-                              </span>
-                            </label>
-                          ))}
+                          {eligibleInstitutesForEdit.length === 0 ? (
+                            <p className="text-xs text-slate-400">
+                              {editCourseIds.length > 0
+                                ? "No validated institutes currently offer the selected course(s)."
+                                : "No validated institutes have added catalog courses yet."}
+                            </p>
+                          ) : (
+                            eligibleInstitutesForEdit.map((inst) => {
+                              const matchingCodes = getMatchingCourseCodes(
+                                inst,
+                                editCourseIds,
+                                masterCourseCodeMap,
+                              );
+                              return (
+                                <label
+                                  key={inst.id}
+                                  className="flex cursor-pointer items-center justify-between gap-2 text-xs text-slate-700"
+                                >
+                                  <span className="flex min-w-0 items-center gap-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={editInstIds.includes(inst.id)}
+                                      onChange={() =>
+                                        toggleId(
+                                          editInstIds,
+                                          setEditInstIds,
+                                          inst.id,
+                                        )
+                                      }
+                                      className="accent-[#0B1F3A]"
+                                    />
+                                    <span className="truncate">
+                                      {inst.name} ({inst.instituteCode})
+                                    </span>
+                                  </span>
+                                  {matchingCodes.length > 0 && (
+                                    <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700">
+                                      {matchingCodes.join(", ")}
+                                    </span>
+                                  )}
+                                </label>
+                              );
+                            })
+                          )}
                         </div>
                       </div>
 
