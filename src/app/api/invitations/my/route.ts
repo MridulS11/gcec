@@ -53,10 +53,19 @@ export async function GET() {
   });
 }
 
-const RespondSchema = z.object({
-  invitationId: z.number().int().positive(),
-  action: z.enum(["ACCEPT", "REJECT"]),
-});
+const RespondSchema = z.discriminatedUnion("action", [
+  z.object({
+    invitationId: z.number().int().positive(),
+    action: z.literal("REJECT"),
+  }),
+  z.object({
+    invitationId: z.number().int().positive(),
+    action: z.literal("ACCEPT"),
+    fullName: z.string().trim().min(2, "Full name is required").max(120),
+    address: z.string().trim().min(4, "Address is required").max(300),
+    phone: z.string().trim().min(6, "Contact number is required").max(40),
+  }),
+]);
 
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession();
@@ -67,7 +76,10 @@ export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const parsed = RespondSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid request" },
+      { status: 400 },
+    );
   }
 
   const email = session.email.trim().toLowerCase();
@@ -95,7 +107,8 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  if (nextStatus === "ACCEPTED") {
+  if (parsed.data.action === "ACCEPT") {
+    const { fullName, address, phone } = parsed.data;
     const level =
       updated.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM";
     const perms = normalizePermissions(level, updated.permissions);
@@ -118,7 +131,9 @@ export async function PATCH(req: NextRequest) {
         roleName: updated.roleName ?? null,
         hasCustomAccess: updated.hasCustomAccess ?? false,
         email,
-        fullName: session.name,
+        fullName,
+        phone,
+        address,
         designation: updated.designation,
         accessLevel: level,
         permissions: perms,
@@ -131,7 +146,9 @@ export async function PATCH(req: NextRequest) {
           roleId: updated.roleId ?? null,
           roleName: updated.roleName ?? null,
           hasCustomAccess: updated.hasCustomAccess ?? false,
-          fullName: session.name,
+          fullName,
+          phone,
+          address,
           designation: updated.designation,
           accessLevel: level,
           permissions: perms,

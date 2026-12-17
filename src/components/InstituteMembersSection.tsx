@@ -417,6 +417,13 @@ export function InstituteMembersSection({
                         </span>{" "}
                         · {m.designation}
                       </p>
+                      {(m.phone || m.address) && (
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          {m.phone && <span>Contact: {m.phone}</span>}
+                          {m.phone && m.address && <span> · </span>}
+                          {m.address && <span>Address: {m.address}</span>}
+                        </p>
+                      )}
                       <div className="mt-2.5 flex flex-wrap gap-1.5">
                         {pills.map((pill) => (
                           <span

@@ -25,6 +25,8 @@ export interface MemberRecord {
   hasCustomAccess?: boolean;
   email: string;
   fullName: string | null;
+  phone?: string | null;
+  address?: string | null;
   designation: string;
   accessLevel: "SUPER_ADMIN" | "VC_REGISTRAR" | "CUSTOM";
   permissions: PermissionsMatrixState;
