@@ -13,13 +13,14 @@ const pool =
   globalForDb.pool ??
   new Pool({
     connectionString,
-    max: 5,
+    max: isSupabase ? 2 : 5,
+    idleTimeoutMillis: 2000,
+    connectionTimeoutMillis: 10000,
+    allowExitOnIdle: true,
     ssl: isSupabase ? { rejectUnauthorized: false } : undefined,
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.pool = pool;
-}
+globalForDb.pool = pool;
 
 export const db = drizzle(pool, { schema });
 export { pool };
