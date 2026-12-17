@@ -22,6 +22,29 @@ interface StudentReferralItem {
   scholarshipTitle: string | null;
   scholarshipPercentage: number | null;
   status: string;
+  referredAt?: string | null;
+  offeredAt?: string | null;
+  acceptedAt?: string | null;
+}
+
+interface CertificationItem {
+  id: string;
+  title: string;
+  issuer: string;
+  year: string;
+  document?: TranscriptDoc | null;
+}
+
+interface ExtracurricularItem {
+  id: string;
+  activity: string;
+  roleOrAchievement: string;
+  year: string;
+}
+
+interface AppliedHistoryEntry {
+  appliedAt: string;
+  mappings: AppliedMappingItem[];
 }
 
 interface AppliedMappingItem {
@@ -43,10 +66,12 @@ interface AppliedPreferencesData {
   institutes?: { id: number; instituteCode: string; name: string }[];
   courses?: { key: string; code: string; title: string }[];
   scholarships?: { id: number; title: string; percentage: number }[];
+  history?: AppliedHistoryEntry[];
   appliedAt: string | null;
 }
 
 type SearchMode = "BY_INSTITUTE" | "BY_COURSE" | "BY_SCHOLARSHIP";
+type StudentTab = "EXPLORE" | "EDIT_PROFILE" | "HISTORY" | "REFERRALS";
 
 interface DiscoverInstitute {
   id: number;
@@ -92,6 +117,7 @@ interface StudentProfile {
   email: string;
   isValidated: boolean;
   coursePreference: string;
+  meritCredentials?: Record<string, unknown>;
   appliedPreferences?: AppliedPreferencesData;
 }
 
@@ -140,8 +166,25 @@ export function StudentOnboardingForm() {
   const [acceptingReferralId, setAcceptingReferralId] = useState<number | null>(
     null,
   );
+  const [activeTab, setActiveTab] = useState<StudentTab>("EXPLORE");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Edit Profile: Certifications & Extracurriculars
+  const [certifications, setCertifications] = useState<CertificationItem[]>([]);
+  const [extracurriculars, setExtracurriculars] = useState<
+    ExtracurricularItem[]
+  >([]);
+  const [newCertTitle, setNewCertTitle] = useState("");
+  const [newCertIssuer, setNewCertIssuer] = useState("");
+  const [newCertYear, setNewCertYear] = useState("");
+  const [newCertDoc, setNewCertDoc] = useState<TranscriptDoc | null>(null);
+  const [uploadingCert, setUploadingCert] = useState(false);
+  const [newExtraActivity, setNewExtraActivity] = useState("");
+  const [newExtraRole, setNewExtraRole] = useState("");
+  const [newExtraYear, setNewExtraYear] = useState("");
+  const [savingExtras, setSavingExtras] = useState(false);
+  const [extrasMsg, setExtrasMsg] = useState<string | null>(null);
 
   // Explore & Apply state (for approved students)
   const [discoverLoading, setDiscoverLoading] = useState(false);
@@ -215,6 +258,17 @@ export function StudentOnboardingForm() {
         const applied = loadedProfile?.appliedPreferences;
         setDraftMappings(
           Array.isArray(applied?.mappings) ? applied.mappings : [],
+        );
+        const merit = loadedProfile?.meritCredentials ?? {};
+        setCertifications(
+          Array.isArray(merit.certifications)
+            ? (merit.certifications as CertificationItem[])
+            : [],
+        );
+        setExtracurriculars(
+          Array.isArray(merit.extracurriculars)
+            ? (merit.extracurriculars as ExtracurricularItem[])
+            : [],
         );
       }
     } finally {
@@ -362,6 +416,107 @@ export function StudentOnboardingForm() {
     }
   }
 
+  async function uploadCertificateFile(
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    setError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      setError(`"${file.name}" exceeds the 5 MB maximum file size.`);
+      e.target.value = "";
+      return;
+    }
+    setUploadingCert(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/student/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to upload certificate.");
+        return;
+      }
+      setNewCertDoc(data.transcript);
+    } finally {
+      setUploadingCert(false);
+      e.target.value = "";
+    }
+  }
+
+  function handleAddCertification() {
+    setError(null);
+    setExtrasMsg(null);
+    if (newCertTitle.trim().length < 2 || newCertIssuer.trim().length < 2) {
+      setError(
+        "Please enter both the certification title and issuing organization.",
+      );
+      return;
+    }
+    const item: CertificationItem = {
+      id: `cert-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: newCertTitle.trim(),
+      issuer: newCertIssuer.trim(),
+      year: newCertYear.trim(),
+      document: newCertDoc,
+    };
+    setCertifications((prev) => [...prev, item]);
+    setNewCertTitle("");
+    setNewCertIssuer("");
+    setNewCertYear("");
+    setNewCertDoc(null);
+  }
+
+  function handleAddExtracurricular() {
+    setError(null);
+    setExtrasMsg(null);
+    if (newExtraActivity.trim().length < 2) {
+      setError("Please enter the extracurricular activity name.");
+      return;
+    }
+    const item: ExtracurricularItem = {
+      id: `extra-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      activity: newExtraActivity.trim(),
+      roleOrAchievement: newExtraRole.trim(),
+      year: newExtraYear.trim(),
+    };
+    setExtracurriculars((prev) => [...prev, item]);
+    setNewExtraActivity("");
+    setNewExtraRole("");
+    setNewExtraYear("");
+  }
+
+  async function handleSaveProfileExtras() {
+    setError(null);
+    setExtrasMsg(null);
+    setSavingExtras(true);
+    try {
+      const res = await fetch("/api/student/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "UPDATE_PROFILE_EXTRAS",
+          certifications,
+          extracurriculars,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to save profile updates.");
+        return;
+      }
+      setExtrasMsg(
+        "Profile updated. Certifications now appear in your Merit Credentials report.",
+      );
+      await loadProfile();
+    } finally {
+      setSavingExtras(false);
+    }
+  }
+
   async function uploadTranscriptFile(
     e: React.ChangeEvent<HTMLInputElement>,
     target: "SECONDARY" | "GRADUATION",
@@ -505,8 +660,10 @@ export function StudentOnboardingForm() {
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
-        Loading student profile...
+      <div className="mx-auto w-full max-w-5xl px-6 py-10">
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
+          Loading student profile...
+        </div>
       </div>
     );
   }
@@ -523,176 +680,324 @@ export function StudentOnboardingForm() {
               ? "Verified Profile"
               : "Pending Validation";
 
+    const offerCount = referrals.filter((r) => r.status === "OFFERED").length;
+    const historyEntries: AppliedHistoryEntry[] = (() => {
+      const rawHist = profile.appliedPreferences?.history;
+      if (Array.isArray(rawHist) && rawHist.length > 0) return rawHist;
+      if (
+        profile.appliedPreferences?.appliedAt &&
+        Array.isArray(profile.appliedPreferences?.mappings) &&
+        profile.appliedPreferences.mappings.length > 0
+      ) {
+        return [
+          {
+            appliedAt: profile.appliedPreferences.appliedAt,
+            mappings: profile.appliedPreferences.mappings,
+          },
+        ];
+      }
+      return [];
+    })();
+
+    const referralsByInstitute = (() => {
+      const map = new Map<
+        number,
+        {
+          instituteId: number;
+          instituteName: string;
+          instituteCode: string;
+          items: StudentReferralItem[];
+        }
+      >();
+      for (const ref of referrals) {
+        const group = map.get(ref.instituteId);
+        if (group) {
+          group.items.push(ref);
+        } else {
+          map.set(ref.instituteId, {
+            instituteId: ref.instituteId,
+            instituteName: ref.instituteName,
+            instituteCode: ref.instituteCode,
+            items: [ref],
+          });
+        }
+      }
+      return Array.from(map.values());
+    })();
+
+    const sidebarItems: {
+      id: StudentTab;
+      label: string;
+      badge?: number;
+      highlight?: boolean;
+      icon: React.ReactNode;
+    }[] = [
+      {
+        id: "EXPLORE",
+        label: "Explore & Apply",
+        badge: draftMappings.length > 0 ? draftMappings.length : undefined,
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            className="h-4 w-4"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m21 21-4.35-4.35" />
+          </svg>
+        ),
+      },
+      {
+        id: "EDIT_PROFILE",
+        label: "Edit Profile",
+        badge:
+          certifications.length + extracurriculars.length > 0
+            ? certifications.length + extracurriculars.length
+            : undefined,
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            className="h-4 w-4"
+          >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+        ),
+      },
+      {
+        id: "HISTORY",
+        label: "Preferences History",
+        badge: historyEntries.length > 0 ? historyEntries.length : undefined,
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            className="h-4 w-4"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <polyline points="12 7 12 12 15 15" />
+          </svg>
+        ),
+      },
+      {
+        id: "REFERRALS",
+        label: "Referrals & Offers",
+        badge: referrals.length,
+        highlight: offerCount > 0,
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            className="h-4 w-4"
+          >
+            <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
+          </svg>
+        ),
+      },
+    ];
+
     return (
-      <div className="space-y-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span
-                className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${
-                  applicationStatus === "ACCEPTED"
-                    ? "bg-[#0B1F3A] text-amber-300"
-                    : applicationStatus === "OFFERED"
-                      ? "bg-purple-100 text-purple-900"
-                      : profile.isValidated
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-amber-100 text-amber-900"
-                }`}
-              >
-                {statusLabel}
-              </span>
-              <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
-                {profile.fullName}
-              </h2>
-              <p className="text-xs text-slate-500">{profile.email}</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-right">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Applicant ID
-              </p>
-              <p className="font-mono text-sm font-bold text-[#0B1F3A]">
-                {profile.applicantId}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {error && (
-          <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
-            {error}
-          </p>
-        )}
-
-        {referrals.length > 0 && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-            <h3 className="text-base font-bold text-[#0B1F3A]">
-              Institute Referrals &amp; Offers ({referrals.length})
-            </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Track your referrals, scholarships, and accept an admission offer
-              once extended by an institute.
+      <div className="flex flex-1 flex-col lg:flex-row">
+        {/* Full-Height Left Sidebar */}
+        <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:h-[calc(100vh-92px)] lg:w-72 lg:border-b-0 lg:border-r">
+          <div className="border-b border-slate-100 p-5">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                applicationStatus === "ACCEPTED"
+                  ? "bg-[#0B1F3A] text-amber-300"
+                  : applicationStatus === "OFFERED"
+                    ? "bg-purple-100 text-purple-900"
+                    : profile.isValidated
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-amber-100 text-amber-900"
+              }`}
+            >
+              {statusLabel}
+            </span>
+            <h2 className="font-display mt-2.5 truncate text-lg font-semibold leading-snug text-[#0B1F3A]">
+              {profile.fullName}
+            </h2>
+            <p className="mt-0.5 truncate text-xs text-slate-500">
+              {profile.email}
             </p>
-            <div className="mt-4 divide-y divide-slate-100 text-xs">
-              {referrals.map((ref) => (
-                <div
-                  key={ref.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3">
+            <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              Applicant Workspace
+            </p>
+            <nav
+              aria-label="Student Portal Navigation"
+              className="flex gap-1.5 overflow-x-auto lg:flex-col lg:space-y-1 lg:gap-0"
+            >
+              {sidebarItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setActiveTab(item.id);
+                  }}
+                  className={`flex shrink-0 items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
+                    activeTab === item.id
+                      ? "bg-[#0B1F3A] text-white shadow-xs"
+                      : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
+                  }`}
                 >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-[#0B1F3A]">
-                        {ref.instituteName}
-                      </span>
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
-                        {ref.instituteCode}
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                          ref.status === "ACCEPTED"
-                            ? "bg-[#0B1F3A] text-amber-300"
-                            : ref.status === "OFFERED"
-                              ? "bg-purple-100 text-purple-900"
-                              : ref.status === "DECLINED"
-                                ? "bg-slate-100 text-slate-500"
-                                : "bg-blue-50 text-blue-800"
-                        }`}
-                      >
-                        {ref.status}
-                      </span>
-                    </div>
-                    {ref.scholarshipTitle && (
-                      <p className="mt-1 text-xs font-semibold text-amber-800">
-                        Scholarship: {ref.scholarshipTitle} (
-                        {ref.scholarshipPercentage}%)
-                      </p>
-                    )}
-                  </div>
-
-                  {ref.status === "OFFERED" && (
-                    <button
-                      type="button"
-                      disabled={acceptingReferralId === ref.id}
-                      onClick={() => handleAcceptOffer(ref.id)}
-                      className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                  <span className="flex items-center gap-2.5">
+                    <span
+                      className={
+                        activeTab === item.id
+                          ? "text-amber-400"
+                          : "text-slate-400"
+                      }
                     >
-                      {acceptingReferralId === ref.id
-                        ? "Accepting..."
-                        : "Accept Offer"}
-                    </button>
+                      {item.icon}
+                    </span>
+                    <span>{item.label}</span>
+                  </span>
+                  {typeof item.badge === "number" && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        item.highlight
+                          ? "bg-purple-600 text-white"
+                          : activeTab === item.id
+                            ? "bg-amber-400 text-slate-950"
+                            : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
                   )}
-                </div>
+                </button>
               ))}
-            </div>
+            </nav>
           </div>
-        )}
 
-        {/* Approved Student: Search, Shortlist & Apply OR Pending Approval Banner */}
-        {!profile.isValidated ? (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 shadow-2xs">
-            <h3 className="text-sm font-bold text-[#0B1F3A]">
-              Profile Validation In Progress
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Your academic credentials are under review by A2A. Once approved,
-              you will unlock Institute, Course, and Scholarship discovery here
-              to build your preference list and apply.
+          <div className="mt-auto shrink-0 border-t border-slate-200 bg-slate-50/90 p-4">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              Applicant ID
+            </p>
+            <p className="mt-1 font-mono text-sm font-bold text-[#0B1F3A]">
+              {profile.applicantId}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              GCEC Global Scholarship Applicant
             </p>
           </div>
-        ) : applicationStatus === "ACCEPTED" ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-base font-bold text-[#0B1F3A]">
-                  Applied Preferences (Locked)
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Your preferences are locked because you have accepted an
-                  admission offer.
-                </p>
-              </div>
-              {profile.appliedPreferences?.appliedAt && (
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600">
-                  Applied on{" "}
-                  {new Date(
-                    profile.appliedPreferences.appliedAt,
-                  ).toLocaleDateString()}
-                </span>
-              )}
-            </div>
-            {draftMappings.length === 0 ? (
-              <p className="mt-4 text-xs text-slate-400">
-                No preferences recorded.
+        </aside>
+
+        {/* Main Content Area */}
+        <div className="flex-1 bg-slate-50/70 p-6 lg:p-10">
+          <div className="mx-auto max-w-5xl space-y-6">
+            {error && (
+              <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+                {error}
               </p>
-            ) : (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 text-xs">
-                {draftMappings.map((m) => (
-                  <div
-                    key={m.key}
-                    className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"
-                  >
-                    <p className="font-bold text-[#0B1F3A]">
-                      {m.instituteName}{" "}
-                      <span className="font-mono text-[10px] font-normal text-slate-500">
-                        ({m.instituteCode})
-                      </span>
-                    </p>
-                    <p className="mt-1 font-semibold text-blue-800">
-                      {m.courseTitle}{" "}
-                      <span className="font-mono text-[10px] text-slate-500">
-                        ({m.courseCode})
-                      </span>
-                    </p>
-                    <p className="mt-1 text-[11px] font-medium text-amber-800">
-                      {m.scholarshipTitle
-                        ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
-                        : "Merit Seat (No Scholarship)"}
-                    </p>
-                  </div>
-                ))}
+            )}
+
+            {offerCount > 0 && activeTab !== "REFERRALS" && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-purple-200 bg-purple-50 px-5 py-4 text-xs">
+                <div>
+                  <p className="font-bold text-purple-900">
+                    You have {offerCount} pending Admission Offer
+                    {offerCount === 1 ? "" : "s"}!
+                  </p>
+                  <p className="mt-0.5 text-purple-800">
+                    Review and accept your offer in Referrals &amp; Offers or
+                    from the notification bell in the top-right header.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("REFERRALS")}
+                  className="rounded-lg bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+                >
+                  View Offer{offerCount === 1 ? "" : "s"}
+                </button>
               </div>
             )}
-          </div>
-        ) : (
+
+            {/* TAB 1: EXPLORE & APPLY */}
+            {activeTab === "EXPLORE" && (
+              <>
+                {/* Approved Student: Search, Shortlist & Apply OR Pending Approval Banner */}
+                {!profile.isValidated ? (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 shadow-2xs">
+                    <h3 className="text-sm font-bold text-[#0B1F3A]">
+                      Profile Validation In Progress
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                      Your academic credentials are under review by A2A. Once
+                      approved, you will unlock Institute, Course, and
+                      Scholarship discovery here to build your preference list
+                      and apply.
+                    </p>
+                  </div>
+                ) : applicationStatus === "ACCEPTED" ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-base font-bold text-[#0B1F3A]">
+                          Applied Preferences (Locked)
+                        </h3>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          Your preferences are locked because you have accepted
+                          an admission offer.
+                        </p>
+                      </div>
+                      {profile.appliedPreferences?.appliedAt && (
+                        <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600">
+                          Applied on{" "}
+                          {new Date(
+                            profile.appliedPreferences.appliedAt,
+                          ).toLocaleDateString()}
+                        </span>
+                      )}
+                    </div>
+                    {draftMappings.length === 0 ? (
+                      <p className="mt-4 text-xs text-slate-400">
+                        No preferences recorded.
+                      </p>
+                    ) : (
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2 text-xs">
+                        {draftMappings.map((m) => (
+                          <div
+                            key={m.key}
+                            className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+                          >
+                            <p className="font-bold text-[#0B1F3A]">
+                              {m.instituteName}{" "}
+                              <span className="font-mono text-[10px] font-normal text-slate-500">
+                                ({m.instituteCode})
+                              </span>
+                            </p>
+                            <p className="mt-1 font-semibold text-blue-800">
+                              {m.courseTitle}{" "}
+                              <span className="font-mono text-[10px] text-slate-500">
+                                ({m.courseCode})
+                              </span>
+                            </p>
+                            <p className="mt-1 text-[11px] font-medium text-amber-800">
+                              {m.scholarshipTitle
+                                ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
+                                : "Merit Seat (No Scholarship)"}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
           (() => {
             const q = searchQuery.trim().toLowerCase();
             const masterCourseMap = new Map(
@@ -1520,15 +1825,403 @@ export function StudentOnboardingForm() {
             );
           })()
         )}
+              </>
+            )}
+
+            {/* TAB 2: EDIT PROFILE (Certifications & Extracurriculars) */}
+            {activeTab === "EDIT_PROFILE" && (
+              <div className="space-y-6">
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+                  <h3 className="text-base font-bold text-[#0B1F3A]">
+                    Edit Profile — Certifications &amp; Extracurriculars
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Add verified certifications and extracurricular achievements.
+                    Saved certifications automatically appear inside the Merit
+                    Credentials box of your A2A full profile report.
+                  </p>
+
+                  {extrasMsg && (
+                    <p className="mt-3 rounded-lg bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+                      {extrasMsg}
+                    </p>
+                  )}
+
+                  {/* Certifications */}
+                  <div className="mt-5 space-y-3 border-t border-slate-100 pt-5">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                      Certifications ({certifications.length})
+                    </h4>
+
+                    {certifications.length > 0 && (
+                      <div className="space-y-2 text-xs">
+                        {certifications.map((cert) => (
+                          <div
+                            key={cert.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
+                          >
+                            <div>
+                              <p className="font-bold text-[#0B1F3A]">
+                                {cert.title}
+                              </p>
+                              <p className="text-[11px] text-slate-600">
+                                {cert.issuer}
+                                {cert.year ? ` · ${cert.year}` : ""}
+                                {cert.document?.name
+                                  ? ` · File: ${cert.document.name}`
+                                  : ""}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCertifications((prev) =>
+                                  prev.filter((c) => c.id !== cert.id),
+                                )
+                              }
+                              className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                        Add Certification
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <input
+                          type="text"
+                          value={newCertTitle}
+                          onChange={(e) => setNewCertTitle(e.target.value)}
+                          placeholder="Certification Title (e.g. AWS Cloud Practitioner)"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:col-span-1"
+                        />
+                        <input
+                          type="text"
+                          value={newCertIssuer}
+                          onChange={(e) => setNewCertIssuer(e.target.value)}
+                          placeholder="Issuing Organization (e.g. Coursera / IEEE)"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={newCertYear}
+                          onChange={(e) => setNewCertYear(e.target.value)}
+                          placeholder="Year (e.g. 2025)"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex-1 min-w-[220px]">
+                          <input
+                            type="file"
+                            accept=".pdf,image/jpeg,image/png,image/webp"
+                            onChange={uploadCertificateFile}
+                            disabled={uploadingCert}
+                            className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                          />
+                          {uploadingCert && (
+                            <p className="mt-1 text-[11px] text-blue-700">
+                              Uploading certificate...
+                            </p>
+                          )}
+                          {newCertDoc && (
+                            <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                              Attached: {newCertDoc.name}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={uploadingCert}
+                          onClick={handleAddCertification}
+                          className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-100"
+                        >
+                          + Add Certification
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Extracurriculars */}
+                  <div className="mt-6 space-y-3 border-t border-slate-100 pt-5">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-blue-700">
+                      Extracurricular Activities ({extracurriculars.length})
+                    </h4>
+
+                    {extracurriculars.length > 0 && (
+                      <div className="space-y-2 text-xs">
+                        {extracurriculars.map((ext) => (
+                          <div
+                            key={ext.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
+                          >
+                            <div>
+                              <p className="font-bold text-[#0B1F3A]">
+                                {ext.activity}
+                              </p>
+                              {(ext.roleOrAchievement || ext.year) && (
+                                <p className="text-[11px] text-slate-600">
+                                  {[ext.roleOrAchievement, ext.year]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExtracurriculars((prev) =>
+                                  prev.filter((e) => e.id !== ext.id),
+                                )
+                              }
+                              className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                        Add Extracurricular Activity
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <input
+                          type="text"
+                          value={newExtraActivity}
+                          onChange={(e) => setNewExtraActivity(e.target.value)}
+                          placeholder="Activity / Club (e.g. Robotics Society)"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={newExtraRole}
+                          onChange={(e) => setNewExtraRole(e.target.value)}
+                          placeholder="Role / Achievement (e.g. Team Lead, 1st Place)"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                        />
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={newExtraYear}
+                            onChange={(e) => setNewExtraYear(e.target.value)}
+                            placeholder="Year"
+                            className="w-24 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAddExtracurricular}
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-100"
+                          >
+                            + Add
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
+                    <button
+                      type="button"
+                      disabled={savingExtras || uploadingCert}
+                      onClick={handleSaveProfileExtras}
+                      className="rounded-xl bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                    >
+                      {savingExtras ? "Saving..." : "Save Profile Updates"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: PREFERENCES HISTORY */}
+            {activeTab === "HISTORY" && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+                <h3 className="text-base font-bold text-[#0B1F3A]">
+                  Applied Preferences History ({historyEntries.length})
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Chronological record of the Institute, Course, and Scholarship
+                  preferences you have submitted.
+                </p>
+
+                {historyEntries.length === 0 ? (
+                  <p className="mt-4 rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
+                    No applied preferences history yet. Use Explore &amp; Apply
+                    to submit your first preferences.
+                  </p>
+                ) : (
+                  <div className="mt-4 space-y-4">
+                    {historyEntries.map((entry, idx) => (
+                      <div
+                        key={`${entry.appliedAt}-${idx}`}
+                        className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                          <span className="font-bold text-[#0B1F3A]">
+                            {idx === 0
+                              ? "Latest Applied Preferences"
+                              : `Previous Submission #${historyEntries.length - idx}`}
+                          </span>
+                          <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-600 border border-slate-200">
+                            {new Date(entry.appliedAt).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                          {entry.mappings.map((m) => (
+                            <div
+                              key={m.key}
+                              className="rounded-lg border border-slate-200 bg-white p-3"
+                            >
+                              <p className="font-bold text-[#0B1F3A]">
+                                {m.instituteName}{" "}
+                                <span className="font-mono text-[10px] font-normal text-slate-500">
+                                  ({m.instituteCode})
+                                </span>
+                              </p>
+                              <p className="mt-1 font-semibold text-blue-800">
+                                {m.courseTitle}{" "}
+                                <span className="font-mono text-[10px] text-slate-500">
+                                  ({m.courseCode})
+                                </span>
+                              </p>
+                              <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                                {m.scholarshipTitle
+                                  ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
+                                  : "Merit Seat (No Scholarship)"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 4: REFERRALS & OFFERS (Separate per Institute) */}
+            {activeTab === "REFERRALS" && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+                  <h3 className="text-base font-bold text-[#0B1F3A]">
+                    Referrals &amp; Admission Offers ({referrals.length})
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Institute-by-institute view of referrals sent by A2A and
+                    admission offers extended to you.
+                  </p>
+                </div>
+
+                {referralsByInstitute.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+                    No institute referrals received yet.
+                  </div>
+                ) : (
+                  referralsByInstitute.map((group) => (
+                    <div
+                      key={group.instituteId}
+                      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="text-sm font-bold text-[#0B1F3A]">
+                            {group.instituteName}
+                          </h4>
+                          <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                            {group.instituteCode}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-medium text-slate-500">
+                          {group.items.length} referral
+                          {group.items.length === 1 ? "" : "s"}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 divide-y divide-slate-100 text-xs">
+                        {group.items.map((ref) => (
+                          <div
+                            key={ref.id}
+                            className="flex flex-wrap items-center justify-between gap-3 py-3"
+                          >
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                    ref.status === "ACCEPTED"
+                                      ? "bg-[#0B1F3A] text-amber-300"
+                                      : ref.status === "OFFERED"
+                                        ? "bg-purple-100 text-purple-900"
+                                        : ref.status === "DECLINED"
+                                          ? "bg-slate-100 text-slate-500"
+                                          : "bg-blue-50 text-blue-800"
+                                  }`}
+                                >
+                                  {ref.status}
+                                </span>
+                                {ref.scholarshipTitle ? (
+                                  <span className="font-semibold text-amber-800">
+                                    {ref.scholarshipTitle} (
+                                    {ref.scholarshipPercentage}%)
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-600">
+                                    Merit Seat Referral
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-500">
+                                {ref.referredAt
+                                  ? `Referred: ${new Date(ref.referredAt).toLocaleDateString()}`
+                                  : ""}
+                                {ref.offeredAt
+                                  ? ` · Offered: ${new Date(ref.offeredAt).toLocaleDateString()}`
+                                  : ""}
+                                {ref.acceptedAt
+                                  ? ` · Accepted: ${new Date(ref.acceptedAt).toLocaleDateString()}`
+                                  : ""}
+                              </p>
+                            </div>
+
+                            {ref.status === "OFFERED" && (
+                              <button
+                                type="button"
+                                disabled={acceptingReferralId === ref.id}
+                                onClick={() => handleAcceptOffer(ref.id)}
+                                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                              >
+                                {acceptingReferralId === ref.id
+                                  ? "Accepting..."
+                                  : "Accept Offer"}
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8"
-    >
+    <div className="mx-auto w-full max-w-4xl px-6 py-10">
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8"
+      >
       <div className="border-b border-slate-100 pb-4">
         <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-800">
           Student Sign-Up Registration Form
@@ -1955,6 +2648,7 @@ export function StudentOnboardingForm() {
       >
         {submitting ? "Submitting Profile..." : "Submit Registration Form"}
       </button>
-    </form>
+      </form>
+    </div>
   );
 }

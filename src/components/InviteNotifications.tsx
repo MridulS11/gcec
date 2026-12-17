@@ -11,11 +11,23 @@ interface PendingInvite {
   location: string;
 }
 
+interface StudentOfferNotification {
+  id: number;
+  instituteName: string;
+  instituteCode: string;
+  scholarshipTitle: string | null;
+  scholarshipPercentage: number | null;
+  offeredAt: string | null;
+}
+
 export function InviteNotifications() {
   const router = useRouter();
   const [invites, setInvites] = useState<PendingInvite[]>([]);
+  const [offers, setOffers] = useState<StudentOfferNotification[]>([]);
   const [listOpen, setListOpen] = useState(false);
   const [activeInvite, setActiveInvite] = useState<PendingInvite | null>(null);
+  const [activeOffer, setActiveOffer] =
+    useState<StudentOfferNotification | null>(null);
   const [acceptStep, setAcceptStep] = useState<"REVIEW" | "PERSONAL_INFO">(
     "REVIEW",
   );
@@ -27,10 +39,15 @@ export function InviteNotifications() {
 
   const loadInvites = useCallback(async () => {
     try {
-      const res = await fetch("/api/invitations/my");
+      const res = await fetch("/api/invitations/my", { cache: "no-store" });
       const data = await res.json();
-      if (res.ok && Array.isArray(data.invitations)) {
-        setInvites(data.invitations);
+      if (res.ok) {
+        if (Array.isArray(data.invitations)) {
+          setInvites(data.invitations);
+        }
+        if (Array.isArray(data.offers)) {
+          setOffers(data.offers);
+        }
       }
     } catch {
       // ignore transient errors
@@ -39,11 +56,16 @@ export function InviteNotifications() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/invitations/my")
+    fetch("/api/invitations/my", { cache: "no-store" })
       .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
       .then(({ ok, data }) => {
-        if (active && ok && Array.isArray(data.invitations)) {
-          setInvites(data.invitations);
+        if (active && ok) {
+          if (Array.isArray(data.invitations)) {
+            setInvites(data.invitations);
+          }
+          if (Array.isArray(data.offers)) {
+            setOffers(data.offers);
+          }
         }
       })
       .catch(() => {});
@@ -53,6 +75,7 @@ export function InviteNotifications() {
   }, []);
 
   function openInviteModal(inv: PendingInvite) {
+    setActiveOffer(null);
     setActiveInvite(inv);
     setAcceptStep("REVIEW");
     setFullName("");
@@ -60,6 +83,43 @@ export function InviteNotifications() {
     setPhone("");
     setFormError(null);
     setListOpen(false);
+  }
+
+  function openOfferModal(offer: StudentOfferNotification) {
+    setActiveInvite(null);
+    setActiveOffer(offer);
+    setFormError(null);
+    setListOpen(false);
+  }
+
+  async function handleAcceptStudentOffer() {
+    if (!activeOffer) return;
+    setFormError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/student/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "ACCEPT_OFFER",
+          referralId: activeOffer.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFormError(data.error || "Failed to accept admission offer.");
+        return;
+      }
+      setActiveOffer(null);
+      setListOpen(false);
+      await loadInvites();
+      router.refresh();
+      if (window.location.pathname.startsWith("/student")) {
+        window.location.reload();
+      }
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleRespond(action: "ACCEPT" | "REJECT") {
@@ -108,15 +168,19 @@ export function InviteNotifications() {
     }
   }
 
+  const totalCount = invites.length + offers.length;
+
   return (
     <div className="relative">
       {/* Top-Right Notification Bell */}
       <button
         type="button"
-        aria-label="Institute Notifications"
+        aria-label="Notifications"
         onClick={() => {
-          if (invites.length === 1) {
+          if (invites.length === 1 && offers.length === 0) {
             openInviteModal(invites[0]);
+          } else if (offers.length === 1 && invites.length === 0) {
+            openOfferModal(offers[0]);
           } else {
             setListOpen((prev) => !prev);
           }
@@ -133,25 +197,43 @@ export function InviteNotifications() {
           <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
-        {invites.length > 0 && (
+        {totalCount > 0 && (
           <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-slate-950">
-            {invites.length}
+            {totalCount}
           </span>
         )}
       </button>
 
-      {/* Dropdown List when multiple invites or empty */}
+      {/* Dropdown List */}
       {listOpen && (
-        <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+        <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
           <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Notifications
           </p>
-          {invites.length === 0 ? (
+          {totalCount === 0 ? (
             <p className="px-2.5 py-3 text-xs text-slate-500">
-              No pending institute invitations.
+              No new notifications.
             </p>
           ) : (
             <div className="divide-y divide-slate-100">
+              {offers.map((offer) => (
+                <button
+                  key={`offer-${offer.id}`}
+                  type="button"
+                  onClick={() => openOfferModal(offer)}
+                  className="block w-full rounded-lg px-2.5 py-2 text-left hover:bg-slate-50"
+                >
+                  <p className="text-xs font-bold text-[#0B1F3A]">
+                    Admission Offer: {offer.instituteName}
+                  </p>
+                  <p className="text-[11px] text-emerald-700 font-medium">
+                    {offer.scholarshipTitle
+                      ? `${offer.scholarshipTitle} (${offer.scholarshipPercentage}%)`
+                      : "Merit Admission Offer"}{" "}
+                    · Click to review
+                  </p>
+                </button>
+              ))}
               {invites.map((inv) => (
                 <button
                   key={inv.id}
@@ -346,6 +428,73 @@ export function InviteNotifications() {
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+      {/* Student Admission Offer Dialog Box */}
+      {activeOffer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <span className="rounded-md bg-purple-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-purple-900">
+              Admission Offer Extended
+            </span>
+            <h2 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
+              Admission Offer from {activeOffer.instituteName}
+            </h2>
+            <p className="mt-1 text-xs text-slate-600">
+              Review your admission offer details below. Accepting an offer
+              confirms your enrollment and declines other pending offers.
+            </p>
+
+            <dl className="mt-4 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+              <div className="flex justify-between gap-4">
+                <dt className="font-medium text-slate-500">Institute</dt>
+                <dd className="text-right font-bold text-[#0B1F3A]">
+                  {activeOffer.instituteName} ({activeOffer.instituteCode})
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="font-medium text-slate-500">Scholarship</dt>
+                <dd className="text-right font-semibold text-amber-800">
+                  {activeOffer.scholarshipTitle
+                    ? `${activeOffer.scholarshipTitle} (${activeOffer.scholarshipPercentage}%)`
+                    : "Merit Seat (No Scholarship)"}
+                </dd>
+              </div>
+              {activeOffer.offeredAt && (
+                <div className="flex justify-between gap-4">
+                  <dt className="font-medium text-slate-500">Offered On</dt>
+                  <dd className="text-right font-semibold text-slate-800">
+                    {new Date(activeOffer.offeredAt).toLocaleDateString()}
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            {formError && (
+              <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                {formError}
+              </p>
+            )}
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setActiveOffer(null)}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleAcceptStudentOffer}
+                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+              >
+                {submitting ? "Accepting..." : "Accept Offer"}
+              </button>
+            </div>
           </div>
         </div>
       )}
