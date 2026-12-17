@@ -17,6 +17,44 @@ interface StudentReferralItem {
   acceptedAt: string | null;
 }
 
+interface AppliedInstituteItem {
+  id: number;
+  instituteCode: string;
+  name: string;
+  city?: string;
+  country?: string;
+}
+
+interface AppliedCourseItem {
+  key: string;
+  courseId?: number;
+  masterCourseId?: number | null;
+  code: string;
+  title: string;
+  instituteName?: string;
+  instituteCode?: string;
+}
+
+interface AppliedScholarshipItem {
+  id: number;
+  title: string;
+  percentage: number;
+}
+
+interface AppliedPreferencesData {
+  institutes: AppliedInstituteItem[];
+  courses: AppliedCourseItem[];
+  scholarships: AppliedScholarshipItem[];
+  appliedAt: string | null;
+}
+
+interface ViewingDocState {
+  title: string;
+  fileName: string;
+  mimeType?: string;
+  url: string;
+}
+
 interface StudentRecord {
   id: number;
   applicantId: string;
@@ -29,6 +67,7 @@ interface StudentRecord {
   coursePreference: string;
   subjectPreferences: string[];
   institutePreferences: string[];
+  appliedPreferences?: AppliedPreferencesData;
   referredInstituteId: number | null;
   referrals: StudentReferralItem[];
   applicationStatus:
@@ -37,6 +76,19 @@ interface StudentRecord {
     | "REFERRED"
     | "OFFERED"
     | "ACCEPTED";
+}
+
+function isUrlLike(val: string | undefined | null): boolean {
+  if (!val) return false;
+  return /^(https?:\/\/|pending-storage:\/\/|data:)/i.test(val.trim());
+}
+
+function splitSubjectList(raw?: string): string[] {
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 interface ValidatedInstitute {
@@ -106,6 +158,333 @@ export function AdminStudentsClient({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [expandedSubjects, setExpandedSubjects] = useState<
+    Record<string, boolean>
+  >({});
+  const [viewingDoc, setViewingDoc] = useState<ViewingDocState | null>(null);
+
+  function toggleSubjects(key: string) {
+    setExpandedSubjects((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  function renderPersonalCard(s: StudentRecord) {
+    const p = s.personalInfo || {};
+    const rows: { label: string; value: string }[] = [
+      { label: "Full Name", value: s.fullName },
+      { label: "Date of Birth", value: p.dateOfBirth || "" },
+      { label: "Nationality", value: p.nationality || "" },
+      { label: "Passport / ID No.", value: p.passportNo || "" },
+      { label: "Phone", value: p.phone || "" },
+    ].filter((r) => Boolean(r.value) && !isUrlLike(r.value));
+
+    const knownKeys = new Set([
+      "dateOfBirth",
+      "nationality",
+      "passportNo",
+      "phone",
+    ]);
+    for (const [k, v] of Object.entries(p)) {
+      if (!knownKeys.has(k) && v && !isUrlLike(v)) {
+        rows.push({ label: k, value: v });
+      }
+    }
+
+    return (
+      <div className="rounded-lg border border-slate-200 bg-white p-3.5">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A]">
+          Personal Information
+        </p>
+        <dl className="mt-2 space-y-1.5 text-xs">
+          {rows.map((r) => (
+            <div key={r.label} className="flex justify-between gap-4">
+              <dt className="text-slate-500">{r.label}</dt>
+              <dd className="text-right font-semibold text-slate-800">
+                {r.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    );
+  }
+
+  function renderEducationCards(s: StudentRecord) {
+    const edu = s.educationalInfo || {};
+    const secSubjects = splitSubjectList(edu.secondarySubjects);
+    const gradSubjects = splitSubjectList(edu.graduationSubjects);
+    const hasSecondary = Boolean(
+      edu.secondarySchool ||
+        edu.secondaryPassingYear ||
+        edu.secondaryOverallScore ||
+        secSubjects.length > 0 ||
+        edu.secondaryTranscriptUrl,
+    );
+    const hasGraduation = Boolean(
+      edu.graduationDegree ||
+        edu.graduationInstitution ||
+        edu.graduationYear ||
+        edu.graduationOverallScore ||
+        gradSubjects.length > 0 ||
+        edu.graduationTranscriptUrl ||
+        edu.university,
+    );
+
+    const legacyExtraEntries = Object.entries(edu).filter(
+      ([k, v]) =>
+        ![
+          "secondarySchool",
+          "secondaryPassingYear",
+          "secondaryOverallScore",
+          "secondarySubjects",
+          "secondaryTranscriptUrl",
+          "secondaryTranscriptName",
+          "secondaryTranscriptMime",
+          "graduationDegree",
+          "graduationInstitution",
+          "graduationYear",
+          "graduationOverallScore",
+          "graduationSubjects",
+          "graduationTranscriptUrl",
+          "graduationTranscriptName",
+          "graduationTranscriptMime",
+          "university",
+        ].includes(k) &&
+        Boolean(v) &&
+        !isUrlLike(v) &&
+        !/url$/i.test(k),
+    );
+
+    const secKey = `${s.id}-SEC`;
+    const gradKey = `${s.id}-GRAD`;
+    const secExpanded = Boolean(expandedSubjects[secKey]);
+    const gradExpanded = Boolean(expandedSubjects[gradKey]);
+
+    return (
+      <>
+        {/* Secondary Education Card */}
+        <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+              Secondary Education
+            </p>
+            {edu.secondaryTranscriptUrl && (
+              <button
+                type="button"
+                onClick={() =>
+                  setViewingDoc({
+                    title: `${s.fullName} — Secondary Education Transcript`,
+                    fileName:
+                      edu.secondaryTranscriptName ||
+                      s.meritCredentials?.secondaryTranscript ||
+                      "Secondary Transcript",
+                    mimeType: edu.secondaryTranscriptMime,
+                    url: edu.secondaryTranscriptUrl,
+                  })
+                }
+                className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
+              >
+                View Document
+              </button>
+            )}
+          </div>
+
+          {!hasSecondary && legacyExtraEntries.length === 0 ? (
+            <p className="mt-2 text-slate-400">Not provided</p>
+          ) : (
+            <div className="mt-2 space-y-2.5">
+              <dl className="space-y-1.5">
+                {edu.secondarySchool && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Institution</dt>
+                    <dd className="text-right font-semibold text-slate-800">
+                      {edu.secondarySchool}
+                    </dd>
+                  </div>
+                )}
+                {(edu.secondaryPassingYear ||
+                  (!edu.university && edu.graduationYear)) && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Passing Year</dt>
+                    <dd className="font-semibold text-slate-800">
+                      {edu.secondaryPassingYear || edu.graduationYear}
+                    </dd>
+                  </div>
+                )}
+                {edu.secondaryOverallScore && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Overall Score</dt>
+                    <dd className="font-semibold text-slate-800">
+                      {edu.secondaryOverallScore}
+                    </dd>
+                  </div>
+                )}
+                {!edu.university &&
+                  legacyExtraEntries.map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-4">
+                      <dt className="capitalize text-slate-500">{k}</dt>
+                      <dd className="font-semibold text-slate-800">{v}</dd>
+                    </div>
+                  ))}
+              </dl>
+
+              {secSubjects.length > 0 && (
+                <div className="border-t border-slate-100 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleSubjects(secKey)}
+                    className="flex w-full items-center justify-between text-left text-[11px] font-semibold text-slate-600 hover:text-[#0B1F3A]"
+                  >
+                    <span>Subjects Studied ({secSubjects.length})</span>
+                    <span>{secExpanded ? "▲ Hide" : "▼ Show"}</span>
+                  </button>
+                  {secExpanded && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {secSubjects.map((subj) => (
+                        <span
+                          key={subj}
+                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                        >
+                          {subj}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Graduation Education Card */}
+        <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+              Graduation Education
+            </p>
+            {edu.graduationTranscriptUrl && (
+              <button
+                type="button"
+                onClick={() =>
+                  setViewingDoc({
+                    title: `${s.fullName} — Graduation Transcript`,
+                    fileName:
+                      edu.graduationTranscriptName ||
+                      s.meritCredentials?.graduationTranscript ||
+                      "Graduation Transcript",
+                    mimeType: edu.graduationTranscriptMime,
+                    url: edu.graduationTranscriptUrl,
+                  })
+                }
+                className="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100"
+              >
+                View Document
+              </button>
+            )}
+          </div>
+
+          {!hasGraduation ? (
+            <p className="mt-2 text-slate-400">Not provided</p>
+          ) : (
+            <div className="mt-2 space-y-2.5">
+              <dl className="space-y-1.5">
+                {edu.graduationDegree && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Degree</dt>
+                    <dd className="text-right font-semibold text-slate-800">
+                      {edu.graduationDegree}
+                    </dd>
+                  </div>
+                )}
+                {(edu.graduationInstitution || edu.university) && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Institution</dt>
+                    <dd className="text-right font-semibold text-slate-800">
+                      {edu.graduationInstitution || edu.university}
+                    </dd>
+                  </div>
+                )}
+                {edu.graduationYear && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Graduation Year</dt>
+                    <dd className="font-semibold text-slate-800">
+                      {edu.graduationYear}
+                    </dd>
+                  </div>
+                )}
+                {edu.graduationOverallScore && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Overall Score</dt>
+                    <dd className="font-semibold text-slate-800">
+                      {edu.graduationOverallScore}
+                    </dd>
+                  </div>
+                )}
+                {Boolean(edu.university) &&
+                  legacyExtraEntries.map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-4">
+                      <dt className="capitalize text-slate-500">{k}</dt>
+                      <dd className="font-semibold text-slate-800">{v}</dd>
+                    </div>
+                  ))}
+              </dl>
+
+              {gradSubjects.length > 0 && (
+                <div className="border-t border-slate-100 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleSubjects(gradKey)}
+                    className="flex w-full items-center justify-between text-left text-[11px] font-semibold text-slate-600 hover:text-[#0B1F3A]"
+                  >
+                    <span>Subjects Studied ({gradSubjects.length})</span>
+                    <span>{gradExpanded ? "▲ Hide" : "▼ Show"}</span>
+                  </button>
+                  {gradExpanded && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {gradSubjects.map((subj) => (
+                        <span
+                          key={subj}
+                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                        >
+                          {subj}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  function renderMeritCard(s: StudentRecord) {
+    const entries = Object.entries(s.meritCredentials || {}).filter(
+      ([k, v]) => Boolean(v) && !isUrlLike(v) && !/url$/i.test(k),
+    );
+    return (
+      <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+          Merit Credentials
+        </p>
+        {entries.length === 0 ? (
+          <p className="mt-2 text-slate-400">No merit credentials recorded.</p>
+        ) : (
+          <dl className="mt-2 space-y-1.5">
+            {entries.map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4">
+                <dt className="capitalize text-slate-500">
+                  {k.replace(/([A-Z])/g, " $1").trim()}
+                </dt>
+                <dd className="text-right font-semibold text-slate-800">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    );
+  }
 
   const loadStudents = useCallback(async () => {
     try {
@@ -327,48 +706,9 @@ export function AdminStudentsClient({
 
                     {isOpen && (
                       <div className="mt-4 grid gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2">
-                        <div>
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
-                            Personal Information
-                          </p>
-                          <dl className="mt-2 space-y-1 text-xs">
-                            {Object.entries(s.personalInfo).map(([k, v]) => (
-                              <div
-                                key={k}
-                                className="flex justify-between gap-4"
-                              >
-                                <dt className="capitalize text-slate-500">
-                                  {k}
-                                </dt>
-                                <dd className="font-semibold text-slate-800">
-                                  {v}
-                                </dd>
-                              </div>
-                            ))}
-                          </dl>
-                        </div>
-                        <div>
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                            Merit Credentials
-                          </p>
-                          <dl className="mt-2 space-y-1 text-xs">
-                            {Object.entries(s.meritCredentials).map(
-                              ([k, v]) => (
-                                <div
-                                  key={k}
-                                  className="flex justify-between gap-4"
-                                >
-                                  <dt className="capitalize text-slate-500">
-                                    {k}
-                                  </dt>
-                                  <dd className="font-semibold text-slate-800 break-all">
-                                    {v}
-                                  </dd>
-                                </div>
-                              ),
-                            )}
-                          </dl>
-                        </div>
+                        {renderPersonalCard(s)}
+                        {renderMeritCard(s)}
+                        {renderEducationCards(s)}
                       </div>
                     )}
                   </div>
@@ -434,7 +774,15 @@ export function AdminStudentsClient({
                           )}
                         </div>
                         <p className="mt-0.5 text-xs text-slate-500">
-                          {s.email} · {s.coursePreference}
+                          {s.email} ·{" "}
+                          {s.appliedPreferences?.courses?.length
+                            ? s.appliedPreferences.courses
+                                .map((c) => c.title)
+                                .join(", ")
+                            : s.appliedPreferences?.institutes?.length ||
+                                s.appliedPreferences?.scholarships?.length
+                              ? `${s.appliedPreferences.institutes.length} institute(s) · ${s.appliedPreferences.scholarships.length} scholarship(s)`
+                              : "No preferences selected yet"}
                         </p>
                       </div>
 
@@ -453,106 +801,118 @@ export function AdminStudentsClient({
                       <div className="mt-4 space-y-5 rounded-xl border border-slate-100 bg-slate-50 p-4">
                         {/* Full Profile Breakdown */}
                         <div className="grid gap-4 md:grid-cols-2">
-                          <div className="rounded-lg border border-slate-200 bg-white p-3.5">
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A]">
-                              Personal Information
-                            </p>
-                            <dl className="mt-2 space-y-1 text-xs">
-                              {Object.entries(s.personalInfo).map(([k, v]) => (
-                                <div
-                                  key={k}
-                                  className="flex justify-between gap-4"
-                                >
-                                  <dt className="capitalize text-slate-500">
-                                    {k}
-                                  </dt>
-                                  <dd className="font-semibold text-slate-800">
-                                    {v}
-                                  </dd>
-                                </div>
-                              ))}
-                            </dl>
-                          </div>
-
-                          <div className="rounded-lg border border-slate-200 bg-white p-3.5">
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                              Merit Credentials
-                            </p>
-                            <dl className="mt-2 space-y-1 text-xs">
-                              {Object.entries(s.meritCredentials).map(
-                                ([k, v]) => (
-                                  <div
-                                    key={k}
-                                    className="flex justify-between gap-4"
-                                  >
-                                    <dt className="capitalize text-slate-500">
-                                      {k}
-                                    </dt>
-                                    <dd className="font-semibold text-slate-800 break-all">
-                                      {v}
-                                    </dd>
-                                  </div>
-                                ),
-                              )}
-                            </dl>
-                          </div>
-
-                          <div className="rounded-lg border border-slate-200 bg-white p-3.5">
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
-                              Complete Educational Information
-                            </p>
-                            <dl className="mt-2 space-y-1 text-xs">
-                              {Object.entries(s.educationalInfo).map(
-                                ([k, v]) => (
-                                  <div
-                                    key={k}
-                                    className="flex justify-between gap-4"
-                                  >
-                                    <dt className="capitalize text-slate-500">
-                                      {k}
-                                    </dt>
-                                    <dd className="font-semibold text-slate-800 break-all">
-                                      {v}
-                                    </dd>
-                                  </div>
-                                ),
-                              )}
-                            </dl>
-                          </div>
-
-                          <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
-                            <div>
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                                Course &amp; Subject Preferences
-                              </p>
-                              <p className="mt-1 font-semibold text-slate-800">
-                                {s.coursePreference}
-                              </p>
-                              <div className="mt-2 flex flex-wrap gap-1.5">
-                                {s.subjectPreferences?.map((sub) => (
-                                  <span
-                                    key={sub}
-                                    className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
-                                  >
-                                    {sub}
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                            {s.institutePreferences?.length > 0 && (
-                              <div>
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                                  Student&apos;s Preferred Institutes
-                                </p>
-                                <ul className="mt-1 space-y-0.5 text-slate-700">
-                                  {s.institutePreferences.map((ip) => (
-                                    <li key={ip}>• {ip}</li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-                          </div>
+                          {renderPersonalCard(s)}
+                          {renderMeritCard(s)}
+                          {renderEducationCards(s)}
                         </div>
+
+                        {/* Applied Preferences (Courses, Institutes & Scholarships) */}
+                        {(() => {
+                          const prefs = s.appliedPreferences;
+                          const appliedInsts = prefs?.institutes ?? [];
+                          const appliedCourses = prefs?.courses ?? [];
+                          const appliedScholarships = prefs?.scholarships ?? [];
+                          const hasAppliedPrefs =
+                            appliedInsts.length > 0 ||
+                            appliedCourses.length > 0 ||
+                            appliedScholarships.length > 0;
+
+                          return (
+                            <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                                  Applied Preferences (Courses, Institutes &amp;
+                                  Scholarships)
+                                </p>
+                                {hasAppliedPrefs && prefs?.appliedAt && (
+                                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800 border border-emerald-200">
+                                    Applied on{" "}
+                                    {new Date(
+                                      prefs.appliedAt,
+                                    ).toLocaleDateString()}
+                                  </span>
+                                )}
+                              </div>
+
+                              {!hasAppliedPrefs ? (
+                                <p className="mt-2 text-slate-400">
+                                  No preferences selected yet.
+                                </p>
+                              ) : (
+                                <div className="mt-3 grid gap-3 md:grid-cols-3">
+                                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                      Courses ({appliedCourses.length})
+                                    </p>
+                                    {appliedCourses.length === 0 ? (
+                                      <p className="mt-1 text-slate-400">
+                                        None selected
+                                      </p>
+                                    ) : (
+                                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                        {appliedCourses.map((c) => (
+                                          <span
+                                            key={c.key}
+                                            className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-900"
+                                          >
+                                            {c.title} ({c.code})
+                                            {c.instituteCode
+                                              ? ` · ${c.instituteCode}`
+                                              : ""}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                      Institutes ({appliedInsts.length})
+                                    </p>
+                                    {appliedInsts.length === 0 ? (
+                                      <p className="mt-1 text-slate-400">
+                                        None selected
+                                      </p>
+                                    ) : (
+                                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                        {appliedInsts.map((inst) => (
+                                          <span
+                                            key={inst.id}
+                                            className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800"
+                                          >
+                                            {inst.name} ({inst.instituteCode})
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                      Scholarships ({appliedScholarships.length})
+                                    </p>
+                                    {appliedScholarships.length === 0 ? (
+                                      <p className="mt-1 text-slate-400">
+                                        None selected
+                                      </p>
+                                    ) : (
+                                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                        {appliedScholarships.map((sch) => (
+                                          <span
+                                            key={sch.id}
+                                            className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                                          >
+                                            {sch.title} ({sch.percentage}%)
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
 
                         {/* Existing Referrals & Offers Status */}
                         {s.referrals?.length > 0 && (
@@ -699,6 +1059,63 @@ export function AdminStudentsClient({
             </div>
           )}
         </section>
+      )}
+      {/* In-Portal Document Viewer Modal */}
+      {viewingDoc && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={viewingDoc.title}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        >
+          <div className="flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+              <div className="min-w-0">
+                <h4 className="truncate text-sm font-bold text-[#0B1F3A]">
+                  {viewingDoc.title}
+                </h4>
+                <p className="truncate text-xs text-slate-500">
+                  {viewingDoc.fileName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingDoc(null)}
+                className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
+            </div>
+            <div className="bg-slate-100 p-4">
+              {viewingDoc.url.startsWith("pending-storage://") ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center text-xs text-amber-900">
+                  <p className="font-semibold">
+                    Document preview unavailable in cloud storage.
+                  </p>
+                  <p className="mt-1 text-amber-800">
+                    The file metadata ({viewingDoc.fileName}) was recorded when
+                    the student submitted their application, without an active
+                    cloud preview asset.
+                  </p>
+                </div>
+              ) : viewingDoc.mimeType?.startsWith("image/") ||
+                /\.(png|jpe?g|webp|gif)(\?|$)/i.test(viewingDoc.url) ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={viewingDoc.url}
+                  alt={viewingDoc.fileName}
+                  className="mx-auto max-h-[75vh] w-auto rounded-lg border border-slate-200 bg-white object-contain"
+                />
+              ) : (
+                <iframe
+                  src={viewingDoc.url}
+                  title={viewingDoc.title}
+                  className="h-[75vh] w-full rounded-lg border border-slate-200 bg-white"
+                />
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
