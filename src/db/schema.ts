@@ -427,6 +427,9 @@ export const studentSubmissions = pgTable(
     coursePreference: text("course_preference").notNull(),
     subjectPreferences: jsonb("subject_preferences").notNull().default([]),
     institutePreferences: jsonb("institute_preferences").notNull().default([]),
+    appliedPreferences: jsonb("applied_preferences")
+      .notNull()
+      .default({ institutes: [], courses: [], scholarships: [], appliedAt: null }),
     referredInstituteId: integer("referred_institute_id").references(() => institutes.id),
     referredAt: timestamp("referred_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

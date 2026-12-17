@@ -162,7 +162,6 @@ export async function POST(req: NextRequest) {
 
   const meritCredentials: Record<string, string> = {
     secondaryOverallScore: secondarySchool.overallScore.trim(),
-    secondaryTranscript: secondarySchool.transcript.name,
   };
 
   const educationalInfo: Record<string, string> = {
@@ -171,11 +170,9 @@ export async function POST(req: NextRequest) {
     secondaryOverallScore: secondarySchool.overallScore.trim(),
     secondarySubjects: secondarySubjectNames.join(", "),
     secondaryTranscriptUrl: secondarySchool.transcript.url,
+    secondaryTranscriptName: secondarySchool.transcript.name,
+    secondaryTranscriptMime: secondarySchool.transcript.mimeType,
   };
-
-  const allSubjectPrefs = new Set(
-    secondarySchool.subjects.map((s) => s.subject.trim()),
-  );
 
   if (graduation) {
     const gradSubjectNames = graduation.subjects.map(
@@ -183,7 +180,6 @@ export async function POST(req: NextRequest) {
     );
     meritCredentials.graduationDegree = graduation.degreeName.trim();
     meritCredentials.graduationOverallScore = graduation.overallScore.trim();
-    meritCredentials.graduationTranscript = graduation.transcript.name;
 
     educationalInfo.graduationDegree = graduation.degreeName.trim();
     educationalInfo.graduationInstitution = graduation.institutionName.trim();
@@ -191,10 +187,8 @@ export async function POST(req: NextRequest) {
     educationalInfo.graduationOverallScore = graduation.overallScore.trim();
     educationalInfo.graduationSubjects = gradSubjectNames.join(", ");
     educationalInfo.graduationTranscriptUrl = graduation.transcript.url;
-
-    for (const s of graduation.subjects) {
-      allSubjectPrefs.add(s.subject.trim());
-    }
+    educationalInfo.graduationTranscriptName = graduation.transcript.name;
+    educationalInfo.graduationTranscriptMime = graduation.transcript.mimeType;
   }
 
   const [created] = await db
@@ -212,19 +206,57 @@ export async function POST(req: NextRequest) {
       },
       meritCredentials,
       educationalInfo,
-      coursePreference: "Pending Course Selection",
-      subjectPreferences: Array.from(allSubjectPrefs),
+      coursePreference: "",
+      subjectPreferences: [],
       institutePreferences: [],
+      appliedPreferences: {
+        institutes: [],
+        courses: [],
+        scholarships: [],
+        appliedAt: null,
+      },
     })
     .returning();
 
   return NextResponse.json({ ok: true, profile: created });
 }
 
-const AcceptOfferSchema = z.object({
-  action: z.literal("ACCEPT_OFFER"),
-  referralId: z.number().int().positive(),
+const AppliedInstituteSchema = z.object({
+  id: z.number().int().positive(),
+  instituteCode: z.string().min(1),
+  name: z.string().min(1),
+  city: z.string().optional(),
+  country: z.string().optional(),
 });
+
+const AppliedCourseSchema = z.object({
+  key: z.string().min(1),
+  courseId: z.number().int().positive().optional(),
+  masterCourseId: z.number().int().positive().nullable().optional(),
+  code: z.string().min(1),
+  title: z.string().min(1),
+  instituteName: z.string().optional(),
+  instituteCode: z.string().optional(),
+});
+
+const AppliedScholarshipSchema = z.object({
+  id: z.number().int().positive(),
+  title: z.string().min(1),
+  percentage: z.number().int().min(1).max(100),
+});
+
+const PatchStudentSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("ACCEPT_OFFER"),
+    referralId: z.number().int().positive(),
+  }),
+  z.object({
+    action: z.literal("SAVE_PREFERENCES"),
+    institutes: z.array(AppliedInstituteSchema).default([]),
+    courses: z.array(AppliedCourseSchema).default([]),
+    scholarships: z.array(AppliedScholarshipSchema).default([]),
+  }),
+]);
 
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession();
@@ -233,9 +265,12 @@ export async function PATCH(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null);
-  const parsed = AcceptOfferSchema.safeParse(body);
+  const parsed = PatchStudentSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid request" },
+      { status: 400 },
+    );
   }
 
   const [profile] = await db
@@ -249,6 +284,74 @@ export async function PATCH(req: NextRequest) {
       { error: "Student profile not found." },
       { status: 404 },
     );
+  }
+
+  if (parsed.data.action === "SAVE_PREFERENCES") {
+    if (!profile.isValidated) {
+      return NextResponse.json(
+        {
+          error:
+            "Your profile must be approved by A2A before applying preferences.",
+        },
+        { status: 403 },
+      );
+    }
+
+    const acceptedRefs = await db
+      .select({ id: studentReferrals.id })
+      .from(studentReferrals)
+      .where(
+        and(
+          eq(studentReferrals.studentId, profile.id),
+          eq(studentReferrals.status, "ACCEPTED"),
+        ),
+      )
+      .limit(1);
+
+    if (acceptedRefs.length > 0) {
+      return NextResponse.json(
+        { error: "Preferences are locked after accepting an admission offer." },
+        { status: 400 },
+      );
+    }
+
+    const { institutes: instList, courses: courseList, scholarships: schList } =
+      parsed.data;
+
+    if (
+      instList.length === 0 &&
+      courseList.length === 0 &&
+      schList.length === 0
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Please add at least one institute, course, or scholarship before applying.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const appliedPreferences = {
+      institutes: instList,
+      courses: courseList,
+      scholarships: schList,
+      appliedAt: new Date().toISOString(),
+    };
+
+    const [updated] = await db
+      .update(studentSubmissions)
+      .set({
+        appliedPreferences,
+        coursePreference: courseList.map((c) => c.title).join(", "),
+        institutePreferences: instList.map(
+          (i) => `${i.name} (${i.instituteCode})`,
+        ),
+      })
+      .where(eq(studentSubmissions.id, profile.id))
+      .returning();
+
+    return NextResponse.json({ ok: true, profile: updated });
   }
 
   const [accepted] = await db

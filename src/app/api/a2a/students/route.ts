@@ -103,44 +103,41 @@ export async function GET() {
 
   await ensureSeedStudents();
 
-  const [allStudents, validatedInstitutes, allReferrals, publishedScholarships] =
-    await Promise.all([
-      db
-        .select()
-        .from(studentSubmissions)
-        .orderBy(desc(studentSubmissions.createdAt)),
-      db
-        .select({
-          id: institutes.id,
-          instituteCode: institutes.instituteCode,
-          name: institutes.name,
-        })
-        .from(institutes)
-        .where(eq(institutes.validationStatus, "VALIDATED")),
-      db
-        .select({
-          id: studentReferrals.id,
-          studentId: studentReferrals.studentId,
-          instituteId: studentReferrals.instituteId,
-          instituteName: institutes.name,
-          instituteCode: institutes.instituteCode,
-          scholarshipId: studentReferrals.scholarshipId,
-          scholarshipTitle: studentReferrals.scholarshipTitle,
-          scholarshipPercentage: studentReferrals.scholarshipPercentage,
-          status: studentReferrals.status,
-          referredAt: studentReferrals.referredAt,
-          offeredAt: studentReferrals.offeredAt,
-          acceptedAt: studentReferrals.acceptedAt,
-        })
-        .from(studentReferrals)
-        .innerJoin(institutes, eq(studentReferrals.instituteId, institutes.id))
-        .orderBy(desc(studentReferrals.referredAt)),
-      db
-        .select()
-        .from(scholarships)
-        .where(eq(scholarships.isPublished, true))
-        .orderBy(desc(scholarships.createdAt)),
-    ]);
+  const allStudents = await db
+    .select()
+    .from(studentSubmissions)
+    .orderBy(desc(studentSubmissions.createdAt));
+  const validatedInstitutes = await db
+    .select({
+      id: institutes.id,
+      instituteCode: institutes.instituteCode,
+      name: institutes.name,
+    })
+    .from(institutes)
+    .where(eq(institutes.validationStatus, "VALIDATED"));
+  const allReferrals = await db
+    .select({
+      id: studentReferrals.id,
+      studentId: studentReferrals.studentId,
+      instituteId: studentReferrals.instituteId,
+      instituteName: institutes.name,
+      instituteCode: institutes.instituteCode,
+      scholarshipId: studentReferrals.scholarshipId,
+      scholarshipTitle: studentReferrals.scholarshipTitle,
+      scholarshipPercentage: studentReferrals.scholarshipPercentage,
+      status: studentReferrals.status,
+      referredAt: studentReferrals.referredAt,
+      offeredAt: studentReferrals.offeredAt,
+      acceptedAt: studentReferrals.acceptedAt,
+    })
+    .from(studentReferrals)
+    .innerJoin(institutes, eq(studentReferrals.instituteId, institutes.id))
+    .orderBy(desc(studentReferrals.referredAt));
+  const publishedScholarships = await db
+    .select()
+    .from(scholarships)
+    .where(eq(scholarships.isPublished, true))
+    .orderBy(desc(scholarships.createdAt));
 
   const instMap = new Map(validatedInstitutes.map((i) => [i.id, i]));
   const referralsByStudent = new Map<
@@ -192,8 +189,29 @@ export async function GET() {
       }
     }
 
+    const rawPrefs = s.appliedPreferences as
+      | {
+          institutes?: unknown[];
+          courses?: unknown[];
+          scholarships?: unknown[];
+          appliedAt?: string | null;
+        }
+      | null
+      | undefined;
+
     return {
       ...s,
+      appliedPreferences: {
+        institutes: Array.isArray(rawPrefs?.institutes)
+          ? rawPrefs.institutes
+          : [],
+        courses: Array.isArray(rawPrefs?.courses) ? rawPrefs.courses : [],
+        scholarships: Array.isArray(rawPrefs?.scholarships)
+          ? rawPrefs.scholarships
+          : [],
+        appliedAt:
+          typeof rawPrefs?.appliedAt === "string" ? rawPrefs.appliedAt : null,
+      },
       referrals: refs,
       applicationStatus,
     };
