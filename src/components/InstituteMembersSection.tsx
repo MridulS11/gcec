@@ -85,6 +85,8 @@ export function InstituteMembersSection({
   const [invScopeIds, setInvScopeIds] = useState<number[]>([]);
 
   const [savingUpdate, setSavingUpdate] = useState(false);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null);
+  const [removingMemberId, setRemovingMemberId] = useState<number | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   const effectiveInviteRoleId =
@@ -407,6 +409,30 @@ export function InstituteMembersSection({
     }
   }
 
+  async function handleRemoveMember(m: MemberRecord) {
+    onError(null);
+    setActionSuccess(null);
+    setRemovingMemberId(m.id);
+    try {
+      const res = await fetch(`/api/institute/members?memberId=${m.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        onError(data.error || "Failed to remove member.");
+        return;
+      }
+      setConfirmRemoveId(null);
+      if (editingMemberId === m.id) setEditingMemberId(null);
+      setActionSuccess(
+        `Removed ${m.fullName || m.email} from the institute.`,
+      );
+      await onReload();
+    } finally {
+      setRemovingMemberId(null);
+    }
+  }
+
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
@@ -634,17 +660,53 @@ export function InstituteMembersSection({
                     </div>
 
                     {(canManageRoles || canManageMembers) && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          isEditing
-                            ? setEditingMemberId(null)
-                            : startEditMember(m)
-                        }
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        {isEditing ? "Cancel" : "Change Role / Access"}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmRemoveId(null);
+                            if (isEditing) {
+                              setEditingMemberId(null);
+                            } else {
+                              startEditMember(m);
+                            }
+                          }}
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          {isEditing ? "Cancel" : "Change Role / Access"}
+                        </button>
+                        {!m.isCreator &&
+                          (confirmRemoveId === m.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={removingMemberId === m.id}
+                                onClick={() => handleRemoveMember(m)}
+                                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                              >
+                                {removingMemberId === m.id
+                                  ? "Removing..."
+                                  : "Confirm Remove"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={removingMemberId === m.id}
+                                onClick={() => setConfirmRemoveId(null)}
+                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmRemoveId(m.id)}
+                              className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                            >
+                              Remove
+                            </button>
+                          ))}
+                      </div>
                     )}
                   </div>
 
@@ -965,7 +1027,9 @@ export function InstituteMembersSection({
                                 ? "bg-emerald-50 text-emerald-700"
                                 : inv.status === "REJECTED"
                                   ? "bg-red-50 text-red-700"
-                                  : "bg-amber-50 text-amber-800"
+                                  : inv.status === "REMOVED"
+                                    ? "bg-slate-100 text-slate-600"
+                                    : "bg-amber-50 text-amber-800"
                             }`}
                           >
                             {inv.status}

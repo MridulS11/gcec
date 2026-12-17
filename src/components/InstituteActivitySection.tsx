@@ -31,6 +31,7 @@ const ACTION_BADGE_STYLES: Record<string, string> = {
   ROLE_UPDATED: "bg-slate-100 text-[#0B1F3A] border-slate-300",
   ROLE_DELETED: "bg-red-50 text-red-700 border-red-200",
   MEMBER_ROLE_UPDATED: "bg-purple-50 text-purple-800 border-purple-200",
+  MEMBER_REMOVED: "bg-red-50 text-red-700 border-red-200",
 };
 
 function formatActionLabel(action: string): string {
