@@ -315,8 +315,10 @@ export function InstituteWorkspace() {
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
-        Loading institute status...
+      <div className="mx-auto w-full max-w-5xl px-6 py-10">
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
+          Loading institute status...
+        </div>
       </div>
     );
   }
@@ -325,7 +327,7 @@ export function InstituteWorkspace() {
   if (!institute) {
     if (entryChoice === "CHOOSE") {
       return (
-        <div className="space-y-6">
+        <div className="mx-auto w-full max-w-5xl space-y-6 px-6 py-10">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
             <h2 className="font-display text-2xl font-semibold text-[#0B1F3A]">
               Welcome to the Institute Portal
@@ -389,7 +391,8 @@ export function InstituteWorkspace() {
 
     if (entryChoice === "WORK_IN_INSTITUTE") {
       return (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
+        <div className="mx-auto w-full max-w-3xl px-6 py-10">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>
               <h2 className="font-display text-xl font-semibold text-[#0B1F3A]">
@@ -463,11 +466,13 @@ export function InstituteWorkspace() {
             </button>
           </div>
         </div>
+        </div>
       );
     }
 
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
+      <div className="mx-auto w-full max-w-4xl px-6 py-10">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
         <div className="flex items-start justify-between border-b border-slate-100 pb-4">
           <div>
             <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
@@ -661,6 +666,7 @@ export function InstituteWorkspace() {
               : "Submit Institute for Admin Validation"}
           </button>
         </form>
+        </div>
       </div>
     );
   }
@@ -668,7 +674,8 @@ export function InstituteWorkspace() {
   // 2. Locked State (Approval Awaited)
   if (institute.validationStatus !== "VALIDATED") {
     return (
-      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 sm:p-8">
+      <div className="mx-auto w-full max-w-4xl px-6 py-10">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 sm:p-8">
         <span className="rounded-md bg-amber-200/80 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-950">
           Approval Awaited · Operations Locked
         </span>
@@ -693,68 +700,115 @@ export function InstituteWorkspace() {
             ))}
           </ul>
         </div>
+        </div>
       </div>
     );
   }
 
-  // 3. Validated Institute Workspace with Sidebar Navigation
-  const sidebarItems: { id: SidebarTab; label: string; badge?: number }[] = [
-    { id: "DEPARTMENTS", label: "Departments", badge: departments.length },
-    { id: "COURSES", label: "Add Courses", badge: courses.length },
-    { id: "MEMBERS", label: "Members & Invites", badge: invitations.length },
+  // 3. Validated Institute Workspace with Full-Height Left Sidebar
+  const sidebarItems: {
+    id: SidebarTab;
+    label: string;
+    badge?: number;
+    icon: React.ReactNode;
+  }[] = [
+    {
+      id: "DEPARTMENTS",
+      label: "Departments",
+      badge: departments.length,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+          <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
+        </svg>
+      ),
+    },
+    {
+      id: "COURSES",
+      label: "Add Courses",
+      badge: courses.length,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+        </svg>
+      ),
+    },
+    {
+      id: "MEMBERS",
+      label: "Members & Invites",
+      badge: invitations.length,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      ),
+    },
     {
       id: "REFERRED_STUDENTS",
       label: "Referred Students",
       badge: referredStudents.length,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+          <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+          <path d="M6 12v5c3 3 9 3 12 0v-5" />
+        </svg>
+      ),
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
-        <div>
-          <span className="rounded-md bg-emerald-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-900">
-            Approved &amp; Listed to Students
+    <div className="flex flex-1 flex-col lg:flex-row">
+      {/* Full-Height Left Sidebar */}
+      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:w-72 lg:border-b-0 lg:border-r">
+        <div className="border-b border-slate-100 p-5">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 border border-emerald-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Approved &amp; Listed
           </span>
-          <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
+          <h2 className="font-display mt-2.5 text-lg font-semibold leading-snug text-[#0B1F3A]">
             {institute.name}
           </h2>
+          <div className="mt-2.5 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              ID
+            </span>
+            <span className="font-mono text-xs font-bold text-[#0B1F3A]">
+              {institute.instituteCode}
+            </span>
+          </div>
         </div>
-        <div className="rounded-xl border border-emerald-200 bg-white px-4 py-2 text-right">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Canonical Institute ID
-          </p>
-          <p className="font-mono text-sm font-bold text-[#0B1F3A]">
-            {institute.instituteCode}
-          </p>
-        </div>
-      </div>
 
-      {error && (
-        <p className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
-          {error}
-        </p>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left Sidebar */}
-        <aside className="lg:col-span-3">
+        <div className="p-3">
+          <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+            Institute Operations
+          </p>
           <nav
             aria-label="Institute Workspace"
-            className="rounded-2xl border border-slate-200 bg-white p-2 shadow-2xs space-y-1"
+            className="flex gap-1.5 overflow-x-auto lg:flex-col lg:space-y-1 lg:gap-0"
           >
             {sidebarItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors ${
+                className={`flex shrink-0 items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
                   activeTab === item.id
-                    ? "bg-[#0B1F3A] text-white"
-                    : "text-slate-700 hover:bg-slate-50"
+                    ? "bg-[#0B1F3A] text-white shadow-xs"
+                    : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
                 }`}
               >
-                <span>{item.label}</span>
+                <span className="flex items-center gap-2.5">
+                  <span
+                    className={
+                      activeTab === item.id ? "text-amber-400" : "text-slate-400"
+                    }
+                  >
+                    {item.icon}
+                  </span>
+                  <span>{item.label}</span>
+                </span>
                 {typeof item.badge === "number" && (
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -769,10 +823,27 @@ export function InstituteWorkspace() {
               </button>
             ))}
           </nav>
-        </aside>
+        </div>
 
-        {/* Main Content Area */}
-        <div className="lg:col-span-9">
+        <div className="mt-auto hidden border-t border-slate-100 p-5 text-[11px] text-slate-500 lg:block">
+          <p className="font-bold uppercase tracking-wider text-slate-400">
+            Institute Tag
+          </p>
+          <p className="mt-0.5 font-mono font-semibold text-[#0B1F3A]">
+            {institute.shortTag} · {institute.cityCode}, {institute.stateCode},{" "}
+            {institute.countryCode}
+          </p>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 bg-slate-50/70 p-6 lg:p-10">
+        <div className="mx-auto max-w-5xl space-y-6">
+          {error && (
+            <p className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
+              {error}
+            </p>
+          )}
           {activeTab === "DEPARTMENTS" && (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
               <h3 className="text-base font-bold text-[#0B1F3A]">
