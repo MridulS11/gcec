@@ -210,6 +210,7 @@ export async function POST(req: NextRequest) {
       subjectPreferences: [],
       institutePreferences: [],
       appliedPreferences: {
+        mappings: [],
         institutes: [],
         courses: [],
         scholarships: [],
@@ -221,28 +222,18 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true, profile: created });
 }
 
-const AppliedInstituteSchema = z.object({
-  id: z.number().int().positive(),
-  instituteCode: z.string().min(1),
-  name: z.string().min(1),
-  city: z.string().optional(),
-  country: z.string().optional(),
-});
-
-const AppliedCourseSchema = z.object({
+const AppliedMappingSchema = z.object({
   key: z.string().min(1),
-  courseId: z.number().int().positive().optional(),
+  instituteId: z.number().int().positive(),
+  instituteName: z.string().min(1),
+  instituteCode: z.string().min(1),
+  courseId: z.number().int().positive(),
+  courseCode: z.string().min(1),
+  courseTitle: z.string().min(1),
   masterCourseId: z.number().int().positive().nullable().optional(),
-  code: z.string().min(1),
-  title: z.string().min(1),
-  instituteName: z.string().optional(),
-  instituteCode: z.string().optional(),
-});
-
-const AppliedScholarshipSchema = z.object({
-  id: z.number().int().positive(),
-  title: z.string().min(1),
-  percentage: z.number().int().min(1).max(100),
+  scholarshipId: z.number().int().positive().nullable().optional(),
+  scholarshipTitle: z.string().nullable().optional(),
+  scholarshipPercentage: z.number().int().min(1).max(100).nullable().optional(),
 });
 
 const PatchStudentSchema = z.discriminatedUnion("action", [
@@ -252,9 +243,12 @@ const PatchStudentSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("SAVE_PREFERENCES"),
-    institutes: z.array(AppliedInstituteSchema).default([]),
-    courses: z.array(AppliedCourseSchema).default([]),
-    scholarships: z.array(AppliedScholarshipSchema).default([]),
+    mappings: z
+      .array(AppliedMappingSchema)
+      .min(
+        1,
+        "Please add at least one complete Institute + Course preference before applying.",
+      ),
   }),
 ]);
 
@@ -315,38 +309,88 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const { institutes: instList, courses: courseList, scholarships: schList } =
-      parsed.data;
+    const { mappings } = parsed.data;
 
-    if (
-      instList.length === 0 &&
-      courseList.length === 0 &&
-      schList.length === 0
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Please add at least one institute, course, or scholarship before applying.",
-        },
-        { status: 400 },
-      );
+    const instMap = new Map<
+      number,
+      { id: number; instituteCode: string; name: string }
+    >();
+    const courseMap = new Map<
+      string,
+      {
+        key: string;
+        courseId: number;
+        masterCourseId?: number | null;
+        code: string;
+        title: string;
+        instituteName: string;
+        instituteCode: string;
+      }
+    >();
+    const schMap = new Map<
+      number,
+      { id: number; title: string; percentage: number }
+    >();
+
+    for (const m of mappings) {
+      if (!instMap.has(m.instituteId)) {
+        instMap.set(m.instituteId, {
+          id: m.instituteId,
+          instituteCode: m.instituteCode,
+          name: m.instituteName,
+        });
+      }
+      const cKey = `inst-course-${m.courseId}`;
+      if (!courseMap.has(cKey)) {
+        courseMap.set(cKey, {
+          key: cKey,
+          courseId: m.courseId,
+          masterCourseId: m.masterCourseId ?? null,
+          code: m.courseCode,
+          title: m.courseTitle,
+          instituteName: m.instituteName,
+          instituteCode: m.instituteCode,
+        });
+      }
+      if (
+        m.scholarshipId &&
+        m.scholarshipTitle &&
+        typeof m.scholarshipPercentage === "number" &&
+        !schMap.has(m.scholarshipId)
+      ) {
+        schMap.set(m.scholarshipId, {
+          id: m.scholarshipId,
+          title: m.scholarshipTitle,
+          percentage: m.scholarshipPercentage,
+        });
+      }
     }
 
+    const instList = Array.from(instMap.values());
+    const courseList = Array.from(courseMap.values());
+    const schList = Array.from(schMap.values());
+
     const appliedPreferences = {
+      mappings,
       institutes: instList,
       courses: courseList,
       scholarships: schList,
       appliedAt: new Date().toISOString(),
     };
 
+    const uniqueCourseTitles = Array.from(
+      new Set(mappings.map((m) => m.courseTitle)),
+    );
+    const uniqueInstLabels = instList.map(
+      (i) => `${i.name} (${i.instituteCode})`,
+    );
+
     const [updated] = await db
       .update(studentSubmissions)
       .set({
         appliedPreferences,
-        coursePreference: courseList.map((c) => c.title).join(", "),
-        institutePreferences: instList.map(
-          (i) => `${i.name} (${i.instituteCode})`,
-        ),
+        coursePreference: uniqueCourseTitles.join(", "),
+        institutePreferences: uniqueInstLabels,
       })
       .where(eq(studentSubmissions.id, profile.id))
       .returning();

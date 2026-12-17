@@ -45,7 +45,22 @@ interface AppliedScholarshipItem {
   percentage: number;
 }
 
+interface AppliedMappingItem {
+  key: string;
+  instituteId: number;
+  instituteName: string;
+  instituteCode: string;
+  courseId: number;
+  courseCode: string;
+  courseTitle: string;
+  masterCourseId?: number | null;
+  scholarshipId?: number | null;
+  scholarshipTitle?: string | null;
+  scholarshipPercentage?: number | null;
+}
+
 interface AppliedPreferencesData {
+  mappings?: AppliedMappingItem[];
   institutes: AppliedInstituteItem[];
   courses: AppliedCourseItem[];
   scholarships: AppliedScholarshipItem[];
@@ -772,14 +787,26 @@ export function AdminStudentsClient({
                         </div>
                         <p className="mt-0.5 text-xs text-slate-500">
                           {s.email} ·{" "}
-                          {s.appliedPreferences?.courses?.length
-                            ? s.appliedPreferences.courses
-                                .map((c) => c.title)
-                                .join(", ")
-                            : s.appliedPreferences?.institutes?.length ||
-                                s.appliedPreferences?.scholarships?.length
-                              ? `${s.appliedPreferences.institutes.length} institute(s) · ${s.appliedPreferences.scholarships.length} scholarship(s)`
-                              : "No preferences selected yet"}
+                          {s.appliedPreferences?.mappings?.length
+                            ? `${s.appliedPreferences.mappings.length} applied mapping${
+                                s.appliedPreferences.mappings.length === 1
+                                  ? ""
+                                  : "s"
+                              } (${Array.from(
+                                new Set(
+                                  s.appliedPreferences.mappings.map(
+                                    (m) => m.courseCode,
+                                  ),
+                                ),
+                              ).join(", ")})`
+                            : s.appliedPreferences?.courses?.length
+                              ? s.appliedPreferences.courses
+                                  .map((c) => c.title)
+                                  .join(", ")
+                              : s.appliedPreferences?.institutes?.length ||
+                                  s.appliedPreferences?.scholarships?.length
+                                ? `${s.appliedPreferences.institutes.length} institute(s) · ${s.appliedPreferences.scholarships.length} scholarship(s)`
+                                : "No preferences selected yet"}
                         </p>
                       </div>
 
@@ -803,13 +830,15 @@ export function AdminStudentsClient({
                           {renderEducationCards(s)}
                         </div>
 
-                        {/* Applied Preferences (Courses, Institutes & Scholarships) */}
+                        {/* Applied Preferences (Complete Institute + Course + Scholarship Mappings) */}
                         {(() => {
                           const prefs = s.appliedPreferences;
+                          const appliedMappings = prefs?.mappings ?? [];
                           const appliedInsts = prefs?.institutes ?? [];
                           const appliedCourses = prefs?.courses ?? [];
                           const appliedScholarships = prefs?.scholarships ?? [];
                           const hasAppliedPrefs =
+                            appliedMappings.length > 0 ||
                             appliedInsts.length > 0 ||
                             appliedCourses.length > 0 ||
                             appliedScholarships.length > 0;
@@ -818,8 +847,8 @@ export function AdminStudentsClient({
                             <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                                  Applied Preferences (Courses, Institutes &amp;
-                                  Scholarships)
+                                  Applied Preferences (Institute · Course ·
+                                  Scholarship)
                                 </p>
                                 {hasAppliedPrefs && prefs?.appliedAt && (
                                   <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800 border border-emerald-200">
@@ -835,6 +864,33 @@ export function AdminStudentsClient({
                                 <p className="mt-2 text-slate-400">
                                   No preferences selected yet.
                                 </p>
+                              ) : appliedMappings.length > 0 ? (
+                                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                                  {appliedMappings.map((m) => (
+                                    <div
+                                      key={m.key}
+                                      className="rounded-lg border border-slate-200 bg-slate-50 p-3"
+                                    >
+                                      <p className="font-bold text-[#0B1F3A]">
+                                        {m.instituteName}{" "}
+                                        <span className="font-mono text-[10px] font-normal text-slate-500">
+                                          ({m.instituteCode})
+                                        </span>
+                                      </p>
+                                      <p className="mt-1 font-semibold text-blue-800">
+                                        {m.courseTitle}{" "}
+                                        <span className="font-mono text-[10px] text-slate-500">
+                                          ({m.courseCode})
+                                        </span>
+                                      </p>
+                                      <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                                        {m.scholarshipTitle
+                                          ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
+                                          : "Merit Seat (No Scholarship)"}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
                               ) : (
                                 <div className="mt-3 grid gap-3 md:grid-cols-3">
                                   <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
