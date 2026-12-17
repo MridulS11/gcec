@@ -5,6 +5,7 @@ import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
+import { CourseMapperModal } from "./CourseMapperModal";
 import {
   DataListBody,
   DataListCell,
@@ -133,6 +134,7 @@ export function InstituteCoursesSection({
 
   // Expanded Course Curriculum State
   const [expandedCourseId, setExpandedCourseId] = useState<number | null>(null);
+  const [mapperCourse, setMapperCourse] = useState<CourseRecord | null>(null);
   const [selectedYear, setSelectedYear] = useState<number>(1);
   const [selectedTerm, setSelectedTerm] = useState<number>(1);
 
@@ -606,8 +608,8 @@ export function InstituteCoursesSection({
       )}
 
       <div className="mt-5">
-        <DataListContainer minWidthClass="min-w-[840px]">
-          <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(150px,1.4fr)_140px_110px_110px_245px]">
+        <DataListContainer minWidthClass="min-w-[900px]">
+          <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.3fr)_135px_110px_100px_325px]">
             <DataListHeaderCell label="Course" sortable />
             <DataListHeaderCell label="Department" sortable />
             <DataListHeaderCell label="Start & Duration" sortable />
@@ -652,7 +654,7 @@ export function InstituteCoursesSection({
                 return (
                   <DataListRow
                     key={c.id}
-                    columnsClass="grid-cols-[minmax(190px,2fr)_minmax(150px,1.4fr)_140px_110px_110px_245px]"
+                    columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.3fr)_135px_110px_100px_325px]"
                     expandedContent={
                       isExpanded ? (
                         <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
@@ -1002,6 +1004,16 @@ export function InstituteCoursesSection({
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onError(null);
+                          setMapperCourse(c);
+                        }}
+                        className="rounded-xl bg-[#0B1F3A] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                      >
+                        Course Mapper
+                      </button>
                       <button
                         type="button"
                         onClick={() => toggleCourseCurriculum(c)}
@@ -1360,6 +1372,14 @@ export function InstituteCoursesSection({
             void handleDeleteSubject(confirmDeleteSubjectItem.id);
           }
         }}
+      />
+
+      <CourseMapperModal
+        open={mapperCourse !== null}
+        course={mapperCourse}
+        canManage={canManageCourses}
+        onClose={() => setMapperCourse(null)}
+        onIngested={refreshAllCourses}
       />
     </div>
   );
