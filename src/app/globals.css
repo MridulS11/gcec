@@ -8,8 +8,18 @@
 
 html.dark {
   color-scheme: dark;
-  --background: #07111f;
-  --foreground: #f1f5f9;
+  --background: oklch(16.5% 0.024 248);
+  --card: oklch(21% 0.028 248);
+  --surface-soft: oklch(24% 0.032 248);
+  --muted: oklch(27.5% 0.032 248);
+  --foreground: oklch(96% 0.006 248);
+  --ink-soft: oklch(84% 0.016 248);
+  --muted-foreground: oklch(72% 0.018 248);
+  --primary: oklch(76% 0.115 245);
+  --primary-foreground: oklch(17% 0.035 248);
+  --border: oklch(100% 0 0 / 0.13);
+  --input: oklch(100% 0 0 / 0.17);
+  --accent-gold: oklch(78% 0.115 82);
 }
 
 @theme inline {
@@ -29,190 +39,199 @@ body {
   font-family: var(--font-fraunces), Georgia, Cambria, serif;
 }
 
-/* Global Dark Mode Surfaces, Borders, Typography & Controls */
-html.dark body {
-  background-color: #07111f;
-  color: #f1f5f9;
+/* ScholarBridge-style OKLCH Layered Dark Mode */
+html.dark body,
+html.dark div.min-h-screen.bg-slate-50 {
+  background-color: var(--background) !important;
+  color: var(--foreground);
 }
 
+/* Seamless header blending into page background */
+html.dark header.bg-white,
+html.dark header.bg-white\/95 {
+  background-color: var(--background) !important;
+  border-color: oklch(100% 0 0 / 0.1) !important;
+}
+
+/* Elevated top announcement bar matching .dark .announcement-bar */
+html.dark div.border-b.bg-\[\#0B1F3A\] {
+  background-color: var(--card) !important;
+  border-color: oklch(100% 0 0 / 0.1) !important;
+  color: var(--foreground) !important;
+}
+
+/* Elevated cards, sidebars, panels, dropdowns, modals */
 html.dark .bg-white {
-  background-color: #0f1b2e !important;
+  background-color: var(--card) !important;
 }
 
 html.dark .bg-white\/95 {
-  background-color: rgba(15, 27, 46, 0.95) !important;
+  background-color: color-mix(in oklab, var(--card) 95%, transparent) !important;
 }
 
 html.dark .bg-white\/90 {
-  background-color: rgba(15, 27, 46, 0.9) !important;
+  background-color: color-mix(in oklab, var(--card) 90%, transparent) !important;
 }
 
-html.dark .bg-slate-50 {
-  background-color: #0b1526 !important;
-}
-
-html.dark .bg-slate-50\/70 {
-  background-color: rgba(11, 21, 38, 0.78) !important;
-}
-
-html.dark .bg-slate-50\/50 {
-  background-color: rgba(19, 34, 56, 0.65) !important;
-}
-
+/* Nested / soft secondary surfaces */
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/50,
 html.dark .bg-slate-50\/90 {
-  background-color: rgba(11, 21, 38, 0.92) !important;
+  background-color: var(--surface-soft) !important;
 }
 
 html.dark .bg-slate-100 {
-  background-color: #132238 !important;
+  background-color: var(--muted) !important;
 }
 
+/* Luminous primary CTA buttons & active nav pills with deep dark text */
 html.dark :is(button, a).bg-\[\#0B1F3A\] {
-  background-color: #1d4ed8 !important;
-  color: #ffffff !important;
+  background-color: var(--primary) !important;
+  color: var(--primary-foreground) !important;
 }
 
 html.dark :is(button, a).bg-\[\#0B1F3A\]:hover {
-  background-color: #1e40af !important;
+  background-color: oklch(80% 0.11 245) !important;
 }
 
-html.dark div.bg-\[\#0B1F3A\] {
-  background-color: #050c18 !important;
+html.dark :is(button, a).bg-\[\#0B1F3A\] svg {
+  color: var(--primary-foreground) !important;
 }
 
-html.dark .border-slate-100 {
-  border-color: #1e293b !important;
+/* Theme toggle subtle hover */
+html.dark .theme-toggle:hover {
+  background-color: var(--surface-soft) !important;
+  color: var(--primary) !important;
+  border-color: color-mix(in oklab, var(--primary) 36%, var(--border)) !important;
 }
 
+/* Translucent white borders matching ScholarBridge's --border & --input */
+html.dark .border-slate-100,
 html.dark .border-slate-200,
 html.dark .border-slate-200\/90 {
-  border-color: #1e293b !important;
+  border-color: var(--border) !important;
 }
 
 html.dark .border-slate-300 {
-  border-color: #334155 !important;
+  border-color: var(--input) !important;
 }
 
 html.dark .divide-slate-100 > :not(:last-child),
 html.dark .divide-slate-200 > :not(:last-child) {
-  border-color: #1e293b !important;
+  border-color: var(--border) !important;
 }
 
+/* Soft off-white typography hierarchy */
 html.dark .text-\[\#0B1F3A\],
 html.dark .text-slate-900 {
-  color: #f8fafc !important;
+  color: var(--foreground) !important;
 }
 
-html.dark .text-slate-800 {
-  color: #e2e8f0 !important;
-}
-
+html.dark .text-slate-800,
 html.dark .text-slate-700 {
-  color: #cbd5e1 !important;
+  color: var(--ink-soft) !important;
 }
 
-html.dark .text-slate-600 {
-  color: #94a3b8 !important;
-}
-
+html.dark .text-slate-600,
 html.dark .text-slate-500,
 html.dark .text-slate-400 {
-  color: #94a3b8 !important;
+  color: var(--muted-foreground) !important;
 }
 
 /* Form controls */
 html.dark input:not([type="checkbox"]):not([type="radio"]),
 html.dark select,
 html.dark textarea {
-  background-color: #0b1526 !important;
-  border-color: #334155 !important;
-  color: #f1f5f9 !important;
+  background-color: var(--background) !important;
+  border-color: var(--input) !important;
+  color: var(--foreground) !important;
 }
 
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #64748b !important;
+  color: oklch(60% 0.016 248) !important;
 }
 
 /* Hover states on light interactive elements */
 html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-slate-100:hover {
-  background-color: #16263f !important;
+  background-color: var(--muted) !important;
 }
 
 html.dark .hover\:text-\[\#0B1F3A\]:hover {
-  color: #ffffff !important;
+  color: var(--foreground) !important;
 }
 
 /* Soft semantic tints & status badges */
 html.dark .bg-blue-50 {
-  background-color: rgba(30, 58, 138, 0.35) !important;
+  background-color: oklch(29% 0.06 248 / 0.55) !important;
 }
 html.dark .border-blue-200 {
-  border-color: rgba(59, 130, 246, 0.35) !important;
+  border-color: oklch(72% 0.11 245 / 0.32) !important;
 }
 html.dark .text-blue-700,
 html.dark .text-blue-800,
 html.dark .text-blue-900 {
-  color: #93c5fd !important;
+  color: oklch(80% 0.11 245) !important;
 }
 
 html.dark .bg-emerald-50,
 html.dark .bg-emerald-100 {
-  background-color: rgba(6, 78, 59, 0.4) !important;
+  background-color: oklch(28% 0.065 160 / 0.45) !important;
 }
 html.dark .border-emerald-200,
 html.dark .border-emerald-300 {
-  border-color: rgba(16, 185, 129, 0.35) !important;
+  border-color: oklch(72% 0.12 160 / 0.32) !important;
 }
 html.dark .text-emerald-700,
 html.dark .text-emerald-800 {
-  color: #6ee7b7 !important;
+  color: oklch(79% 0.12 160) !important;
 }
 
 html.dark .bg-amber-50,
 html.dark .bg-amber-50\/70,
 html.dark .bg-amber-100 {
-  background-color: rgba(120, 53, 15, 0.35) !important;
+  background-color: oklch(30% 0.065 82 / 0.42) !important;
 }
 html.dark .border-amber-200 {
-  border-color: rgba(245, 158, 11, 0.35) !important;
+  border-color: oklch(78% 0.115 82 / 0.34) !important;
 }
 html.dark .text-amber-700,
 html.dark .text-amber-800,
 html.dark .text-amber-900 {
-  color: #fcd34d !important;
+  color: var(--accent-gold) !important;
 }
 
 html.dark .bg-red-50 {
-  background-color: rgba(127, 29, 29, 0.38) !important;
+  background-color: oklch(28% 0.08 25 / 0.45) !important;
 }
 html.dark .border-red-200 {
-  border-color: rgba(239, 68, 68, 0.35) !important;
+  border-color: oklch(70% 0.14 25 / 0.35) !important;
 }
 html.dark .text-red-700 {
-  color: #fca5a5 !important;
+  color: oklch(78% 0.13 25) !important;
 }
 
 html.dark .bg-purple-50,
 html.dark .bg-purple-100 {
-  background-color: rgba(88, 28, 135, 0.38) !important;
+  background-color: oklch(28% 0.075 305 / 0.45) !important;
 }
 html.dark .border-purple-200 {
-  border-color: rgba(168, 85, 247, 0.35) !important;
+  border-color: oklch(74% 0.12 305 / 0.35) !important;
 }
 html.dark .text-purple-800,
 html.dark .text-purple-900 {
-  color: #d8b4fe !important;
+  color: oklch(82% 0.12 305) !important;
 }
 
 html.dark .bg-indigo-50 {
-  background-color: rgba(49, 46, 129, 0.38) !important;
+  background-color: oklch(28% 0.07 270 / 0.45) !important;
 }
 html.dark .border-indigo-200 {
-  border-color: rgba(99, 102, 241, 0.35) !important;
+  border-color: oklch(72% 0.12 270 / 0.35) !important;
 }
 html.dark .text-indigo-700,
 html.dark .text-indigo-800 {
-  color: #a5b4fc !important;
+  color: oklch(80% 0.11 270) !important;
 }
