@@ -136,7 +136,9 @@ export function InstituteWorkspace() {
 
   const loadData = useCallback(async () => {
     try {
-      const res = await fetch("/api/institute/onboarding");
+      const res = await fetch("/api/institute/onboarding", {
+        cache: "no-store",
+      });
       const data = await res.json();
       if (res.ok) {
         setInstitute(data.institute);
