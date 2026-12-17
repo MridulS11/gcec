@@ -49,6 +49,8 @@ interface MasterCourseRecord {
   level: string;
 }
 
+type InstituteSubTab = "PENDING" | "VALIDATED" | "CATALOG";
+
 export function AdminInstitutesClient({
   canManage = true,
   onActivity,
@@ -57,6 +59,7 @@ export function AdminInstitutesClient({
   onActivity?: () => Promise<void>;
 }) {
   const [loading, setLoading] = useState(true);
+  const [subTab, setSubTab] = useState<InstituteSubTab>("PENDING");
   const [pending, setPending] = useState<InstituteItem[]>([]);
   const [validated, setValidated] = useState<InstituteItem[]>([]);
   const [masterCourses, setMasterCourses] = useState<MasterCourseRecord[]>([]);
@@ -412,26 +415,75 @@ export function AdminInstitutesClient({
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-slate-800 dark:bg-[#0b1629] dark:text-slate-400">
         Loading institutes...
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+        <div>
+          <h2 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
+            Manage Institutes
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            Validate pending onboarding requests, manage active or paused
+            institutes, and maintain the standardized course catalog.
+          </p>
+        </div>
+
+        <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-900">
+          <button
+            type="button"
+            onClick={() => setSubTab("PENDING")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              subTab === "PENDING"
+                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white"
+            }`}
+          >
+            Pending Validation ({pending.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab("VALIDATED")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              subTab === "VALIDATED"
+                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white"
+            }`}
+          >
+            Validated Institutes ({validated.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab("CATALOG")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              subTab === "CATALOG"
+                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white"
+            }`}
+          >
+            Course Catalog ({masterCourses.length})
+          </button>
+        </div>
+      </div>
+
       {error && (
-        <p className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
+        <p className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 dark:bg-red-950/60 dark:text-red-300">
           {error}
         </p>
       )}
       {successMsg && (
-        <p className="rounded-lg bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+        <p className="rounded-lg bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
           {successMsg}
         </p>
       )}
 
       {/* Subsection 1: Pending Validation */}
+      {subTab === "PENDING" && (
       <DataListShell>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -547,8 +599,10 @@ export function AdminInstitutesClient({
           )}
         </DataListContainer>
       </DataListShell>
+      )}
 
       {/* Subsection 2: Validated Institutes */}
+      {subTab === "VALIDATED" && (
       <DataListShell>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -674,8 +728,10 @@ export function AdminInstitutesClient({
           )}
         </DataListContainer>
       </DataListShell>
+      )}
 
       {/* Subsection 3: Standardized Master Course Catalog */}
+      {subTab === "CATALOG" && (
       <DataListShell>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -765,6 +821,7 @@ export function AdminInstitutesClient({
           )}
         </DataListContainer>
       </DataListShell>
+      )}
 
       {/* Add Master Course Modal */}
       <ActionModal
