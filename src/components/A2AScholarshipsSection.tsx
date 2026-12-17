@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
 
 export interface ScholarshipRecord {
   id: number;
@@ -43,6 +44,21 @@ function getEligibleInstitutes(
   );
 }
 
+function getMatchingCourseCodes(
+  inst: A2AValidatedInstituteOption,
+  selectedCourseIds: number[],
+  masterCourseCodeMap: Map<number, string>,
+): string[] {
+  const offered = inst.offeredMasterCourseIds ?? [];
+  const relevantIds =
+    selectedCourseIds.length > 0
+      ? offered.filter((id) => selectedCourseIds.includes(id))
+      : offered;
+  return relevantIds
+    .map((id) => masterCourseCodeMap.get(id))
+    .filter((code): code is string => Boolean(code));
+}
+
 export function A2AScholarshipsSection({
   scholarships,
   masterCourses,
@@ -74,6 +90,9 @@ export function A2AScholarshipsSection({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const masterCourseCodeMap = new Map(
+    masterCourses.map((mc) => [mc.id, mc.code] as const),
+  );
   const eligibleInstitutesForCreate = getEligibleInstitutes(
     validatedInstitutes,
     selectedCourseIds,
@@ -145,7 +164,9 @@ export function A2AScholarshipsSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to create scholarship.");
+        const msg = data.error || "Failed to create scholarship.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setTitle("");
@@ -153,9 +174,9 @@ export function A2AScholarshipsSection({
       setSelectedCourseIds([]);
       setSelectedInstIds([]);
       setIsPublished(true);
-      setSuccessMsg(
-        `Scholarship "${data.scholarship?.title || title}" (${percentage}%) saved.`,
-      );
+      const savedMsg = `Scholarship "${data.scholarship?.title || title}" (${percentage}%) saved.`;
+      setSuccessMsg(savedMsg);
+      showSnackbar(savedMsg);
       await onReload();
     } finally {
       setSaving(false);
@@ -204,11 +225,14 @@ export function A2AScholarshipsSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to update scholarship.");
+        const msg = data.error || "Failed to update scholarship.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setEditingId(null);
       setSuccessMsg("Scholarship updated.");
+      showSnackbar("Scholarship updated.");
       await onReload();
     } finally {
       setBusyId(null);
@@ -230,12 +254,14 @@ export function A2AScholarshipsSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to toggle scholarship status.");
+        const msg = data.error || "Failed to toggle scholarship status.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
-      setSuccessMsg(
-        `"${sch.title}" is now ${!sch.isPublished ? "Published" : "Draft"}.`,
-      );
+      const toggleMsg = `"${sch.title}" is now ${!sch.isPublished ? "Published" : "Draft"}.`;
+      setSuccessMsg(toggleMsg);
+      showSnackbar(toggleMsg);
       await onReload();
     } finally {
       setBusyId(null);
@@ -253,11 +279,15 @@ export function A2AScholarshipsSection({
       );
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to delete scholarship.");
+        const msg = data.error || "Failed to delete scholarship.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       if (editingId === sch.id) setEditingId(null);
-      setSuccessMsg(`Deleted scholarship "${sch.title}".`);
+      const deleteMsg = `Deleted scholarship "${sch.title}".`;
+      setSuccessMsg(deleteMsg);
+      showSnackbar(deleteMsg);
       await onReload();
     } finally {
       setBusyId(null);
@@ -385,31 +415,45 @@ export function A2AScholarshipsSection({
                         : "No validated institutes have added catalog courses yet."}
                     </p>
                   ) : (
-                    eligibleInstitutesForCreate.map((inst) => (
-                      <label
-                        key={inst.id}
-                        className="flex cursor-pointer items-center gap-2 text-slate-700"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedInstIds.includes(inst.id)}
-                          onChange={() =>
-                            toggleId(
-                              selectedInstIds,
-                              setSelectedInstIds,
-                              inst.id,
-                            )
-                          }
-                          className="accent-[#0B1F3A]"
-                        />
-                        <span className="truncate">
-                          {inst.name}{" "}
-                          <span className="font-mono text-[10px] text-slate-400">
-                            ({inst.instituteCode})
+                    eligibleInstitutesForCreate.map((inst) => {
+                      const matchingCodes = getMatchingCourseCodes(
+                        inst,
+                        selectedCourseIds,
+                        masterCourseCodeMap,
+                      );
+                      return (
+                        <label
+                          key={inst.id}
+                          className="flex cursor-pointer items-center justify-between gap-2 text-slate-700"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={selectedInstIds.includes(inst.id)}
+                              onChange={() =>
+                                toggleId(
+                                  selectedInstIds,
+                                  setSelectedInstIds,
+                                  inst.id,
+                                )
+                              }
+                              className="accent-[#0B1F3A]"
+                            />
+                            <span className="truncate">
+                              {inst.name}{" "}
+                              <span className="font-mono text-[10px] text-slate-400">
+                                ({inst.instituteCode})
+                              </span>
+                            </span>
                           </span>
-                        </span>
-                      </label>
-                    ))
+                          {matchingCodes.length > 0 && (
+                            <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700">
+                              {matchingCodes.join(", ")}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -627,28 +671,42 @@ export function A2AScholarshipsSection({
                                 : "No validated institutes have added catalog courses yet."}
                             </p>
                           ) : (
-                            eligibleInstitutesForEdit.map((inst) => (
-                              <label
-                                key={inst.id}
-                                className="flex cursor-pointer items-center gap-2 text-xs text-slate-700"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={editInstIds.includes(inst.id)}
-                                  onChange={() =>
-                                    toggleId(
-                                      editInstIds,
-                                      setEditInstIds,
-                                      inst.id,
-                                    )
-                                  }
-                                  className="accent-[#0B1F3A]"
-                                />
-                                <span className="truncate">
-                                  {inst.name} ({inst.instituteCode})
-                                </span>
-                              </label>
-                            ))
+                            eligibleInstitutesForEdit.map((inst) => {
+                              const matchingCodes = getMatchingCourseCodes(
+                                inst,
+                                editCourseIds,
+                                masterCourseCodeMap,
+                              );
+                              return (
+                                <label
+                                  key={inst.id}
+                                  className="flex cursor-pointer items-center justify-between gap-2 text-xs text-slate-700"
+                                >
+                                  <span className="flex min-w-0 items-center gap-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={editInstIds.includes(inst.id)}
+                                      onChange={() =>
+                                        toggleId(
+                                          editInstIds,
+                                          setEditInstIds,
+                                          inst.id,
+                                        )
+                                      }
+                                      className="accent-[#0B1F3A]"
+                                    />
+                                    <span className="truncate">
+                                      {inst.name} ({inst.instituteCode})
+                                    </span>
+                                  </span>
+                                  {matchingCodes.length > 0 && (
+                                    <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700">
+                                      {matchingCodes.join(", ")}
+                                    </span>
+                                  )}
+                                </label>
+                              );
+                            })
                           )}
                         </div>
                       </div>

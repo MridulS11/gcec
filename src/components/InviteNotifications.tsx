@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { showSnackbar } from "@/lib/snackbar";
 
 interface PendingInvite {
   id: number;
@@ -107,11 +108,14 @@ export function InviteNotifications() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setFormError(data.error || "Failed to accept admission offer.");
+        const msg = data.error || "Failed to accept admission offer.";
+        setFormError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setActiveOffer(null);
       setListOpen(false);
+      showSnackbar("Admission offer accepted!");
       await loadInvites();
       router.refresh();
       if (window.location.pathname.startsWith("/student")) {
@@ -148,12 +152,19 @@ export function InviteNotifications() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setFormError(data.error || "Failed to submit response.");
+        const msg = data.error || "Failed to submit response.";
+        setFormError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setActiveInvite(null);
       setAcceptStep("REVIEW");
       setListOpen(false);
+      showSnackbar(
+        action === "ACCEPT"
+          ? "Invitation accepted."
+          : "Invitation declined.",
+      );
       await loadInvites();
       router.refresh();
       if (

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
 import { GcecLogo } from "@/components/GcecLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { showSnackbar } from "@/lib/snackbar";
 
 type PortalRole = "STUDENT" | "INSTITUTE";
 type AuthMode = "LOGIN" | "SIGNUP";
@@ -75,9 +76,12 @@ export default function LoginPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setFormError(data.error || "Failed to send OTP.");
+        const msg = data.error || "Failed to send OTP.";
+        setFormError(msg);
+        showSnackbar(msg, "error");
         return;
       }
+      showSnackbar(`Verification code sent to ${email}.`, "info");
       setOtpState({
         cooldownSec: data.cooldownSec,
         triesUsed: data.triesUsed,

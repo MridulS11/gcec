@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
 import {
   PortalDocumentModal,
   type PortalDocumentItem,
@@ -92,10 +93,13 @@ export function AdminInstitutesClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to validate institute.");
+        const msg = data.error || "Failed to validate institute.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setSuccessMsg("Institute validated and listed.");
+      showSnackbar("Institute validated and approved.");
       await loadInstitutes();
       if (onActivity) await onActivity();
     } finally {
@@ -120,14 +124,16 @@ export function AdminInstitutesClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to add standardized course.");
+        const msg = data.error || "Failed to add standardized course.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setMcCode("");
       setMcName("");
-      setSuccessMsg(
-        `Added "${data.masterCourse?.name || mcName}" to standardized catalog.`,
-      );
+      const addedLabel = `Added "${data.masterCourse?.name || mcName}" to standardized catalog.`;
+      setSuccessMsg(addedLabel);
+      showSnackbar(addedLabel);
       await loadInstitutes();
       if (onActivity) await onActivity();
     } finally {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
 
 interface OtpVerificationStepProps {
   email: string;
@@ -58,10 +59,13 @@ export function OtpVerificationStep({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Invalid or expired OTP.");
+        const msg = data.error || "Invalid or expired OTP.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setOtp("");
+      showSnackbar("Verification successful.");
       onVerified?.();
       window.location.replace(data.redirectTo);
     } finally {
@@ -88,7 +92,9 @@ export function OtpVerificationStep({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to resend OTP.");
+        const msg = data.error || "Unable to resend OTP.";
+        setError(msg);
+        showSnackbar(msg, "error");
         if (typeof data.retryAfterSec === "number") {
           setSecondsLeft(data.retryAfterSec);
         }
@@ -98,6 +104,7 @@ export function OtpVerificationStep({
       setSecondsLeft(data.cooldownSec);
       setTriesUsed(data.triesUsed);
       setInfo(`New OTP sent to ${email} (Attempt ${data.triesUsed}/${data.maxTries}).`);
+      showSnackbar(`Verification code resent to ${email}.`, "info");
     } finally {
       setResending(false);
     }

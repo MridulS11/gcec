@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
 
 interface TranscriptDoc {
   name: string;
@@ -311,9 +312,12 @@ export function StudentOnboardingForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to accept offer.");
+        const msg = data.error || "Failed to accept offer.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
+      showSnackbar("Admission offer accepted!");
       await loadProfile();
     } finally {
       setAcceptingReferralId(null);
@@ -404,12 +408,15 @@ export function StudentOnboardingForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to save applied preferences.");
+        const msg = data.error || "Failed to save applied preferences.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setPreferencesMsg(
         "Your application preferences have been submitted to A2A.",
       );
+      showSnackbar("Application preferences submitted to A2A.");
       await loadProfile();
     } finally {
       setSavingPreferences(false);
@@ -437,10 +444,13 @@ export function StudentOnboardingForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to upload certificate.");
+        const msg = data.error || "Failed to upload certificate.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setNewCertDoc(data.transcript);
+      showSnackbar(`Uploaded certificate "${file.name}".`);
     } finally {
       setUploadingCert(false);
       e.target.value = "";
@@ -505,12 +515,15 @@ export function StudentOnboardingForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to save profile updates.");
+        const msg = data.error || "Failed to save profile updates.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setExtrasMsg(
         "Profile updated. Certifications now appear in your Merit Credentials report.",
       );
+      showSnackbar("Profile certifications & extracurriculars saved.");
       await loadProfile();
     } finally {
       setSavingExtras(false);
@@ -544,10 +557,13 @@ export function StudentOnboardingForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to upload transcript.");
+        const msg = data.error || "Failed to upload transcript.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setDoc(data.transcript);
+      showSnackbar(`Uploaded transcript "${file.name}".`);
     } finally {
       setBusy(false);
       e.target.value = "";
@@ -649,10 +665,13 @@ export function StudentOnboardingForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to submit student profile.");
+        const msg = data.error || "Failed to submit student profile.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setProfile(data.profile);
+      showSnackbar("Student profile submitted for A2A verification.");
     } finally {
       setSubmitting(false);
     }

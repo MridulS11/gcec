@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
 import {
   PortalDocumentModal,
   type PortalDocumentItem,
@@ -637,11 +638,14 @@ export function AdminStudentsClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to approve student.");
+        const msg = data.error || "Failed to approve student.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setExpandedPendingId(null);
       setSuccessMsg("Student application approved and moved to Verified Students.");
+      showSnackbar("Student validated and approved.");
       await loadStudents();
       if (onActivity) await onActivity();
     } finally {
@@ -683,11 +687,14 @@ export function AdminStudentsClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to refer student.");
+        const msg = data.error || "Failed to refer student.";
+        setError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setSelectedInstIdsByStudent((prev) => ({ ...prev, [studentId]: [] }));
       setSuccessMsg("Student referred to selected institute(s).");
+      showSnackbar("Student referred to selected institute(s).");
       await loadStudents();
       if (onActivity) await onActivity();
     } finally {

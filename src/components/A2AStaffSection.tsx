@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
 
 export interface A2ADepartmentItem {
   id: number;
@@ -592,11 +593,14 @@ export function A2AStaffSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to update staff role.");
+        const msg = data.error || "Failed to update staff role.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setEditingStaffId(null);
       setSuccessMsg("A2A staff role and access updated.");
+      showSnackbar("A2A staff role and access updated.");
       await onReload();
     } finally {
       setSaving(false);
@@ -613,11 +617,15 @@ export function A2AStaffSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to remove staff member.");
+        const msg = data.error || "Failed to remove staff member.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setConfirmRemoveId(null);
-      setSuccessMsg(`Removed ${m.fullName || m.email} from A2A staff.`);
+      const removeMsg = `Removed ${m.fullName || m.email} from A2A staff.`;
+      setSuccessMsg(removeMsg);
+      showSnackbar(removeMsg);
       await onReload();
     } finally {
       setRemovingId(null);
@@ -657,10 +665,14 @@ export function A2AStaffSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to send A2A staff invite.");
+        const msg = data.error || "Failed to send A2A staff invite.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
-      setSuccessMsg(`A2A invitation sent to ${inviteEmail}`);
+      const inviteMsg = `A2A invitation sent to ${inviteEmail}.`;
+      setSuccessMsg(inviteMsg);
+      showSnackbar(inviteMsg);
       setInviteEmail("");
       setInviteDesignation("");
       setAddExtraAccess(false);
@@ -721,11 +733,14 @@ export function A2AStaffSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to update invitation access.");
+        const msg = data.error || "Failed to update invitation access.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setEditingInviteId(null);
       setSuccessMsg("Pending A2A invitation updated.");
+      showSnackbar("Pending A2A invitation updated.");
       await onReload();
     } finally {
       setSaving(false);
@@ -753,7 +768,9 @@ export function A2AStaffSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to create A2A role.");
+        const msg = data.error || "Failed to create A2A role.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setNewRoleName("");
@@ -762,7 +779,9 @@ export function A2AStaffSection({
       setNewRolePerms(A2A_DEFAULT_CUSTOM_MATRIX);
       setNewRoleScopeIds([]);
       setShowCreateRole(false);
-      setSuccessMsg(`Created A2A role "${data.role?.name || newRoleName}".`);
+      const roleMsg = `Created A2A role "${data.role?.name || newRoleName}".`;
+      setSuccessMsg(roleMsg);
+      showSnackbar(roleMsg);
       await onReload();
     } finally {
       setSaving(false);
@@ -810,11 +829,15 @@ export function A2AStaffSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to update A2A role.");
+        const msg = data.error || "Failed to update A2A role.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setEditingRoleId(null);
-      setSuccessMsg(`Updated role "${data.role?.name || editRoleName}".`);
+      const updatedRoleMsg = `Updated role "${data.role?.name || editRoleName}".`;
+      setSuccessMsg(updatedRoleMsg);
+      showSnackbar(updatedRoleMsg);
       await onReload();
     } finally {
       setSaving(false);
@@ -829,11 +852,15 @@ export function A2AStaffSection({
     });
     const data = await res.json();
     if (!res.ok) {
-      onError(data.error || "Failed to delete role.");
+      const msg = data.error || "Failed to delete role.";
+      onError(msg);
+      showSnackbar(msg, "error");
       return;
     }
     if (editingRoleId === role.id) setEditingRoleId(null);
-    setSuccessMsg(`Deleted A2A role "${role.name}".`);
+    const deletedRoleMsg = `Deleted A2A role "${role.name}".`;
+    setSuccessMsg(deletedRoleMsg);
+    showSnackbar(deletedRoleMsg);
     await onReload();
   }
 
@@ -854,13 +881,17 @@ export function A2AStaffSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        onError(data.error || "Failed to create A2A department.");
+        const msg = data.error || "Failed to create A2A department.";
+        onError(msg);
+        showSnackbar(msg, "error");
         return;
       }
       setDeptCode("");
       setDeptName("");
       setDeptScope("");
-      setSuccessMsg(`Added A2A department "${data.department?.name || deptName}".`);
+      const deptMsg = `Added A2A department "${data.department?.name || deptName}".`;
+      setSuccessMsg(deptMsg);
+      showSnackbar(deptMsg);
       await onReload();
     } finally {
       setSaving(false);
