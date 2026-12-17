@@ -14,12 +14,14 @@ import {
 import { getServerSession } from "@/lib/demo-session";
 import {
   formatInstituteId,
+  formatMemberId,
   generateInstituteShortTag,
   generateTwoLetterCode,
 } from "@/lib/id-generator";
 import {
   FULL_PERMISSIONS,
   canAccessDepartment,
+  generateNextMemberCode,
   normalizePermissions,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
@@ -168,10 +170,16 @@ export async function GET() {
                 ? [inv.departmentId]
                 : [];
 
+        const memberCode = await generateNextMemberCode(
+          ctx.institute.id,
+          ctx.institute.shortTag,
+        );
+
         await db
           .insert(instituteMembers)
           .values({
             instituteId: ctx.institute.id,
+            memberCode,
             roleId: inv.roleId ?? null,
             roleName: inv.roleName ?? null,
             hasCustomAccess: inv.hasCustomAccess ?? false,
@@ -183,6 +191,32 @@ export async function GET() {
             isCreator: false,
           })
           .onConflictDoNothing();
+      }
+
+      members = await db
+        .select()
+        .from(instituteMembers)
+        .where(eq(instituteMembers.instituteId, ctx.institute.id))
+        .orderBy(desc(instituteMembers.isCreator), instituteMembers.createdAt);
+    }
+
+    const missingCodeMembers = [...members]
+      .filter((m) => !m.memberCode)
+      .sort(
+        (a, b) =>
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      );
+
+    if (missingCodeMembers.length > 0) {
+      for (const m of missingCodeMembers) {
+        const nextCode = await generateNextMemberCode(
+          ctx.institute.id,
+          ctx.institute.shortTag,
+        );
+        await db
+          .update(instituteMembers)
+          .set({ memberCode: nextCode })
+          .where(eq(instituteMembers.id, m.id));
       }
 
       members = await db
@@ -318,6 +352,7 @@ export async function POST(req: NextRequest) {
       .insert(instituteMembers)
       .values({
         instituteId: created.id,
+        memberCode: formatMemberId({ instituteTag: shortTag, sequence: 1 }),
         email,
         fullName: session.name,
         designation: "Institute Super-Admin (Creator)",
