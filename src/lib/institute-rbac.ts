@@ -1,0 +1,284 @@
+import { and, desc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  instituteInvitations,
+  instituteMembers,
+  institutes,
+} from "@/db/schema";
+
+export type InstituteAccessLevel = "SUPER_ADMIN" | "VC_REGISTRAR" | "CUSTOM";
+
+export interface SectionPermission {
+  view: boolean;
+  manage: boolean;
+}
+
+export interface InstitutePermissions {
+  departments: SectionPermission;
+  courses: SectionPermission;
+  members: SectionPermission;
+  referredStudents: SectionPermission;
+  rolesAccess: SectionPermission;
+}
+
+export const FULL_PERMISSIONS: InstitutePermissions = {
+  departments: { view: true, manage: true },
+  courses: { view: true, manage: true },
+  members: { view: true, manage: true },
+  referredStudents: { view: true, manage: true },
+  rolesAccess: { view: true, manage: true },
+};
+
+export const DEFAULT_CUSTOM_PERMISSIONS: InstitutePermissions = {
+  departments: { view: true, manage: false },
+  courses: { view: true, manage: false },
+  members: { view: false, manage: false },
+  referredStudents: { view: true, manage: false },
+  rolesAccess: { view: false, manage: false },
+};
+
+function mergeSection(
+  base: SectionPermission,
+  raw: unknown,
+): SectionPermission {
+  if (!raw || typeof raw !== "object") return base;
+  const obj = raw as Record<string, unknown>;
+  const manage = typeof obj.manage === "boolean" ? obj.manage : base.manage;
+  const view =
+    manage || (typeof obj.view === "boolean" ? obj.view : base.view);
+  return { view, manage };
+}
+
+export function normalizePermissions(
+  accessLevel: string,
+  raw?: unknown,
+): InstitutePermissions {
+  if (accessLevel === "SUPER_ADMIN" || accessLevel === "VC_REGISTRAR") {
+    return FULL_PERMISSIONS;
+  }
+  if (!raw || typeof raw !== "object") {
+    return DEFAULT_CUSTOM_PERMISSIONS;
+  }
+  const obj = raw as Record<string, unknown>;
+  return {
+    departments: mergeSection(
+      DEFAULT_CUSTOM_PERMISSIONS.departments,
+      obj.departments,
+    ),
+    courses: mergeSection(DEFAULT_CUSTOM_PERMISSIONS.courses, obj.courses),
+    members: mergeSection(DEFAULT_CUSTOM_PERMISSIONS.members, obj.members),
+    referredStudents: mergeSection(
+      DEFAULT_CUSTOM_PERMISSIONS.referredStudents,
+      obj.referredStudents,
+    ),
+    rolesAccess: mergeSection(
+      DEFAULT_CUSTOM_PERMISSIONS.rolesAccess,
+      obj.rolesAccess,
+    ),
+  };
+}
+
+export interface ResolvedInstituteContext {
+  institute: typeof institutes.$inferSelect;
+  member: typeof instituteMembers.$inferSelect | null;
+  isSuperAdmin: boolean;
+  accessLevel: InstituteAccessLevel;
+  permissions: InstitutePermissions;
+  scopedDepartmentIds: number[];
+}
+
+export async function resolveInstituteContext(
+  rawEmail: string,
+): Promise<ResolvedInstituteContext | null> {
+  const email = rawEmail.trim().toLowerCase();
+
+  const [ownedInstitute] = await db
+    .select()
+    .from(institutes)
+    .where(eq(institutes.ownerEmail, email))
+    .limit(1);
+
+  if (ownedInstitute) {
+    const [existingCreator] = await db
+      .select()
+      .from(instituteMembers)
+      .where(
+        and(
+          eq(instituteMembers.instituteId, ownedInstitute.id),
+          eq(instituteMembers.email, email),
+        ),
+      )
+      .limit(1);
+
+    const creatorMember =
+      existingCreator ??
+      (
+        await db
+          .insert(instituteMembers)
+          .values({
+            instituteId: ownedInstitute.id,
+            email,
+            fullName: ownedInstitute.officialName ?? null,
+            designation: "Institute Super-Admin (Creator)",
+            accessLevel: "SUPER_ADMIN",
+            permissions: FULL_PERMISSIONS,
+            scopedDepartmentIds: [],
+            isCreator: true,
+          })
+          .onConflictDoUpdate({
+            target: [instituteMembers.instituteId, instituteMembers.email],
+            set: {
+              accessLevel: "SUPER_ADMIN",
+              permissions: FULL_PERMISSIONS,
+              isCreator: true,
+              updatedAt: new Date(),
+            },
+          })
+          .returning()
+      )[0];
+
+    return {
+      institute: ownedInstitute,
+      member: creatorMember ?? null,
+      isSuperAdmin: true,
+      accessLevel: "SUPER_ADMIN",
+      permissions: FULL_PERMISSIONS,
+      scopedDepartmentIds: [],
+    };
+  }
+
+  const [memberRow] = await db
+    .select()
+    .from(instituteMembers)
+    .where(eq(instituteMembers.email, email))
+    .orderBy(desc(instituteMembers.updatedAt))
+    .limit(1);
+
+  if (memberRow) {
+    const [inst] = await db
+      .select()
+      .from(institutes)
+      .where(eq(institutes.id, memberRow.instituteId))
+      .limit(1);
+
+    if (inst) {
+      const level = (
+        memberRow.isCreator
+          ? "SUPER_ADMIN"
+          : memberRow.accessLevel === "VC_REGISTRAR"
+            ? "VC_REGISTRAR"
+            : "CUSTOM"
+      ) as InstituteAccessLevel;
+
+      const scoped = Array.isArray(memberRow.scopedDepartmentIds)
+        ? (memberRow.scopedDepartmentIds as unknown[]).filter(
+            (id): id is number => typeof id === "number",
+          )
+        : [];
+
+      return {
+        institute: inst,
+        member: memberRow,
+        isSuperAdmin: memberRow.isCreator || level === "SUPER_ADMIN",
+        accessLevel: level,
+        permissions: normalizePermissions(level, memberRow.permissions),
+        scopedDepartmentIds:
+          level === "SUPER_ADMIN" || level === "VC_REGISTRAR" ? [] : scoped,
+      };
+    }
+  }
+
+  // Backward compatibility for invitations accepted prior to institute_members
+  const [acceptedInvite] = await db
+    .select()
+    .from(instituteInvitations)
+    .where(
+      and(
+        eq(instituteInvitations.invitedEmail, email),
+        eq(instituteInvitations.status, "ACCEPTED"),
+      ),
+    )
+    .orderBy(desc(instituteInvitations.respondedAt))
+    .limit(1);
+
+  if (!acceptedInvite) return null;
+
+  const [inst] = await db
+    .select()
+    .from(institutes)
+    .where(eq(institutes.id, acceptedInvite.instituteId))
+    .limit(1);
+
+  if (!inst) return null;
+
+  const level: InstituteAccessLevel =
+    acceptedInvite.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM";
+  const perms = normalizePermissions(level, acceptedInvite.permissions);
+  const inviteScoped = Array.isArray(acceptedInvite.scopedDepartmentIds)
+    ? (acceptedInvite.scopedDepartmentIds as unknown[]).filter(
+        (id): id is number => typeof id === "number",
+      )
+    : acceptedInvite.departmentId
+      ? [acceptedInvite.departmentId]
+      : [];
+
+  const [inserted] = await db
+    .insert(instituteMembers)
+    .values({
+      instituteId: inst.id,
+      email,
+      designation: acceptedInvite.designation,
+      accessLevel: level,
+      permissions: perms,
+      scopedDepartmentIds: level === "VC_REGISTRAR" ? [] : inviteScoped,
+      isCreator: false,
+    })
+    .onConflictDoUpdate({
+      target: [instituteMembers.instituteId, instituteMembers.email],
+      set: {
+        designation: acceptedInvite.designation,
+        accessLevel: level,
+        permissions: perms,
+        scopedDepartmentIds: level === "VC_REGISTRAR" ? [] : inviteScoped,
+        updatedAt: new Date(),
+      },
+    })
+    .returning();
+
+  return {
+    institute: inst,
+    member: inserted ?? null,
+    isSuperAdmin: false,
+    accessLevel: level,
+    permissions: perms,
+    scopedDepartmentIds: level === "VC_REGISTRAR" ? [] : inviteScoped,
+  };
+}
+
+export function canAccessDepartment(
+  ctx: Pick<
+    ResolvedInstituteContext,
+    "accessLevel" | "scopedDepartmentIds"
+  >,
+  departmentId: number,
+  allDepartments: { id: number; parentDepartmentId: number | null }[],
+): boolean {
+  if (
+    ctx.accessLevel === "SUPER_ADMIN" ||
+    ctx.accessLevel === "VC_REGISTRAR" ||
+    ctx.scopedDepartmentIds.length === 0
+  ) {
+    return true;
+  }
+  if (ctx.scopedDepartmentIds.includes(departmentId)) {
+    return true;
+  }
+  const dept = allDepartments.find((d) => d.id === departmentId);
+  if (
+    dept?.parentDepartmentId &&
+    ctx.scopedDepartmentIds.includes(dept.parentDepartmentId)
+  ) {
+    return true;
+  }
+  return false;
+}

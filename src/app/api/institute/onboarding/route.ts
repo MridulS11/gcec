@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
   courses,
   instituteDepartments,
   instituteInvitations,
+  instituteMembers,
   institutes,
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
@@ -14,6 +15,11 @@ import {
   generateInstituteShortTag,
   generateTwoLetterCode,
 } from "@/lib/id-generator";
+import {
+  FULL_PERMISSIONS,
+  canAccessDepartment,
+  resolveInstituteContext,
+} from "@/lib/institute-rbac";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -38,7 +44,10 @@ const OnboardingSchema = z.object({
     .min(1, "At least one verification document is required"),
 });
 
-async function resolveUniqueShortTag(name: string, academicYear: number): Promise<string> {
+async function resolveUniqueShortTag(
+  name: string,
+  academicYear: number,
+): Promise<string> {
   const base = generateInstituteShortTag(name);
   const existing = await db
     .select({ shortTag: institutes.shortTag })
@@ -62,65 +71,69 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let [institute] = await db
-    .select()
-    .from(institutes)
-    .where(eq(institutes.ownerEmail, session.email))
-    .limit(1);
-
-  if (!institute) {
-    const [acceptedInvite] = await db
-      .select()
-      .from(instituteInvitations)
-      .where(
-        and(
-          eq(instituteInvitations.invitedEmail, session.email),
-          eq(instituteInvitations.status, "ACCEPTED"),
-        ),
-      )
-      .orderBy(desc(instituteInvitations.respondedAt))
-      .limit(1);
-
-    if (acceptedInvite) {
-      const [invitedInst] = await db
-        .select()
-        .from(institutes)
-        .where(eq(institutes.id, acceptedInvite.instituteId))
-        .limit(1);
-      institute = invitedInst;
-    }
-  }
-
-  if (!institute) {
+  const ctx = await resolveInstituteContext(session.email);
+  if (!ctx) {
     return NextResponse.json({
       institute: null,
       departments: [],
       courses: [],
       invitations: [],
+      members: [],
+      rbac: null,
     });
   }
 
-  const depts = await db
+  const allDepts = await db
     .select()
     .from(instituteDepartments)
-    .where(eq(instituteDepartments.instituteId, institute.id));
+    .where(eq(instituteDepartments.instituteId, ctx.institute.id));
 
-  const instCourses = await db
-    .select()
-    .from(courses)
-    .where(eq(courses.instituteId, institute.id));
+  const visibleDepts = ctx.permissions.departments.view
+    ? allDepts.filter((d) => canAccessDepartment(ctx, d.id, allDepts))
+    : [];
 
-  const invites = await db
-    .select()
-    .from(instituteInvitations)
-    .where(eq(instituteInvitations.instituteId, institute.id))
-    .orderBy(desc(instituteInvitations.createdAt));
+  const allCourses = ctx.permissions.courses.view
+    ? await db
+        .select()
+        .from(courses)
+        .where(eq(courses.instituteId, ctx.institute.id))
+    : [];
+
+  const visibleCourses = allCourses.filter((c) =>
+    canAccessDepartment(ctx, c.instituteDepartmentId, allDepts),
+  );
+
+  const invites =
+    ctx.permissions.members.view || ctx.permissions.rolesAccess.view
+      ? await db
+          .select()
+          .from(instituteInvitations)
+          .where(eq(instituteInvitations.instituteId, ctx.institute.id))
+          .orderBy(desc(instituteInvitations.createdAt))
+      : [];
+
+  const members =
+    ctx.permissions.rolesAccess.view || ctx.permissions.members.view
+      ? await db
+          .select()
+          .from(instituteMembers)
+          .where(eq(instituteMembers.instituteId, ctx.institute.id))
+          .orderBy(desc(instituteMembers.isCreator), instituteMembers.createdAt)
+      : [];
 
   return NextResponse.json({
-    institute,
-    departments: depts,
-    courses: instCourses,
+    institute: ctx.institute,
+    departments: visibleDepts,
+    allDepartments: allDepts,
+    courses: visibleCourses,
     invitations: invites,
+    members,
+    rbac: {
+      accessLevel: ctx.accessLevel,
+      isSuperAdmin: ctx.isSuperAdmin,
+      permissions: ctx.permissions,
+      scopedDepartmentIds: ctx.scopedDepartmentIds,
+    },
   });
 }
 
@@ -131,10 +144,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const email = session.email.trim().toLowerCase();
     const existing = await db
       .select()
       .from(institutes)
-      .where(eq(institutes.ownerEmail, session.email))
+      .where(eq(institutes.ownerEmail, email))
       .limit(1);
 
     if (existing.length > 0) {
@@ -173,7 +187,7 @@ export async function POST(req: NextRequest) {
         instituteCode,
         shortTag,
         name: parsed.data.name.trim(),
-        ownerEmail: session.email,
+        ownerEmail: email,
         officialName: session.name,
         registrarPhone: parsed.data.registrarPhone.trim(),
         website: parsed.data.website?.trim() || null,
@@ -191,6 +205,21 @@ export async function POST(req: NextRequest) {
         isActive: false,
       })
       .returning();
+
+    // Assign Super-Admin privileges to the institute creator
+    await db
+      .insert(instituteMembers)
+      .values({
+        instituteId: created.id,
+        email,
+        fullName: session.name,
+        designation: "Institute Super-Admin (Creator)",
+        accessLevel: "SUPER_ADMIN",
+        permissions: FULL_PERMISSIONS,
+        scopedDepartmentIds: [],
+        isCreator: true,
+      })
+      .onConflictDoNothing();
 
     return NextResponse.json({ ok: true, institute: created });
   } catch (err) {

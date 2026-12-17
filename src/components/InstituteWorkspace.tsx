@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  PermissionMatrixEditor,
+  type AccessLevelChoice,
+  type PermissionsMatrixState,
+} from "./PermissionMatrixEditor";
 
 interface ValidatedInstituteOption {
   id: number;
@@ -31,6 +36,7 @@ interface InstituteRecord {
 
 interface DepartmentRecord {
   id: number;
+  parentDepartmentId: number | null;
   code: string;
   name: string;
 }
@@ -47,7 +53,26 @@ interface InvitationRecord {
   id: number;
   invitedEmail: string;
   designation: string;
+  accessLevel: string;
   status: string;
+}
+
+interface MemberRecord {
+  id: number;
+  email: string;
+  fullName: string | null;
+  designation: string;
+  accessLevel: "SUPER_ADMIN" | "VC_REGISTRAR" | "CUSTOM";
+  permissions: PermissionsMatrixState;
+  scopedDepartmentIds: number[];
+  isCreator: boolean;
+}
+
+interface RbacState {
+  accessLevel: "SUPER_ADMIN" | "VC_REGISTRAR" | "CUSTOM";
+  isSuperAdmin: boolean;
+  permissions: PermissionsMatrixState;
+  scopedDepartmentIds: number[];
 }
 
 interface ReferredStudentRecord {
@@ -60,7 +85,28 @@ interface ReferredStudentRecord {
   educationalInfo: Record<string, string>;
 }
 
-type SidebarTab = "DEPARTMENTS" | "COURSES" | "MEMBERS" | "REFERRED_STUDENTS";
+type SidebarTab =
+  | "DEPARTMENTS"
+  | "COURSES"
+  | "MEMBERS"
+  | "REFERRED_STUDENTS"
+  | "ROLES_ACCESS";
+
+const DEFAULT_RBAC_PERMS: PermissionsMatrixState = {
+  departments: { view: true, manage: true },
+  courses: { view: true, manage: true },
+  members: { view: true, manage: true },
+  referredStudents: { view: true, manage: true },
+  rolesAccess: { view: true, manage: true },
+};
+
+const DEFAULT_CUSTOM_INVITE_PERMS: PermissionsMatrixState = {
+  departments: { view: true, manage: false },
+  courses: { view: true, manage: false },
+  members: { view: false, manage: false },
+  referredStudents: { view: true, manage: false },
+  rolesAccess: { view: false, manage: false },
+};
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -68,8 +114,16 @@ export function InstituteWorkspace() {
   const [loading, setLoading] = useState(true);
   const [institute, setInstitute] = useState<InstituteRecord | null>(null);
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
+  const [allDepartments, setAllDepartments] = useState<DepartmentRecord[]>([]);
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [invitations, setInvitations] = useState<InvitationRecord[]>([]);
+  const [members, setMembers] = useState<MemberRecord[]>([]);
+  const [rbac, setRbac] = useState<RbacState>({
+    accessLevel: "SUPER_ADMIN",
+    isSuperAdmin: true,
+    permissions: DEFAULT_RBAC_PERMS,
+    scopedDepartmentIds: [],
+  });
   const [referredStudents, setReferredStudents] = useState<
     ReferredStudentRecord[]
   >([]);
@@ -99,16 +153,31 @@ export function InstituteWorkspace() {
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Department, Course & Member Invite Form State (only active after validation)
+  // Department, Course, Member Invite & Role Editor State (only active after validation)
   const [deptCode, setDeptCode] = useState("");
   const [deptName, setDeptName] = useState("");
+  const [parentDeptId, setParentDeptId] = useState<number>(0);
   const [courseCode, setCourseCode] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
   const [courseDeptId, setCourseDeptId] = useState<number>(0);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteDesignation, setInviteDesignation] = useState("");
-  const [inviteDeptId, setInviteDeptId] = useState<number>(0);
+  const [inviteAccessLevel, setInviteAccessLevel] =
+    useState<AccessLevelChoice>("CUSTOM");
+  const [invitePermissions, setInvitePermissions] =
+    useState<PermissionsMatrixState>(DEFAULT_CUSTOM_INVITE_PERMS);
+  const [inviteScopedDeptIds, setInviteScopedDeptIds] = useState<number[]>([]);
   const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
+
+  // Roles & Access Member Editor
+  const [editingMemberId, setEditingMemberId] = useState<number | null>(null);
+  const [editAccessLevel, setEditAccessLevel] =
+    useState<AccessLevelChoice>("CUSTOM");
+  const [editPermissions, setEditPermissions] =
+    useState<PermissionsMatrixState>(DEFAULT_CUSTOM_INVITE_PERMS);
+  const [editScopedDeptIds, setEditScopedDeptIds] = useState<number[]>([]);
+  const [roleSaveSuccess, setRoleSaveSuccess] = useState<string | null>(null);
+  const [savingRole, setSavingRole] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -117,12 +186,20 @@ export function InstituteWorkspace() {
       if (res.ok) {
         setInstitute(data.institute);
         setDepartments(data.departments || []);
+        setAllDepartments(data.allDepartments || data.departments || []);
         setCourses(data.courses || []);
         setInvitations(data.invitations || []);
+        setMembers(data.members || []);
+        if (data.rbac) {
+          setRbac(data.rbac);
+        }
         if (data.departments?.length > 0) {
           setCourseDeptId((prev) => (prev === 0 ? data.departments[0].id : prev));
         }
-        if (data.institute?.validationStatus === "VALIDATED") {
+        if (
+          data.institute?.validationStatus === "VALIDATED" &&
+          (!data.rbac || data.rbac.permissions?.referredStudents?.view)
+        ) {
           const refRes = await fetch("/api/institute/referred-students");
           const refData = await refRes.json().catch(() => ({}));
           if (refRes.ok && Array.isArray(refData.students)) {
@@ -254,7 +331,11 @@ export function InstituteWorkspace() {
     const res = await fetch("/api/institute/departments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: deptCode, name: deptName }),
+      body: JSON.stringify({
+        code: deptCode,
+        name: deptName,
+        parentDepartmentId: parentDeptId > 0 ? parentDeptId : null,
+      }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -263,6 +344,7 @@ export function InstituteWorkspace() {
     }
     setDeptCode("");
     setDeptName("");
+    setParentDeptId(0);
     await loadData();
     setCourseDeptId(data.department.id);
   }
@@ -299,7 +381,11 @@ export function InstituteWorkspace() {
       body: JSON.stringify({
         invitedEmail: inviteEmail,
         designation: inviteDesignation,
-        departmentId: inviteDeptId > 0 ? inviteDeptId : undefined,
+        accessLevel: inviteAccessLevel,
+        permissions:
+          inviteAccessLevel === "CUSTOM" ? invitePermissions : undefined,
+        scopedDepartmentIds:
+          inviteAccessLevel === "CUSTOM" ? inviteScopedDeptIds : [],
       }),
     });
     const data = await res.json();
@@ -310,7 +396,50 @@ export function InstituteWorkspace() {
     setInviteSuccess(`Invitation sent to ${inviteEmail}`);
     setInviteEmail("");
     setInviteDesignation("");
+    setInviteScopedDeptIds([]);
     await loadData();
+  }
+
+  function startEditingMember(m: MemberRecord) {
+    setRoleSaveSuccess(null);
+    setError(null);
+    setEditingMemberId(m.id);
+    setEditAccessLevel(
+      m.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM",
+    );
+    setEditPermissions(m.permissions || DEFAULT_CUSTOM_INVITE_PERMS);
+    setEditScopedDeptIds(
+      Array.isArray(m.scopedDepartmentIds) ? m.scopedDepartmentIds : [],
+    );
+  }
+
+  async function handleSaveMemberRole(memberId: number) {
+    setError(null);
+    setRoleSaveSuccess(null);
+    setSavingRole(true);
+    try {
+      const res = await fetch("/api/institute/roles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          memberId,
+          accessLevel: editAccessLevel,
+          permissions: editPermissions,
+          scopedDepartmentIds:
+            editAccessLevel === "VC_REGISTRAR" ? [] : editScopedDeptIds,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to update member access.");
+        return;
+      }
+      setEditingMemberId(null);
+      setRoleSaveSuccess("Member access and permissions updated.");
+      await loadData();
+    } finally {
+      setSavingRole(false);
+    }
   }
 
   if (loading) {
@@ -706,15 +835,17 @@ export function InstituteWorkspace() {
   }
 
   // 3. Validated Institute Workspace with Full-Height Left Sidebar
-  const sidebarItems: {
+  const allSidebarItems: {
     id: SidebarTab;
     label: string;
+    allowed: boolean;
     badge?: number;
     icon: React.ReactNode;
   }[] = [
     {
       id: "DEPARTMENTS",
       label: "Departments",
+      allowed: rbac.permissions.departments.view,
       badge: departments.length,
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
@@ -725,6 +856,7 @@ export function InstituteWorkspace() {
     {
       id: "COURSES",
       label: "Add Courses",
+      allowed: rbac.permissions.courses.view,
       badge: courses.length,
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
@@ -736,6 +868,7 @@ export function InstituteWorkspace() {
     {
       id: "MEMBERS",
       label: "Members & Invites",
+      allowed: rbac.permissions.members.view,
       badge: invitations.length,
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
@@ -748,6 +881,7 @@ export function InstituteWorkspace() {
     {
       id: "REFERRED_STUDENTS",
       label: "Referred Students",
+      allowed: rbac.permissions.referredStudents.view,
       badge: referredStudents.length,
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
@@ -756,7 +890,48 @@ export function InstituteWorkspace() {
         </svg>
       ),
     },
+    {
+      id: "ROLES_ACCESS",
+      label: "Roles & Access",
+      allowed: rbac.permissions.rolesAccess.view,
+      badge: members.length,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+      ),
+    },
   ];
+
+  const sidebarItems = allSidebarItems.filter((item) => item.allowed);
+  const currentTab: SidebarTab = sidebarItems.some((i) => i.id === activeTab)
+    ? activeTab
+    : sidebarItems[0]?.id ?? "DEPARTMENTS";
+
+  const parentDepartments = departments.filter((d) => !d.parentDepartmentId);
+  const subDeptsByParent = new Map<number, DepartmentRecord[]>();
+  for (const d of departments) {
+    if (d.parentDepartmentId) {
+      const list = subDeptsByParent.get(d.parentDepartmentId) ?? [];
+      list.push(d);
+      subDeptsByParent.set(d.parentDepartmentId, list);
+    }
+  }
+
+  function formatDeptLabel(dept: DepartmentRecord): string {
+    if (!dept.parentDepartmentId) return dept.name;
+    const parent =
+      allDepartments.find((p) => p.id === dept.parentDepartmentId) ??
+      departments.find((p) => p.id === dept.parentDepartmentId);
+    return parent ? `${parent.name} → ${dept.name}` : dept.name;
+  }
+
+  const accessBadgeText =
+    rbac.accessLevel === "SUPER_ADMIN"
+      ? "Institute Super-Admin"
+      : rbac.accessLevel === "VC_REGISTRAR"
+        ? "VC / Registrar (Full Access)"
+        : "Granular Member Access";
 
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
@@ -770,12 +945,17 @@ export function InstituteWorkspace() {
           <h2 className="font-display mt-2.5 text-lg font-semibold leading-snug text-[#0B1F3A]">
             {institute.name}
           </h2>
-          <div className="mt-2.5 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              ID
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                ID
+              </span>
+              <span className="font-mono text-xs font-bold text-[#0B1F3A]">
+                {institute.instituteCode}
+              </span>
             </span>
-            <span className="font-mono text-xs font-bold text-[#0B1F3A]">
-              {institute.instituteCode}
+            <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-900">
+              {accessBadgeText}
             </span>
           </div>
         </div>
@@ -794,7 +974,7 @@ export function InstituteWorkspace() {
                 type="button"
                 onClick={() => setActiveTab(item.id)}
                 className={`flex shrink-0 items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
-                  activeTab === item.id
+                  currentTab === item.id
                     ? "bg-[#0B1F3A] text-white shadow-xs"
                     : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
                 }`}
@@ -802,7 +982,7 @@ export function InstituteWorkspace() {
                 <span className="flex items-center gap-2.5">
                   <span
                     className={
-                      activeTab === item.id ? "text-amber-400" : "text-slate-400"
+                      currentTab === item.id ? "text-amber-400" : "text-slate-400"
                     }
                   >
                     {item.icon}
@@ -812,7 +992,7 @@ export function InstituteWorkspace() {
                 {typeof item.badge === "number" && (
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      activeTab === item.id
+                      currentTab === item.id
                         ? "bg-amber-400 text-slate-950"
                         : "bg-slate-100 text-slate-600"
                     }`}
@@ -844,125 +1024,173 @@ export function InstituteWorkspace() {
               {error}
             </p>
           )}
-          {activeTab === "DEPARTMENTS" && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-              <h3 className="text-base font-bold text-[#0B1F3A]">
-                Departments
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Create academic or administrative departments for your
-                institute.
-              </p>
-
-              <form
-                onSubmit={handleAddDepartment}
-                className="mt-4 flex flex-col gap-2.5 sm:flex-row"
-              >
-                <input
-                  type="text"
-                  required
-                  value={deptCode}
-                  onChange={(e) => setDeptCode(e.target.value.toUpperCase())}
-                  placeholder="Code (e.g. AI_CS)"
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase sm:w-36"
-                />
-                <input
-                  type="text"
-                  required
-                  value={deptName}
-                  onChange={(e) => setDeptName(e.target.value)}
-                  placeholder="Department Name"
-                  className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
-                >
-                  Add Dept
-                </button>
-              </form>
-
-              <ul className="mt-4 divide-y divide-slate-100 text-xs">
-                {departments.length === 0 ? (
-                  <li className="py-3 text-slate-400">
-                    No departments added yet.
-                  </li>
-                ) : (
-                  departments.map((d) => (
-                    <li
-                      key={d.id}
-                      className="flex items-center justify-between py-2.5"
-                    >
-                      <span className="font-semibold text-slate-800">
-                        {d.name}
-                      </span>
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
-                        {d.code}
-                      </span>
-                    </li>
-                  ))
-                )}
-              </ul>
+          {sidebarItems.length === 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+              No sections have been assigned to your role yet. Contact your
+              Vice-Chancellor / Registrar Office.
             </div>
           )}
 
-          {activeTab === "COURSES" && (
+          {currentTab === "DEPARTMENTS" && rbac.permissions.departments.view && (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
               <h3 className="text-base font-bold text-[#0B1F3A]">
-                Add Courses
+                Departments &amp; Sub-Departments
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Create top-level departments or bind sub-departments to a parent
+                department.
+              </p>
+
+              {rbac.permissions.departments.manage && (
+                <form
+                  onSubmit={handleAddDepartment}
+                  className="mt-4 grid gap-2.5 sm:grid-cols-12"
+                >
+                  <select
+                    value={parentDeptId}
+                    onChange={(e) => setParentDeptId(Number(e.target.value))}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:col-span-4"
+                  >
+                    <option value={0}>Top-Level Department (No Parent)</option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        Sub-Dept under: {formatDeptLabel(d)}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    value={deptCode}
+                    onChange={(e) => setDeptCode(e.target.value.toUpperCase())}
+                    placeholder="Code (e.g. AI_CS)"
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase sm:col-span-2"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={deptName}
+                    onChange={(e) => setDeptName(e.target.value)}
+                    placeholder="Department or Sub-Department Name"
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs sm:col-span-4"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] sm:col-span-2"
+                  >
+                    Add
+                  </button>
+                </form>
+              )}
+
+              <div className="mt-5 space-y-2 text-xs">
+                {departments.length === 0 ? (
+                  <p className="py-3 text-slate-400">
+                    No departments added yet.
+                  </p>
+                ) : (
+                  parentDepartments.map((parent) => {
+                    const children = subDeptsByParent.get(parent.id) ?? [];
+                    return (
+                      <div
+                        key={parent.id}
+                        className="rounded-xl border border-slate-200 bg-slate-50/50 p-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-[#0B1F3A]">
+                            {parent.name}
+                          </span>
+                          <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600 border border-slate-200">
+                            {parent.code}
+                          </span>
+                        </div>
+                        {children.length > 0 && (
+                          <ul className="mt-2.5 space-y-1.5 border-l-2 border-amber-400 pl-3">
+                            {children.map((sub) => (
+                              <li
+                                key={sub.id}
+                                className="flex items-center justify-between rounded-lg bg-white px-3 py-1.5 border border-slate-100"
+                              >
+                                <span className="flex items-center gap-2 font-semibold text-slate-700">
+                                  <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                    Sub-Dept
+                                  </span>
+                                  {sub.name}
+                                </span>
+                                <span className="font-mono text-[11px] text-slate-500">
+                                  {sub.code}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {currentTab === "COURSES" && rbac.permissions.courses.view && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+              <h3 className="text-base font-bold text-[#0B1F3A]">
+                Courses
               </h3>
               <p className="mt-1 text-xs text-slate-500">
                 Course IDs are automatically generated from your institute tag (
                 <code>{institute.shortTag}-&lt;COURSE&gt;-26</code>).
               </p>
 
-              <form onSubmit={handleAddCourse} className="mt-4 space-y-2.5">
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <select
-                    value={courseDeptId}
-                    onChange={(e) => setCourseDeptId(Number(e.target.value))}
-                    disabled={departments.length === 0}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                  >
-                    {departments.length === 0 ? (
-                      <option value={0}>Add a department first</option>
-                    ) : (
-                      departments.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                  <input
-                    type="text"
-                    required
-                    value={courseCode}
-                    onChange={(e) =>
-                      setCourseCode(e.target.value.toUpperCase())
-                    }
-                    placeholder="Course Code (e.g. BEAI)"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase"
-                  />
-                </div>
-                <div className="flex gap-2.5">
-                  <input
-                    type="text"
-                    required
-                    value={courseTitle}
-                    onChange={(e) => setCourseTitle(e.target.value)}
-                    placeholder="Course Title (e.g. BE in Artificial Intelligence)"
-                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                  />
-                  <button
-                    type="submit"
-                    disabled={departments.length === 0}
-                    className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                  >
-                    Add Course
-                  </button>
-                </div>
-              </form>
+              {rbac.permissions.courses.manage && (
+                <form onSubmit={handleAddCourse} className="mt-4 space-y-2.5">
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <select
+                      value={courseDeptId}
+                      onChange={(e) => setCourseDeptId(Number(e.target.value))}
+                      disabled={departments.length === 0}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                    >
+                      {departments.length === 0 ? (
+                        <option value={0}>Add a department first</option>
+                      ) : (
+                        departments.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {formatDeptLabel(d)}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                    <input
+                      type="text"
+                      required
+                      value={courseCode}
+                      onChange={(e) =>
+                        setCourseCode(e.target.value.toUpperCase())
+                      }
+                      placeholder="Course Code (e.g. BEAI)"
+                      className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase"
+                    />
+                  </div>
+                  <div className="flex gap-2.5">
+                    <input
+                      type="text"
+                      required
+                      value={courseTitle}
+                      onChange={(e) => setCourseTitle(e.target.value)}
+                      placeholder="Course Title (e.g. BE in Artificial Intelligence)"
+                      className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      disabled={departments.length === 0}
+                      className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                    >
+                      Add Course
+                    </button>
+                  </div>
+                </form>
+              )}
 
               <ul className="mt-4 divide-y divide-slate-100 text-xs">
                 {courses.length === 0 ? (
@@ -988,15 +1216,14 @@ export function InstituteWorkspace() {
             </div>
           )}
 
-          {activeTab === "MEMBERS" && (
+          {currentTab === "MEMBERS" && rbac.permissions.members.view && (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
               <h3 className="text-base font-bold text-[#0B1F3A]">
-                Invite Institute Members
+                Members &amp; Invites
               </h3>
               <p className="mt-1 text-xs text-slate-500">
-                Send an invitation using the user&apos;s email ID. They will
-                receive a notification in their portal to accept or reject with
-                your institute name, location, and designation.
+                Invite members by email ID and assign their Access Level and
+                granular permissions.
               </p>
 
               {inviteSuccess && (
@@ -1005,52 +1232,52 @@ export function InstituteWorkspace() {
                 </p>
               )}
 
-              <form
-                onSubmit={handleSendInvite}
-                className="mt-4 grid gap-2.5 sm:grid-cols-4"
-              >
-                <input
-                  type="email"
-                  required
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="member@institute.edu"
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                />
-                <input
-                  type="text"
-                  required
-                  value={inviteDesignation}
-                  onChange={(e) => setInviteDesignation(e.target.value)}
-                  placeholder="Designation (e.g. HOD, ISA)"
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                />
-                <select
-                  value={inviteDeptId}
-                  onChange={(e) => setInviteDeptId(Number(e.target.value))}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                >
-                  <option value={0}>General / All Departments</option>
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
-                >
-                  Send Invite
-                </button>
-              </form>
+              {rbac.permissions.members.manage && (
+                <form onSubmit={handleSendInvite} className="mt-4 space-y-4">
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <input
+                      type="email"
+                      required
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                      placeholder="member@institute.edu"
+                      className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={inviteDesignation}
+                      onChange={(e) => setInviteDesignation(e.target.value)}
+                      placeholder="Designation (e.g. Vice-Chancellor, HOD, ISA)"
+                      className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+
+                  <PermissionMatrixEditor
+                    accessLevel={inviteAccessLevel}
+                    onAccessLevelChange={setInviteAccessLevel}
+                    permissions={invitePermissions}
+                    onPermissionsChange={setInvitePermissions}
+                    departments={allDepartments}
+                    scopedDepartmentIds={inviteScopedDeptIds}
+                    onScopedDepartmentIdsChange={setInviteScopedDeptIds}
+                  />
+
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#14325c]"
+                  >
+                    Send Member Invite
+                  </button>
+                </form>
+              )}
 
               {invitations.length > 0 && (
-                <ul className="mt-4 divide-y divide-slate-100 text-xs">
+                <ul className="mt-6 divide-y divide-slate-100 border-t border-slate-100 pt-2 text-xs">
                   {invitations.map((inv) => (
                     <li
                       key={inv.id}
-                      className="flex items-center justify-between py-2.5"
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                     >
                       <div>
                         <span className="font-semibold text-slate-800">
@@ -1058,6 +1285,11 @@ export function InstituteWorkspace() {
                         </span>{" "}
                         <span className="text-slate-500">
                           · {inv.designation}
+                        </span>{" "}
+                        <span className="ml-1 rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                          {inv.accessLevel === "VC_REGISTRAR"
+                            ? "VC / Registrar (Full)"
+                            : "Custom Access"}
                         </span>
                       </div>
                       <span
@@ -1078,56 +1310,160 @@ export function InstituteWorkspace() {
             </div>
           )}
 
-          {activeTab === "REFERRED_STUDENTS" && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-              <h3 className="text-base font-bold text-[#0B1F3A]">
-                Referred Students ({referredStudents.length})
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Validated scholarship applicants referred to your institute by
-                A2A staff.
-              </p>
-
-              {referredStudents.length === 0 ? (
-                <p className="py-8 text-center text-xs text-slate-400">
-                  No students have been referred to your institute yet.
+          {currentTab === "REFERRED_STUDENTS" &&
+            rbac.permissions.referredStudents.view && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+                <h3 className="text-base font-bold text-[#0B1F3A]">
+                  Referred Students ({referredStudents.length})
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Validated scholarship applicants referred to your institute by
+                  A2A staff.
                 </p>
-              ) : (
-                <div className="mt-4 divide-y divide-slate-100">
-                  {referredStudents.map((st) => (
-                    <div key={st.id} className="py-3.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <span className="text-sm font-bold text-[#0B1F3A]">
-                            {st.fullName}
-                          </span>{" "}
-                          <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
-                            {st.applicantId}
+
+                {referredStudents.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-slate-400">
+                    No students have been referred to your institute yet.
+                  </p>
+                ) : (
+                  <div className="mt-4 divide-y divide-slate-100">
+                    {referredStudents.map((st) => (
+                      <div key={st.id} className="py-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="text-sm font-bold text-[#0B1F3A]">
+                              {st.fullName}
+                            </span>{" "}
+                            <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
+                              {st.applicantId}
+                            </span>
+                          </div>
+                          <span className="text-xs font-medium text-blue-700">
+                            {st.coursePreference}
                           </span>
                         </div>
-                        <span className="text-xs font-medium text-blue-700">
-                          {st.coursePreference}
-                        </span>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {st.email}
+                        </p>
+                        {st.subjectPreferences?.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {st.subjectPreferences.map((sub) => (
+                              <span
+                                key={sub}
+                                className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
+                              >
+                                {sub}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">{st.email}</p>
-                      {st.subjectPreferences?.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {st.subjectPreferences.map((sub) => (
-                            <span
-                              key={sub}
-                              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+          {currentTab === "ROLES_ACCESS" &&
+            rbac.permissions.rolesAccess.view && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+                <h3 className="text-base font-bold text-[#0B1F3A]">
+                  Roles &amp; Access Control
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Manage granular section permissions and department/sub-department
+                  scopes for every institute member.
+                </p>
+
+                {roleSaveSuccess && (
+                  <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                    {roleSaveSuccess}
+                  </p>
+                )}
+
+                <div className="mt-5 space-y-3">
+                  {members.map((m) => {
+                    const isEditing = editingMemberId === m.id;
+                    const canEdit =
+                      !m.isCreator &&
+                      (rbac.isSuperAdmin ||
+                        rbac.accessLevel === "VC_REGISTRAR" ||
+                        rbac.permissions.rolesAccess.manage);
+
+                    return (
+                      <div
+                        key={m.id}
+                        className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-bold text-[#0B1F3A]">
+                                {m.fullName || m.email}
+                              </span>
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                  m.isCreator || m.accessLevel === "SUPER_ADMIN"
+                                    ? "bg-[#0B1F3A] text-amber-300"
+                                    : m.accessLevel === "VC_REGISTRAR"
+                                      ? "bg-blue-100 text-blue-900"
+                                      : "bg-slate-200 text-slate-700"
+                                }`}
+                              >
+                                {m.isCreator || m.accessLevel === "SUPER_ADMIN"
+                                  ? "Institute Super-Admin"
+                                  : m.accessLevel === "VC_REGISTRAR"
+                                    ? "VC / Registrar (Full Access)"
+                                    : "Custom Granular"}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {m.email} · {m.designation}
+                            </p>
+                          </div>
+
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                isEditing
+                                  ? setEditingMemberId(null)
+                                  : startEditingMember(m)
+                              }
+                              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                             >
-                              {sub}
-                            </span>
-                          ))}
+                              {isEditing ? "Cancel" : "Configure Access"}
+                            </button>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  ))}
+
+                        {isEditing && (
+                          <div className="mt-4 space-y-4 border-t border-slate-200 pt-4">
+                            <PermissionMatrixEditor
+                              accessLevel={editAccessLevel}
+                              onAccessLevelChange={setEditAccessLevel}
+                              permissions={editPermissions}
+                              onPermissionsChange={setEditPermissions}
+                              departments={allDepartments}
+                              scopedDepartmentIds={editScopedDeptIds}
+                              onScopedDepartmentIdsChange={setEditScopedDeptIds}
+                            />
+                            <button
+                              type="button"
+                              disabled={savingRole}
+                              onClick={() => handleSaveMemberRole(m.id)}
+                              className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                            >
+                              {savingRole ? "Saving..." : "Save Access"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
         </div>
       </div>
     </div>
