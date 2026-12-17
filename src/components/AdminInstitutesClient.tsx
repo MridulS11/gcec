@@ -1,6 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  PortalDocumentModal,
+  type PortalDocumentItem,
+} from "./PortalDocumentModal";
 
 interface DocItem {
   name: string;
@@ -50,6 +54,7 @@ export function AdminInstitutesClient({
   const [addingMaster, setAddingMaster] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [viewingDoc, setViewingDoc] = useState<PortalDocumentItem | null>(null);
 
   const loadInstitutes = useCallback(async () => {
     try {
@@ -195,13 +200,22 @@ export function AdminInstitutesClient({
                   {inst.documents?.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       {inst.documents.map((d, idx) => (
-                        <span
+                        <button
                           key={`${d.name}-${idx}`}
-                          className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800"
+                          type="button"
+                          onClick={() =>
+                            setViewingDoc({
+                              title: `${inst.name} — Verification Document`,
+                              fileName: d.name,
+                              mimeType: d.mimeType,
+                              url: d.url,
+                            })
+                          }
+                          className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
                         >
-                          {d.name} ({(d.sizeBytes / (1024 * 1024)).toFixed(2)}{" "}
-                          MB)
-                        </span>
+                          View: {d.name} (
+                          {(d.sizeBytes / (1024 * 1024)).toFixed(2)} MB)
+                        </button>
                       ))}
                     </div>
                   )}
@@ -264,6 +278,28 @@ export function AdminInstitutesClient({
                   {inst.officialName} · {inst.ownerEmail}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">{inst.address}</p>
+                {inst.documents?.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-2 border-t border-slate-100 pt-2.5">
+                    {inst.documents.map((d, idx) => (
+                      <button
+                        key={`${d.name}-${idx}`}
+                        type="button"
+                        onClick={() =>
+                          setViewingDoc({
+                            title: `${inst.name} — Verification Document`,
+                            fileName: d.name,
+                            mimeType: d.mimeType,
+                            url: d.url,
+                          })
+                        }
+                        className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
+                      >
+                        View: {d.name} (
+                        {(d.sizeBytes / (1024 * 1024)).toFixed(2)} MB)
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -349,6 +385,11 @@ export function AdminInstitutesClient({
           ))}
         </div>
       </section>
+
+      <PortalDocumentModal
+        doc={viewingDoc}
+        onClose={() => setViewingDoc(null)}
+      />
     </div>
   );
 }

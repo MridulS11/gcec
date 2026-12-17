@@ -121,4 +121,94 @@ export async function uploadToGcecCloudinary(
   });
 }
 
+/**
+ * Generate a short-lived signed Cloudinary API download URL for an existing
+ * asset inside our configured cloud and `gcec/` folder. Prevents 401 ACL
+ * errors when Cloudinary restricts unauthenticated PDF delivery.
+ */
+export function getSignedCloudinaryDownloadUrl(rawUrl: string): {
+  primaryUrl: string;
+  fallbackUrl?: string;
+  ext: string;
+} | null {
+  const missing = getMissingCloudinaryVars();
+  if (missing.length > 0) return null;
+
+  const creds = resolveCloudinaryCredentials();
+  cloudinary.config({
+    cloud_name: creds.cloudName,
+    api_key: creds.apiKey,
+    api_secret: creds.apiSecret,
+    secure: true,
+  });
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.hostname !== "res.cloudinary.com"
+  ) {
+    return null;
+  }
+
+  const segments = parsed.pathname
+    .split("/")
+    .filter(Boolean)
+    .map((s) => decodeURIComponent(s));
+
+  // Expected: [cloudName, resourceType, deliveryType, (optional v123456), ...publicIdParts]
+  if (segments.length < 4) return null;
+  const [cloudName, resourceType, deliveryType, ...rest] = segments;
+
+  if (cloudName !== creds.cloudName) return null;
+  if (!["image", "raw", "video"].includes(resourceType)) return null;
+  if (!["upload", "authenticated", "private"].includes(deliveryType)) {
+    return null;
+  }
+
+  const idSegments =
+    rest.length > 1 && /^v\d+$/.test(rest[0]) ? rest.slice(1) : rest;
+  const fullPath = idSegments.join("/");
+  if (!/^gcec\//i.test(fullPath)) return null;
+
+  const lastDot = fullPath.lastIndexOf(".");
+  const ext =
+    lastDot > fullPath.lastIndexOf("/")
+      ? fullPath.slice(lastDot + 1).toLowerCase()
+      : "";
+  const baseId = lastDot > fullPath.lastIndexOf("/")
+    ? fullPath.slice(0, lastDot)
+    : fullPath;
+
+  const expiresAt = Math.floor(Date.now() / 1000) + 300;
+
+  if (resourceType === "raw") {
+    const primaryUrl = cloudinary.utils.private_download_url(fullPath, "", {
+      resource_type: "raw",
+      type: deliveryType,
+      expires_at: expiresAt,
+    });
+    return { primaryUrl, fallbackUrl: rawUrl, ext };
+  }
+
+  const primaryUrl = cloudinary.utils.private_download_url(baseId, ext, {
+    resource_type: resourceType,
+    type: deliveryType,
+    expires_at: expiresAt,
+  });
+
+  const rawFallback = cloudinary.utils.private_download_url(fullPath, "", {
+    resource_type: "raw",
+    type: deliveryType,
+    expires_at: expiresAt,
+  });
+
+  return { primaryUrl, fallbackUrl: rawFallback, ext };
+}
+
 export { cloudinary };
