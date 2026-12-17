@@ -5,6 +5,7 @@ import { db } from "@/db";
 import {
   courses,
   courseSubjects,
+  instituteActivities,
   instituteDepartments,
   instituteInvitations,
   instituteMembers,
@@ -21,6 +22,7 @@ import {
 import {
   FULL_PERMISSIONS,
   canAccessDepartment,
+  canViewActivity,
   generateNextMemberCode,
   normalizePermissions,
   resolveInstituteContext,
@@ -86,6 +88,7 @@ export async function GET() {
       invitations: [],
       members: [],
       roles: [],
+      activities: [],
       rbac: null,
     });
   }
@@ -260,6 +263,23 @@ export async function GET() {
     }
   }
 
+  let visibleActivities: (typeof instituteActivities.$inferSelect)[] = [];
+  if (
+    ctx.institute.validationStatus === "VALIDATED" &&
+    ctx.permissions.activity.view
+  ) {
+    const rawActivities = await db
+      .select()
+      .from(instituteActivities)
+      .where(eq(instituteActivities.instituteId, ctx.institute.id))
+      .orderBy(desc(instituteActivities.createdAt))
+      .limit(200);
+
+    visibleActivities = rawActivities.filter((act) =>
+      canViewActivity(ctx, act.departmentId, allDepts),
+    );
+  }
+
   return NextResponse.json({
     institute: ctx.institute,
     departments: visibleDepts,
@@ -269,6 +289,7 @@ export async function GET() {
     invitations: invites,
     members,
     roles,
+    activities: visibleActivities,
     rbac: {
       accessLevel: ctx.accessLevel,
       isSuperAdmin: ctx.isSuperAdmin,

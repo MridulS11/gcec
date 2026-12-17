@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type PermissionsMatrixState } from "./PermissionMatrixEditor";
 import {
+  InstituteActivitySection,
+  type ActivityRecord,
+} from "./InstituteActivitySection";
+import {
   InstituteCoursesSection,
   type CourseRecord,
   type CourseSubjectRecord,
@@ -72,7 +76,8 @@ type SidebarTab =
   | "COURSES"
   | "MEMBERS"
   | "REFERRED_STUDENTS"
-  | "ROLES_ACCESS";
+  | "ROLES_ACCESS"
+  | "ACTIVITY";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -88,6 +93,7 @@ export function InstituteWorkspace() {
   const [invitations, setInvitations] = useState<InvitationRecord[]>([]);
   const [members, setMembers] = useState<MemberRecord[]>([]);
   const [roles, setRoles] = useState<RoleRecord[]>([]);
+  const [activities, setActivities] = useState<ActivityRecord[]>([]);
   const [rbac, setRbac] = useState<RbacState>({
     accessLevel: "SUPER_ADMIN",
     isSuperAdmin: true,
@@ -149,6 +155,7 @@ export function InstituteWorkspace() {
         setInvitations(data.invitations || []);
         setMembers(data.members || []);
         setRoles(data.roles || []);
+        setActivities(data.activities || []);
         if (data.rbac) {
           setRbac(data.rbac);
         }
@@ -820,6 +827,18 @@ export function InstituteWorkspace() {
         </svg>
       ),
     },
+    {
+      id: "ACTIVITY",
+      label: "Activity Log",
+      allowed: rbac.permissions.activity?.view ?? false,
+      badge: activities.length,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+          <circle cx="12" cy="12" r="9" />
+          <polyline points="12 7 12 12 15 15" />
+        </svg>
+      ),
+    },
   ];
 
   const sidebarItems = allSidebarItems.filter((item) => item.allowed);
@@ -1236,6 +1255,16 @@ export function InstituteWorkspace() {
                 }
                 onReload={loadData}
                 onError={setError}
+              />
+            )}
+
+          {currentTab === "ACTIVITY" &&
+            (rbac.permissions.activity?.view ?? false) && (
+              <InstituteActivitySection
+                activities={activities}
+                departments={departments}
+                allDepartments={allDepartments}
+                onRefresh={loadData}
               />
             )}
         </div>

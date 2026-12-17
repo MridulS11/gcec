@@ -54,6 +54,7 @@ export const FULL_PERMS_MATRIX: PermissionsMatrixState = {
   members: { view: true, manage: true },
   referredStudents: { view: true, manage: true },
   rolesAccess: { view: true, manage: true },
+  activity: { view: true, manage: true },
 };
 
 export const DEFAULT_CUSTOM_PERMS_MATRIX: PermissionsMatrixState = {
@@ -62,6 +63,7 @@ export const DEFAULT_CUSTOM_PERMS_MATRIX: PermissionsMatrixState = {
   members: { view: false, manage: false },
   referredStudents: { view: true, manage: false },
   rolesAccess: { view: false, manage: false },
+  activity: { view: false, manage: false },
 };
 
 export function formatMemberRoleTag(opts: {
@@ -96,6 +98,7 @@ export function getPermissionPills(
     ["members", "Members & Invites"],
     ["referredStudents", "Referred Students"],
     ["rolesAccess", "Roles & Access"],
+    ["activity", "Activity Log"],
   ];
   const pills: string[] = [];
   for (const [key, label] of labels) {
@@ -151,9 +154,13 @@ export function permissionsMatrixDiffer(
     "members",
     "referredStudents",
     "rolesAccess",
+    "activity",
   ];
   for (const k of keys) {
-    if (permsA[k].view !== permsB[k].view || permsA[k].manage !== permsB[k].manage) {
+    if (
+      (permsA[k]?.view ?? false) !== (permsB[k]?.view ?? false) ||
+      (permsA[k]?.manage ?? false) !== (permsB[k]?.manage ?? false)
+    ) {
       return true;
     }
   }

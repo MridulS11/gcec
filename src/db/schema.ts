@@ -497,3 +497,29 @@ export const instituteMembers = pgTable(
     index("inst_members_code_idx").on(t.instituteId, t.memberCode),
   ],
 );
+
+export const instituteActivities = pgTable(
+  "institute_activities",
+  {
+    id: serial("id").primaryKey(),
+    instituteId: integer("institute_id")
+      .notNull()
+      .references(() => institutes.id, { onDelete: "cascade" }),
+    actorEmail: text("actor_email").notNull(),
+    actorName: text("actor_name"),
+    actorMemberCode: text("actor_member_code"),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(), // DEPARTMENT | COURSE | SUBJECT | MEMBER | INVITATION | ROLE
+    entityLabel: text("entity_label").notNull(),
+    departmentId: integer("department_id").references(
+      () => instituteDepartments.id,
+      { onDelete: "set null" },
+    ),
+    details: text("details"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("inst_activities_inst_created_idx").on(t.instituteId, t.createdAt),
+    index("inst_activities_dept_idx").on(t.departmentId),
+  ],
+);

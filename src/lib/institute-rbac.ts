@@ -1,6 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  instituteActivities,
   instituteInvitations,
   instituteMembers,
   institutes,
@@ -20,6 +21,7 @@ export interface InstitutePermissions {
   members: SectionPermission;
   referredStudents: SectionPermission;
   rolesAccess: SectionPermission;
+  activity: SectionPermission;
 }
 
 export const FULL_PERMISSIONS: InstitutePermissions = {
@@ -28,6 +30,7 @@ export const FULL_PERMISSIONS: InstitutePermissions = {
   members: { view: true, manage: true },
   referredStudents: { view: true, manage: true },
   rolesAccess: { view: true, manage: true },
+  activity: { view: true, manage: true },
 };
 
 export const DEFAULT_CUSTOM_PERMISSIONS: InstitutePermissions = {
@@ -36,6 +39,7 @@ export const DEFAULT_CUSTOM_PERMISSIONS: InstitutePermissions = {
   members: { view: false, manage: false },
   referredStudents: { view: true, manage: false },
   rolesAccess: { view: false, manage: false },
+  activity: { view: false, manage: false },
 };
 
 function mergeSection(
@@ -76,6 +80,7 @@ export function normalizePermissions(
       DEFAULT_CUSTOM_PERMISSIONS.rolesAccess,
       obj.rolesAccess,
     ),
+    activity: mergeSection(DEFAULT_CUSTOM_PERMISSIONS.activity, obj.activity),
   };
 }
 
@@ -106,6 +111,7 @@ export function permissionsDiffer(
     "members",
     "referredStudents",
     "rolesAccess",
+    "activity",
   ];
   for (const key of keys) {
     if (a[key].view !== b[key].view || a[key].manage !== b[key].manage) {
@@ -394,4 +400,62 @@ export function canAccessDepartment(
     return true;
   }
   return false;
+}
+
+export async function recordInstituteActivity(params: {
+  instituteId: number;
+  actorEmail: string;
+  actorName?: string | null;
+  actorMemberCode?: string | null;
+  action: string;
+  entityType:
+    | "DEPARTMENT"
+    | "COURSE"
+    | "SUBJECT"
+    | "MEMBER"
+    | "INVITATION"
+    | "ROLE";
+  entityLabel: string;
+  departmentId?: number | null;
+  details?: string | null;
+}): Promise<void> {
+  try {
+    await db.insert(instituteActivities).values({
+      instituteId: params.instituteId,
+      actorEmail: params.actorEmail.trim().toLowerCase(),
+      actorName: params.actorName ?? null,
+      actorMemberCode: params.actorMemberCode ?? null,
+      action: params.action,
+      entityType: params.entityType,
+      entityLabel: params.entityLabel,
+      departmentId: params.departmentId ?? null,
+      details: params.details ?? null,
+    });
+  } catch {
+    // Never fail primary operations if activity logging fails
+  }
+}
+
+export function canViewActivity(
+  ctx: Pick<
+    ResolvedInstituteContext,
+    "accessLevel" | "permissions" | "scopedDepartmentIds"
+  >,
+  activityDepartmentId: number | null,
+  allDepartments: { id: number; parentDepartmentId: number | null }[],
+): boolean {
+  if (!ctx.permissions.activity.view) {
+    return false;
+  }
+  if (
+    ctx.accessLevel === "SUPER_ADMIN" ||
+    ctx.accessLevel === "VC_REGISTRAR" ||
+    ctx.scopedDepartmentIds.length === 0
+  ) {
+    return true;
+  }
+  if (activityDepartmentId === null) {
+    return false;
+  }
+  return canAccessDepartment(ctx, activityDepartmentId, allDepartments);
 }

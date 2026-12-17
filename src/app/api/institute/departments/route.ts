@@ -6,6 +6,7 @@ import { instituteDepartments } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
   canAccessDepartment,
+  recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 
@@ -100,6 +101,18 @@ export async function POST(req: NextRequest) {
         .values(values)
         .returning();
 
+      await recordInstituteActivity({
+        instituteId: ctx.institute.id,
+        actorEmail: session.email,
+        actorName: ctx.member?.fullName ?? session.name,
+        actorMemberCode: ctx.member?.memberCode ?? null,
+        action: "SUB_DEPARTMENTS_ADDED",
+        entityType: "DEPARTMENT",
+        entityLabel: created.map((d) => `${d.name} (${d.code})`).join(", "),
+        departmentId: parentId,
+        details: `Added ${created.length} sub-department(s) under parent ID ${parentId}`,
+      });
+
       return NextResponse.json({ ok: true, departments: created });
     }
 
@@ -112,6 +125,20 @@ export async function POST(req: NextRequest) {
         name: parsed.data.name.trim(),
       })
       .returning();
+
+    await recordInstituteActivity({
+      instituteId: ctx.institute.id,
+      actorEmail: session.email,
+      actorName: ctx.member?.fullName ?? session.name,
+      actorMemberCode: ctx.member?.memberCode ?? null,
+      action: "DEPARTMENT_CREATED",
+      entityType: "DEPARTMENT",
+      entityLabel: `${created.name} (${created.code})`,
+      departmentId: created.id,
+      details: parentId
+        ? `Created sub-department under parent ID ${parentId}`
+        : "Created top-level department",
+    });
 
     return NextResponse.json({ ok: true, department: created });
   } catch (err) {

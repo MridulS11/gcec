@@ -11,6 +11,7 @@ import { getServerSession } from "@/lib/demo-session";
 import {
   generateNextMemberCode,
   normalizePermissions,
+  recordInstituteActivity,
 } from "@/lib/institute-rbac";
 
 export async function GET() {
@@ -185,6 +186,30 @@ export async function PATCH(req: NextRequest) {
           updatedAt: new Date(),
         },
       });
+
+    await recordInstituteActivity({
+      instituteId: updated.instituteId,
+      actorEmail: email,
+      actorName: fullName,
+      actorMemberCode: memberCode,
+      action: "INVITE_ACCEPTED",
+      entityType: "MEMBER",
+      entityLabel: `${fullName} (${memberCode})`,
+      departmentId: scoped[0] ?? updated.departmentId ?? null,
+      details: `Joined as ${updated.designation}${updated.roleName ? ` · Role: ${updated.roleName}${updated.hasCustomAccess ? " (custom)" : ""}` : ""}`,
+    });
+  } else {
+    await recordInstituteActivity({
+      instituteId: updated.instituteId,
+      actorEmail: email,
+      actorName: session.name,
+      actorMemberCode: null,
+      action: "INVITE_REJECTED",
+      entityType: "INVITATION",
+      entityLabel: `${email} (${updated.designation})`,
+      departmentId: updated.departmentId ?? null,
+      details: "Invitation rejected by recipient",
+    });
   }
 
   return NextResponse.json({ ok: true, status: nextStatus });

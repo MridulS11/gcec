@@ -7,6 +7,7 @@ import { getServerSession } from "@/lib/demo-session";
 import { formatCourseId } from "@/lib/id-generator";
 import {
   canAccessDepartment,
+  recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 
@@ -99,6 +100,18 @@ export async function POST(req: NextRequest) {
       })
       .returning();
 
+    await recordInstituteActivity({
+      instituteId: ctx.institute.id,
+      actorEmail: session.email,
+      actorName: ctx.member?.fullName ?? session.name,
+      actorMemberCode: ctx.member?.memberCode ?? null,
+      action: "COURSE_CREATED",
+      entityType: "COURSE",
+      entityLabel: `${created.title} (${created.courseId})`,
+      departmentId: dept.id,
+      details: `${created.durationYears} yr(s) · ${created.termType} · Dept: ${dept.name}`,
+    });
+
     return NextResponse.json({ ok: true, course: created });
   } catch (err) {
     const code =
@@ -182,6 +195,18 @@ export async function PATCH(req: NextRequest) {
     })
     .where(eq(courses.id, target.id))
     .returning();
+
+  await recordInstituteActivity({
+    instituteId: ctx.institute.id,
+    actorEmail: session.email,
+    actorName: ctx.member?.fullName ?? session.name,
+    actorMemberCode: ctx.member?.memberCode ?? null,
+    action: "COURSE_UPDATED",
+    entityType: "COURSE",
+    entityLabel: `${updated.title} (${updated.courseId})`,
+    departmentId: target.instituteDepartmentId,
+    details: `Updated structure to ${updated.durationYears} yr(s) · ${updated.termType}`,
+  });
 
   return NextResponse.json({ ok: true, course: updated });
 }

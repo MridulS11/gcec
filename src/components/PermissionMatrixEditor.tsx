@@ -13,6 +13,7 @@ export interface PermissionsMatrixState {
   members: SectionPermissionState;
   referredStudents: SectionPermissionState;
   rolesAccess: SectionPermissionState;
+  activity?: SectionPermissionState;
 }
 
 export interface DeptScopeItem {
@@ -52,6 +53,11 @@ const SECTION_LABELS: {
     label: "Roles & Access",
     desc: "View or edit member RBAC access levels and scopes",
   },
+  {
+    key: "activity",
+    label: "Activity Log",
+    desc: "View recorded user activity within permitted departments",
+  },
 ];
 
 export function PermissionMatrixEditor({
@@ -86,7 +92,7 @@ export function PermissionMatrixEditor({
     field: "view" | "manage",
     checked: boolean,
   ) {
-    const current = permissions[section];
+    const current = permissions[section] ?? { view: false, manage: false };
     const nextSection: SectionPermissionState =
       field === "manage"
         ? { view: checked ? true : current.view, manage: checked }
@@ -176,7 +182,7 @@ export function PermissionMatrixEditor({
                     <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
                       <input
                         type="checkbox"
-                        checked={permissions[sec.key].view}
+                        checked={permissions[sec.key]?.view ?? false}
                         onChange={(e) =>
                           togglePerm(sec.key, "view", e.target.checked)
                         }
@@ -184,17 +190,19 @@ export function PermissionMatrixEditor({
                       />
                       View
                     </label>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={permissions[sec.key].manage}
-                        onChange={(e) =>
-                          togglePerm(sec.key, "manage", e.target.checked)
-                        }
-                        className="accent-[#0B1F3A]"
-                      />
-                      Manage
-                    </label>
+                    {sec.key !== "activity" && (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={permissions[sec.key]?.manage ?? false}
+                          onChange={(e) =>
+                            togglePerm(sec.key, "manage", e.target.checked)
+                          }
+                          className="accent-[#0B1F3A]"
+                        />
+                        Manage
+                      </label>
+                    )}
                   </div>
                 </div>
               ))}
