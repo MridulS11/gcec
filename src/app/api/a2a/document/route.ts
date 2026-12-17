@@ -66,6 +66,8 @@ export async function GET(req: NextRequest) {
       "Content-Type": contentType,
       "Content-Disposition": `inline; filename="${safeName}"`,
       "Cache-Control": "private, max-age=300",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Content-Security-Policy": "frame-ancestors 'self'",
     },
   });
 }
