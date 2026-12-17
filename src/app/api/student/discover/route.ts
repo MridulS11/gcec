@@ -46,7 +46,12 @@ export async function GET() {
         country: institutes.country,
       })
       .from(institutes)
-      .where(eq(institutes.validationStatus, "VALIDATED"))
+      .where(
+        and(
+          eq(institutes.validationStatus, "VALIDATED"),
+          eq(institutes.isActive, true),
+        ),
+      )
       .orderBy(asc(institutes.name));
 
     const instituteCourses = await db
@@ -58,6 +63,7 @@ export async function GET() {
         masterCourseId: courses.masterCourseId,
         hasSpecialization: courses.hasSpecialization,
         specializationName: courses.specializationName,
+        startYear: courses.startYear,
         instituteId: institutes.id,
         instituteName: institutes.name,
         instituteCode: institutes.instituteCode,
@@ -68,6 +74,7 @@ export async function GET() {
         and(
           eq(courses.isActive, true),
           eq(institutes.validationStatus, "VALIDATED"),
+          eq(institutes.isActive, true),
         ),
       )
       .orderBy(asc(courses.title));

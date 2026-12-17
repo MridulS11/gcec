@@ -89,10 +89,26 @@ export async function GET() {
   });
 }
 
-const ValidateSchema = z.object({
-  instituteId: z.number().int().positive(),
-  action: z.enum(["VALIDATE"]),
-});
+const InstitutePatchSchema = z.union([
+  z.object({
+    instituteId: z.number().int().positive(),
+    action: z.literal("VALIDATE"),
+  }),
+  z.object({
+    instituteId: z.number().int().positive(),
+    action: z.literal("TOGGLE_PAUSE"),
+    isActive: z.boolean(),
+  }),
+  z.object({
+    instituteId: z.number().int().positive(),
+    action: z.literal("UPDATE"),
+    name: z.string().trim().min(2).max(160),
+    officialName: z.string().trim().max(120).optional().nullable(),
+    registrarPhone: z.string().trim().max(40).optional().nullable(),
+    website: z.string().trim().max(200).optional().nullable(),
+    address: z.string().trim().max(300).optional().nullable(),
+  }),
+]);
 
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession();
@@ -107,23 +123,96 @@ export async function PATCH(req: NextRequest) {
   );
   if (!ctx.isSuperAdmin && !ctx.permissions.institutes.manage) {
     return NextResponse.json(
-      { error: "You do not have permission to validate institutes." },
+      { error: "You do not have permission to manage institutes." },
       { status: 403 },
     );
   }
 
   const body = await req.json().catch(() => null);
-  const parsed = ValidateSchema.safeParse(body);
+  const parsed = InstitutePatchSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid request" },
+      { status: 400 },
+    );
+  }
+
+  if (parsed.data.action === "VALIDATE") {
+    const [updated] = await db
+      .update(institutes)
+      .set({
+        validationStatus: "VALIDATED",
+        isActive: true,
+        validatedAt: new Date(),
+      })
+      .where(eq(institutes.id, parsed.data.instituteId))
+      .returning();
+
+    if (!updated) {
+      return NextResponse.json({ error: "Institute not found" }, { status: 404 });
+    }
+
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: "INSTITUTE_VALIDATED",
+      entityType: "INSTITUTE",
+      entityLabel: `${updated.name} (${updated.instituteCode})`,
+      departmentId: null,
+      details: "Approved institute onboarding & unlocked operations",
+    });
+
+    return NextResponse.json({ ok: true, institute: updated });
+  }
+
+  if (parsed.data.action === "TOGGLE_PAUSE") {
+    const [existing] = await db
+      .select()
+      .from(institutes)
+      .where(eq(institutes.id, parsed.data.instituteId))
+      .limit(1);
+
+    if (!existing) {
+      return NextResponse.json({ error: "Institute not found" }, { status: 404 });
+    }
+    if (existing.validationStatus !== "VALIDATED") {
+      return NextResponse.json(
+        { error: "Only validated institutes can be paused or resumed." },
+        { status: 400 },
+      );
+    }
+
+    const [updated] = await db
+      .update(institutes)
+      .set({ isActive: parsed.data.isActive })
+      .where(eq(institutes.id, existing.id))
+      .returning();
+
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: parsed.data.isActive ? "INSTITUTE_RESUMED" : "INSTITUTE_PAUSED",
+      entityType: "INSTITUTE",
+      entityLabel: `${updated.name} (${updated.instituteCode})`,
+      departmentId: null,
+      details: parsed.data.isActive
+        ? "Resumed institute visibility and course operations"
+        : "Paused institute visibility in student discovery",
+    });
+
+    return NextResponse.json({ ok: true, institute: updated });
   }
 
   const [updated] = await db
     .update(institutes)
     .set({
-      validationStatus: "VALIDATED",
-      isActive: true,
-      validatedAt: new Date(),
+      name: parsed.data.name,
+      officialName: parsed.data.officialName ?? null,
+      registrarPhone: parsed.data.registrarPhone ?? null,
+      website: parsed.data.website ?? null,
+      address: parsed.data.address ?? null,
     })
     .where(eq(institutes.id, parsed.data.instituteId))
     .returning();
@@ -136,12 +225,71 @@ export async function PATCH(req: NextRequest) {
     actorEmail: session.email,
     actorName: ctx.staff?.fullName ?? session.name,
     actorStaffCode: ctx.staff?.staffCode ?? null,
-    action: "INSTITUTE_VALIDATED",
+    action: "INSTITUTE_UPDATED",
     entityType: "INSTITUTE",
     entityLabel: `${updated.name} (${updated.instituteCode})`,
     departmentId: null,
-    details: "Approved institute onboarding & unlocked operations",
+    details: "Updated institute profile details",
   });
 
   return NextResponse.json({ ok: true, institute: updated });
+}
+
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin && !ctx.permissions.institutes.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to delete institutes." },
+      { status: 403 },
+    );
+  }
+
+  const idParam = Number(new URL(req.url).searchParams.get("instituteId"));
+  if (!Number.isInteger(idParam) || idParam <= 0) {
+    return NextResponse.json({ error: "Invalid instituteId" }, { status: 400 });
+  }
+
+  try {
+    const [existing] = await db
+      .select()
+      .from(institutes)
+      .where(eq(institutes.id, idParam))
+      .limit(1);
+
+    if (!existing) {
+      return NextResponse.json({ error: "Institute not found" }, { status: 404 });
+    }
+
+    const { courses } = await import("@/db/schema");
+    await db.delete(courses).where(eq(courses.instituteId, existing.id));
+    await db.delete(institutes).where(eq(institutes.id, existing.id));
+
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: "INSTITUTE_DELETED",
+      entityType: "INSTITUTE",
+      entityLabel: `${existing.name} (${existing.instituteCode})`,
+      departmentId: null,
+      details: "Permanently deleted institute and associated records",
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("Delete institute failed:", err);
+    return NextResponse.json(
+      { error: "Unable to delete institute because active references exist." },
+      { status: 409 },
+    );
+  }
 }

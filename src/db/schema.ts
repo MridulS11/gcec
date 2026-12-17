@@ -183,6 +183,7 @@ export const courses = pgTable(
       .notNull()
       .references(() => instituteDepartments.id, { onDelete: "restrict" }),
     academicYear: integer("academic_year").notNull(),
+    startYear: integer("start_year").notNull().default(2026),
     durationYears: integer("duration_years").notNull().default(4),
     termType: text("term_type").notNull().default("SEMESTER"), // SEMESTER | TRIMESTER
     isActive: boolean("is_active").notNull().default(true),

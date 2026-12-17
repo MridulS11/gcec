@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
   DataListCell,
@@ -10,6 +11,7 @@ import {
   DataListHeader,
   DataListHeaderCell,
   DataListRow,
+  DataListSearchInput,
   DataListShell,
   DataListStatusBadge,
 } from "./DataList";
@@ -92,6 +94,11 @@ export function A2AScholarshipsSection({
   const [isPublished, setIsPublished] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [confirmDeleteSch, setConfirmDeleteSch] =
+    useState<ScholarshipRecord | null>(null);
+
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editPercentage, setEditPercentage] = useState<number>(50);
@@ -100,6 +107,36 @@ export function A2AScholarshipsSection({
   const [editPublished, setEditPublished] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const filteredScholarships = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return scholarships;
+    return scholarships.filter((sch) => {
+      const courseStr = (sch.eligibleMasterCourseIds || [])
+        .map((id) => {
+          const mc = masterCourses.find((m) => m.id === id);
+          return mc ? `${mc.code} ${mc.name}` : "";
+        })
+        .join(" ");
+      const instStr = (sch.eligibleInstituteIds || [])
+        .map((id) => {
+          const inst = validatedInstitutes.find((i) => i.id === id);
+          return inst ? `${inst.instituteCode} ${inst.name}` : "";
+        })
+        .join(" ");
+      const hay = [
+        sch.title,
+        `${sch.percentage}%`,
+        sch.isPublished ? "published" : "draft",
+        sch.createdByEmail || "",
+        courseStr,
+        instStr,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [scholarships, searchQuery, masterCourses, validatedInstitutes]);
 
   const masterCourseCodeMap = new Map(
     masterCourses.map((mc) => [mc.id, mc.code] as const),
@@ -185,6 +222,7 @@ export function A2AScholarshipsSection({
       setSelectedCourseIds([]);
       setSelectedInstIds([]);
       setIsPublished(true);
+      setShowCreateModal(false);
       const savedMsg = `Scholarship "${data.scholarship?.title || title}" (${percentage}%) saved.`;
       setSuccessMsg(savedMsg);
       showSnackbar(savedMsg);
@@ -296,6 +334,7 @@ export function A2AScholarshipsSection({
         return;
       }
       if (editingId === sch.id) setEditingId(null);
+      setConfirmDeleteSch(null);
       const deleteMsg = `Deleted scholarship "${sch.title}".`;
       setSuccessMsg(deleteMsg);
       showSnackbar(deleteMsg);
@@ -307,199 +346,9 @@ export function A2AScholarshipsSection({
 
   return (
     <div className="space-y-6">
-      {canManage && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <h3 className="text-base font-bold text-[#0B1F3A]">
-            Publish Scholarship Scheme
-          </h3>
-          <p className="mt-1 text-xs text-slate-500">
-            Configure scholarship percentage, eligible courses from the
-            standardized catalog, and participating validated institutes.
-          </p>
-
-          {successMsg && (
-            <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-              {successMsg}
-            </p>
-          )}
-
-          <form onSubmit={handleCreate} className="mt-4 space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Scholarship Title
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Global STEM Merit Scholarship 2026"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Scholarship Percentage (%)
-                </label>
-                <input
-                  type="number"
-                  required
-                  min={1}
-                  max={100}
-                  value={percentage}
-                  onChange={(e) => setPercentage(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    Courses Offered For ({selectedCourseIds.length} selected)
-                  </p>
-                  {selectedCourseIds.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleClearCreateCourses}
-                      className="text-[11px] font-semibold text-blue-700 hover:underline"
-                    >
-                      All Courses
-                    </button>
-                  )}
-                </div>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  Leave unchecked for all courses, or select specific catalog
-                  courses.
-                </p>
-                <div className="mt-2 max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
-                  {masterCourses.map((mc) => (
-                    <label
-                      key={mc.id}
-                      className="flex cursor-pointer items-center gap-2 text-slate-700"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedCourseIds.includes(mc.id)}
-                        onChange={() => handleToggleCreateCourse(mc.id)}
-                        className="accent-[#0B1F3A]"
-                      />
-                      <span className="truncate">
-                        {mc.name}{" "}
-                        <span className="font-mono text-[10px] text-slate-400">
-                          ({mc.code})
-                        </span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    Institutes Eligible ({selectedInstIds.length} selected ·{" "}
-                    {eligibleInstitutesForCreate.length} eligible)
-                  </p>
-                  {selectedInstIds.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedInstIds([])}
-                      className="text-[11px] font-semibold text-blue-700 hover:underline"
-                    >
-                      All Eligible
-                    </button>
-                  )}
-                </div>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {selectedCourseIds.length > 0
-                    ? "Showing only validated institutes that offer the selected course(s). Leave unchecked for all eligible."
-                    : "Showing validated institutes with at least one active catalog course. Leave unchecked for all eligible."}
-                </p>
-                <div className="mt-2 max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
-                  {eligibleInstitutesForCreate.length === 0 ? (
-                    <p className="text-slate-400">
-                      {selectedCourseIds.length > 0
-                        ? "No validated institutes currently offer the selected course(s)."
-                        : "No validated institutes have added catalog courses yet."}
-                    </p>
-                  ) : (
-                    eligibleInstitutesForCreate.map((inst) => {
-                      const matchingCodes = getMatchingCourseCodes(
-                        inst,
-                        selectedCourseIds,
-                        masterCourseCodeMap,
-                      );
-                      return (
-                        <label
-                          key={inst.id}
-                          className="flex cursor-pointer items-center justify-between gap-2 text-slate-700"
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={selectedInstIds.includes(inst.id)}
-                              onChange={() =>
-                                toggleId(
-                                  selectedInstIds,
-                                  setSelectedInstIds,
-                                  inst.id,
-                                )
-                              }
-                              className="accent-[#0B1F3A]"
-                            />
-                            <span className="truncate">
-                              {inst.name}{" "}
-                              <span className="font-mono text-[10px] text-slate-400">
-                                ({inst.instituteCode})
-                              </span>
-                            </span>
-                          </span>
-                          {matchingCodes.length > 0 && (
-                            <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700">
-                              {matchingCodes.join(", ")}
-                            </span>
-                          )}
-                        </label>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
-                <input
-                  type="checkbox"
-                  checked={isPublished}
-                  onChange={(e) => setIsPublished(e.target.checked)}
-                  className="accent-[#0B1F3A]"
-                />
-                <span>Publish immediately (visible for student referrals)</span>
-              </label>
-
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-lg bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-              >
-                {saving
-                  ? "Saving..."
-                  : isPublished
-                    ? "Publish Scholarship"
-                    : "Save as Draft"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
       {/* Scholarships Directory */}
       <DataListShell>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Scholarships ({scholarships.length})
@@ -509,15 +358,36 @@ export function A2AScholarshipsSection({
               A2A Portal.
             </p>
           </div>
-          {!canManage && successMsg && (
-            <p className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
-              {successMsg}
-            </p>
-          )}
+
+          <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <DataListSearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search scholarships, courses, institutes..."
+            />
+            {canManage && (
+              <button
+                type="button"
+                onClick={() => {
+                  onError(null);
+                  setShowCreateModal(true);
+                }}
+                className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                + Add Scholarship
+              </button>
+            )}
+          </div>
         </div>
 
+        {successMsg && (
+          <p className="mb-4 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+            {successMsg}
+          </p>
+        )}
+
         <DataListContainer minWidthClass="min-w-[780px]">
-          <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_120px_minmax(200px,1.8fr)_130px_210px]">
+          <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_120px_minmax(200px,1.8fr)_130px_220px]">
             <DataListHeaderCell label="Scholarship" sortable />
             <DataListHeaderCell label="Coverage" sortable />
             <DataListHeaderCell label="Eligible Scope" />
@@ -525,12 +395,17 @@ export function A2AScholarshipsSection({
             <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {scholarships.length === 0 ? (
-            <DataListEmpty message="No scholarships created yet." />
+          {filteredScholarships.length === 0 ? (
+            <DataListEmpty
+              message={
+                scholarships.length === 0
+                  ? "No scholarships created yet. Click '+ Add Scholarship' to create one."
+                  : "No scholarships match your search."
+              }
+            />
           ) : (
             <DataListBody>
-              {scholarships.map((sch) => {
-                const isEditing = editingId === sch.id;
+              {filteredScholarships.map((sch) => {
                 const courseLabels =
                   sch.eligibleMasterCourseIds?.length > 0
                     ? sch.eligibleMasterCourseIds
@@ -555,147 +430,7 @@ export function A2AScholarshipsSection({
                 return (
                   <DataListRow
                     key={sch.id}
-                    columnsClass="grid-cols-[minmax(190px,2fr)_120px_minmax(200px,1.8fr)_130px_210px]"
-                    expandedContent={
-                      isEditing ? (
-                        <form
-                          onSubmit={(e) => handleSaveEdit(e, sch.id)}
-                          className="space-y-3"
-                        >
-                          <div className="grid gap-3 sm:grid-cols-3">
-                            <div className="sm:col-span-2">
-                              <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                                Title
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                value={editTitle}
-                                onChange={(e) => setEditTitle(e.target.value)}
-                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
-                              />
-                            </div>
-                            <div>
-                              <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                                Percentage (%)
-                              </label>
-                              <input
-                                type="number"
-                                required
-                                min={1}
-                                max={100}
-                                value={editPercentage}
-                                onChange={(e) =>
-                                  setEditPercentage(Number(e.target.value))
-                                }
-                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="grid gap-3 md:grid-cols-2">
-                            <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                Eligible Courses ({editCourseIds.length}{" "}
-                                selected)
-                              </p>
-                              {masterCourses.map((mc) => (
-                                <label
-                                  key={mc.id}
-                                  className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-200"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={editCourseIds.includes(mc.id)}
-                                    onChange={() =>
-                                      handleToggleEditCourse(mc.id)
-                                    }
-                                    className="accent-[#0B1F3A]"
-                                  />
-                                  <span>
-                                    {mc.name} ({mc.code})
-                                  </span>
-                                </label>
-                              ))}
-                            </div>
-                            <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                Eligible Institutes ({editInstIds.length}{" "}
-                                selected · {eligibleInstitutesForEdit.length}{" "}
-                                eligible)
-                              </p>
-                              {eligibleInstitutesForEdit.length === 0 ? (
-                                <p className="text-xs text-slate-400">
-                                  {editCourseIds.length > 0
-                                    ? "No validated institutes currently offer the selected course(s)."
-                                    : "No validated institutes have added catalog courses yet."}
-                                </p>
-                              ) : (
-                                eligibleInstitutesForEdit.map((inst) => {
-                                  const matchingCodes = getMatchingCourseCodes(
-                                    inst,
-                                    editCourseIds,
-                                    masterCourseCodeMap,
-                                  );
-                                  return (
-                                    <label
-                                      key={inst.id}
-                                      className="flex cursor-pointer items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200"
-                                    >
-                                      <span className="flex min-w-0 items-center gap-2">
-                                        <input
-                                          type="checkbox"
-                                          checked={editInstIds.includes(
-                                            inst.id,
-                                          )}
-                                          onChange={() =>
-                                            toggleId(
-                                              editInstIds,
-                                              setEditInstIds,
-                                              inst.id,
-                                            )
-                                          }
-                                          className="accent-[#0B1F3A]"
-                                        />
-                                        <span className="truncate">
-                                          {inst.name} ({inst.instituteCode})
-                                        </span>
-                                      </span>
-                                      {matchingCodes.length > 0 && (
-                                        <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-                                          {matchingCodes.join(", ")}
-                                        </span>
-                                      )}
-                                    </label>
-                                  );
-                                })
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
-                              <input
-                                type="checkbox"
-                                checked={editPublished}
-                                onChange={(e) =>
-                                  setEditPublished(e.target.checked)
-                                }
-                                className="accent-[#0B1F3A]"
-                              />
-                              <span>Published</span>
-                            </label>
-                            <button
-                              type="submit"
-                              disabled={busyId === sch.id}
-                              className="rounded-xl bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-                            >
-                              {busyId === sch.id ? "Saving..." : "Save Changes"}
-                            </button>
-                          </div>
-                        </form>
-                      ) : undefined
-                    }
+                    columnsClass="grid-cols-[minmax(190px,2fr)_120px_minmax(200px,1.8fr)_130px_220px]"
                   >
                     <DataListCell
                       primary={sch.title}
@@ -740,17 +475,15 @@ export function A2AScholarshipsSection({
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
-                              isEditing ? setEditingId(null) : startEdit(sch)
-                            }
+                            onClick={() => startEdit(sch)}
                             className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                           >
-                            {isEditing ? "Cancel" : "Edit"}
+                            Configure
                           </button>
                           <button
                             type="button"
                             disabled={busyId === sch.id}
-                            onClick={() => handleDelete(sch)}
+                            onClick={() => setConfirmDeleteSch(sch)}
                             className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
                           >
                             Delete
@@ -767,6 +500,351 @@ export function A2AScholarshipsSection({
           )}
         </DataListContainer>
       </DataListShell>
+
+      {/* Add Scholarship Modal */}
+      <ActionModal
+        open={showCreateModal && canManage}
+        title="Publish Scholarship Scheme"
+        subtitle="Configure coverage percentage, eligible courses from the standardized catalog, and participating validated institutes."
+        maxWidthClass="max-w-3xl"
+        onClose={() => setShowCreateModal(false)}
+      >
+        <form onSubmit={handleCreate} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Scholarship Title
+              </label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Global STEM Merit Scholarship 2026"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Scholarship Percentage (%)
+              </label>
+              <input
+                type="number"
+                required
+                min={1}
+                max={100}
+                value={percentage}
+                onChange={(e) => setPercentage(Number(e.target.value))}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-900/50">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Courses Offered For ({selectedCourseIds.length} selected)
+                </p>
+                {selectedCourseIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearCreateCourses}
+                    className="text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                  >
+                    All Courses
+                  </button>
+                )}
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Leave unchecked for all courses, or select specific catalog
+                courses.
+              </p>
+              <div className="mt-2 max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+                {masterCourses.map((mc) => (
+                  <label
+                    key={mc.id}
+                    className="flex cursor-pointer items-center gap-2 text-slate-700 dark:text-slate-200"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedCourseIds.includes(mc.id)}
+                      onChange={() => handleToggleCreateCourse(mc.id)}
+                      className="accent-[#0B1F3A]"
+                    />
+                    <span className="truncate">
+                      {mc.name}{" "}
+                      <span className="font-mono text-[10px] text-slate-400">
+                        ({mc.code})
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-900/50">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Institutes Eligible ({selectedInstIds.length} selected ·{" "}
+                  {eligibleInstitutesForCreate.length} eligible)
+                </p>
+                {selectedInstIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedInstIds([])}
+                    className="text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                  >
+                    All Eligible
+                  </button>
+                )}
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                {selectedCourseIds.length > 0
+                  ? "Showing only validated institutes offering the selected course(s)."
+                  : "Showing validated institutes with at least one active catalog course."}
+              </p>
+              <div className="mt-2 max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+                {eligibleInstitutesForCreate.length === 0 ? (
+                  <p className="text-slate-400">
+                    {selectedCourseIds.length > 0
+                      ? "No validated institutes currently offer the selected course(s)."
+                      : "No validated institutes have added catalog courses yet."}
+                  </p>
+                ) : (
+                  eligibleInstitutesForCreate.map((inst) => {
+                    const matchingCodes = getMatchingCourseCodes(
+                      inst,
+                      selectedCourseIds,
+                      masterCourseCodeMap,
+                    );
+                    return (
+                      <label
+                        key={inst.id}
+                        className="flex cursor-pointer items-center justify-between gap-2 text-slate-700 dark:text-slate-200"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={selectedInstIds.includes(inst.id)}
+                            onChange={() =>
+                              toggleId(
+                                selectedInstIds,
+                                setSelectedInstIds,
+                                inst.id,
+                              )
+                            }
+                            className="accent-[#0B1F3A]"
+                          />
+                          <span className="truncate">
+                            {inst.name}{" "}
+                            <span className="font-mono text-[10px] text-slate-400">
+                              ({inst.instituteCode})
+                            </span>
+                          </span>
+                        </span>
+                        {matchingCodes.length > 0 && (
+                          <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                            {matchingCodes.join(", ")}
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={isPublished}
+                onChange={(e) => setIsPublished(e.target.checked)}
+                className="accent-[#0B1F3A]"
+              />
+              <span>Publish immediately (visible for student referrals)</span>
+            </label>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                {saving
+                  ? "Saving..."
+                  : isPublished
+                    ? "Publish Scholarship"
+                    : "Save as Draft"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </ActionModal>
+
+      {/* Edit Scholarship Modal */}
+      <ActionModal
+        open={editingId !== null && canManage}
+        title="Configure Scholarship"
+        subtitle="Update scholarship percentage, eligible courses, or participating institutes."
+        maxWidthClass="max-w-3xl"
+        onClose={() => setEditingId(null)}
+      >
+        {editingId !== null && (
+          <form
+            onSubmit={(e) => handleSaveEdit(e, editingId)}
+            className="space-y-4"
+          >
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Percentage (%)
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={100}
+                  value={editPercentage}
+                  onChange={(e) => setEditPercentage(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Eligible Courses ({editCourseIds.length} selected)
+                </p>
+                {masterCourses.map((mc) => (
+                  <label
+                    key={mc.id}
+                    className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-200"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={editCourseIds.includes(mc.id)}
+                      onChange={() => handleToggleEditCourse(mc.id)}
+                      className="accent-[#0B1F3A]"
+                    />
+                    <span>
+                      {mc.name} ({mc.code})
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Eligible Institutes ({editInstIds.length} selected ·{" "}
+                  {eligibleInstitutesForEdit.length} eligible)
+                </p>
+                {eligibleInstitutesForEdit.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    {editCourseIds.length > 0
+                      ? "No validated institutes currently offer the selected course(s)."
+                      : "No validated institutes have added catalog courses yet."}
+                  </p>
+                ) : (
+                  eligibleInstitutesForEdit.map((inst) => {
+                    const matchingCodes = getMatchingCourseCodes(
+                      inst,
+                      editCourseIds,
+                      masterCourseCodeMap,
+                    );
+                    return (
+                      <label
+                        key={inst.id}
+                        className="flex cursor-pointer items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={editInstIds.includes(inst.id)}
+                            onChange={() =>
+                              toggleId(editInstIds, setEditInstIds, inst.id)
+                            }
+                            className="accent-[#0B1F3A]"
+                          />
+                          <span className="truncate">
+                            {inst.name} ({inst.instituteCode})
+                          </span>
+                        </span>
+                        {matchingCodes.length > 0 && (
+                          <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                            {matchingCodes.join(", ")}
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={editPublished}
+                  onChange={(e) => setEditPublished(e.target.checked)}
+                  className="accent-[#0B1F3A]"
+                />
+                <span>Published</span>
+              </label>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingId(null)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busyId === editingId}
+                  className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                >
+                  {busyId === editingId ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </ActionModal>
+
+      <ConfirmDeleteModal
+        open={confirmDeleteSch !== null}
+        title="Delete Scholarship Scheme"
+        itemName={confirmDeleteSch?.title || ""}
+        warningMessage="Deleting this scholarship removes it permanently from future student discovery and referral assignments."
+        busy={confirmDeleteSch !== null && busyId === confirmDeleteSch.id}
+        onCancel={() => setConfirmDeleteSch(null)}
+        onConfirm={() => {
+          if (confirmDeleteSch) void handleDelete(confirmDeleteSch);
+        }}
+      />
     </div>
   );
 }

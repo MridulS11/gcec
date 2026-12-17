@@ -10,6 +10,7 @@ import {
   DataListHeader,
   DataListHeaderCell,
   DataListRow,
+  DataListSearchInput,
   DataListShell,
   DataListStatusBadge,
 } from "./DataList";
@@ -214,6 +215,8 @@ export function StudentOnboardingForm() {
     DiscoverScholarship[]
   >([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [historySearch, setHistorySearch] = useState("");
+  const [referralSearch, setReferralSearch] = useState("");
   const [searchMode, setSearchMode] = useState<SearchMode>("BY_INSTITUTE");
   const [selectedInstId, setSelectedInstId] = useState<number | null>(null);
   const [selectedCourseGroupKey, setSelectedCourseGroupKey] = useState<
@@ -927,8 +930,8 @@ export function StudentOnboardingForm() {
         </aside>
 
         {/* Main Content Area */}
-        <div className="flex-1 bg-slate-50/70 p-6 lg:p-10">
-          <div className="mx-auto max-w-5xl space-y-6">
+        <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:p-6 dark:bg-[#07111f]">
+          <div className="w-full space-y-5">
             {error && (
               <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
                 {error}
@@ -2074,74 +2077,101 @@ export function StudentOnboardingForm() {
             {/* TAB 3: PREFERENCES HISTORY */}
             {activeTab === "HISTORY" && (
               <DataListShell>
-                <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                  Applied Preferences History ({historyEntries.length})
-                </h3>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Chronological record of the Institute, Course, and Scholarship
-                  preferences you have submitted.
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                      Applied Preferences History ({historyEntries.length})
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      Chronological record of the Institute, Course, and
+                      Scholarship preferences you have submitted.
+                    </p>
+                  </div>
+                  <DataListSearchInput
+                    value={historySearch}
+                    onChange={setHistorySearch}
+                    placeholder="Search institutes, courses, scholarships..."
+                  />
+                </div>
 
                 {historyEntries.length === 0 ? (
                   <DataListEmpty message="No applied preferences history yet. Use Explore & Apply to submit your first preferences." />
                 ) : (
                   <div className="mt-5 space-y-6">
-                    {historyEntries.map((entry, idx) => (
-                      <div key={`${entry.appliedAt}-${idx}`} className="space-y-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-slate-200">
-                            {idx === 0
-                              ? "Latest Applied Preferences"
-                              : `Previous Submission #${historyEntries.length - idx}`}
-                          </span>
-                          <span className="text-xs text-slate-500 dark:text-slate-400">
-                            {new Date(entry.appliedAt).toLocaleString()}
-                          </span>
-                        </div>
+                    {historyEntries.map((entry, idx) => {
+                      const hq = historySearch.trim().toLowerCase();
+                      const visibleMappings = hq
+                        ? entry.mappings.filter((m) =>
+                            [
+                              m.instituteName,
+                              m.instituteCode,
+                              m.courseTitle,
+                              m.courseCode,
+                              m.scholarshipTitle || "",
+                            ]
+                              .join(" ")
+                              .toLowerCase()
+                              .includes(hq),
+                          )
+                        : entry.mappings;
+                      if (hq && visibleMappings.length === 0) return null;
+                      return (
+                        <div key={`${entry.appliedAt}-${idx}`} className="space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-slate-200">
+                              {idx === 0
+                                ? "Latest Applied Preferences"
+                                : `Previous Submission #${historyEntries.length - idx}`}
+                            </span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                              {new Date(entry.appliedAt).toLocaleString()}
+                            </span>
+                          </div>
 
-                        <DataListContainer minWidthClass="min-w-[680px]">
-                          <DataListHeader columnsClass="grid-cols-[minmax(180px,1.8fr)_minmax(180px,1.8fr)_minmax(160px,1.5fr)_120px]">
-                            <DataListHeaderCell label="Institute" sortable />
-                            <DataListHeaderCell label="Course" sortable />
-                            <DataListHeaderCell label="Scholarship" sortable />
-                            <DataListHeaderCell label="Status" sortable />
-                          </DataListHeader>
-                          <DataListBody>
-                            {entry.mappings.map((m) => (
-                              <DataListRow
-                                key={m.key}
-                                columnsClass="grid-cols-[minmax(180px,1.8fr)_minmax(180px,1.8fr)_minmax(160px,1.5fr)_120px]"
-                              >
-                                <DataListCell
-                                  primary={m.instituteName}
-                                  secondary={m.instituteCode}
-                                />
-                                <DataListCell
-                                  primary={m.courseTitle}
-                                  secondary={m.courseCode}
-                                />
-                                <DataListCell
-                                  primary={
-                                    m.scholarshipTitle || "Merit Seat"
-                                  }
-                                  secondary={
-                                    m.scholarshipPercentage != null
-                                      ? `${m.scholarshipPercentage}% tuition waiver`
-                                      : "No scholarship attached"
-                                  }
-                                />
-                                <div>
-                                  <DataListStatusBadge
-                                    tone="success"
-                                    label={idx === 0 ? "Active" : "Archived"}
+                          <DataListContainer minWidthClass="min-w-[680px]">
+                            <DataListHeader columnsClass="grid-cols-[minmax(180px,1.8fr)_minmax(180px,1.8fr)_minmax(160px,1.5fr)_120px]">
+                              <DataListHeaderCell label="Institute" sortable />
+                              <DataListHeaderCell label="Course" sortable />
+                              <DataListHeaderCell label="Scholarship" sortable />
+                              <DataListHeaderCell label="Status" sortable />
+                            </DataListHeader>
+                            <DataListBody>
+                              {visibleMappings.map((m) => (
+                                <DataListRow
+                                  key={m.key}
+                                  columnsClass="grid-cols-[minmax(180px,1.8fr)_minmax(180px,1.8fr)_minmax(160px,1.5fr)_120px]"
+                                >
+                                  <DataListCell
+                                    primary={m.instituteName}
+                                    secondary={m.instituteCode}
                                   />
-                                </div>
-                              </DataListRow>
-                            ))}
-                          </DataListBody>
-                        </DataListContainer>
-                      </div>
-                    ))}
+                                  <DataListCell
+                                    primary={m.courseTitle}
+                                    secondary={m.courseCode}
+                                  />
+                                  <DataListCell
+                                    primary={
+                                      m.scholarshipTitle || "Merit Seat"
+                                    }
+                                    secondary={
+                                      m.scholarshipPercentage != null
+                                        ? `${m.scholarshipPercentage}% tuition waiver`
+                                        : "No scholarship attached"
+                                    }
+                                  />
+                                  <div>
+                                    <DataListStatusBadge
+                                      tone="success"
+                                      label={idx === 0 ? "Active" : "Archived"}
+                                    />
+                                  </div>
+                                </DataListRow>
+                              ))}
+                            </DataListBody>
+                          </DataListContainer>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </DataListShell>
@@ -2151,21 +2181,60 @@ export function StudentOnboardingForm() {
             {activeTab === "REFERRALS" && (
               <div className="space-y-4">
                 <DataListShell>
-                  <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                    Referrals &amp; Admission Offers ({referrals.length})
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Institute-by-institute view of referrals sent by A2A and
-                    admission offers extended to you.
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                        Referrals &amp; Admission Offers ({referrals.length})
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        Institute-by-institute view of referrals sent by A2A and
+                        admission offers extended to you.
+                      </p>
+                    </div>
+                    <DataListSearchInput
+                      value={referralSearch}
+                      onChange={setReferralSearch}
+                      placeholder="Search institutes, scholarships, status..."
+                    />
+                  </div>
                 </DataListShell>
 
-                {referralsByInstitute.length === 0 ? (
-                  <DataListShell>
-                    <DataListEmpty message="No institute referrals received yet." />
-                  </DataListShell>
-                ) : (
-                  referralsByInstitute.map((group) => (
+                {(() => {
+                  const rq = referralSearch.trim().toLowerCase();
+                  const visibleGroups = rq
+                    ? referralsByInstitute
+                        .map((g) => ({
+                          ...g,
+                          items: g.items.filter((ref) =>
+                            [
+                              g.instituteName,
+                              g.instituteCode,
+                              ref.scholarshipTitle || "",
+                              ref.status,
+                            ]
+                              .join(" ")
+                              .toLowerCase()
+                              .includes(rq),
+                          ),
+                        }))
+                        .filter((g) => g.items.length > 0)
+                    : referralsByInstitute;
+
+                  if (visibleGroups.length === 0) {
+                    return (
+                      <DataListShell>
+                        <DataListEmpty
+                          message={
+                            referralsByInstitute.length === 0
+                              ? "No institute referrals received yet."
+                              : "No referrals match your search."
+                          }
+                        />
+                      </DataListShell>
+                    );
+                  }
+
+                  return visibleGroups.map((group) => (
                     <DataListShell key={group.instituteId}>
                       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -2257,8 +2326,8 @@ export function StudentOnboardingForm() {
                         </DataListBody>
                       </DataListContainer>
                     </DataListShell>
-                  ))
-                )}
+                  ));
+                })()}
               </div>
             )}
           </div>

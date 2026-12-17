@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
   DataListCell,
@@ -10,6 +11,7 @@ import {
   DataListHeader,
   DataListHeaderCell,
   DataListRow,
+  DataListSearchInput,
   DataListStatusBadge,
 } from "./DataList";
 
@@ -36,8 +38,10 @@ export interface CourseRecord {
   hasSpecialization?: boolean;
   specializationName?: string | null;
   instituteDepartmentId: number;
+  startYear?: number;
   durationYears: number;
   termType: "SEMESTER" | "TRIMESTER";
+  isActive?: boolean;
 }
 
 export interface CourseSubjectRecord {
@@ -82,17 +86,37 @@ export function InstituteCoursesSection({
   onError: (msg: string | null) => void;
 }) {
   // Add Course State
+  const [showAddCourseModal, setShowAddCourseModal] = useState(false);
+  const [courseSearch, setCourseSearch] = useState("");
   const [courseParentDeptId, setCourseParentDeptId] = useState<number>(0);
   const [courseSubDeptId, setCourseSubDeptId] = useState<number>(0);
   const [selectedMasterCourseId, setSelectedMasterCourseId] =
     useState<number>(0);
   const [hasSpecialization, setHasSpecialization] = useState(false);
   const [specializationName, setSpecializationName] = useState("");
+  const [startYear, setStartYear] = useState<number>(2026);
   const [durationYears, setDurationYears] = useState<number>(4);
   const [termType, setTermType] = useState<"SEMESTER" | "TRIMESTER">(
     "SEMESTER",
   );
   const [addingCourse, setAddingCourse] = useState(false);
+
+  // Configure / Pause / Delete Course Modal State
+  const [editingCourseModal, setEditingCourseModal] =
+    useState<CourseRecord | null>(null);
+  const [modalStartYear, setModalStartYear] = useState<number>(2026);
+  const [modalDuration, setModalDuration] = useState<number>(4);
+  const [modalTermType, setModalTermType] = useState<"SEMESTER" | "TRIMESTER">(
+    "SEMESTER",
+  );
+  const [savingCourseModal, setSavingCourseModal] = useState(false);
+  const [busyCourseId, setBusyCourseId] = useState<number | null>(null);
+  const [confirmDeleteCourse, setConfirmDeleteCourse] =
+    useState<CourseRecord | null>(null);
+  const [deletingCourse, setDeletingCourse] = useState(false);
+  const [confirmDeleteSubjectItem, setConfirmDeleteSubjectItem] =
+    useState<CourseSubjectRecord | null>(null);
+  const [deletingSubject, setDeletingSubject] = useState(false);
 
   // Expanded Course Curriculum State
   const [expandedCourseId, setExpandedCourseId] = useState<number | null>(null);
@@ -209,6 +233,29 @@ export function InstituteCoursesSection({
     return `${selectedMasterCourse.code}${suffix}`.slice(0, 12);
   })();
 
+  const filteredCourses = useMemo(() => {
+    const q = courseSearch.trim().toLowerCase();
+    if (!q) return courses;
+    return courses.filter((c) => {
+      const dept =
+        allDepartments.find((d) => d.id === c.instituteDepartmentId) ??
+        departments.find((d) => d.id === c.instituteDepartmentId);
+      return [
+        c.title,
+        c.courseId,
+        c.courseCode,
+        String(c.startYear ?? 2026),
+        c.termType,
+        dept?.name || "",
+        dept?.code || "",
+        c.isActive === false ? "paused" : "active",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [courses, courseSearch, allDepartments, departments]);
+
   async function handleAddCourse(e: React.FormEvent) {
     e.preventDefault();
     onError(null);
@@ -237,6 +284,7 @@ export function InstituteCoursesSection({
             ? specializationName.trim()
             : undefined,
           departmentId: effectiveCourseDeptId,
+          startYear: Number(startYear),
           durationYears,
           termType,
         }),
@@ -250,12 +298,120 @@ export function InstituteCoursesSection({
       }
       setHasSpecialization(false);
       setSpecializationName("");
+      setShowAddCourseModal(false);
       const courseMsg = `Added course ${data.course?.courseId || ""}.`;
       setSuccessMsg(courseMsg);
       showSnackbar(courseMsg);
       await onReload();
     } finally {
       setAddingCourse(false);
+    }
+  }
+
+  async function handleTogglePauseCourse(c: CourseRecord) {
+    onError(null);
+    setSuccessMsg(null);
+    setBusyCourseId(c.id);
+    const nextActive = c.isActive === false;
+    try {
+      const res = await fetch("/api/institute/courses", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          courseId: c.id,
+          action: "TOGGLE_PAUSE",
+          isActive: nextActive,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to update course status.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = nextActive
+        ? `Resumed "${c.title}".`
+        : `Paused "${c.title}".`;
+      setSuccessMsg(msg);
+      showSnackbar(msg, nextActive ? "success" : "info");
+      await onReload();
+    } finally {
+      setBusyCourseId(null);
+    }
+  }
+
+  function openConfigureCourseModal(c: CourseRecord) {
+    onError(null);
+    setSuccessMsg(null);
+    setEditingCourseModal(c);
+    setModalStartYear(c.startYear ?? 2026);
+    setModalDuration(c.durationYears || 4);
+    setModalTermType(c.termType === "TRIMESTER" ? "TRIMESTER" : "SEMESTER");
+  }
+
+  async function handleSaveCourseModal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingCourseModal) return;
+    onError(null);
+    setSuccessMsg(null);
+    setSavingCourseModal(true);
+    try {
+      const res = await fetch("/api/institute/courses", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          courseId: editingCourseModal.id,
+          action: "UPDATE",
+          startYear: Number(modalStartYear),
+          durationYears: Number(modalDuration),
+          termType: modalTermType,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to update course configuration.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = `Updated course "${editingCourseModal.title}".`;
+      setEditingCourseModal(null);
+      setSuccessMsg(msg);
+      showSnackbar(msg);
+      await onReload();
+    } finally {
+      setSavingCourseModal(false);
+    }
+  }
+
+  async function handleConfirmDeleteCourse() {
+    if (!confirmDeleteCourse) return;
+    onError(null);
+    setSuccessMsg(null);
+    setDeletingCourse(true);
+    try {
+      const res = await fetch(
+        `/api/institute/courses?courseId=${confirmDeleteCourse.id}`,
+        { method: "DELETE" },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to delete course.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      if (expandedCourseId === confirmDeleteCourse.id) {
+        setExpandedCourseId(null);
+      }
+      const msg = `Deleted course "${confirmDeleteCourse.title}".`;
+      setConfirmDeleteCourse(null);
+      setSuccessMsg(msg);
+      showSnackbar(msg);
+      await onReload();
+    } finally {
+      setDeletingCourse(false);
     }
   }
 
@@ -357,221 +513,92 @@ export function InstituteCoursesSection({
   async function handleDeleteSubject(subjectId: number) {
     onError(null);
     setSuccessMsg(null);
-    const res = await fetch(
-      `/api/institute/course-subjects?subjectId=${subjectId}`,
-      { method: "DELETE" },
-    );
-    const data = await res.json();
-    if (!res.ok) {
-      const msg = data.error || "Failed to delete subject.";
-      onError(msg);
-      showSnackbar(msg, "error");
-      return;
+    setDeletingSubject(true);
+    try {
+      const res = await fetch(
+        `/api/institute/course-subjects?subjectId=${subjectId}`,
+        { method: "DELETE" },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to delete subject.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setConfirmDeleteSubjectItem(null);
+      setSuccessMsg("Subject removed from curriculum.");
+      showSnackbar("Subject removed from curriculum.");
+      await onReload();
+    } finally {
+      setDeletingSubject(false);
     }
-    setSuccessMsg("Subject removed from curriculum.");
-    showSnackbar("Subject removed from curriculum.");
-    await onReload();
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-      <h3 className="text-base font-bold text-[#0B1F3A]">
-        Courses &amp; Curriculum
-      </h3>
-      <p className="mt-1 text-xs text-slate-500">
-        Course IDs are automatically generated from your institute tag (
-        <code>{instituteShortTag}-&lt;COURSE&gt;-26</code>). Configure duration,
-        semester/trimester structure, and subjects for each course.
-      </p>
+    <div className="w-full rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Courses &amp; Curriculum ({courses.length})
+          </h3>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Course IDs are automatically generated from your institute tag and
+            start year (
+            <code>{instituteShortTag}-&lt;COURSE&gt;-YY</code>). Configure start
+            year, duration, pause status, and curriculum subjects.
+          </p>
+        </div>
+
+        <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+          <DataListSearchInput
+            value={courseSearch}
+            onChange={setCourseSearch}
+            placeholder="Search courses, departments, start year..."
+          />
+          {canManageCourses && (
+            <button
+              type="button"
+              onClick={() => {
+                onError(null);
+                setShowAddCourseModal(true);
+              }}
+              className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+            >
+              + Add Course
+            </button>
+          )}
+        </div>
+      </div>
 
       {successMsg && (
-        <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+        <p className="mt-3 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
           {successMsg}
         </p>
       )}
 
-      {canManageCourses && (
-        <form onSubmit={handleAddCourse} className="mt-4 space-y-3">
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                Department
-              </label>
-              <select
-                value={effectiveCourseParentId}
-                onChange={(e) => {
-                  setCourseParentDeptId(Number(e.target.value));
-                  setCourseSubDeptId(0);
-                }}
-                disabled={courseParentOptions.length === 0}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-              >
-                {courseParentOptions.length === 0 ? (
-                  <option value={0}>Add a department first</option>
-                ) : (
-                  courseParentOptions.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.code})
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                Sub-Department
-              </label>
-              <select
-                value={effectiveCourseSubDeptValue}
-                onChange={(e) => setCourseSubDeptId(Number(e.target.value))}
-                disabled={availableCourseSubDepts.length === 0}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-50 disabled:text-slate-400"
-              >
-                {availableCourseSubDepts.length === 0 ? (
-                  <option value={0}>
-                    No sub-departments (uses parent department)
-                  </option>
-                ) : (
-                  <>
-                    {availableCourseSubDepts.map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        {sub.name} ({sub.code})
-                      </option>
-                    ))}
-                    {hasDirectParentAccess && (
-                      <option value={-1}>
-                        Parent Department Only (No Sub-Dept)
-                      </option>
-                    )}
-                  </>
-                )}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid gap-2.5 sm:grid-cols-4">
-            <div className="sm:col-span-3">
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Course (Standardized Catalog)
-                </label>
-                <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-blue-800">
-                  Course ID Preview: {instituteShortTag}-{previewCourseCode}-26
-                </span>
-              </div>
-              <select
-                value={effectiveMasterCourseId}
-                onChange={(e) =>
-                  setSelectedMasterCourseId(Number(e.target.value))
-                }
-                disabled={masterCourses.length === 0}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-              >
-                {masterCourses.length === 0 ? (
-                  <option value={0}>No catalog courses available</option>
-                ) : (
-                  masterCourses.map((mc) => (
-                    <option key={mc.id} value={mc.id}>
-                      {mc.name} ({mc.code})
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Duration
-                </label>
-                <select
-                  value={durationYears}
-                  onChange={(e) => setDurationYears(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                >
-                  {[1, 2, 3, 4, 5, 6].map((y) => (
-                    <option key={y} value={y}>
-                      {y} {y === 1 ? "Year" : "Years"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Term Type
-                </label>
-                <select
-                  value={termType}
-                  onChange={(e) =>
-                    setTermType(e.target.value as "SEMESTER" | "TRIMESTER")
-                  }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                >
-                  <option value="SEMESTER">Semester</option>
-                  <option value="TRIMESTER">Trimester</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
-              <input
-                type="checkbox"
-                checked={hasSpecialization}
-                onChange={(e) => {
-                  const checked = e.target.checked;
-                  setHasSpecialization(checked);
-                  if (!checked) setSpecializationName("");
-                }}
-                className="accent-[#0B1F3A]"
-              />
-              <span>Add Specialization</span>
-            </label>
-
-            {hasSpecialization && (
-              <div>
-                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                  Specialization Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={specializationName}
-                  onChange={(e) => setSpecializationName(e.target.value)}
-                  placeholder="e.g. Artificial Intelligence, Data Science, Organic Chemistry"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                />
-              </div>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            disabled={courseParentOptions.length === 0 || addingCourse}
-            className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-          >
-            {addingCourse ? "Adding Course..." : "Add Course"}
-          </button>
-        </form>
-      )}
-
-      <div className="mt-6">
-        <DataListContainer minWidthClass="min-w-[780px]">
-          <DataListHeader columnsClass="grid-cols-[minmax(200px,2fr)_minmax(160px,1.5fr)_140px_110px_165px]">
+      <div className="mt-5">
+        <DataListContainer minWidthClass="min-w-[840px]">
+          <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(150px,1.4fr)_140px_110px_110px_245px]">
             <DataListHeaderCell label="Course" sortable />
             <DataListHeaderCell label="Department" sortable />
-            <DataListHeaderCell label="Structure" sortable />
+            <DataListHeaderCell label="Start & Duration" sortable />
             <DataListHeaderCell label="Subjects" sortable />
+            <DataListHeaderCell label="Status" sortable />
             <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {courses.length === 0 ? (
-            <DataListEmpty message="No courses added yet." />
+          {filteredCourses.length === 0 ? (
+            <DataListEmpty
+              message={
+                courses.length === 0
+                  ? "No courses added yet. Click '+ Add Course' to create your first course."
+                  : "No courses match your search."
+              }
+            />
           ) : (
             <DataListBody>
-              {courses.map((c) => {
+              {filteredCourses.map((c) => {
                 const dept =
                   allDepartments.find((d) => d.id === c.instituteDepartmentId) ??
                   departments.find((d) => d.id === c.instituteDepartmentId);
@@ -592,11 +619,12 @@ export function InstituteCoursesSection({
                   (s) =>
                     s.yearNumber === activeYear && s.termNumber === activeTerm,
                 );
+                const isPaused = c.isActive === false;
 
                 return (
                   <DataListRow
                     key={c.id}
-                    columnsClass="grid-cols-[minmax(200px,2fr)_minmax(160px,1.5fr)_140px_110px_165px]"
+                    columnsClass="grid-cols-[minmax(190px,2fr)_minmax(150px,1.4fr)_140px_110px_110px_245px]"
                     expandedContent={
                       isExpanded ? (
                         <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
@@ -899,7 +927,7 @@ export function InstituteCoursesSection({
                                           <button
                                             type="button"
                                             onClick={() =>
-                                              handleDeleteSubject(sub.id)
+                                              setConfirmDeleteSubjectItem(sub)
                                             }
                                             className="rounded-xl border border-red-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
                                           >
@@ -930,8 +958,8 @@ export function InstituteCoursesSection({
                       secondary={c.courseCode}
                     />
                     <DataListCell
-                      primary={`${courseDuration} ${courseDuration === 1 ? "Yr" : "Yrs"}`}
-                      secondary={termLabel}
+                      primary={`Starts ${c.startYear ?? 2026}`}
+                      secondary={`${courseDuration} ${courseDuration === 1 ? "Yr" : "Yrs"} · ${termLabel}`}
                     />
                     <div>
                       <DataListStatusBadge
@@ -939,18 +967,50 @@ export function InstituteCoursesSection({
                         label={`${subjectsForCourse.length} subject${subjectsForCourse.length === 1 ? "" : "s"}`}
                       />
                     </div>
-                    <div className="flex justify-end">
+                    <div>
+                      <DataListStatusBadge
+                        tone={isPaused ? "warning" : "success"}
+                        label={isPaused ? "Paused" : "Active"}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <button
                         type="button"
                         onClick={() => toggleCourseCurriculum(c)}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300"
+                        className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300"
                       >
-                        {isExpanded
-                          ? "Close"
-                          : canManageCourses
-                            ? "Manage Subjects"
-                            : "View Subjects"}
+                        {isExpanded ? "Close" : "Subjects"}
                       </button>
+                      {canManageCourses && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyCourseId === c.id}
+                            onClick={() => handleTogglePauseCourse(c)}
+                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          >
+                            {busyCourseId === c.id
+                              ? "..."
+                              : isPaused
+                                ? "Resume"
+                                : "Pause"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openConfigureCourseModal(c)}
+                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          >
+                            Configure
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteCourse(c)}
+                            className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                          >
+                            Delete
+                          </button>
+                        </>
+                      )}
                     </div>
                   </DataListRow>
                 );
@@ -959,6 +1019,310 @@ export function InstituteCoursesSection({
           )}
         </DataListContainer>
       </div>
+
+      {/* Add Course Modal */}
+      <ActionModal
+        open={showAddCourseModal && canManageCourses}
+        title="Add Course to Institute"
+        subtitle={`Auto-generates Course ID: ${instituteShortTag}-${previewCourseCode}-${String(startYear).slice(-2)}`}
+        maxWidthClass="max-w-2xl"
+        onClose={() => setShowAddCourseModal(false)}
+      >
+        <form onSubmit={handleAddCourse} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Department
+              </label>
+              <select
+                value={effectiveCourseParentId}
+                onChange={(e) => {
+                  setCourseParentDeptId(Number(e.target.value));
+                  setCourseSubDeptId(0);
+                }}
+                disabled={courseParentOptions.length === 0}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                {courseParentOptions.length === 0 ? (
+                  <option value={0}>Add a department first</option>
+                ) : (
+                  courseParentOptions.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.code})
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Sub-Department
+              </label>
+              <select
+                value={effectiveCourseSubDeptValue}
+                onChange={(e) => setCourseSubDeptId(Number(e.target.value))}
+                disabled={availableCourseSubDepts.length === 0}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-900"
+              >
+                {availableCourseSubDepts.length === 0 ? (
+                  <option value={0}>
+                    No sub-departments (uses parent department)
+                  </option>
+                ) : (
+                  <>
+                    {availableCourseSubDepts.map((sub) => (
+                      <option key={sub.id} value={sub.id}>
+                        {sub.name} ({sub.code})
+                      </option>
+                    ))}
+                    {hasDirectParentAccess && (
+                      <option value={-1}>
+                        Parent Department Only (No Sub-Dept)
+                      </option>
+                    )}
+                  </>
+                )}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Course (Standardized Catalog)
+              </label>
+              <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                Preview: {instituteShortTag}-{previewCourseCode}-
+                {String(startYear).slice(-2)}
+              </span>
+            </div>
+            <select
+              value={effectiveMasterCourseId}
+              onChange={(e) =>
+                setSelectedMasterCourseId(Number(e.target.value))
+              }
+              disabled={masterCourses.length === 0}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            >
+              {masterCourses.length === 0 ? (
+                <option value={0}>No catalog courses available</option>
+              ) : (
+                masterCourses.map((mc) => (
+                  <option key={mc.id} value={mc.id}>
+                    {mc.name} ({mc.code})
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Start Year
+              </label>
+              <input
+                type="number"
+                required
+                min={2000}
+                max={2100}
+                value={startYear}
+                onChange={(e) => setStartYear(Number(e.target.value))}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Duration
+              </label>
+              <select
+                value={durationYears}
+                onChange={(e) => setDurationYears(Number(e.target.value))}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                {[1, 2, 3, 4, 5, 6].map((y) => (
+                  <option key={y} value={y}>
+                    {y} {y === 1 ? "Year" : "Years"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Term Type
+              </label>
+              <select
+                value={termType}
+                onChange={(e) =>
+                  setTermType(e.target.value as "SEMESTER" | "TRIMESTER")
+                }
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value="SEMESTER">Semester</option>
+                <option value="TRIMESTER">Trimester</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/50">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={hasSpecialization}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setHasSpecialization(checked);
+                  if (!checked) setSpecializationName("");
+                }}
+                className="accent-[#0B1F3A]"
+              />
+              <span>Add Specialization</span>
+            </label>
+
+            {hasSpecialization && (
+              <div>
+                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Specialization Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={specializationName}
+                  onChange={(e) => setSpecializationName(e.target.value)}
+                  placeholder="e.g. Artificial Intelligence, Data Science, Organic Chemistry"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setShowAddCourseModal(false)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={courseParentOptions.length === 0 || addingCourse}
+              className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+            >
+              {addingCourse ? "Adding Course..." : "Add Course"}
+            </button>
+          </div>
+        </form>
+      </ActionModal>
+
+      {/* Configure Course Modal */}
+      <ActionModal
+        open={editingCourseModal !== null && canManageCourses}
+        title="Configure Course"
+        subtitle={
+          editingCourseModal
+            ? `${editingCourseModal.title} (${editingCourseModal.courseId})`
+            : undefined
+        }
+        maxWidthClass="max-w-md"
+        onClose={() => setEditingCourseModal(null)}
+      >
+        <form onSubmit={handleSaveCourseModal} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Start Year
+              </label>
+              <input
+                type="number"
+                required
+                min={2000}
+                max={2100}
+                value={modalStartYear}
+                onChange={(e) => setModalStartYear(Number(e.target.value))}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Duration
+              </label>
+              <select
+                value={modalDuration}
+                onChange={(e) => setModalDuration(Number(e.target.value))}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                {[1, 2, 3, 4, 5, 6].map((y) => (
+                  <option key={y} value={y}>
+                    {y} {y === 1 ? "Year" : "Years"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Term Type
+              </label>
+              <select
+                value={modalTermType}
+                onChange={(e) =>
+                  setModalTermType(e.target.value as "SEMESTER" | "TRIMESTER")
+                }
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value="SEMESTER">Semester</option>
+                <option value="TRIMESTER">Trimester</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setEditingCourseModal(null)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingCourseModal}
+              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+            >
+              {savingCourseModal ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </ActionModal>
+
+      <ConfirmDeleteModal
+        open={confirmDeleteCourse !== null}
+        title="Delete Course"
+        itemName={
+          confirmDeleteCourse
+            ? `${confirmDeleteCourse.title} (${confirmDeleteCourse.courseId})`
+            : ""
+        }
+        warningMessage="Deleting this course permanently removes all configured curriculum subjects under it. Consider pausing the course if intake is only temporarily halted."
+        busy={deletingCourse}
+        onCancel={() => setConfirmDeleteCourse(null)}
+        onConfirm={() => void handleConfirmDeleteCourse()}
+      />
+
+      <ConfirmDeleteModal
+        open={confirmDeleteSubjectItem !== null}
+        title="Remove Subject"
+        itemName={confirmDeleteSubjectItem?.subjectName || ""}
+        warningMessage="Removing this subject deletes its credits, schedule, and syllabus topics from this course term."
+        busy={deletingSubject}
+        confirmLabel="Remove Subject"
+        onCancel={() => setConfirmDeleteSubjectItem(null)}
+        onConfirm={() => {
+          if (confirmDeleteSubjectItem) {
+            void handleDeleteSubject(confirmDeleteSubjectItem.id);
+          }
+        }}
+      />
     </div>
   );
 }
