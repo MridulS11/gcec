@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import {
   courses,
+  courseSubjects,
   instituteDepartments,
   instituteInvitations,
   instituteMembers,
@@ -78,6 +79,7 @@ export async function GET() {
       institute: null,
       departments: [],
       courses: [],
+      courseSubjects: [],
       invitations: [],
       members: [],
       roles: [],
@@ -103,6 +105,23 @@ export async function GET() {
 
   const visibleCourses = allCourses.filter((c) =>
     canAccessDepartment(ctx, c.instituteDepartmentId, allDepts),
+  );
+
+  const visibleCourseIds = new Set(visibleCourses.map((c) => c.id));
+  const allSubjects = ctx.permissions.courses.view
+    ? await db
+        .select()
+        .from(courseSubjects)
+        .where(eq(courseSubjects.instituteId, ctx.institute.id))
+        .orderBy(
+          asc(courseSubjects.yearNumber),
+          asc(courseSubjects.termNumber),
+          asc(courseSubjects.createdAt),
+        )
+    : [];
+
+  const visibleSubjects = allSubjects.filter((s) =>
+    visibleCourseIds.has(s.courseId),
   );
 
   const invites =
@@ -161,6 +180,7 @@ export async function GET() {
     departments: visibleDepts,
     allDepartments: allDepts,
     courses: visibleCourses,
+    courseSubjects: visibleSubjects,
     invitations: invites,
     members,
     roles,
