@@ -38,18 +38,31 @@ export function StudentOnboardingForm() {
   const [passportNo, setPassportNo] = useState("");
   const [phone, setPhone] = useState("");
 
-  // Section 2: Academic Information
-  const [qualificationLevel, setQualificationLevel] = useState<
-    "SECONDARY_SCHOOL" | "GRADUATION"
-  >("SECONDARY_SCHOOL");
-  const [institutionName, setInstitutionName] = useState("");
-  const [graduationYear, setGraduationYear] = useState("");
-  const [overallScore, setOverallScore] = useState("");
-  const [subjects, setSubjects] = useState<SubjectRow[]>([
+  // Section 2: Secondary School Academic Information (shown by default)
+  const [secInstitutionName, setSecInstitutionName] = useState("");
+  const [secPassingYear, setSecPassingYear] = useState("");
+  const [secOverallScore, setSecOverallScore] = useState("");
+  const [secSubjects, setSecSubjects] = useState<SubjectRow[]>([
     { subject: "", score: "" },
   ]);
-  const [transcript, setTranscript] = useState<TranscriptDoc | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [secTranscript, setSecTranscript] = useState<TranscriptDoc | null>(
+    null,
+  );
+  const [uploadingSec, setUploadingSec] = useState(false);
+
+  // Section 3 (Optional): Graduation Academic Information (expandable below)
+  const [includeGraduation, setIncludeGraduation] = useState(false);
+  const [gradDegreeName, setGradDegreeName] = useState("");
+  const [gradInstitutionName, setGradInstitutionName] = useState("");
+  const [gradYear, setGradYear] = useState("");
+  const [gradOverallScore, setGradOverallScore] = useState("");
+  const [gradSubjects, setGradSubjects] = useState<SubjectRow[]>([
+    { subject: "", score: "" },
+  ]);
+  const [gradTranscript, setGradTranscript] = useState<TranscriptDoc | null>(
+    null,
+  );
+  const [uploadingGrad, setUploadingGrad] = useState(false);
 
   const loadProfile = useCallback(async () => {
     try {
@@ -67,7 +80,10 @@ export function StudentOnboardingForm() {
     void loadProfile();
   }, [loadProfile]);
 
-  async function handleTranscriptUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  async function uploadTranscriptFile(
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: "SECONDARY" | "GRADUATION",
+  ) {
     setError(null);
     const file = e.target.files?.[0];
     if (!file) return;
@@ -78,7 +94,10 @@ export function StudentOnboardingForm() {
       return;
     }
 
-    setUploading(true);
+    const setBusy = target === "SECONDARY" ? setUploadingSec : setUploadingGrad;
+    const setDoc = target === "SECONDARY" ? setSecTranscript : setGradTranscript;
+
+    setBusy(true);
     try {
       const fd = new FormData();
       fd.append("file", file);
@@ -91,15 +110,21 @@ export function StudentOnboardingForm() {
         setError(data.error || "Failed to upload transcript.");
         return;
       }
-      setTranscript(data.transcript);
+      setDoc(data.transcript);
     } finally {
-      setUploading(false);
+      setBusy(false);
       e.target.value = "";
     }
   }
 
-  function updateSubject(index: number, field: keyof SubjectRow, val: string) {
-    setSubjects((prev) =>
+  function updateSubjectRow(
+    target: "SECONDARY" | "GRADUATION",
+    index: number,
+    field: keyof SubjectRow,
+    val: string,
+  ) {
+    const updater = target === "SECONDARY" ? setSecSubjects : setGradSubjects;
+    updater((prev) =>
       prev.map((row, idx) => (idx === index ? { ...row, [field]: val } : row)),
     );
   }
@@ -108,17 +133,58 @@ export function StudentOnboardingForm() {
     e.preventDefault();
     setError(null);
 
-    if (!transcript) {
-      setError("Please upload your report card or transcript (max 5 MB).");
+    if (!secTranscript) {
+      setError(
+        "Please upload your secondary school report card / transcript (max 5 MB).",
+      );
       return;
     }
 
-    const validSubjects = subjects.filter(
+    const validSecSubjects = secSubjects.filter(
       (s) => s.subject.trim() && s.score.trim(),
     );
-    if (validSubjects.length === 0) {
-      setError("Please enter at least one opted subject and its score.");
+    if (validSecSubjects.length === 0) {
+      setError(
+        "Please enter at least one opted secondary school subject and its score.",
+      );
       return;
+    }
+
+    let graduationPayload:
+      | {
+          degreeName: string;
+          institutionName: string;
+          graduationYear: string;
+          overallScore: string;
+          subjects: SubjectRow[];
+          transcript: TranscriptDoc;
+        }
+      | undefined;
+
+    if (includeGraduation) {
+      if (!gradTranscript) {
+        setError(
+          "Please upload your graduation transcript / marksheet (max 5 MB).",
+        );
+        return;
+      }
+      const validGradSubjects = gradSubjects.filter(
+        (s) => s.subject.trim() && s.score.trim(),
+      );
+      if (validGradSubjects.length === 0) {
+        setError(
+          "Please enter at least one opted graduation subject and its score.",
+        );
+        return;
+      }
+      graduationPayload = {
+        degreeName: gradDegreeName,
+        institutionName: gradInstitutionName,
+        graduationYear: gradYear,
+        overallScore: gradOverallScore,
+        subjects: validGradSubjects,
+        transcript: gradTranscript,
+      };
     }
 
     setSubmitting(true);
@@ -134,14 +200,14 @@ export function StudentOnboardingForm() {
             passportNo,
             phone,
           },
-          academic: {
-            qualificationLevel,
-            institutionName,
-            graduationYear,
-            overallScore,
-            subjects: validSubjects,
-            transcript,
+          secondarySchool: {
+            institutionName: secInstitutionName,
+            passingYear: secPassingYear,
+            overallScore: secOverallScore,
+            subjects: validSecSubjects,
+            transcript: secTranscript,
           },
+          graduation: graduationPayload,
         }),
       });
       const data = await res.json();
@@ -208,8 +274,9 @@ export function StudentOnboardingForm() {
           Complete Personal &amp; Academic Details
         </h2>
         <p className="mt-1 text-xs text-slate-600">
-          Submit your personal details, secondary school or graduation scores
-          with opted subjects, and your report card/transcript (max 5 MB).
+          Submit your personal details, secondary school scores with opted
+          subjects (plus graduation details if applicable), and your report
+          card/transcript (max 5 MB each).
         </p>
       </div>
 
@@ -292,53 +359,46 @@ export function StudentOnboardingForm() {
         </div>
       </div>
 
-      {/* Section 2: Academic */}
+      {/* Section 2: Secondary School Information (Shown by Default) */}
       <div className="space-y-4 border-t border-slate-200 pt-5">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-[#0B1F3A]">
-          2. Academic Information (Secondary School / Graduation)
-        </h3>
-
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Qualification Level
-            </label>
-            <select
-              value={qualificationLevel}
-              onChange={(e) =>
-                setQualificationLevel(
-                  e.target.value as "SECONDARY_SCHOOL" | "GRADUATION",
-                )
-              }
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-            >
-              <option value="SECONDARY_SCHOOL">Secondary School</option>
-              <option value="GRADUATION">Graduation (if applicable)</option>
-            </select>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[#0B1F3A]">
+              2. Secondary School Information
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Required academic record from your high school / secondary board.
+            </p>
           </div>
+          <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-800 border border-blue-200">
+            Default Qualification
+          </span>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              School / University Name
+              Secondary School Name
             </label>
             <input
               type="text"
               required
-              value={institutionName}
-              onChange={(e) => setInstitutionName(e.target.value)}
-              placeholder="Institution attended"
+              value={secInstitutionName}
+              onChange={(e) => setSecInstitutionName(e.target.value)}
+              placeholder="School / Board attended"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Passing / Graduation Year
+              Passing Year
             </label>
             <input
               type="text"
               required
-              value={graduationYear}
-              onChange={(e) => setGraduationYear(e.target.value)}
-              placeholder="e.g. 2025"
+              value={secPassingYear}
+              onChange={(e) => setSecPassingYear(e.target.value)}
+              placeholder="e.g. 2024"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
             />
           </div>
@@ -349,15 +409,15 @@ export function StudentOnboardingForm() {
             <input
               type="text"
               required
-              value={overallScore}
-              onChange={(e) => setOverallScore(e.target.value)}
+              value={secOverallScore}
+              onChange={(e) => setSecOverallScore(e.target.value)}
               placeholder="e.g. 94.5% or 3.85 / 4.00"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
             />
           </div>
         </div>
 
-        {/* Opted Subjects & Scores */}
+        {/* Secondary School Opted Subjects & Scores */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-slate-700">
@@ -366,7 +426,7 @@ export function StudentOnboardingForm() {
             <button
               type="button"
               onClick={() =>
-                setSubjects((prev) => [...prev, { subject: "", score: "" }])
+                setSecSubjects((prev) => [...prev, { subject: "", score: "" }])
               }
               className="text-xs font-bold text-blue-700 hover:underline"
             >
@@ -375,14 +435,14 @@ export function StudentOnboardingForm() {
           </div>
 
           <div className="space-y-2">
-            {subjects.map((row, idx) => (
+            {secSubjects.map((row, idx) => (
               <div key={idx} className="flex gap-2">
                 <input
                   type="text"
                   required
                   value={row.subject}
                   onChange={(e) =>
-                    updateSubject(idx, "subject", e.target.value)
+                    updateSubjectRow("SECONDARY", idx, "subject", e.target.value)
                   }
                   placeholder="Subject (e.g. Mathematics)"
                   className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
@@ -391,15 +451,19 @@ export function StudentOnboardingForm() {
                   type="text"
                   required
                   value={row.score}
-                  onChange={(e) => updateSubject(idx, "score", e.target.value)}
+                  onChange={(e) =>
+                    updateSubjectRow("SECONDARY", idx, "score", e.target.value)
+                  }
                   placeholder="Score / Grade (e.g. 98/100)"
                   className="w-36 rounded-lg border border-slate-300 px-3 py-2 text-xs"
                 />
-                {subjects.length > 1 && (
+                {secSubjects.length > 1 && (
                   <button
                     type="button"
                     onClick={() =>
-                      setSubjects((prev) => prev.filter((_, i) => i !== idx))
+                      setSecSubjects((prev) =>
+                        prev.filter((_, i) => i !== idx),
+                      )
                     }
                     className="rounded-lg border border-slate-200 px-2.5 text-xs text-slate-500 hover:bg-slate-50"
                   >
@@ -411,33 +475,219 @@ export function StudentOnboardingForm() {
           </div>
         </div>
 
-        {/* Report Card / Transcript Upload (max 5 MB) */}
+        {/* Secondary School Transcript Upload */}
         <div>
           <label className="block text-xs font-semibold text-slate-700">
-            Report Card / Transcript Upload (PDF, JPG, PNG — max 5 MB)
+            Secondary School Report Card / Transcript (PDF, JPG, PNG — max 5 MB)
           </label>
           <input
             type="file"
             accept=".pdf,image/jpeg,image/png,image/webp"
-            onChange={handleTranscriptUpload}
-            disabled={uploading}
+            onChange={(e) => uploadTranscriptFile(e, "SECONDARY")}
+            disabled={uploadingSec}
             className="mt-1.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
           />
-          {uploading && (
-            <p className="mt-1 text-xs text-blue-700">Uploading transcript...</p>
+          {uploadingSec && (
+            <p className="mt-1 text-xs text-blue-700">
+              Uploading secondary school transcript...
+            </p>
           )}
-          {transcript && (
+          {secTranscript && (
             <p className="mt-1.5 text-xs font-semibold text-emerald-700">
-              Uploaded: {transcript.name} (
-              {(transcript.sizeBytes / (1024 * 1024)).toFixed(2)} MB)
+              Uploaded: {secTranscript.name} (
+              {(secTranscript.sizeBytes / (1024 * 1024)).toFixed(2)} MB)
             </p>
           )}
         </div>
       </div>
 
+      {/* Section 3 (Optional): Graduation Academic Information Below */}
+      <div className="space-y-4 border-t border-slate-200 pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[#0B1F3A]">
+              3. Graduation Academic Information (Optional)
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Add your undergraduate / bachelor&apos;s academic details if you
+              are applying for postgraduate studies or have completed
+              graduation.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIncludeGraduation((prev) => !prev)}
+            className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+              includeGraduation
+                ? "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+                : "border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100"
+            }`}
+          >
+            {includeGraduation
+              ? "Remove Graduation Section"
+              : "+ Add Graduation Academic Information"}
+          </button>
+        </div>
+
+        {includeGraduation && (
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Degree / Program Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={gradDegreeName}
+                  onChange={(e) => setGradDegreeName(e.target.value)}
+                  placeholder="e.g. B.Tech in Computer Science"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  University / College Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={gradInstitutionName}
+                  onChange={(e) => setGradInstitutionName(e.target.value)}
+                  placeholder="University / College attended"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Graduation Year
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={gradYear}
+                  onChange={(e) => setGradYear(e.target.value)}
+                  placeholder="e.g. 2026"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Overall Score / CGPA / Percentage
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={gradOverallScore}
+                  onChange={(e) => setGradOverallScore(e.target.value)}
+                  placeholder="e.g. 8.9 CGPA or 86%"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Graduation Opted Subjects & Scores */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700">
+                  Graduation Subjects &amp; Scores
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setGradSubjects((prev) => [
+                      ...prev,
+                      { subject: "", score: "" },
+                    ])
+                  }
+                  className="text-xs font-bold text-blue-700 hover:underline"
+                >
+                  + Add Subject
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {gradSubjects.map((row, idx) => (
+                  <div key={idx} className="flex gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={row.subject}
+                      onChange={(e) =>
+                        updateSubjectRow(
+                          "GRADUATION",
+                          idx,
+                          "subject",
+                          e.target.value,
+                        )
+                      }
+                      placeholder="Subject (e.g. Machine Learning)"
+                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={row.score}
+                      onChange={(e) =>
+                        updateSubjectRow(
+                          "GRADUATION",
+                          idx,
+                          "score",
+                          e.target.value,
+                        )
+                      }
+                      placeholder="Score / Grade (e.g. A+ / 9.2)"
+                      className="w-36 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                    {gradSubjects.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGradSubjects((prev) =>
+                            prev.filter((_, i) => i !== idx),
+                          )
+                        }
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-500 hover:bg-slate-50"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Graduation Transcript Upload */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Graduation Transcript / Marksheet (PDF, JPG, PNG — max 5 MB)
+              </label>
+              <input
+                type="file"
+                accept=".pdf,image/jpeg,image/png,image/webp"
+                onChange={(e) => uploadTranscriptFile(e, "GRADUATION")}
+                disabled={uploadingGrad}
+                className="mt-1.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+              />
+              {uploadingGrad && (
+                <p className="mt-1 text-xs text-blue-700">
+                  Uploading graduation transcript...
+                </p>
+              )}
+              {gradTranscript && (
+                <p className="mt-1.5 text-xs font-semibold text-emerald-700">
+                  Uploaded: {gradTranscript.name} (
+                  {(gradTranscript.sizeBytes / (1024 * 1024)).toFixed(2)} MB)
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
       <button
         type="submit"
-        disabled={submitting || uploading}
+        disabled={submitting || uploadingSec || uploadingGrad}
         className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
       >
         {submitting ? "Submitting Profile..." : "Submit Registration Form"}
