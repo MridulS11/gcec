@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type PermissionsMatrixState } from "./PermissionMatrixEditor";
+import {
+  InstituteCoursesSection,
+  type CourseRecord,
+  type CourseSubjectRecord,
+} from "./InstituteCoursesSection";
 import { InstituteMembersSection } from "./InstituteMembersSection";
 import {
   FULL_PERMS_MATRIX,
@@ -45,14 +50,6 @@ interface DepartmentRecord {
   name: string;
 }
 
-interface CourseRecord {
-  id: number;
-  courseId: string;
-  courseCode: string;
-  title: string;
-  instituteDepartmentId: number;
-}
-
 interface RbacState {
   accessLevel: "SUPER_ADMIN" | "VC_REGISTRAR" | "CUSTOM";
   isSuperAdmin: boolean;
@@ -85,6 +82,9 @@ export function InstituteWorkspace() {
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
   const [allDepartments, setAllDepartments] = useState<DepartmentRecord[]>([]);
   const [courses, setCourses] = useState<CourseRecord[]>([]);
+  const [courseSubjects, setCourseSubjects] = useState<CourseSubjectRecord[]>(
+    [],
+  );
   const [invitations, setInvitations] = useState<InvitationRecord[]>([]);
   const [members, setMembers] = useState<MemberRecord[]>([]);
   const [roles, setRoles] = useState<RoleRecord[]>([]);
@@ -133,10 +133,6 @@ export function InstituteWorkspace() {
     { code: string; name: string }[]
   >([{ code: "", name: "" }]);
   const [savingSubDepts, setSavingSubDepts] = useState(false);
-  const [courseCode, setCourseCode] = useState("");
-  const [courseTitle, setCourseTitle] = useState("");
-  const [courseParentDeptId, setCourseParentDeptId] = useState<number>(0);
-  const [courseSubDeptId, setCourseSubDeptId] = useState<number>(0);
 
   const loadData = useCallback(async () => {
     try {
@@ -147,6 +143,7 @@ export function InstituteWorkspace() {
         setDepartments(data.departments || []);
         setAllDepartments(data.allDepartments || data.departments || []);
         setCourses(data.courses || []);
+        setCourseSubjects(data.courseSubjects || []);
         setInvitations(data.invitations || []);
         setMembers(data.members || []);
         setRoles(data.roles || []);
@@ -302,10 +299,6 @@ export function InstituteWorkspace() {
     setDeptCode("");
     setDeptName("");
     await loadData();
-    if (data.department?.id) {
-      setCourseParentDeptId(data.department.id);
-      setCourseSubDeptId(0);
-    }
   }
 
   function openSubDeptEditor(parentId: number) {
@@ -364,32 +357,6 @@ export function InstituteWorkspace() {
     } finally {
       setSavingSubDepts(false);
     }
-  }
-
-  async function handleAddCourse(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!effectiveCourseDeptId) {
-      setError("Please select a department or sub-department first.");
-      return;
-    }
-    const res = await fetch("/api/institute/courses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        courseCode,
-        title: courseTitle,
-        departmentId: effectiveCourseDeptId,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || "Failed to add course.");
-      return;
-    }
-    setCourseCode("");
-    setCourseTitle("");
-    await loadData();
   }
 
   if (loading) {
@@ -868,55 +835,6 @@ export function InstituteWorkspace() {
     }
   }
 
-  function formatDeptLabel(dept: DepartmentRecord): string {
-    if (!dept.parentDepartmentId) return dept.name;
-    const parent =
-      allDepartments.find((p) => p.id === dept.parentDepartmentId) ??
-      departments.find((p) => p.id === dept.parentDepartmentId);
-    return parent ? `${parent.name} → ${dept.name}` : dept.name;
-  }
-
-  // Course Department & Sub-Department derived selection
-  const courseParentOptions: DepartmentRecord[] = [];
-  const seenParentIds = new Set<number>();
-  for (const d of parentDepartments) {
-    seenParentIds.add(d.id);
-    courseParentOptions.push(d);
-  }
-  for (const d of departments) {
-    if (d.parentDepartmentId && !seenParentIds.has(d.parentDepartmentId)) {
-      const parent = allDepartments.find((p) => p.id === d.parentDepartmentId);
-      if (parent) {
-        seenParentIds.add(parent.id);
-        courseParentOptions.push(parent);
-      }
-    }
-  }
-
-  const effectiveCourseParentId = courseParentOptions.some(
-    (p) => p.id === courseParentDeptId,
-  )
-    ? courseParentDeptId
-    : (courseParentOptions[0]?.id ?? 0);
-
-  const availableCourseSubDepts = subDeptsByParent.get(effectiveCourseParentId) ?? [];
-  const hasDirectParentAccess = parentDepartments.some(
-    (p) => p.id === effectiveCourseParentId,
-  );
-  const effectiveCourseSubDeptValue =
-    availableCourseSubDepts.length === 0
-      ? 0
-      : courseSubDeptId === -1 && hasDirectParentAccess
-        ? -1
-        : availableCourseSubDepts.some((s) => s.id === courseSubDeptId)
-          ? courseSubDeptId
-          : availableCourseSubDepts[0].id;
-
-  const effectiveCourseDeptId =
-    availableCourseSubDepts.length > 0 && effectiveCourseSubDeptValue > 0
-      ? effectiveCourseSubDeptValue
-      : effectiveCourseParentId;
-
   const accessBadgeText =
     rbac.accessLevel === "SUPER_ADMIN"
       ? "Institute Super-Admin"
@@ -1219,147 +1137,16 @@ export function InstituteWorkspace() {
           )}
 
           {currentTab === "COURSES" && rbac.permissions.courses.view && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-              <h3 className="text-base font-bold text-[#0B1F3A]">
-                Courses
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Course IDs are automatically generated from your institute tag (
-                <code>{institute.shortTag}-&lt;COURSE&gt;-26</code>).
-              </p>
-
-              {rbac.permissions.courses.manage && (
-                <form onSubmit={handleAddCourse} className="mt-4 space-y-3">
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                        Department
-                      </label>
-                      <select
-                        value={effectiveCourseParentId}
-                        onChange={(e) => {
-                          setCourseParentDeptId(Number(e.target.value));
-                          setCourseSubDeptId(0);
-                        }}
-                        disabled={courseParentOptions.length === 0}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                      >
-                        {courseParentOptions.length === 0 ? (
-                          <option value={0}>Add a department first</option>
-                        ) : (
-                          courseParentOptions.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.name} ({d.code})
-                            </option>
-                          ))
-                        )}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                        Sub-Department
-                      </label>
-                      <select
-                        value={effectiveCourseSubDeptValue}
-                        onChange={(e) =>
-                          setCourseSubDeptId(Number(e.target.value))
-                        }
-                        disabled={availableCourseSubDepts.length === 0}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-50 disabled:text-slate-400"
-                      >
-                        {availableCourseSubDepts.length === 0 ? (
-                          <option value={0}>
-                            No sub-departments (uses parent department)
-                          </option>
-                        ) : (
-                          <>
-                            {availableCourseSubDepts.map((sub) => (
-                              <option key={sub.id} value={sub.id}>
-                                {sub.name} ({sub.code})
-                              </option>
-                            ))}
-                            {hasDirectParentAccess && (
-                              <option value={-1}>
-                                Parent Department Only (No Sub-Dept)
-                              </option>
-                            )}
-                          </>
-                        )}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="grid gap-2.5 sm:grid-cols-3">
-                    <input
-                      type="text"
-                      required
-                      value={courseCode}
-                      onChange={(e) =>
-                        setCourseCode(e.target.value.toUpperCase())
-                      }
-                      placeholder="Course Code (e.g. BEAI)"
-                      className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase"
-                    />
-                    <div className="flex gap-2.5 sm:col-span-2">
-                      <input
-                        type="text"
-                        required
-                        value={courseTitle}
-                        onChange={(e) => setCourseTitle(e.target.value)}
-                        placeholder="Course Title (e.g. BE in Artificial Intelligence)"
-                        className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                      />
-                      <button
-                        type="submit"
-                        disabled={courseParentOptions.length === 0}
-                        className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                      >
-                        Add Course
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              )}
-
-              <ul className="mt-4 divide-y divide-slate-100 text-xs">
-                {courses.length === 0 ? (
-                  <li className="py-3 text-slate-400">
-                    No courses added yet.
-                  </li>
-                ) : (
-                  courses.map((c) => {
-                    const dept =
-                      allDepartments.find(
-                        (d) => d.id === c.instituteDepartmentId,
-                      ) ??
-                      departments.find(
-                        (d) => d.id === c.instituteDepartmentId,
-                      );
-                    return (
-                      <li
-                        key={c.id}
-                        className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                      >
-                        <div>
-                          <span className="font-semibold text-slate-800">
-                            {c.title}
-                          </span>
-                          {dept && (
-                            <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                              {formatDeptLabel(dept)}
-                            </span>
-                          )}
-                        </div>
-                        <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-800">
-                          {c.courseId}
-                        </span>
-                      </li>
-                    );
-                  })
-                )}
-              </ul>
-            </div>
+            <InstituteCoursesSection
+              instituteShortTag={institute.shortTag}
+              departments={departments}
+              allDepartments={allDepartments}
+              courses={courses}
+              courseSubjects={courseSubjects}
+              canManageCourses={rbac.permissions.courses.manage}
+              onReload={loadData}
+              onError={setError}
+            />
           )}
 
           {currentTab === "MEMBERS" && rbac.permissions.members.view && (

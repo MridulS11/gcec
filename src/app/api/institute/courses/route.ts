@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { courses, instituteDepartments } from "@/db/schema";
@@ -14,6 +14,14 @@ const CourseSchema = z.object({
   courseCode: z.string().min(2).max(12),
   title: z.string().min(2).max(140),
   departmentId: z.number().int().positive(),
+  durationYears: z.number().int().min(1).max(8).default(4),
+  termType: z.enum(["SEMESTER", "TRIMESTER"]).default("SEMESTER"),
+});
+
+const UpdateCourseSchema = z.object({
+  courseId: z.number().int().positive(),
+  durationYears: z.number().int().min(1).max(8),
+  termType: z.enum(["SEMESTER", "TRIMESTER"]),
 });
 
 export async function POST(req: NextRequest) {
@@ -44,7 +52,7 @@ export async function POST(req: NextRequest) {
   const parsed = CourseSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid course details" },
+      { error: parsed.error.issues[0]?.message || "Invalid course details" },
       { status: 400 },
     );
   }
@@ -85,6 +93,8 @@ export async function POST(req: NextRequest) {
         instituteId: ctx.institute.id,
         instituteDepartmentId: dept.id,
         academicYear: ctx.institute.academicYear,
+        durationYears: parsed.data.durationYears,
+        termType: parsed.data.termType,
         isActive: true,
       })
       .returning();
@@ -105,4 +115,73 @@ export async function POST(req: NextRequest) {
       { status: 500 },
     );
   }
+}
+
+export async function PATCH(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "INSTITUTE") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveInstituteContext(session.email);
+  if (!ctx || ctx.institute.validationStatus !== "VALIDATED") {
+    return NextResponse.json(
+      { error: "Institute must be validated to update courses." },
+      { status: 403 },
+    );
+  }
+
+  if (!ctx.permissions.courses.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to manage courses." },
+      { status: 403 },
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = UpdateCourseSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid course update" },
+      { status: 400 },
+    );
+  }
+
+  const [target] = await db
+    .select()
+    .from(courses)
+    .where(
+      and(
+        eq(courses.id, parsed.data.courseId),
+        eq(courses.instituteId, ctx.institute.id),
+      ),
+    )
+    .limit(1);
+
+  if (!target) {
+    return NextResponse.json({ error: "Course not found" }, { status: 404 });
+  }
+
+  const allDepts = await db
+    .select()
+    .from(instituteDepartments)
+    .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+  if (!canAccessDepartment(ctx, target.instituteDepartmentId, allDepts)) {
+    return NextResponse.json(
+      { error: "You do not have permission to edit this course." },
+      { status: 403 },
+    );
+  }
+
+  const [updated] = await db
+    .update(courses)
+    .set({
+      durationYears: parsed.data.durationYears,
+      termType: parsed.data.termType,
+    })
+    .where(eq(courses.id, target.id))
+    .returning();
+
+  return NextResponse.json({ ok: true, course: updated });
 }

@@ -164,10 +164,35 @@ export const courses = pgTable(
       .notNull()
       .references(() => instituteDepartments.id, { onDelete: "restrict" }),
     academicYear: integer("academic_year").notNull(),
+    durationYears: integer("duration_years").notNull().default(4),
+    termType: text("term_type").notNull().default("SEMESTER"), // SEMESTER | TRIMESTER
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("courses_course_id_idx").on(t.courseId)],
+);
+
+export const courseSubjects = pgTable(
+  "course_subjects",
+  {
+    id: serial("id").primaryKey(),
+    courseId: integer("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    instituteId: integer("institute_id")
+      .notNull()
+      .references(() => institutes.id, { onDelete: "cascade" }),
+    yearNumber: integer("year_number").notNull(), // 1 .. course.durationYears
+    termNumber: integer("term_number").notNull(), // 1..2 (SEMESTER) or 1..3 (TRIMESTER)
+    subjectCode: text("subject_code"),
+    subjectName: text("subject_name").notNull(),
+    credits: integer("credits").notNull().default(3),
+    weeklyTheoryCount: integer("weekly_theory_count").notNull().default(3),
+    weeklyLabCount: integer("weekly_lab_count").notNull().default(0),
+    topics: jsonb("topics").notNull().default([]), // string[]
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("course_subjects_course_idx").on(t.courseId)],
 );
 
 /**
