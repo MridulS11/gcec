@@ -6,6 +6,7 @@ import { GcecLogo } from "@/components/GcecLogo";
 import { LogoutButton } from "@/components/LogoutButton";
 import { InviteNotifications } from "@/components/InviteNotifications";
 import { StudentOnboardingForm } from "@/components/StudentOnboardingForm";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 async function StudentContent() {
   const session = await getServerSession();
@@ -31,6 +32,7 @@ async function StudentContent() {
             <GcecLogo />
           </Link>
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <InviteNotifications />
             <LogoutButton redirectTo="/login" />
           </div>

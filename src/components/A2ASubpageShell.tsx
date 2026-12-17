@@ -5,6 +5,7 @@ import { GcecLogo } from "./GcecLogo";
 import { LogoutButton } from "./LogoutButton";
 import { InviteNotifications } from "./InviteNotifications";
 import { A2AWorkspace, type A2ASidebarTab } from "./A2AWorkspace";
+import { ThemeToggle } from "./ThemeToggle";
 
 export async function A2ASubpageShell({
   title,
@@ -38,6 +39,7 @@ export async function A2ASubpageShell({
             <GcecLogo />
           </Link>
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <InviteNotifications />
             <LogoutButton redirectTo="/a2a-admin/login" />
           </div>
@@ -86,6 +88,7 @@ export async function A2ASidebarShell({
             <GcecLogo />
           </Link>
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <InviteNotifications />
             <LogoutButton redirectTo="/a2a-admin/login" />
           </div>

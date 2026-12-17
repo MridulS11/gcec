@@ -3,6 +3,7 @@ import type { SessionPayload } from "@/lib/demo-session";
 import { LogoutButton } from "./LogoutButton";
 import { InviteNotifications } from "./InviteNotifications";
 import { GcecLogo } from "./GcecLogo";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function PortalShell({
   session,
@@ -39,6 +40,7 @@ export function PortalShell({
                 {session.role} · {session.organizationLabel}
               </p>
             </div>
+            <ThemeToggle />
             <InviteNotifications />
             <LogoutButton redirectTo={logoutRedirect} />
           </div>

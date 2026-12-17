@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
 import { GcecLogo } from "@/components/GcecLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 type PortalRole = "STUDENT" | "INSTITUTE";
 type AuthMode = "LOGIN" | "SIGNUP";
@@ -93,12 +94,15 @@ export default function LoginPage() {
           <Link href="/" className="focus:outline-none">
             <GcecLogo />
           </Link>
-          <Link
-            href="/"
-            className="text-sm font-semibold text-slate-600 hover:text-[#0B1F3A]"
-          >
-            ← Back to Home
-          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <Link
+              href="/"
+              className="text-sm font-semibold text-slate-600 hover:text-[#0B1F3A]"
+            >
+              ← Back to Home
+            </Link>
+          </div>
         </div>
       </header>
 
