@@ -1,0 +1,879 @@
+"use client";
+
+import { useState } from "react";
+import {
+  PermissionMatrixEditor,
+  type AccessLevelChoice,
+  type DeptScopeItem,
+  type PermissionsMatrixState,
+} from "./PermissionMatrixEditor";
+import {
+  DEFAULT_CUSTOM_PERMS_MATRIX,
+  FULL_PERMS_MATRIX,
+  formatMemberRoleTag,
+  getPermissionPills,
+  getScopeSummary,
+  permissionsMatrixDiffer,
+  type InvitationRecord,
+  type MemberRecord,
+  type RoleRecord,
+} from "./InstituteRolesSection";
+
+export function InstituteMembersSection({
+  members,
+  invitations,
+  roles,
+  allDepartments,
+  canManageMembers,
+  canManageRoles,
+  onReload,
+  onError,
+  onNavigateToRoles,
+}: {
+  members: MemberRecord[];
+  invitations: InvitationRecord[];
+  roles: RoleRecord[];
+  allDepartments: DeptScopeItem[];
+  canManageMembers: boolean;
+  canManageRoles: boolean;
+  onReload: () => Promise<void>;
+  onError: (msg: string | null) => void;
+  onNavigateToRoles: () => void;
+}) {
+  const [division, setDivision] = useState<"VIEW_MEMBERS" | "SEND_INVITES">(
+    "VIEW_MEMBERS",
+  );
+
+  // Send Invite state
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteDesignation, setInviteDesignation] = useState("");
+  const [selectedRoleId, setSelectedRoleId] = useState<number>(0);
+  const [addExtraAccess, setAddExtraAccess] = useState(false);
+  const [inviteAccessLevel, setInviteAccessLevel] =
+    useState<AccessLevelChoice>("CUSTOM");
+  const [invitePermissions, setInvitePermissions] =
+    useState<PermissionsMatrixState>(DEFAULT_CUSTOM_PERMS_MATRIX);
+  const [inviteScopedDeptIds, setInviteScopedDeptIds] = useState<number[]>([]);
+  const [sendingInvite, setSendingInvite] = useState(false);
+  const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
+
+  // Inline Member Role Assign state (Division 1)
+  const [editingMemberId, setEditingMemberId] = useState<number | null>(null);
+  const [memberRoleId, setMemberRoleId] = useState<number>(0);
+  const [memberExtraAccess, setMemberExtraAccess] = useState(false);
+  const [memberAccessLevel, setMemberAccessLevel] =
+    useState<AccessLevelChoice>("CUSTOM");
+  const [memberPerms, setMemberPerms] = useState<PermissionsMatrixState>(
+    DEFAULT_CUSTOM_PERMS_MATRIX,
+  );
+  const [memberScopeIds, setMemberScopeIds] = useState<number[]>([]);
+
+  // Inline Pending Invite Edit state (Division 2)
+  const [editingInviteId, setEditingInviteId] = useState<number | null>(null);
+  const [invRoleId, setInvRoleId] = useState<number>(0);
+  const [invExtraAccess, setInvExtraAccess] = useState(false);
+  const [invAccessLevel, setInvAccessLevel] =
+    useState<AccessLevelChoice>("CUSTOM");
+  const [invPerms, setInvPerms] = useState<PermissionsMatrixState>(
+    DEFAULT_CUSTOM_PERMS_MATRIX,
+  );
+  const [invScopeIds, setInvScopeIds] = useState<number[]>([]);
+
+  const [savingUpdate, setSavingUpdate] = useState(false);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+  const effectiveInviteRoleId =
+    selectedRoleId && roles.some((r) => r.id === selectedRoleId)
+      ? selectedRoleId
+      : (roles[0]?.id ?? 0);
+  const selectedInviteRole =
+    roles.find((r) => r.id === effectiveInviteRoleId) ?? null;
+
+  const pendingInvites = invitations.filter((inv) => inv.status === "PENDING");
+
+  function syncInviteEditorFromRole(role: RoleRecord | null) {
+    if (!role) return;
+    setInviteAccessLevel(
+      role.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM",
+    );
+    setInvitePermissions(
+      role.accessLevel === "VC_REGISTRAR"
+        ? FULL_PERMS_MATRIX
+        : role.permissions || DEFAULT_CUSTOM_PERMS_MATRIX,
+    );
+    setInviteScopedDeptIds(
+      Array.isArray(role.scopedDepartmentIds) ? role.scopedDepartmentIds : [],
+    );
+  }
+
+  function handleSelectInviteRole(nextRoleId: number) {
+    setSelectedRoleId(nextRoleId);
+    const role = roles.find((r) => r.id === nextRoleId) ?? null;
+    syncInviteEditorFromRole(role);
+  }
+
+  function handleToggleInviteExtra(checked: boolean) {
+    setAddExtraAccess(checked);
+    if (checked && selectedInviteRole) {
+      syncInviteEditorFromRole(selectedInviteRole);
+    }
+  }
+
+  const previewInviteCustom =
+    Boolean(selectedInviteRole) &&
+    addExtraAccess &&
+    permissionsMatrixDiffer(
+      inviteAccessLevel,
+      inviteAccessLevel === "VC_REGISTRAR"
+        ? FULL_PERMS_MATRIX
+        : invitePermissions,
+      inviteAccessLevel === "VC_REGISTRAR" ? [] : inviteScopedDeptIds,
+      selectedInviteRole!.accessLevel,
+      selectedInviteRole!.accessLevel === "VC_REGISTRAR"
+        ? FULL_PERMS_MATRIX
+        : selectedInviteRole!.permissions || DEFAULT_CUSTOM_PERMS_MATRIX,
+      selectedInviteRole!.scopedDepartmentIds || [],
+    );
+
+  async function handleSendInvite(e: React.FormEvent) {
+    e.preventDefault();
+    onError(null);
+    setInviteSuccess(null);
+    if (!effectiveInviteRoleId) {
+      onError("Please create and select a role before sending an invite.");
+      return;
+    }
+
+    setSendingInvite(true);
+    try {
+      const res = await fetch("/api/institute/invitations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invitedEmail: inviteEmail,
+          designation: inviteDesignation,
+          roleId: effectiveInviteRoleId,
+          addExtraAccess,
+          accessLevel: addExtraAccess ? inviteAccessLevel : undefined,
+          permissions: addExtraAccess
+            ? inviteAccessLevel === "VC_REGISTRAR"
+              ? FULL_PERMS_MATRIX
+              : invitePermissions
+            : undefined,
+          scopedDepartmentIds: addExtraAccess
+            ? inviteAccessLevel === "VC_REGISTRAR"
+              ? []
+              : inviteScopedDeptIds
+            : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        onError(data.error || "Failed to send invite.");
+        return;
+      }
+      setInviteSuccess(`Invitation sent to ${inviteEmail}`);
+      setInviteEmail("");
+      setInviteDesignation("");
+      setAddExtraAccess(false);
+      setInviteScopedDeptIds([]);
+      await onReload();
+    } finally {
+      setSendingInvite(false);
+    }
+  }
+
+  function startEditMember(m: MemberRecord) {
+    onError(null);
+    setActionSuccess(null);
+    setEditingMemberId(m.id);
+    const matchedId =
+      m.roleId && roles.some((r) => r.id === m.roleId)
+        ? m.roleId
+        : (roles[0]?.id ?? 0);
+    setMemberRoleId(matchedId);
+    setMemberExtraAccess(Boolean(m.hasCustomAccess) || !m.roleId);
+    setMemberAccessLevel(
+      m.accessLevel === "VC_REGISTRAR" || m.accessLevel === "SUPER_ADMIN"
+        ? "VC_REGISTRAR"
+        : "CUSTOM",
+    );
+    setMemberPerms(
+      m.accessLevel === "VC_REGISTRAR" || m.accessLevel === "SUPER_ADMIN"
+        ? FULL_PERMS_MATRIX
+        : m.permissions || DEFAULT_CUSTOM_PERMS_MATRIX,
+    );
+    setMemberScopeIds(
+      Array.isArray(m.scopedDepartmentIds) ? m.scopedDepartmentIds : [],
+    );
+  }
+
+  async function handleSaveMemberUpdate(memberId: number) {
+    onError(null);
+    setActionSuccess(null);
+    setSavingUpdate(true);
+    try {
+      const role = roles.find((r) => r.id === memberRoleId) ?? null;
+      const effectiveLevel =
+        role && !memberExtraAccess ? role.accessLevel : memberAccessLevel;
+      const effectivePerms =
+        effectiveLevel === "VC_REGISTRAR" ? FULL_PERMS_MATRIX : memberPerms;
+      const effectiveScope =
+        effectiveLevel === "VC_REGISTRAR" ? [] : memberScopeIds;
+
+      const res = await fetch("/api/institute/roles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          memberId,
+          roleId: role ? role.id : null,
+          accessLevel: effectiveLevel,
+          permissions: effectivePerms,
+          scopedDepartmentIds: effectiveScope,
+          hasExtraAccess: role ? memberExtraAccess : false,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        onError(data.error || "Failed to update member role.");
+        return;
+      }
+      setEditingMemberId(null);
+      setActionSuccess("Member role and access updated.");
+      await onReload();
+    } finally {
+      setSavingUpdate(false);
+    }
+  }
+
+  function startEditInvite(inv: InvitationRecord) {
+    onError(null);
+    setActionSuccess(null);
+    setEditingInviteId(inv.id);
+    const matchedId =
+      inv.roleId && roles.some((r) => r.id === inv.roleId)
+        ? inv.roleId
+        : (roles[0]?.id ?? 0);
+    setInvRoleId(matchedId);
+    setInvExtraAccess(Boolean(inv.hasCustomAccess) || !inv.roleId);
+    setInvAccessLevel(
+      inv.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM",
+    );
+    setInvPerms(
+      inv.accessLevel === "VC_REGISTRAR"
+        ? FULL_PERMS_MATRIX
+        : inv.permissions || DEFAULT_CUSTOM_PERMS_MATRIX,
+    );
+    setInvScopeIds(
+      Array.isArray(inv.scopedDepartmentIds) ? inv.scopedDepartmentIds : [],
+    );
+  }
+
+  async function handleSaveInviteUpdate(invitationId: number) {
+    onError(null);
+    setActionSuccess(null);
+    setSavingUpdate(true);
+    try {
+      const role = roles.find((r) => r.id === invRoleId) ?? null;
+      const effectiveLevel =
+        role && !invExtraAccess ? role.accessLevel : invAccessLevel;
+      const effectivePerms =
+        effectiveLevel === "VC_REGISTRAR" ? FULL_PERMS_MATRIX : invPerms;
+      const effectiveScope =
+        effectiveLevel === "VC_REGISTRAR" ? [] : invScopeIds;
+
+      const res = await fetch("/api/institute/roles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invitationId,
+          roleId: role ? role.id : null,
+          accessLevel: effectiveLevel,
+          permissions: effectivePerms,
+          scopedDepartmentIds: effectiveScope,
+          hasExtraAccess: role ? invExtraAccess : false,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        onError(data.error || "Failed to update invitation.");
+        return;
+      }
+      setEditingInviteId(null);
+      setActionSuccess("Pending invitation access updated.");
+      await onReload();
+    } finally {
+      setSavingUpdate(false);
+    }
+  }
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        <div>
+          <h3 className="text-base font-bold text-[#0B1F3A]">
+            Members &amp; Invites
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            View active institute members or send role-based invitations with
+            optional custom access.
+          </p>
+        </div>
+
+        {/* 2 Clear Divisions */}
+        <div
+          role="tablist"
+          aria-label="Members and Invites Divisions"
+          className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={division === "VIEW_MEMBERS"}
+            onClick={() => setDivision("VIEW_MEMBERS")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              division === "VIEW_MEMBERS"
+                ? "bg-[#0B1F3A] text-white shadow-2xs"
+                : "text-slate-600 hover:text-[#0B1F3A]"
+            }`}
+          >
+            Members ({members.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={division === "SEND_INVITES"}
+            onClick={() => setDivision("SEND_INVITES")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              division === "SEND_INVITES"
+                ? "bg-[#0B1F3A] text-white shadow-2xs"
+                : "text-slate-600 hover:text-[#0B1F3A]"
+            }`}
+          >
+            Send Invites ({pendingInvites.length} pending)
+          </button>
+        </div>
+      </div>
+
+      {(inviteSuccess || actionSuccess) && (
+        <p className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+          {inviteSuccess || actionSuccess}
+        </p>
+      )}
+
+      {/* DIVISION 1: VIEW MEMBERS & INFO */}
+      {division === "VIEW_MEMBERS" && (
+        <div className="mt-5 space-y-3">
+          {members.length === 0 ? (
+            <p className="py-6 text-center text-xs text-slate-400">
+              No institute members found yet.
+            </p>
+          ) : (
+            members.map((m) => {
+              const isEditing = editingMemberId === m.id;
+              const roleTag = formatMemberRoleTag({
+                roleName: m.roleName,
+                accessLevel: m.accessLevel,
+                isCreator: m.isCreator,
+                hasCustomAccess: m.hasCustomAccess,
+              });
+              const pills = getPermissionPills(m.accessLevel, m.permissions);
+              const scopeLabel = getScopeSummary(
+                m.accessLevel,
+                m.scopedDepartmentIds,
+                allDepartments,
+              );
+              const selectedRole =
+                roles.find((r) => r.id === memberRoleId) ?? null;
+
+              return (
+                <div
+                  key={m.id}
+                  className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-[#0B1F3A]">
+                          {m.fullName || m.email}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                            m.hasCustomAccess
+                              ? "border border-amber-300 bg-amber-100 text-amber-900"
+                              : m.isCreator || m.accessLevel === "SUPER_ADMIN"
+                                ? "bg-[#0B1F3A] text-amber-300"
+                                : m.accessLevel === "VC_REGISTRAR"
+                                  ? "bg-blue-100 text-blue-900"
+                                  : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          {roleTag}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-600">
+                        <span className="font-medium text-slate-800">
+                          {m.email}
+                        </span>{" "}
+                        · {m.designation}
+                      </p>
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {pills.map((pill) => (
+                          <span
+                            key={pill}
+                            className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                          >
+                            {pill}
+                          </span>
+                        ))}
+                        <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800">
+                          {scopeLabel}
+                        </span>
+                      </div>
+                    </div>
+
+                    {(canManageRoles || canManageMembers) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          isEditing
+                            ? setEditingMemberId(null)
+                            : startEditMember(m)
+                        }
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        {isEditing ? "Cancel" : "Change Role / Access"}
+                      </button>
+                    )}
+                  </div>
+
+                  {isEditing && (
+                    <div className="mt-4 space-y-4 border-t border-slate-200 pt-4">
+                      {roles.length > 0 && (
+                        <div>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                            Role
+                          </label>
+                          <select
+                            value={memberRoleId}
+                            onChange={(e) => {
+                              const nextId = Number(e.target.value);
+                              setMemberRoleId(nextId);
+                              const nextRole = roles.find(
+                                (r) => r.id === nextId,
+                              );
+                              if (nextRole && !memberExtraAccess) {
+                                setMemberAccessLevel(nextRole.accessLevel);
+                                setMemberPerms(
+                                  nextRole.accessLevel === "VC_REGISTRAR"
+                                    ? FULL_PERMS_MATRIX
+                                    : nextRole.permissions ||
+                                        DEFAULT_CUSTOM_PERMS_MATRIX,
+                                );
+                                setMemberScopeIds(
+                                  nextRole.scopedDepartmentIds || [],
+                                );
+                              }
+                            }}
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:max-w-sm"
+                          >
+                            {roles.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {r.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {selectedRole && (
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
+                          <input
+                            type="checkbox"
+                            checked={memberExtraAccess}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setMemberExtraAccess(checked);
+                              setMemberAccessLevel(selectedRole.accessLevel);
+                              setMemberPerms(
+                                selectedRole.accessLevel === "VC_REGISTRAR"
+                                  ? FULL_PERMS_MATRIX
+                                  : selectedRole.permissions ||
+                                      DEFAULT_CUSTOM_PERMS_MATRIX,
+                              );
+                              setMemberScopeIds(
+                                selectedRole.scopedDepartmentIds || [],
+                              );
+                            }}
+                            className="accent-[#0B1F3A]"
+                          />
+                          <span>
+                            Add extra access on top of this role (shows{" "}
+                            <code>(custom)</code>)
+                          </span>
+                        </label>
+                      )}
+
+                      {(memberExtraAccess || !selectedRole) && (
+                        <PermissionMatrixEditor
+                          accessLevel={memberAccessLevel}
+                          onAccessLevelChange={setMemberAccessLevel}
+                          permissions={memberPerms}
+                          onPermissionsChange={setMemberPerms}
+                          departments={allDepartments}
+                          scopedDepartmentIds={memberScopeIds}
+                          onScopedDepartmentIdsChange={setMemberScopeIds}
+                        />
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={savingUpdate}
+                        onClick={() => handleSaveMemberUpdate(m.id)}
+                        className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                      >
+                        {savingUpdate ? "Saving..." : "Save Member Role"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* DIVISION 2: SEND INVITES */}
+      {division === "SEND_INVITES" && (
+        <div className="mt-5 space-y-6">
+          {canManageMembers ? (
+            roles.length === 0 ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-900">
+                <p className="font-bold">Create a role before sending invites</p>
+                <p className="mt-1 text-amber-800">
+                  Every member invitation requires attaching an institute role.
+                </p>
+                <button
+                  type="button"
+                  onClick={onNavigateToRoles}
+                  className="mt-3 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+                >
+                  Go to Roles &amp; Access →
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleSendInvite}
+                className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4"
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      Member Email
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                      placeholder="member@institute.edu"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      Designation
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={inviteDesignation}
+                      onChange={(e) => setInviteDesignation(e.target.value)}
+                      placeholder="e.g. HOD Computer Science, ISA"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      Attach Role (Required)
+                    </label>
+                    {selectedInviteRole && (
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          previewInviteCustom
+                            ? "border border-amber-300 bg-amber-100 text-amber-900"
+                            : "bg-blue-100 text-blue-900"
+                        }`}
+                      >
+                        Role Tag Preview: {selectedInviteRole.name}
+                        {previewInviteCustom ? " (custom)" : ""}
+                      </span>
+                    )}
+                  </div>
+                  <select
+                    required
+                    value={effectiveInviteRoleId}
+                    onChange={(e) =>
+                      handleSelectInviteRole(Number(e.target.value))
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                  >
+                    {roles.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} (
+                        {r.accessLevel === "VC_REGISTRAR"
+                          ? "Full Access"
+                          : "Configured Role"}
+                        )
+                      </option>
+                    ))}
+                  </select>
+
+                  {selectedInviteRole && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 rounded-lg border border-slate-200 bg-white p-2.5">
+                      {getPermissionPills(
+                        selectedInviteRole.accessLevel,
+                        selectedInviteRole.permissions,
+                      ).map((pill) => (
+                        <span
+                          key={pill}
+                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-700"
+                        >
+                          {pill}
+                        </span>
+                      ))}
+                      <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-800">
+                        {getScopeSummary(
+                          selectedInviteRole.accessLevel,
+                          selectedInviteRole.scopedDepartmentIds,
+                          allDepartments,
+                        )}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
+                  <input
+                    type="checkbox"
+                    checked={addExtraAccess}
+                    onChange={(e) => handleToggleInviteExtra(e.target.checked)}
+                    className="accent-[#0B1F3A]"
+                  />
+                  <span>
+                    Add extra access on top of selected role (tags user role as{" "}
+                    <code>(custom)</code>)
+                  </span>
+                </label>
+
+                {addExtraAccess && (
+                  <PermissionMatrixEditor
+                    accessLevel={inviteAccessLevel}
+                    onAccessLevelChange={setInviteAccessLevel}
+                    permissions={invitePermissions}
+                    onPermissionsChange={setInvitePermissions}
+                    departments={allDepartments}
+                    scopedDepartmentIds={inviteScopedDeptIds}
+                    onScopedDepartmentIdsChange={setInviteScopedDeptIds}
+                  />
+                )}
+
+                <button
+                  type="submit"
+                  disabled={sendingInvite}
+                  className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                >
+                  {sendingInvite ? "Sending Invite..." : "Send Member Invite"}
+                </button>
+              </form>
+            )
+          ) : (
+            <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
+              You have view-only access for Member Invitations.
+            </p>
+          )}
+
+          {/* Sent Invitations History */}
+          <div>
+            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Sent Invitations ({invitations.length})
+            </p>
+            {invitations.length === 0 ? (
+              <p className="py-4 text-xs text-slate-400">
+                No invitations sent yet.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {invitations.map((inv) => {
+                  const isEditing = editingInviteId === inv.id;
+                  const roleTag = formatMemberRoleTag({
+                    roleName: inv.roleName,
+                    accessLevel: inv.accessLevel,
+                    hasCustomAccess: inv.hasCustomAccess,
+                  });
+                  const selectedInvRole =
+                    roles.find((r) => r.id === invRoleId) ?? null;
+
+                  return (
+                    <div
+                      key={inv.id}
+                      className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-slate-800">
+                            {inv.invitedEmail}
+                          </span>
+                          <span className="text-slate-500">
+                            · {inv.designation}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                              inv.hasCustomAccess
+                                ? "border border-amber-300 bg-amber-100 text-amber-900"
+                                : "bg-slate-100 text-slate-700"
+                            }`}
+                          >
+                            {roleTag}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {inv.status === "PENDING" &&
+                            (canManageRoles || canManageMembers) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  isEditing
+                                    ? setEditingInviteId(null)
+                                    : startEditInvite(inv)
+                                }
+                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                              >
+                                {isEditing
+                                  ? "Cancel"
+                                  : "Configure Role / Access"}
+                              </button>
+                            )}
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                              inv.status === "ACCEPTED"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : inv.status === "REJECTED"
+                                  ? "bg-red-50 text-red-700"
+                                  : "bg-amber-50 text-amber-800"
+                            }`}
+                          >
+                            {inv.status}
+                          </span>
+                        </div>
+                      </div>
+
+                      {isEditing && (
+                        <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+                          {roles.length > 0 && (
+                            <div>
+                              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                                Attached Role
+                              </label>
+                              <select
+                                value={invRoleId}
+                                onChange={(e) => {
+                                  const nextId = Number(e.target.value);
+                                  setInvRoleId(nextId);
+                                  const r = roles.find(
+                                    (item) => item.id === nextId,
+                                  );
+                                  if (r && !invExtraAccess) {
+                                    setInvAccessLevel(r.accessLevel);
+                                    setInvPerms(
+                                      r.accessLevel === "VC_REGISTRAR"
+                                        ? FULL_PERMS_MATRIX
+                                        : r.permissions ||
+                                            DEFAULT_CUSTOM_PERMS_MATRIX,
+                                    );
+                                    setInvScopeIds(
+                                      r.scopedDepartmentIds || [],
+                                    );
+                                  }
+                                }}
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:max-w-sm"
+                              >
+                                {roles.map((r) => (
+                                  <option key={r.id} value={r.id}>
+                                    {r.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+
+                          {selectedInvRole && (
+                            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
+                              <input
+                                type="checkbox"
+                                checked={invExtraAccess}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setInvExtraAccess(checked);
+                                  setInvAccessLevel(
+                                    selectedInvRole.accessLevel,
+                                  );
+                                  setInvPerms(
+                                    selectedInvRole.accessLevel ===
+                                      "VC_REGISTRAR"
+                                      ? FULL_PERMS_MATRIX
+                                      : selectedInvRole.permissions ||
+                                          DEFAULT_CUSTOM_PERMS_MATRIX,
+                                  );
+                                  setInvScopeIds(
+                                    selectedInvRole.scopedDepartmentIds || [],
+                                  );
+                                }}
+                                className="accent-[#0B1F3A]"
+                              />
+                              <span>
+                                Add extra access on top of this role (shows{" "}
+                                <code>(custom)</code>)
+                              </span>
+                            </label>
+                          )}
+
+                          {(invExtraAccess || !selectedInvRole) && (
+                            <PermissionMatrixEditor
+                              accessLevel={invAccessLevel}
+                              onAccessLevelChange={setInvAccessLevel}
+                              permissions={invPerms}
+                              onPermissionsChange={setInvPerms}
+                              departments={allDepartments}
+                              scopedDepartmentIds={invScopeIds}
+                              onScopedDepartmentIdsChange={setInvScopeIds}
+                            />
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={savingUpdate}
+                            onClick={() => handleSaveInviteUpdate(inv.id)}
+                            className="rounded-lg bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                          >
+                            {savingUpdate
+                              ? "Saving..."
+                              : "Save Invite Access"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

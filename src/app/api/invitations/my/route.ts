@@ -114,6 +114,9 @@ export async function PATCH(req: NextRequest) {
       .insert(instituteMembers)
       .values({
         instituteId: updated.instituteId,
+        roleId: updated.roleId ?? null,
+        roleName: updated.roleName ?? null,
+        hasCustomAccess: updated.hasCustomAccess ?? false,
         email,
         fullName: session.name,
         designation: updated.designation,
@@ -125,6 +128,9 @@ export async function PATCH(req: NextRequest) {
       .onConflictDoUpdate({
         target: [instituteMembers.instituteId, instituteMembers.email],
         set: {
+          roleId: updated.roleId ?? null,
+          roleName: updated.roleName ?? null,
+          hasCustomAccess: updated.hasCustomAccess ?? false,
           fullName: session.name,
           designation: updated.designation,
           accessLevel: level,

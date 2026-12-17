@@ -392,8 +392,26 @@ export const studentSubmissions = pgTable(
 );
 
 // ============================================================================
-// 8. Institute Member Invitations
+// 8. Institute Roles, Member Invitations & Members
 // ============================================================================
+
+export const instituteRoles = pgTable(
+  "institute_roles",
+  {
+    id: serial("id").primaryKey(),
+    instituteId: integer("institute_id")
+      .notNull()
+      .references(() => institutes.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    accessLevel: text("access_level").notNull().default("CUSTOM"), // VC_REGISTRAR | CUSTOM
+    permissions: jsonb("permissions").notNull().default({}),
+    scopedDepartmentIds: jsonb("scoped_department_ids").notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("inst_roles_unique_idx").on(t.instituteId, t.name)],
+);
 
 export const instituteInvitations = pgTable(
   "institute_invitations",
@@ -406,6 +424,11 @@ export const instituteInvitations = pgTable(
       () => instituteDepartments.id,
       { onDelete: "set null" },
     ),
+    roleId: integer("role_id").references(() => instituteRoles.id, {
+      onDelete: "set null",
+    }),
+    roleName: text("role_name"),
+    hasCustomAccess: boolean("has_custom_access").notNull().default(false),
     invitedEmail: text("invited_email").notNull(),
     designation: text("designation").notNull(),
     accessLevel: text("access_level").notNull().default("CUSTOM"), // VC_REGISTRAR | CUSTOM
@@ -426,6 +449,11 @@ export const instituteMembers = pgTable(
     instituteId: integer("institute_id")
       .notNull()
       .references(() => institutes.id, { onDelete: "cascade" }),
+    roleId: integer("role_id").references(() => instituteRoles.id, {
+      onDelete: "set null",
+    }),
+    roleName: text("role_name"),
+    hasCustomAccess: boolean("has_custom_access").notNull().default(false),
     email: text("email").notNull(),
     fullName: text("full_name"),
     designation: text("designation").notNull(),

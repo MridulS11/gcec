@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -7,6 +7,7 @@ import {
   instituteDepartments,
   instituteInvitations,
   instituteMembers,
+  instituteRoles,
   institutes,
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
@@ -79,6 +80,7 @@ export async function GET() {
       courses: [],
       invitations: [],
       members: [],
+      roles: [],
       rbac: null,
     });
   }
@@ -121,6 +123,39 @@ export async function GET() {
           .orderBy(desc(instituteMembers.isCreator), instituteMembers.createdAt)
       : [];
 
+  let roles: (typeof instituteRoles.$inferSelect)[] = [];
+  if (
+    ctx.institute.validationStatus === "VALIDATED" &&
+    (ctx.permissions.rolesAccess.view || ctx.permissions.members.view)
+  ) {
+    roles = await db
+      .select()
+      .from(instituteRoles)
+      .where(eq(instituteRoles.instituteId, ctx.institute.id))
+      .orderBy(asc(instituteRoles.createdAt));
+
+    if (roles.length === 0) {
+      await db
+        .insert(instituteRoles)
+        .values({
+          instituteId: ctx.institute.id,
+          name: "Vice-Chancellor / Registrar",
+          description:
+            "Full access across all institute sections and departments",
+          accessLevel: "VC_REGISTRAR",
+          permissions: FULL_PERMISSIONS,
+          scopedDepartmentIds: [],
+        })
+        .onConflictDoNothing();
+
+      roles = await db
+        .select()
+        .from(instituteRoles)
+        .where(eq(instituteRoles.instituteId, ctx.institute.id))
+        .orderBy(asc(instituteRoles.createdAt));
+    }
+  }
+
   return NextResponse.json({
     institute: ctx.institute,
     departments: visibleDepts,
@@ -128,6 +163,7 @@ export async function GET() {
     courses: visibleCourses,
     invitations: invites,
     members,
+    roles,
     rbac: {
       accessLevel: ctx.accessLevel,
       isSuperAdmin: ctx.isSuperAdmin,
