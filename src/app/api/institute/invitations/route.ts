@@ -7,6 +7,7 @@ import { getServerSession } from "@/lib/demo-session";
 import {
   normalizePermissions,
   permissionsDiffer,
+  recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 
@@ -29,6 +30,7 @@ const InviteSchema = z.object({
       members: SectionPermSchema,
       referredStudents: SectionPermSchema,
       rolesAccess: SectionPermSchema,
+      activity: SectionPermSchema.optional(),
     })
     .optional(),
   scopedDepartmentIds: z.array(z.number().int().positive()).optional(),
@@ -137,6 +139,18 @@ export async function POST(req: NextRequest) {
       status: "PENDING",
     })
     .returning();
+
+  await recordInstituteActivity({
+    instituteId: ctx.institute.id,
+    actorEmail: session.email,
+    actorName: ctx.member?.fullName ?? session.name,
+    actorMemberCode: ctx.member?.memberCode ?? null,
+    action: "INVITE_SENT",
+    entityType: "INVITATION",
+    entityLabel: `${created.invitedEmail} (${created.designation})`,
+    departmentId: effectiveScope[0] ?? parsed.data.departmentId ?? null,
+    details: `Role: ${role.name}${hasCustomAccess ? " (custom)" : ""}`,
+  });
 
   return NextResponse.json({ ok: true, invitation: created });
 }

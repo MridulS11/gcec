@@ -10,6 +10,7 @@ import {
 import { getServerSession } from "@/lib/demo-session";
 import {
   canAccessDepartment,
+  recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 
@@ -121,6 +122,20 @@ export async function POST(req: NextRequest) {
     })
     .returning();
 
+  await recordInstituteActivity({
+    instituteId: ctx.institute.id,
+    actorEmail: session.email,
+    actorName: ctx.member?.fullName ?? session.name,
+    actorMemberCode: ctx.member?.memberCode ?? null,
+    action: "SUBJECT_ADDED",
+    entityType: "SUBJECT",
+    entityLabel: created.subjectCode
+      ? `${created.subjectCode} · ${created.subjectName}`
+      : created.subjectName,
+    departmentId: course.instituteDepartmentId,
+    details: `Course ${course.courseId} · Year ${created.yearNumber} · ${course.termType === "TRIMESTER" ? "Trimester" : "Semester"} ${created.termNumber} (${created.credits} credits)`,
+  });
+
   return NextResponse.json({ ok: true, subject: created });
 }
 
@@ -189,6 +204,22 @@ export async function DELETE(req: NextRequest) {
   }
 
   await db.delete(courseSubjects).where(eq(courseSubjects.id, subject.id));
+
+  await recordInstituteActivity({
+    instituteId: ctx.institute.id,
+    actorEmail: session.email,
+    actorName: ctx.member?.fullName ?? session.name,
+    actorMemberCode: ctx.member?.memberCode ?? null,
+    action: "SUBJECT_REMOVED",
+    entityType: "SUBJECT",
+    entityLabel: subject.subjectCode
+      ? `${subject.subjectCode} · ${subject.subjectName}`
+      : subject.subjectName,
+    departmentId: course?.instituteDepartmentId ?? null,
+    details: course
+      ? `Removed from ${course.courseId} (Year ${subject.yearNumber}, Term ${subject.termNumber})`
+      : `Removed subject ID ${subject.id}`,
+  });
 
   return NextResponse.json({ ok: true });
 }

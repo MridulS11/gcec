@@ -11,6 +11,7 @@ import { getServerSession } from "@/lib/demo-session";
 import {
   normalizePermissions,
   permissionsDiffer,
+  recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 
@@ -25,6 +26,7 @@ const PermissionsSchema = z.object({
   members: SectionPermSchema,
   referredStudents: SectionPermSchema,
   rolesAccess: SectionPermSchema,
+  activity: SectionPermSchema.optional(),
 });
 
 const CreateRoleSchema = z.object({
@@ -164,6 +166,18 @@ export async function POST(req: NextRequest) {
         scopedDepartmentIds: scopedIds,
       })
       .returning();
+
+    await recordInstituteActivity({
+      instituteId: ctx.institute.id,
+      actorEmail: session.email,
+      actorName: ctx.member?.fullName ?? session.name,
+      actorMemberCode: ctx.member?.memberCode ?? null,
+      action: "ROLE_CREATED",
+      entityType: "ROLE",
+      entityLabel: created.name,
+      departmentId: scopedIds[0] ?? null,
+      details: `Access: ${created.accessLevel}`,
+    });
 
     return NextResponse.json({ ok: true, role: created });
   } catch (err) {
@@ -324,6 +338,18 @@ export async function PATCH(req: NextRequest) {
           ),
         );
 
+      await recordInstituteActivity({
+        instituteId: ctx.institute.id,
+        actorEmail: session.email,
+        actorName: ctx.member?.fullName ?? session.name,
+        actorMemberCode: ctx.member?.memberCode ?? null,
+        action: "ROLE_UPDATED",
+        entityType: "ROLE",
+        entityLabel: updatedRole.name,
+        departmentId: scopedIds[0] ?? null,
+        details: `Updated role configuration (${updatedRole.accessLevel})`,
+      });
+
       return NextResponse.json({ ok: true, role: updatedRole });
     } catch (err) {
       const code = (err as { code?: string; cause?: { code?: string } })?.code ??
@@ -470,6 +496,20 @@ export async function PATCH(req: NextRequest) {
       .where(eq(instituteInvitations.id, targetInv.id))
       .returning();
 
+    await recordInstituteActivity({
+      instituteId: ctx.institute.id,
+      actorEmail: session.email,
+      actorName: ctx.member?.fullName ?? session.name,
+      actorMemberCode: ctx.member?.memberCode ?? null,
+      action: "INVITE_ROLE_UPDATED",
+      entityType: "INVITATION",
+      entityLabel: `${updatedInv.invitedEmail} (${updatedInv.designation})`,
+      departmentId: resolved.scopedDepartmentIds[0] ?? targetInv.departmentId ?? null,
+      details: resolved.roleName
+        ? `Assigned role: ${resolved.roleName}${resolved.hasCustomAccess ? " (custom)" : ""}`
+        : `Updated access (${resolved.accessLevel})`,
+    });
+
     return NextResponse.json({ ok: true, invitation: updatedInv });
   }
 
@@ -519,6 +559,20 @@ export async function PATCH(req: NextRequest) {
       })
       .where(eq(instituteMembers.id, target.id))
       .returning();
+
+    await recordInstituteActivity({
+      instituteId: ctx.institute.id,
+      actorEmail: session.email,
+      actorName: ctx.member?.fullName ?? session.name,
+      actorMemberCode: ctx.member?.memberCode ?? null,
+      action: "MEMBER_ROLE_UPDATED",
+      entityType: "MEMBER",
+      entityLabel: `${updated.fullName || updated.email}${updated.memberCode ? ` (${updated.memberCode})` : ""}`,
+      departmentId: resolved.scopedDepartmentIds[0] ?? null,
+      details: resolved.roleName
+        ? `Assigned role: ${resolved.roleName}${resolved.hasCustomAccess ? " (custom)" : ""}`
+        : `Updated access (${resolved.accessLevel})`,
+    });
 
     return NextResponse.json({ ok: true, member: updated });
   }
@@ -577,6 +631,18 @@ export async function DELETE(req: NextRequest) {
   if (!deleted) {
     return NextResponse.json({ error: "Role not found." }, { status: 404 });
   }
+
+  await recordInstituteActivity({
+    instituteId: ctx.institute.id,
+    actorEmail: session.email,
+    actorName: ctx.member?.fullName ?? session.name,
+    actorMemberCode: ctx.member?.memberCode ?? null,
+    action: "ROLE_DELETED",
+    entityType: "ROLE",
+    entityLabel: deleted.name,
+    departmentId: null,
+    details: "Deleted institute role definition",
+  });
 
   return NextResponse.json({ ok: true });
 }
