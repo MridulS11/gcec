@@ -155,6 +155,25 @@ export function InstituteCoursesSection({
   const [addingSubject, setAddingSubject] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  // Configure Subject Modal & View All Topics Modal
+  const [editingSubjectModal, setEditingSubjectModal] = useState<{
+    subject: CourseSubjectRecord;
+    course: CourseRecord;
+  } | null>(null);
+  const [editSubYear, setEditSubYear] = useState<number>(1);
+  const [editSubTerm, setEditSubTerm] = useState<number>(1);
+  const [editSubCode, setEditSubCode] = useState("");
+  const [editSubName, setEditSubName] = useState("");
+  const [editSubCredits, setEditSubCredits] = useState<number>(4);
+  const [editSubTheory, setEditSubTheory] = useState<number>(3);
+  const [editSubLab, setEditSubLab] = useState<number>(0);
+  const [editSubTopics, setEditSubTopics] = useState("");
+  const [savingSubjectModal, setSavingSubjectModal] = useState(false);
+  const [viewingTopicsModal, setViewingTopicsModal] = useState<{
+    subject: CourseSubjectRecord;
+    course: CourseRecord;
+  } | null>(null);
+
   const parentDepartments = departments.filter((d) => !d.parentDepartmentId);
   const subDeptsByParent = new Map<number, CourseDepartmentItem[]>();
   for (const d of departments) {
@@ -562,6 +581,69 @@ export function InstituteCoursesSection({
     }
   }
 
+  function openConfigureSubjectModal(
+    subject: CourseSubjectRecord,
+    course: CourseRecord,
+  ) {
+    onError(null);
+    setSuccessMsg(null);
+    setEditingSubjectModal({ subject, course });
+    setEditSubYear(subject.yearNumber);
+    setEditSubTerm(subject.termNumber);
+    setEditSubCode(subject.subjectCode ?? "");
+    setEditSubName(subject.subjectName);
+    setEditSubCredits(subject.credits);
+    setEditSubTheory(subject.weeklyTheoryCount);
+    setEditSubLab(subject.weeklyLabCount);
+    setEditSubTopics(
+      Array.isArray(subject.topics) ? subject.topics.join(", ") : "",
+    );
+  }
+
+  async function handleSaveSubjectModal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingSubjectModal) return;
+    onError(null);
+    setSuccessMsg(null);
+    const parsedTopics = editSubTopics
+      .split(/[\n,]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0);
+
+    setSavingSubjectModal(true);
+    try {
+      const res = await fetch("/api/institute/course-subjects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subjectId: editingSubjectModal.subject.id,
+          yearNumber: Number(editSubYear),
+          termNumber: Number(editSubTerm),
+          subjectCode: editSubCode.trim() || null,
+          subjectName: editSubName.trim(),
+          credits: Number(editSubCredits),
+          weeklyTheoryCount: Number(editSubTheory),
+          weeklyLabCount: Number(editSubLab),
+          topics: parsedTopics,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to update subject.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = `Updated subject "${data.subject?.subjectName || editSubName}".`;
+      setEditingSubjectModal(null);
+      setSuccessMsg(msg);
+      showSnackbar(msg);
+      await refreshAllCourses();
+    } finally {
+      setSavingSubjectModal(false);
+    }
+  }
+
   return (
     <div className="w-full rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -911,12 +993,12 @@ export function InstituteCoursesSection({
                               {termLabel} {activeTerm} (
                               {filteredSubjects.length})
                             </p>
-                            <DataListContainer minWidthClass="min-w-[540px]">
-                              <DataListHeader columnsClass="grid-cols-[minmax(180px,2fr)_140px_minmax(150px,1.5fr)_90px]">
+                            <DataListContainer minWidthClass="min-w-[640px]">
+                              <DataListHeader columnsClass="grid-cols-[minmax(180px,2fr)_140px_minmax(170px,1.7fr)_160px]">
                                 <DataListHeaderCell label="Subject" sortable />
                                 <DataListHeaderCell label="Schedule" sortable />
                                 <DataListHeaderCell label="Topics" />
-                                <DataListHeaderCell label="Action" alignRight />
+                                <DataListHeaderCell label="Actions" alignRight />
                               </DataListHeader>
 
                               {filteredSubjects.length === 0 ? (
@@ -925,52 +1007,92 @@ export function InstituteCoursesSection({
                                 />
                               ) : (
                                 <DataListBody>
-                                  {filteredSubjects.map((sub) => (
-                                    <DataListRow
-                                      key={sub.id}
-                                      columnsClass="grid-cols-[minmax(180px,2fr)_140px_minmax(150px,1.5fr)_90px]"
-                                    >
-                                      <DataListCell
-                                        primary={sub.subjectName}
-                                        secondary={`${sub.subjectCode ? `${sub.subjectCode} · ` : ""}${sub.credits} Credits`}
-                                      />
-                                      <DataListCell
-                                        primary={`${sub.weeklyTheoryCount} Theory / wk`}
-                                        secondary={`${sub.weeklyLabCount} Labs / wk`}
-                                      />
-                                      <DataListCell
-                                        primary={
-                                          Array.isArray(sub.topics) &&
-                                          sub.topics.length > 0
-                                            ? `${sub.topics.length} topic${sub.topics.length === 1 ? "" : "s"}`
-                                            : "No topics"
-                                        }
-                                        secondary={
-                                          Array.isArray(sub.topics) &&
-                                          sub.topics.length > 0
-                                            ? sub.topics.slice(0, 3).join(", ")
-                                            : undefined
-                                        }
-                                      />
-                                      <div className="flex justify-end">
-                                        {canManageCourses ? (
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              setConfirmDeleteSubjectItem(sub)
-                                            }
-                                            className="rounded-xl border border-red-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                                          >
-                                            Remove
-                                          </button>
-                                        ) : (
-                                          <span className="text-xs text-slate-400">
-                                            —
-                                          </span>
-                                        )}
-                                      </div>
-                                    </DataListRow>
-                                  ))}
+                                  {filteredSubjects.map((sub) => {
+                                    const allTopics = Array.isArray(sub.topics)
+                                      ? sub.topics
+                                      : [];
+                                    const topicPreview =
+                                      allTopics.length > 3
+                                        ? `${allTopics.slice(0, 3).join(", ")}...`
+                                        : allTopics.join(", ");
+
+                                    return (
+                                      <DataListRow
+                                        key={sub.id}
+                                        columnsClass="grid-cols-[minmax(180px,2fr)_140px_minmax(170px,1.7fr)_160px]"
+                                      >
+                                        <DataListCell
+                                          primary={sub.subjectName}
+                                          secondary={`${sub.subjectCode ? `${sub.subjectCode} · ` : ""}${sub.credits} Credits`}
+                                        />
+                                        <DataListCell
+                                          primary={`${sub.weeklyTheoryCount} Theory / wk`}
+                                          secondary={`${sub.weeklyLabCount} Labs / wk`}
+                                        />
+                                        <div className="min-w-0">
+                                          <div className="flex flex-wrap items-center gap-2">
+                                            <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                              {allTopics.length > 0
+                                                ? `${allTopics.length} topic${allTopics.length === 1 ? "" : "s"}`
+                                                : "No topics"}
+                                            </span>
+                                            {allTopics.length > 0 && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setViewingTopicsModal({
+                                                    subject: sub,
+                                                    course: c,
+                                                  })
+                                                }
+                                                className="text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                                              >
+                                                View all
+                                              </button>
+                                            )}
+                                          </div>
+                                          {allTopics.length > 0 && (
+                                            <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                              {topicPreview}
+                                            </p>
+                                          )}
+                                        </div>
+                                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                          {canManageCourses ? (
+                                            <>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  openConfigureSubjectModal(
+                                                    sub,
+                                                    c,
+                                                  )
+                                                }
+                                                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                              >
+                                                Configure
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setConfirmDeleteSubjectItem(
+                                                    sub,
+                                                  )
+                                                }
+                                                className="rounded-xl border border-red-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                                              >
+                                                Remove
+                                              </button>
+                                            </>
+                                          ) : (
+                                            <span className="text-xs text-slate-400">
+                                              —
+                                            </span>
+                                          )}
+                                        </div>
+                                      </DataListRow>
+                                    );
+                                  })}
                                 </DataListBody>
                               )}
                             </DataListContainer>
@@ -1381,6 +1503,267 @@ export function InstituteCoursesSection({
         onClose={() => setMapperCourse(null)}
         onIngested={refreshAllCourses}
       />
+
+      {/* Configure Subject Modal */}
+      <ActionModal
+        open={editingSubjectModal !== null && canManageCourses}
+        title="Configure Subject"
+        subtitle={
+          editingSubjectModal
+            ? `${editingSubjectModal.course.title} (${editingSubjectModal.course.courseId})`
+            : ""
+        }
+        maxWidthClass="max-w-xl"
+        onClose={() => setEditingSubjectModal(null)}
+      >
+        {editingSubjectModal && (
+          <form onSubmit={handleSaveSubjectModal} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Year
+                </label>
+                <select
+                  value={editSubYear}
+                  onChange={(e) => setEditSubYear(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                >
+                  {Array.from(
+                    { length: editingSubjectModal.course.durationYears || 4 },
+                    (_, i) => i + 1,
+                  ).map((yr) => (
+                    <option key={yr} value={yr}>
+                      {formatOrdinalYear(yr)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  {editingSubjectModal.course.termType === "TRIMESTER"
+                    ? "Trimester"
+                    : "Semester"}
+                </label>
+                <select
+                  value={editSubTerm}
+                  onChange={(e) => setEditSubTerm(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                >
+                  {Array.from(
+                    {
+                      length:
+                        editingSubjectModal.course.termType === "TRIMESTER"
+                          ? 3
+                          : 2,
+                    },
+                    (_, i) => i + 1,
+                  ).map((tm) => (
+                    <option key={tm} value={tm}>
+                      {editingSubjectModal.course.termType === "TRIMESTER"
+                        ? "Trimester"
+                        : "Semester"}{" "}
+                      {tm}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Subject Code
+                </label>
+                <input
+                  type="text"
+                  maxLength={24}
+                  value={editSubCode}
+                  onChange={(e) => setEditSubCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. AI101"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Subject Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={160}
+                  value={editSubName}
+                  onChange={(e) => setEditSubName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Credits
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={30}
+                  required
+                  value={editSubCredits}
+                  onChange={(e) => setEditSubCredits(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Weekly Theory Classes
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={40}
+                  required
+                  value={editSubTheory}
+                  onChange={(e) => setEditSubTheory(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Weekly Lab Classes
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={40}
+                  required
+                  value={editSubLab}
+                  onChange={(e) => setEditSubLab(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Topics (comma or newline separated)
+              </label>
+              <textarea
+                rows={4}
+                value={editSubTopics}
+                onChange={(e) => setEditSubTopics(e.target.value)}
+                placeholder="Topic 1, Topic 2, Topic 3"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setEditingSubjectModal(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingSubjectModal}
+                className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                {savingSubjectModal ? "Saving..." : "Save Subject"}
+              </button>
+            </div>
+          </form>
+        )}
+      </ActionModal>
+
+      {/* View All Topics Modal */}
+      <ActionModal
+        open={viewingTopicsModal !== null}
+        title={
+          viewingTopicsModal
+            ? `${viewingTopicsModal.subject.subjectCode ? `${viewingTopicsModal.subject.subjectCode} · ` : ""}${viewingTopicsModal.subject.subjectName}`
+            : "Syllabus Topics"
+        }
+        subtitle={
+          viewingTopicsModal
+            ? `${viewingTopicsModal.course.title} · ${formatOrdinalYear(viewingTopicsModal.subject.yearNumber)} · ${viewingTopicsModal.course.termType === "TRIMESTER" ? "Trimester" : "Semester"} ${viewingTopicsModal.subject.termNumber} · ${viewingTopicsModal.subject.credits} Credits`
+            : ""
+        }
+        maxWidthClass="max-w-lg"
+        onClose={() => setViewingTopicsModal(null)}
+      >
+        {viewingTopicsModal && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+              <span>
+                <strong className="text-slate-900 dark:text-slate-100">
+                  {viewingTopicsModal.subject.weeklyTheoryCount}
+                </strong>{" "}
+                Theory / wk
+              </span>
+              <span>·</span>
+              <span>
+                <strong className="text-slate-900 dark:text-slate-100">
+                  {viewingTopicsModal.subject.weeklyLabCount}
+                </strong>{" "}
+                Labs / wk
+              </span>
+              <span>·</span>
+              <span>
+                <strong className="text-slate-900 dark:text-slate-100">
+                  {viewingTopicsModal.subject.topics?.length ?? 0}
+                </strong>{" "}
+                Total Topics
+              </span>
+            </div>
+
+            {Array.isArray(viewingTopicsModal.subject.topics) &&
+            viewingTopicsModal.subject.topics.length > 0 ? (
+              <ol className="max-h-80 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-900/50">
+                {viewingTopicsModal.subject.topics.map((topic, idx) => (
+                  <li
+                    key={`${topic}-${idx}`}
+                    className="flex items-start gap-2.5 rounded-lg bg-white px-3 py-2 text-xs text-slate-800 shadow-2xs dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 font-mono text-[10px] font-bold text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                      {idx + 1}
+                    </span>
+                    <span className="leading-relaxed">{topic}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400">
+                No syllabus topics recorded for this subject.
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              {canManageCourses && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingTopicsModal;
+                    setViewingTopicsModal(null);
+                    openConfigureSubjectModal(target.subject, target.course);
+                  }}
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  Configure Subject
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setViewingTopicsModal(null)}
+                className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </ActionModal>
     </div>
   );
 }
