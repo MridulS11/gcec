@@ -8,7 +8,10 @@ import {
   institutes,
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
-import { normalizePermissions } from "@/lib/institute-rbac";
+import {
+  generateNextMemberCode,
+  normalizePermissions,
+} from "@/lib/institute-rbac";
 
 export async function GET() {
   const session = await getServerSession();
@@ -123,10 +126,35 @@ export async function PATCH(req: NextRequest) {
             ? [updated.departmentId]
             : [];
 
+    const [inst] = await db
+      .select({ shortTag: institutes.shortTag })
+      .from(institutes)
+      .where(eq(institutes.id, updated.instituteId))
+      .limit(1);
+
+    const [existingMember] = await db
+      .select({ memberCode: instituteMembers.memberCode })
+      .from(instituteMembers)
+      .where(
+        and(
+          eq(instituteMembers.instituteId, updated.instituteId),
+          eq(instituteMembers.email, email),
+        ),
+      )
+      .limit(1);
+
+    const memberCode =
+      existingMember?.memberCode ??
+      (await generateNextMemberCode(
+        updated.instituteId,
+        inst?.shortTag || "INST",
+      ));
+
     await db
       .insert(instituteMembers)
       .values({
         instituteId: updated.instituteId,
+        memberCode,
         roleId: updated.roleId ?? null,
         roleName: updated.roleName ?? null,
         hasCustomAccess: updated.hasCustomAccess ?? false,
@@ -143,6 +171,7 @@ export async function PATCH(req: NextRequest) {
       .onConflictDoUpdate({
         target: [instituteMembers.instituteId, instituteMembers.email],
         set: {
+          memberCode,
           roleId: updated.roleId ?? null,
           roleName: updated.roleName ?? null,
           hasCustomAccess: updated.hasCustomAccess ?? false,

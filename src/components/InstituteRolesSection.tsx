@@ -20,6 +20,7 @@ export interface RoleRecord {
 
 export interface MemberRecord {
   id: number;
+  memberCode?: string | null;
   roleId?: number | null;
   roleName?: string | null;
   hasCustomAccess?: boolean;
@@ -692,6 +693,11 @@ export function InstituteRolesSection({
                       <span className="text-sm font-bold text-[#0B1F3A]">
                         {m.fullName || m.email}
                       </span>
+                      {m.memberCode && (
+                        <span className="rounded bg-slate-200/80 px-2 py-0.5 font-mono text-[10px] font-bold text-[#0B1F3A]">
+                          {m.memberCode}
+                        </span>
+                      )}
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                           m.hasCustomAccess

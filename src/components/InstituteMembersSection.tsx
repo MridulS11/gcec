@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   PermissionMatrixEditor,
   type AccessLevelChoice,
@@ -43,6 +43,11 @@ export function InstituteMembersSection({
   const [division, setDivision] = useState<"VIEW_MEMBERS" | "SEND_INVITES">(
     "VIEW_MEMBERS",
   );
+
+  // Members Search & Filter state (Division 1)
+  const [memberSearch, setMemberSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<string>("ALL");
+  const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
 
   // Send Invite state
   const [inviteEmail, setInviteEmail] = useState("");
@@ -90,6 +95,101 @@ export function InstituteMembersSection({
     roles.find((r) => r.id === effectiveInviteRoleId) ?? null;
 
   const pendingInvites = invitations.filter((inv) => inv.status === "PENDING");
+
+  const parentDepartments = useMemo(
+    () => allDepartments.filter((d) => !d.parentDepartmentId),
+    [allDepartments],
+  );
+  const subDeptsByParent = useMemo(() => {
+    const map = new Map<number, DeptScopeItem[]>();
+    for (const d of allDepartments) {
+      if (d.parentDepartmentId) {
+        const list = map.get(d.parentDepartmentId) ?? [];
+        list.push(d);
+        map.set(d.parentDepartmentId, list);
+      }
+    }
+    return map;
+  }, [allDepartments]);
+
+  const filteredMembers = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    return members.filter((m) => {
+      if (q) {
+        const nameMatch = (m.fullName || "").toLowerCase().includes(q);
+        const emailMatch = m.email.toLowerCase().includes(q);
+        const phoneMatch = (m.phone || "").toLowerCase().includes(q);
+        const codeMatch = (m.memberCode || "").toLowerCase().includes(q);
+        const numericIdMatch = String(m.id).includes(q);
+        if (
+          !nameMatch &&
+          !emailMatch &&
+          !phoneMatch &&
+          !codeMatch &&
+          !numericIdMatch
+        ) {
+          return false;
+        }
+      }
+
+      if (roleFilter !== "ALL") {
+        if (roleFilter === "SUPER_ADMIN") {
+          if (!m.isCreator && m.accessLevel !== "SUPER_ADMIN") return false;
+        } else if (roleFilter === "UNASSIGNED") {
+          if (m.roleId || m.isCreator || m.accessLevel === "SUPER_ADMIN") {
+            return false;
+          }
+        } else if (roleFilter.startsWith("ROLE:")) {
+          const targetRoleId = Number(roleFilter.slice(5));
+          if (m.roleId !== targetRoleId) return false;
+        }
+      }
+
+      if (departmentFilter !== "ALL") {
+        const scoped = Array.isArray(m.scopedDepartmentIds)
+          ? m.scopedDepartmentIds
+          : [];
+        const isInstituteWide =
+          m.isCreator ||
+          m.accessLevel === "SUPER_ADMIN" ||
+          m.accessLevel === "VC_REGISTRAR" ||
+          scoped.length === 0;
+
+        if (departmentFilter === "INSTITUTE_WIDE") {
+          if (!isInstituteWide) return false;
+        } else if (departmentFilter.startsWith("DEPT:")) {
+          const targetDeptId = Number(departmentFilter.slice(5));
+          const targetDept = allDepartments.find((d) => d.id === targetDeptId);
+          const childIds = new Set(
+            (subDeptsByParent.get(targetDeptId) ?? []).map((c) => c.id),
+          );
+          const directMatch = scoped.includes(targetDeptId);
+          const parentMatch = Boolean(
+            targetDept?.parentDepartmentId &&
+              scoped.includes(targetDept.parentDepartmentId),
+          );
+          const childMatch = scoped.some((id) => childIds.has(id));
+          if (!directMatch && !parentMatch && !childMatch) {
+            return false;
+          }
+        }
+      }
+
+      return true;
+    });
+  }, [
+    members,
+    memberSearch,
+    roleFilter,
+    departmentFilter,
+    allDepartments,
+    subDeptsByParent,
+  ]);
+
+  const hasActiveMemberFilters =
+    memberSearch.trim().length > 0 ||
+    roleFilter !== "ALL" ||
+    departmentFilter !== "ALL";
 
   function syncInviteEditorFromRole(role: RoleRecord | null) {
     if (!role) return;
@@ -363,13 +463,102 @@ export function InstituteMembersSection({
 
       {/* DIVISION 1: VIEW MEMBERS & INFO */}
       {division === "VIEW_MEMBERS" && (
-        <div className="mt-5 space-y-3">
-          {members.length === 0 ? (
-            <p className="py-6 text-center text-xs text-slate-400">
-              No institute members found yet.
+        <div className="mt-5 space-y-4">
+          {/* Search Box & Filters (Department / Role) */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div className="grid gap-2.5 md:grid-cols-4">
+              <div className="md:col-span-2">
+                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Search Members
+                </label>
+                <input
+                  type="search"
+                  value={memberSearch}
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                  placeholder="Search by name, email ID, contact number, or Member ID..."
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Filter by Department
+                </label>
+                <select
+                  value={departmentFilter}
+                  onChange={(e) => setDepartmentFilter(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                >
+                  <option value="ALL">All Departments</option>
+                  <option value="INSTITUTE_WIDE">
+                    Institute-Wide (All Depts)
+                  </option>
+                  {parentDepartments.map((parent) => {
+                    const children = subDeptsByParent.get(parent.id) ?? [];
+                    return [
+                      <option key={`dept-${parent.id}`} value={`DEPT:${parent.id}`}>
+                        {parent.name} ({parent.code})
+                      </option>,
+                      ...children.map((sub) => (
+                        <option key={`dept-${sub.id}`} value={`DEPT:${sub.id}`}>
+                          ↳ {sub.name} ({sub.code})
+                        </option>
+                      )),
+                    ];
+                  })}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Filter by Role
+                </label>
+                <select
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                >
+                  <option value="ALL">All Roles</option>
+                  <option value="SUPER_ADMIN">Institute Super-Admin</option>
+                  {roles.map((r) => (
+                    <option key={`role-${r.id}`} value={`ROLE:${r.id}`}>
+                      {r.name}
+                    </option>
+                  ))}
+                  <option value="UNASSIGNED">Custom / Unassigned Role</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+              <span>
+                Showing {filteredMembers.length} of {members.length} member
+                {members.length === 1 ? "" : "s"}
+              </span>
+              {hasActiveMemberFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMemberSearch("");
+                    setRoleFilter("ALL");
+                    setDepartmentFilter("ALL");
+                  }}
+                  className="font-semibold text-blue-700 hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          </div>
+
+          {filteredMembers.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
+              {members.length === 0
+                ? "No institute members found yet."
+                : "No members match the selected search or filters."}
             </p>
           ) : (
-            members.map((m) => {
+            filteredMembers.map((m) => {
               const isEditing = editingMemberId === m.id;
               const roleTag = formatMemberRoleTag({
                 roleName: m.roleName,
@@ -397,6 +586,11 @@ export function InstituteMembersSection({
                         <span className="text-sm font-bold text-[#0B1F3A]">
                           {m.fullName || m.email}
                         </span>
+                        {m.memberCode && (
+                          <span className="rounded bg-[#0B1F3A] px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                            {m.memberCode}
+                          </span>
+                        )}
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                             m.hasCustomAccess

@@ -474,6 +474,7 @@ export const instituteMembers = pgTable(
     instituteId: integer("institute_id")
       .notNull()
       .references(() => institutes.id, { onDelete: "cascade" }),
+    memberCode: text("member_code"),
     roleId: integer("role_id").references(() => instituteRoles.id, {
       onDelete: "set null",
     }),
@@ -491,5 +492,8 @@ export const instituteMembers = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("inst_members_unique_idx").on(t.instituteId, t.email)],
+  (t) => [
+    uniqueIndex("inst_members_unique_idx").on(t.instituteId, t.email),
+    index("inst_members_code_idx").on(t.instituteId, t.memberCode),
+  ],
 );

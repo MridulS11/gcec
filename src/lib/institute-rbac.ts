@@ -5,6 +5,7 @@ import {
   instituteMembers,
   institutes,
 } from "@/db/schema";
+import { formatMemberId } from "@/lib/id-generator";
 
 export type InstituteAccessLevel = "SUPER_ADMIN" | "VC_REGISTRAR" | "CUSTOM";
 
@@ -145,6 +146,31 @@ export interface ResolvedInstituteContext {
   scopedDepartmentIds: number[];
 }
 
+export async function generateNextMemberCode(
+  instituteId: number,
+  instituteShortTag: string,
+): Promise<string> {
+  const rows = await db
+    .select({ memberCode: instituteMembers.memberCode })
+    .from(instituteMembers)
+    .where(eq(instituteMembers.instituteId, instituteId));
+
+  let maxSeq = 0;
+  for (const r of rows) {
+    if (!r.memberCode) continue;
+    const match = /-MEM-(\d+)$/i.exec(r.memberCode);
+    if (match) {
+      const val = Number.parseInt(match[1], 10);
+      if (Number.isFinite(val) && val > maxSeq) maxSeq = val;
+    }
+  }
+
+  return formatMemberId({
+    instituteTag: instituteShortTag,
+    sequence: maxSeq + 1,
+  });
+}
+
 export async function resolveInstituteContext(
   rawEmail: string,
 ): Promise<ResolvedInstituteContext | null> {
@@ -168,32 +194,39 @@ export async function resolveInstituteContext(
       )
       .limit(1);
 
-    const creatorMember =
-      existingCreator ??
-      (
-        await db
-          .insert(instituteMembers)
-          .values({
-            instituteId: ownedInstitute.id,
-            email,
-            fullName: ownedInstitute.officialName ?? null,
-            designation: "Institute Super-Admin (Creator)",
-            accessLevel: "SUPER_ADMIN",
-            permissions: FULL_PERMISSIONS,
-            scopedDepartmentIds: [],
-            isCreator: true,
-          })
-          .onConflictDoUpdate({
-            target: [instituteMembers.instituteId, instituteMembers.email],
-            set: {
+    let creatorMember = existingCreator ?? null;
+    if (!creatorMember) {
+      const memberCode = await generateNextMemberCode(
+        ownedInstitute.id,
+        ownedInstitute.shortTag,
+      );
+      creatorMember =
+        (
+          await db
+            .insert(instituteMembers)
+            .values({
+              instituteId: ownedInstitute.id,
+              memberCode,
+              email,
+              fullName: ownedInstitute.officialName ?? null,
+              designation: "Institute Super-Admin (Creator)",
               accessLevel: "SUPER_ADMIN",
               permissions: FULL_PERMISSIONS,
+              scopedDepartmentIds: [],
               isCreator: true,
-              updatedAt: new Date(),
-            },
-          })
-          .returning()
-      )[0];
+            })
+            .onConflictDoUpdate({
+              target: [instituteMembers.instituteId, instituteMembers.email],
+              set: {
+                accessLevel: "SUPER_ADMIN",
+                permissions: FULL_PERMISSIONS,
+                isCreator: true,
+                updatedAt: new Date(),
+              },
+            })
+            .returning()
+        )[0] ?? null;
+    }
 
     return {
       institute: ownedInstitute,
@@ -280,10 +313,26 @@ export async function resolveInstituteContext(
       ? [acceptedInvite.departmentId]
       : [];
 
+  const [existingByEmail] = await db
+    .select({ memberCode: instituteMembers.memberCode })
+    .from(instituteMembers)
+    .where(
+      and(
+        eq(instituteMembers.instituteId, inst.id),
+        eq(instituteMembers.email, email),
+      ),
+    )
+    .limit(1);
+
+  const memberCode =
+    existingByEmail?.memberCode ??
+    (await generateNextMemberCode(inst.id, inst.shortTag));
+
   const [inserted] = await db
     .insert(instituteMembers)
     .values({
       instituteId: inst.id,
+      memberCode,
       roleId: acceptedInvite.roleId ?? null,
       roleName: acceptedInvite.roleName ?? null,
       hasCustomAccess: acceptedInvite.hasCustomAccess ?? false,

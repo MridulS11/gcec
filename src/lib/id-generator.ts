@@ -117,3 +117,11 @@ export function formatAcceptanceId(params: {
   const ins = params.instituteTag.trim().toUpperCase();
   return `${twoDigitYear(params.year)}-${course}-${ins}-${padSequence(params.instituteSequence)}`;
 }
+
+export function formatMemberId(params: {
+  instituteTag: string;
+  sequence: number;
+}): string {
+  const ins = params.instituteTag.trim().toUpperCase();
+  return `${ins}-MEM-${padSequence(params.sequence, 4)}`;
+}
