@@ -43,6 +43,18 @@ const BulkSyncSchema = z.object({
   subjects: z.array(BulkSubjectItemSchema).max(500),
 });
 
+const UpdateSubjectSchema = z.object({
+  subjectId: z.number().int().positive(),
+  yearNumber: z.number().int().min(1).max(8),
+  termNumber: z.number().int().min(1).max(3),
+  subjectCode: z.string().max(24).nullable().optional(),
+  subjectName: z.string().trim().min(2).max(160),
+  credits: z.number().int().min(0).max(30),
+  weeklyTheoryCount: z.number().int().min(0).max(40),
+  weeklyLabCount: z.number().int().min(0).max(40),
+  topics: z.array(z.string().min(1).max(160)).default([]),
+});
+
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
   if (!session || session.portal !== "INSTITUTE") {
@@ -479,6 +491,141 @@ export async function PUT(req: NextRequest) {
     subjects: result.subjects,
     stats: result.stats,
   });
+}
+
+export async function PATCH(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "INSTITUTE") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveInstituteContext(session.email);
+  if (!ctx || ctx.institute.validationStatus !== "VALIDATED") {
+    return NextResponse.json(
+      { error: "Institute must be validated to configure subjects." },
+      { status: 403 },
+    );
+  }
+
+  if (!ctx.permissions.courses.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to configure course subjects." },
+      { status: 403 },
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = UpdateSubjectSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid subject details" },
+      { status: 400 },
+    );
+  }
+
+  const [existing] = await db
+    .select()
+    .from(courseSubjects)
+    .where(
+      and(
+        eq(courseSubjects.id, parsed.data.subjectId),
+        eq(courseSubjects.instituteId, ctx.institute.id),
+      ),
+    )
+    .limit(1);
+
+  if (!existing) {
+    return NextResponse.json({ error: "Subject not found." }, { status: 404 });
+  }
+
+  const [course] = await db
+    .select()
+    .from(courses)
+    .where(
+      and(
+        eq(courses.id, existing.courseId),
+        eq(courses.instituteId, ctx.institute.id),
+      ),
+    )
+    .limit(1);
+
+  if (!course) {
+    return NextResponse.json({ error: "Course not found." }, { status: 404 });
+  }
+
+  const allDepts = await db
+    .select()
+    .from(instituteDepartments)
+    .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+  if (!canAccessDepartment(ctx, course.instituteDepartmentId, allDepts)) {
+    return NextResponse.json(
+      {
+        error:
+          "You do not have permission to configure subjects for this course.",
+      },
+      { status: 403 },
+    );
+  }
+
+  if (parsed.data.yearNumber > course.durationYears) {
+    return NextResponse.json(
+      {
+        error: `Year must be between 1 and ${course.durationYears} for this course.`,
+      },
+      { status: 400 },
+    );
+  }
+
+  const maxTerms = course.termType === "TRIMESTER" ? 3 : 2;
+  if (parsed.data.termNumber > maxTerms) {
+    return NextResponse.json(
+      {
+        error: `${course.termType === "TRIMESTER" ? "Trimester" : "Semester"} must be between 1 and ${maxTerms}.`,
+      },
+      { status: 400 },
+    );
+  }
+
+  const cleanTopics = parsed.data.topics
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0);
+
+  const [updated] = await db
+    .update(courseSubjects)
+    .set({
+      yearNumber: parsed.data.yearNumber,
+      termNumber: parsed.data.termNumber,
+      subjectCode: parsed.data.subjectCode?.trim().toUpperCase() || null,
+      subjectName: parsed.data.subjectName.trim(),
+      credits: parsed.data.credits,
+      weeklyTheoryCount: parsed.data.weeklyTheoryCount,
+      weeklyLabCount: parsed.data.weeklyLabCount,
+      topics: cleanTopics,
+    })
+    .where(
+      and(
+        eq(courseSubjects.id, existing.id),
+        eq(courseSubjects.instituteId, ctx.institute.id),
+      ),
+    )
+    .returning();
+
+  await recordInstituteActivity({
+    instituteId: ctx.institute.id,
+    actorEmail: session.email,
+    actorName: ctx.member?.fullName ?? session.name,
+    actorMemberCode: ctx.member?.memberCode ?? null,
+    action: "SUBJECT_UPDATED",
+    entityType: "SUBJECT",
+    entityLabel: updated.subjectCode
+      ? `${updated.subjectCode} · ${updated.subjectName}`
+      : updated.subjectName,
+    departmentId: course.instituteDepartmentId,
+    details: `Course ${course.courseId} · Year ${updated.yearNumber} · ${course.termType === "TRIMESTER" ? "Trimester" : "Semester"} ${updated.termNumber} (${updated.credits} credits)`,
+  });
+
+  return NextResponse.json({ ok: true, subject: updated });
 }
 
 export async function DELETE(req: NextRequest) {
