@@ -11,81 +11,6 @@ import {
 import { getServerSession } from "@/lib/demo-session";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
 
-async function ensureSeedStudents() {
-  const existing = await db.select().from(studentSubmissions).limit(1);
-  if (existing.length > 0) return;
-
-  await db.insert(studentSubmissions).values([
-    {
-      applicantId: "26-BEAI-000001",
-      fullName: "Aarav Mehta",
-      email: "student@demo.gcec.org",
-      isValidated: false,
-      personalInfo: {
-        nationality: "Nepal",
-        passportNo: "NP-8842109",
-        dateOfBirth: "2006-04-12",
-        phone: "+977-9801234567",
-      },
-      meritCredentials: {
-        qualifyingExam: "Higher Secondary (Grade 12)",
-        gpaOrPercentage: "96.4% (Distinction)",
-        meritRank: "Top 1% National Merit",
-        certificateRef: "NEB-2025-MERIT-991",
-      },
-      educationalInfo: {
-        secondarySchool: "Kathmandu Model Secondary School",
-        graduationYear: "2025",
-        mathScore: "98/100",
-        physicsScore: "95/100",
-        englishProficiency: "IELTS 8.0",
-      },
-      coursePreference: "Bachelor of Technology (B.Tech) — AI",
-      subjectPreferences: [
-        "Machine Learning",
-        "Neural Networks",
-        "Computer Vision",
-      ],
-      institutePreferences: [
-        "Princeton College (PC-USCASA-26)",
-        "Delhi Institute of Technology (IITD-INDLDL-26)",
-      ],
-    },
-    {
-      applicantId: "26-MSCS-000002",
-      fullName: "Nadia Al-Mansoor",
-      email: "nadia.almansoor@example.org",
-      isValidated: true,
-      validatedAt: new Date(),
-      personalInfo: {
-        nationality: "Jordan",
-        passportNo: "JO-4419201",
-        dateOfBirth: "2002-09-19",
-        phone: "+962-795551234",
-      },
-      meritCredentials: {
-        qualifyingExam: "B.Sc. Computer Science",
-        gpaOrPercentage: "3.92 / 4.00",
-        meritRank: "Dean's Honors List",
-        certificateRef: "JU-CS-2024-412",
-      },
-      educationalInfo: {
-        university: "University of Jordan",
-        graduationYear: "2024",
-        capstone: "Distributed Federated Learning",
-        englishProficiency: "TOEFL iBT 109",
-      },
-      coursePreference: "Master of Science in Computer Science (MSCS)",
-      subjectPreferences: [
-        "Distributed Systems",
-        "Cloud Security",
-        "Data Engineering",
-      ],
-      institutePreferences: ["Princeton College (PC-USCASA-26)"],
-    },
-  ]);
-}
-
 export async function GET() {
   const session = await getServerSession();
   if (!session || session.portal !== "A2A") {
@@ -100,8 +25,6 @@ export async function GET() {
   if (!ctx.isSuperAdmin && !ctx.permissions.students.view) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-
-  await ensureSeedStudents();
 
   const allStudents = await db
     .select()
