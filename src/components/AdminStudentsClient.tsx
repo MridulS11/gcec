@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   DataListBody,
   DataListCell,
@@ -9,6 +11,7 @@ import {
   DataListEmpty,
   DataListHeader,
   DataListHeaderCell,
+  DataListPagination,
   DataListRow,
   DataListSearchInput,
   DataListShell,
@@ -209,51 +212,23 @@ export function AdminStudentsClient({
   >({});
   const [viewingDoc, setViewingDoc] = useState<PortalDocumentItem | null>(null);
   const [pendingSearch, setPendingSearch] = useState("");
+  const debouncedPendingSearch = useDebouncedValue(pendingSearch, 250);
+  const [pendingPage, setPendingPage] = useState(1);
+  const [pendingPageSize, setPendingPageSize] = useState(10);
+  const [pendingPagination, setPendingPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, 0),
+  );
+
   const [validatedSearch, setValidatedSearch] = useState("");
+  const debouncedValidatedSearch = useDebouncedValue(validatedSearch, 250);
+  const [validatedPage, setValidatedPage] = useState(1);
+  const [validatedPageSize, setValidatedPageSize] = useState(10);
+  const [validatedPagination, setValidatedPagination] =
+    useState<PaginationMeta>(() => buildPaginationMeta(1, 10, 0));
 
-  const filteredPending = useMemo(() => {
-    const q = pendingSearch.trim().toLowerCase();
-    if (!q) return pending;
-    return pending.filter((s) =>
-      [
-        s.fullName,
-        s.applicantId,
-        s.email,
-        s.coursePreference || "",
-        (s.personalInfo?.nationality as string) || "",
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [pending, pendingSearch]);
-
-  const filteredValidated = useMemo(() => {
-    const q = validatedSearch.trim().toLowerCase();
-    if (!q) return validated;
-    return validated.filter((s) => {
-      const mappingStr = (s.appliedPreferences?.mappings || [])
-        .map(
-          (m) =>
-            `${m.instituteName} ${m.instituteCode} ${m.courseTitle} ${m.courseCode} ${m.scholarshipTitle || ""}`,
-        )
-        .join(" ");
-      const refStr = (s.referrals || [])
-        .map((r) => `${r.instituteName} ${r.instituteCode} ${r.status}`)
-        .join(" ");
-      return [
-        s.fullName,
-        s.applicantId,
-        s.email,
-        s.applicationStatus,
-        mappingStr,
-        refStr,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q);
-    });
-  }, [validated, validatedSearch]);
+  const [appsBadgeCount, setAppsBadgeCount] = useState(0);
+  const [verifiedBadgeCount, setVerifiedBadgeCount] = useState(0);
+  const [fetchingPage, setFetchingPage] = useState(false);
 
   function toggleSubjects(key: string) {
     setExpandedSubjects((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -666,24 +641,85 @@ export function AdminStudentsClient({
     );
   }
 
-  const loadStudents = useCallback(async () => {
+  const fetchPending = useCallback(async () => {
+    setFetchingPage(true);
     try {
-      const res = await fetch("/api/a2a/students", { cache: "no-store" });
+      const params = new URLSearchParams({
+        status: "PENDING",
+        page: String(pendingPage),
+        pageSize: String(pendingPageSize),
+      });
+      if (debouncedPendingSearch.trim()) {
+        params.set("q", debouncedPendingSearch.trim());
+      }
+      const res = await fetch(`/api/a2a/students?${params.toString()}`, {
+        cache: "no-store",
+      });
       const data = await res.json();
       if (res.ok) {
-        setPending(data.pending || []);
-        setValidated(data.validated || []);
+        setPending(data.students || []);
+        if (data.pagination) setPendingPagination(data.pagination);
+        if (data.counts) {
+          setAppsBadgeCount(data.counts.applications ?? 0);
+          setVerifiedBadgeCount(data.counts.verified ?? 0);
+        }
         setInstitutes(data.validatedInstitutes || []);
         setScholarships(data.scholarships || []);
       }
     } finally {
+      setFetchingPage(false);
       setLoading(false);
     }
-  }, []);
+  }, [pendingPage, pendingPageSize, debouncedPendingSearch]);
+
+  const fetchValidated = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        status: "VALIDATED",
+        page: String(validatedPage),
+        pageSize: String(validatedPageSize),
+      });
+      if (debouncedValidatedSearch.trim()) {
+        params.set("q", debouncedValidatedSearch.trim());
+      }
+      const res = await fetch(`/api/a2a/students?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setValidated(data.students || []);
+        if (data.pagination) setValidatedPagination(data.pagination);
+        if (data.counts) {
+          setAppsBadgeCount(data.counts.applications ?? 0);
+          setVerifiedBadgeCount(data.counts.verified ?? 0);
+        }
+        setInstitutes(data.validatedInstitutes || []);
+        setScholarships(data.scholarships || []);
+      }
+    } finally {
+      setFetchingPage(false);
+      setLoading(false);
+    }
+  }, [validatedPage, validatedPageSize, debouncedValidatedSearch]);
+
+  const loadStudents = useCallback(async () => {
+    await Promise.all([fetchPending(), fetchValidated()]);
+  }, [fetchPending, fetchValidated]);
 
   useEffect(() => {
-    void loadStudents();
-  }, [loadStudents]);
+    const id = setTimeout(() => {
+      void fetchPending();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchPending]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchValidated();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchValidated]);
 
   async function handleValidate(studentId: number) {
     setError(null);
@@ -792,18 +828,18 @@ export function AdminStudentsClient({
                 : "text-slate-600 hover:text-[#0B1F3A]"
             }`}
           >
-            Applications ({pending.length})
+            Applications ({appsBadgeCount})
           </button>
           <button
             type="button"
             onClick={() => setSubTab("VERIFIED")}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               subTab === "VERIFIED"
-                ? "bg-[#0B1F3A] text-white"
-                : "text-slate-600 hover:text-[#0B1F3A]"
+                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white"
             }`}
           >
-            Verified Students ({validated.length})
+            Verified Students ({verifiedBadgeCount})
           </button>
         </div>
       </div>
@@ -825,7 +861,7 @@ export function AdminStudentsClient({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                Student Applications ({pending.length})
+                Student Applications ({pendingPagination.total})
               </h3>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Inspect personal information and merit credentials before
@@ -835,7 +871,10 @@ export function AdminStudentsClient({
             <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
               <DataListSearchInput
                 value={pendingSearch}
-                onChange={setPendingSearch}
+                onChange={(next) => {
+                  setPendingSearch(next);
+                  setPendingPage(1);
+                }}
                 placeholder="Search applicants by name, ID, email..."
               />
               <DataListStatusBadge tone="warning" label="Pending Approval" />
@@ -851,17 +890,17 @@ export function AdminStudentsClient({
               <DataListHeaderCell label="Actions" alignRight />
             </DataListHeader>
 
-            {filteredPending.length === 0 ? (
+            {pending.length === 0 ? (
               <DataListEmpty
                 message={
-                  pending.length === 0
+                  !debouncedPendingSearch.trim()
                     ? "All student applications have been approved."
                     : "No student applications match your search."
                 }
               />
             ) : (
               <DataListBody>
-                {filteredPending.map((s) => {
+                {pending.map((s) => {
                   const isOpen = expandedPendingId === s.id;
                   const edu = (s.educationalInfo || {}) as Record<
                     string,
@@ -951,6 +990,16 @@ export function AdminStudentsClient({
               </DataListBody>
             )}
           </DataListContainer>
+
+          <DataListPagination
+            pagination={pendingPagination}
+            onPageChange={setPendingPage}
+            onPageSizeChange={(size) => {
+              setPendingPageSize(size);
+              setPendingPage(1);
+            }}
+            loading={fetchingPage}
+          />
         </DataListShell>
       )}
 
@@ -960,7 +1009,7 @@ export function AdminStudentsClient({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                Verified Students ({validated.length})
+                Verified Students ({validatedPagination.total})
               </h3>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Inspect full student profiles, track referral/offer status
@@ -971,7 +1020,10 @@ export function AdminStudentsClient({
             <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
               <DataListSearchInput
                 value={validatedSearch}
-                onChange={setValidatedSearch}
+                onChange={(next) => {
+                  setValidatedSearch(next);
+                  setValidatedPage(1);
+                }}
                 placeholder="Search students, IDs, courses, institutes..."
               />
               <DataListStatusBadge
@@ -990,17 +1042,17 @@ export function AdminStudentsClient({
               <DataListHeaderCell label="Actions" alignRight />
             </DataListHeader>
 
-            {filteredValidated.length === 0 ? (
+            {validated.length === 0 ? (
               <DataListEmpty
                 message={
-                  validated.length === 0
+                  !debouncedValidatedSearch.trim()
                     ? "No verified students yet."
                     : "No verified students match your search."
                 }
               />
             ) : (
               <DataListBody>
-                {filteredValidated.map((s) => {
+                {validated.map((s) => {
                   const isOpen = expandedValidatedId === s.id;
                   const badge = STATUS_BADGE[s.applicationStatus];
                   const statusTone: DataListStatusTone =
@@ -1364,6 +1416,16 @@ export function AdminStudentsClient({
               </DataListBody>
             )}
           </DataListContainer>
+
+          <DataListPagination
+            pagination={validatedPagination}
+            onPageChange={setValidatedPage}
+            onPageSizeChange={(size) => {
+              setValidatedPageSize(size);
+              setValidatedPage(1);
+            }}
+            loading={fetchingPage}
+          />
         </DataListShell>
       )}
       {/* In-Portal Document Viewer Modal */}

@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
@@ -10,6 +12,7 @@ import {
   DataListEmpty,
   DataListHeader,
   DataListHeaderCell,
+  DataListPagination,
   DataListRow,
   DataListSearchInput,
   DataListShell,
@@ -96,6 +99,15 @@ export function A2AScholarshipsSection({
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 250);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [pagedScholarships, setPagedScholarships] =
+    useState<ScholarshipRecord[]>(scholarships);
+  const [pagination, setPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, scholarships.length),
+  );
+  const [fetchingPage, setFetchingPage] = useState(false);
   const [confirmDeleteSch, setConfirmDeleteSch] =
     useState<ScholarshipRecord | null>(null);
 
@@ -108,35 +120,35 @@ export function A2AScholarshipsSection({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const filteredScholarships = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return scholarships;
-    return scholarships.filter((sch) => {
-      const courseStr = (sch.eligibleMasterCourseIds || [])
-        .map((id) => {
-          const mc = masterCourses.find((m) => m.id === id);
-          return mc ? `${mc.code} ${mc.name}` : "";
-        })
-        .join(" ");
-      const instStr = (sch.eligibleInstituteIds || [])
-        .map((id) => {
-          const inst = validatedInstitutes.find((i) => i.id === id);
-          return inst ? `${inst.instituteCode} ${inst.name}` : "";
-        })
-        .join(" ");
-      const hay = [
-        sch.title,
-        `${sch.percentage}%`,
-        sch.isPublished ? "published" : "draft",
-        sch.createdByEmail || "",
-        courseStr,
-        instStr,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
-    });
-  }, [scholarships, searchQuery, masterCourses, validatedInstitutes]);
+  const fetchScholarships = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      if (debouncedSearch.trim()) {
+        params.set("q", debouncedSearch.trim());
+      }
+      const res = await fetch(`/api/a2a/scholarships?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPagedScholarships(data.scholarships || []);
+        if (data.pagination) setPagination(data.pagination);
+      }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [page, pageSize, debouncedSearch]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchScholarships();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchScholarships]);
 
   const masterCourseCodeMap = new Map(
     masterCourses.map((mc) => [mc.id, mc.code] as const),
@@ -226,7 +238,7 @@ export function A2AScholarshipsSection({
       const savedMsg = `Scholarship "${data.scholarship?.title || title}" (${percentage}%) saved.`;
       setSuccessMsg(savedMsg);
       showSnackbar(savedMsg);
-      await onReload();
+      await Promise.all([fetchScholarships(), onReload()]);
     } finally {
       setSaving(false);
     }
@@ -282,7 +294,7 @@ export function A2AScholarshipsSection({
       setEditingId(null);
       setSuccessMsg("Scholarship updated.");
       showSnackbar("Scholarship updated.");
-      await onReload();
+      await Promise.all([fetchScholarships(), onReload()]);
     } finally {
       setBusyId(null);
     }
@@ -311,7 +323,7 @@ export function A2AScholarshipsSection({
       const toggleMsg = `"${sch.title}" is now ${!sch.isPublished ? "Published" : "Draft"}.`;
       setSuccessMsg(toggleMsg);
       showSnackbar(toggleMsg);
-      await onReload();
+      await Promise.all([fetchScholarships(), onReload()]);
     } finally {
       setBusyId(null);
     }
@@ -338,7 +350,7 @@ export function A2AScholarshipsSection({
       const deleteMsg = `Deleted scholarship "${sch.title}".`;
       setSuccessMsg(deleteMsg);
       showSnackbar(deleteMsg);
-      await onReload();
+      await Promise.all([fetchScholarships(), onReload()]);
     } finally {
       setBusyId(null);
     }
@@ -351,7 +363,7 @@ export function A2AScholarshipsSection({
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Scholarships ({scholarships.length})
+              Scholarships ({pagination.total})
             </h3>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Manage published and draft scholarship schemes available across the
@@ -362,7 +374,10 @@ export function A2AScholarshipsSection({
           <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
             <DataListSearchInput
               value={searchQuery}
-              onChange={setSearchQuery}
+              onChange={(next) => {
+                setSearchQuery(next);
+                setPage(1);
+              }}
               placeholder="Search scholarships, courses, institutes..."
             />
             {canManage && (
@@ -395,17 +410,17 @@ export function A2AScholarshipsSection({
             <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {filteredScholarships.length === 0 ? (
+          {pagedScholarships.length === 0 ? (
             <DataListEmpty
               message={
-                scholarships.length === 0
+                !debouncedSearch.trim()
                   ? "No scholarships created yet. Click '+ Add Scholarship' to create one."
                   : "No scholarships match your search."
               }
             />
           ) : (
             <DataListBody>
-              {filteredScholarships.map((sch) => {
+              {pagedScholarships.map((sch) => {
                 const courseLabels =
                   sch.eligibleMasterCourseIds?.length > 0
                     ? sch.eligibleMasterCourseIds
@@ -499,6 +514,16 @@ export function A2AScholarshipsSection({
             </DataListBody>
           )}
         </DataListContainer>
+
+        <DataListPagination
+          pagination={pagination}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          loading={fetchingPage}
+        />
       </DataListShell>
 
       {/* Add Scholarship Modal */}

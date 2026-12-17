@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
@@ -10,6 +12,7 @@ import {
   DataListEmpty,
   DataListHeader,
   DataListHeaderCell,
+  DataListPagination,
   DataListRow,
   DataListSearchInput,
   DataListShell,
@@ -234,40 +237,93 @@ export function InstituteRolesSection({
   const [savingAssignment, setSavingAssignment] = useState(false);
 
   const [roleSearch, setRoleSearch] = useState("");
+  const debouncedRoleSearch = useDebouncedValue(roleSearch, 250);
+  const [rolePage, setRolePage] = useState(1);
+  const [rolePageSize, setRolePageSize] = useState(10);
+  const [pagedRoles, setPagedRoles] = useState<RoleRecord[]>(roles);
+  const [rolePagination, setRolePagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, roles.length),
+  );
+
   const [staffSearch, setStaffSearch] = useState("");
+  const debouncedStaffSearch = useDebouncedValue(staffSearch, 250);
+  const [staffPage, setStaffPage] = useState(1);
+  const [staffPageSize, setStaffPageSize] = useState(10);
+  const [pagedMembers, setPagedMembers] = useState<MemberRecord[]>(members);
+  const [staffPagination, setStaffPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, members.length),
+  );
+  const [fetchingPage, setFetchingPage] = useState(false);
+
   const [confirmDeleteRole, setConfirmDeleteRole] =
     useState<RoleRecord | null>(null);
   const [deletingRole, setDeletingRole] = useState(false);
 
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const filteredRoles = useMemo(() => {
-    const q = roleSearch.trim().toLowerCase();
-    if (!q) return roles;
-    return roles.filter((r) =>
-      [r.name, r.description || "", r.accessLevel]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [roles, roleSearch]);
+  const fetchRolesPage = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(rolePage),
+        pageSize: String(rolePageSize),
+      });
+      if (debouncedRoleSearch.trim()) {
+        params.set("q", debouncedRoleSearch.trim());
+      }
+      const res = await fetch(`/api/institute/roles?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPagedRoles(data.roles || []);
+        if (data.pagination) setRolePagination(data.pagination);
+      }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [rolePage, rolePageSize, debouncedRoleSearch]);
 
-  const filteredMembers = useMemo(() => {
-    const q = staffSearch.trim().toLowerCase();
-    if (!q) return members;
-    return members.filter((m) =>
-      [
-        m.fullName || "",
-        m.email,
-        m.memberCode || "",
-        m.designation,
-        m.roleName || "",
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [members, staffSearch]);
+  const fetchMembersPage = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(staffPage),
+        pageSize: String(staffPageSize),
+      });
+      if (debouncedStaffSearch.trim()) {
+        params.set("q", debouncedStaffSearch.trim());
+      }
+      const res = await fetch(`/api/institute/members?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPagedMembers(data.members || []);
+        if (data.pagination) setStaffPagination(data.pagination);
+      }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [staffPage, staffPageSize, debouncedStaffSearch]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchRolesPage();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchRolesPage]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchMembersPage();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchMembersPage]);
+
+  const refreshAllRolesAndMembers = useCallback(async () => {
+    await Promise.all([fetchRolesPage(), fetchMembersPage(), onReload()]);
+  }, [fetchRolesPage, fetchMembersPage, onReload]);
 
   async function handleCreateRole(e: React.FormEvent) {
     e.preventDefault();
@@ -304,7 +360,7 @@ export function InstituteRolesSection({
       const createdMsg = `Created role "${data.role?.name || newName}".`;
       setSuccessMsg(createdMsg);
       showSnackbar(createdMsg);
-      await onReload();
+      await refreshAllRolesAndMembers();
     } finally {
       setCreating(false);
     }
@@ -362,7 +418,7 @@ export function InstituteRolesSection({
       const roleUpdatedMsg = `Role "${data.role?.name || editRoleName}" updated and synced to assigned staff.`;
       setSuccessMsg(roleUpdatedMsg);
       showSnackbar(roleUpdatedMsg);
-      await onReload();
+      await refreshAllRolesAndMembers();
     } finally {
       setSavingRoleDef(false);
     }
@@ -388,7 +444,7 @@ export function InstituteRolesSection({
       const deletedMsg = `Deleted role "${role.name}".`;
       setSuccessMsg(deletedMsg);
       showSnackbar(deletedMsg);
-      await onReload();
+      await refreshAllRolesAndMembers();
     } finally {
       setDeletingRole(false);
     }
@@ -491,7 +547,7 @@ export function InstituteRolesSection({
       setAssignMemberId(null);
       setSuccessMsg("Staff role & access assignment updated.");
       showSnackbar("Staff role & access assignment updated.");
-      await onReload();
+      await refreshAllRolesAndMembers();
     } finally {
       setSavingAssignment(false);
     }
@@ -504,7 +560,7 @@ export function InstituteRolesSection({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Roles &amp; Access Control ({roles.length})
+              Roles &amp; Access Control ({rolePagination.total})
             </h3>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Create reusable, configurable roles and assign them to institute
@@ -514,7 +570,10 @@ export function InstituteRolesSection({
           <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
             <DataListSearchInput
               value={roleSearch}
-              onChange={setRoleSearch}
+              onChange={(next) => {
+                setRoleSearch(next);
+                setRolePage(1);
+              }}
               placeholder="Search institute roles..."
             />
             {canManageRoles && (
@@ -548,17 +607,17 @@ export function InstituteRolesSection({
               <DataListHeaderCell label="Actions" alignRight />
             </DataListHeader>
 
-            {filteredRoles.length === 0 ? (
+            {pagedRoles.length === 0 ? (
               <DataListEmpty
                 message={
-                  roles.length === 0
+                  !debouncedRoleSearch.trim()
                     ? 'No roles configured yet. Click "+ Create New Role" to define your first role.'
                     : "No roles match your search."
                 }
               />
             ) : (
               <DataListBody>
-                {filteredRoles.map((role) => {
+                {pagedRoles.map((role) => {
                   const isEditing = editingRoleId === role.id;
                   const assignedCount = members.filter(
                     (m) => m.roleId === role.id,
@@ -690,6 +749,16 @@ export function InstituteRolesSection({
               </DataListBody>
             )}
           </DataListContainer>
+
+          <DataListPagination
+            pagination={rolePagination}
+            onPageChange={setRolePage}
+            onPageSizeChange={(size) => {
+              setRolePageSize(size);
+              setRolePage(1);
+            }}
+            loading={fetchingPage}
+          />
         </div>
       </DataListShell>
 
@@ -698,7 +767,7 @@ export function InstituteRolesSection({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h4 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Staff Role Assignments ({members.length})
+              Staff Role Assignments ({staffPagination.total})
             </h4>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Assign any configured role to institute staff, with optional extra
@@ -708,7 +777,10 @@ export function InstituteRolesSection({
           </div>
           <DataListSearchInput
             value={staffSearch}
-            onChange={setStaffSearch}
+            onChange={(next) => {
+              setStaffSearch(next);
+              setStaffPage(1);
+            }}
             placeholder="Search staff assignments..."
           />
         </div>
@@ -722,17 +794,17 @@ export function InstituteRolesSection({
             <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {filteredMembers.length === 0 ? (
+          {pagedMembers.length === 0 ? (
             <DataListEmpty
               message={
-                members.length === 0
+                !debouncedStaffSearch.trim()
                   ? "No institute members available."
                   : "No staff assignments match your search."
               }
             />
           ) : (
             <DataListBody>
-              {filteredMembers.map((m) => {
+              {pagedMembers.map((m) => {
                 const isEditing = assignMemberId === m.id;
                 const roleTag = formatMemberRoleTag({
                   roleName: m.roleName,
@@ -874,6 +946,16 @@ export function InstituteRolesSection({
             </DataListBody>
           )}
         </DataListContainer>
+
+        <DataListPagination
+          pagination={staffPagination}
+          onPageChange={setStaffPage}
+          onPageSizeChange={(size) => {
+            setStaffPageSize(size);
+            setStaffPage(1);
+          }}
+          loading={fetchingPage}
+        />
       </DataListShell>
 
       {/* Create Institute Role Modal */}

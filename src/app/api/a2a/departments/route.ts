@@ -1,10 +1,60 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { asc, count, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { a2aDepartments } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
-import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
+import {
+  ensureA2ASeedData,
+  recordA2AActivity,
+  resolveA2AContext,
+} from "@/lib/a2a-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+
+export async function GET(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  await ensureA2ASeedData();
+
+  const { page, pageSize, offset, pattern, isPaginated } =
+    parsePaginationParams(req.nextUrl.searchParams, { defaultPageSize: 10 });
+
+  if (!isPaginated) {
+    const departments = await db
+      .select()
+      .from(a2aDepartments)
+      .orderBy(asc(a2aDepartments.name), asc(a2aDepartments.id));
+    return NextResponse.json({ departments });
+  }
+
+  const whereClause = pattern
+    ? or(
+        ilike(a2aDepartments.name, pattern),
+        ilike(a2aDepartments.code, pattern),
+        ilike(a2aDepartments.regionOrCountryScope, pattern),
+      )
+    : undefined;
+
+  const [[totalRow], rows] = await Promise.all([
+    db.select({ total: count() }).from(a2aDepartments).where(whereClause),
+    db
+      .select()
+      .from(a2aDepartments)
+      .where(whereClause)
+      .orderBy(asc(a2aDepartments.name), asc(a2aDepartments.id))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  const total = Number(totalRow?.total ?? 0);
+  return NextResponse.json({
+    departments: rows,
+    pagination: buildPaginationMeta(page, pageSize, total),
+  });
+}
 
 const CreateDeptSchema = z.object({
   code: z

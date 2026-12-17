@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
@@ -10,6 +12,7 @@ import {
   DataListEmpty,
   DataListHeader,
   DataListHeaderCell,
+  DataListPagination,
   DataListRow,
   DataListSearchInput,
   DataListStatusBadge,
@@ -434,10 +437,45 @@ export function A2AStaffSection({
     useState<A2AStaffMemberRecord | null>(null);
   const [removingId, setRemovingId] = useState<number | null>(null);
 
-  // Search filters
+  // Search & pagination state
+  const debouncedStaffSearch = useDebouncedValue(staffSearch, 250);
+  const [staffPage, setStaffPage] = useState(1);
+  const [staffPageSize, setStaffPageSize] = useState(10);
+  const [pagedStaff, setPagedStaff] =
+    useState<A2AStaffMemberRecord[]>(staffMembers);
+  const [staffPagination, setStaffPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, staffMembers.length),
+  );
+
   const [inviteSearch, setInviteSearch] = useState("");
+  const debouncedInviteSearch = useDebouncedValue(inviteSearch, 250);
+  const [invitePage, setInvitePage] = useState(1);
+  const [invitePageSize, setInvitePageSize] = useState(10);
+  const [pagedInvitations, setPagedInvitations] =
+    useState<A2AStaffInvitationRecord[]>(invitations);
+  const [invitePagination, setInvitePagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, invitations.length),
+  );
+
   const [roleSearch, setRoleSearch] = useState("");
+  const debouncedRoleSearch = useDebouncedValue(roleSearch, 250);
+  const [rolePage, setRolePage] = useState(1);
+  const [rolePageSize, setRolePageSize] = useState(10);
+  const [pagedRoles, setPagedRoles] = useState<A2ARoleRecord[]>(roles);
+  const [rolePagination, setRolePagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, roles.length),
+  );
+
   const [deptSearch, setDeptSearch] = useState("");
+  const debouncedDeptSearch = useDebouncedValue(deptSearch, 250);
+  const [deptPage, setDeptPage] = useState(1);
+  const [deptPageSize, setDeptPageSize] = useState(10);
+  const [pagedDepartments, setPagedDepartments] =
+    useState<A2ADepartmentItem[]>(departments);
+  const [deptPagination, setDeptPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, departments.length),
+  );
+  const [fetchingPage, setFetchingPage] = useState(false);
 
   // Send Invite Modal & Form
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -516,49 +554,140 @@ export function A2AStaffSection({
   const selectedInviteRole =
     roles.find((r) => r.id === effectiveInviteRoleId) ?? null;
 
-  const filteredStaff = useMemo(() => {
-    const q = staffSearch.trim().toLowerCase();
-    return staffMembers.filter((m) => {
-      if (q) {
-        const match =
-          (m.fullName || "").toLowerCase().includes(q) ||
-          m.email.toLowerCase().includes(q) ||
-          (m.phone || "").toLowerCase().includes(q) ||
-          (m.staffCode || "").toLowerCase().includes(q) ||
-          String(m.id).includes(q);
-        if (!match) return false;
+  const fetchStaff = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        type: "members",
+        page: String(staffPage),
+        pageSize: String(staffPageSize),
+      });
+      if (debouncedStaffSearch.trim()) {
+        params.set("q", debouncedStaffSearch.trim());
       }
+      if (roleFilter !== "ALL") params.set("roleId", roleFilter);
+      if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
 
-      if (roleFilter !== "ALL") {
-        if (roleFilter === "SUPER_ADMIN") {
-          if (!m.isSuperAdmin && m.accessLevel !== "SUPER_ADMIN") return false;
-        } else if (roleFilter === "UNASSIGNED") {
-          if (m.roleId || m.isSuperAdmin || m.accessLevel === "SUPER_ADMIN") {
-            return false;
-          }
-        } else if (roleFilter.startsWith("ROLE:")) {
-          if (m.roleId !== Number(roleFilter.slice(5))) return false;
-        }
+      const res = await fetch(`/api/a2a/staff?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPagedStaff(data.staffMembers || []);
+        if (data.pagination) setStaffPagination(data.pagination);
       }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [staffPage, staffPageSize, debouncedStaffSearch, roleFilter, deptFilter]);
 
-      if (deptFilter !== "ALL") {
-        const scoped = Array.isArray(m.scopedDepartmentIds)
-          ? m.scopedDepartmentIds
-          : [];
-        const isAll =
-          m.isSuperAdmin ||
-          m.accessLevel === "SUPER_ADMIN" ||
-          scoped.length === 0;
-        if (deptFilter === "ALL_DEPTS") {
-          if (!isAll) return false;
-        } else if (deptFilter.startsWith("DEPT:")) {
-          if (!scoped.includes(Number(deptFilter.slice(5)))) return false;
-        }
+  const fetchInvitations = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        type: "invitations",
+        page: String(invitePage),
+        pageSize: String(invitePageSize),
+      });
+      if (debouncedInviteSearch.trim()) {
+        params.set("q", debouncedInviteSearch.trim());
       }
+      const res = await fetch(`/api/a2a/staff?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPagedInvitations(data.invitations || []);
+        if (data.pagination) setInvitePagination(data.pagination);
+      }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [invitePage, invitePageSize, debouncedInviteSearch]);
 
-      return true;
-    });
-  }, [staffMembers, staffSearch, roleFilter, deptFilter]);
+  const fetchRoles = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(rolePage),
+        pageSize: String(rolePageSize),
+      });
+      if (debouncedRoleSearch.trim()) {
+        params.set("q", debouncedRoleSearch.trim());
+      }
+      const res = await fetch(`/api/a2a/roles?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPagedRoles(data.roles || []);
+        if (data.pagination) setRolePagination(data.pagination);
+      }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [rolePage, rolePageSize, debouncedRoleSearch]);
+
+  const fetchDepartments = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(deptPage),
+        pageSize: String(deptPageSize),
+      });
+      if (debouncedDeptSearch.trim()) {
+        params.set("q", debouncedDeptSearch.trim());
+      }
+      const res = await fetch(`/api/a2a/departments?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPagedDepartments(data.departments || []);
+        if (data.pagination) setDeptPagination(data.pagination);
+      }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [deptPage, deptPageSize, debouncedDeptSearch]);
+
+  const refreshAllLists = useCallback(async () => {
+    await Promise.all([
+      fetchStaff(),
+      fetchInvitations(),
+      fetchRoles(),
+      fetchDepartments(),
+      onReload(),
+    ]);
+  }, [fetchStaff, fetchInvitations, fetchRoles, fetchDepartments, onReload]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchStaff();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchStaff]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchInvitations();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchInvitations]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchRoles();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchRoles]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchDepartments();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchDepartments]);
 
   const previewInviteCustom =
     Boolean(selectedInviteRole) &&
@@ -573,39 +702,6 @@ export function A2AStaffSection({
         : selectedInviteRole!.permissions || A2A_DEFAULT_CUSTOM_MATRIX,
       selectedInviteRole!.scopedDepartmentIds || [],
     );
-
-  const filteredInvitations = useMemo(() => {
-    const q = inviteSearch.trim().toLowerCase();
-    if (!q) return invitations;
-    return invitations.filter((inv) =>
-      [inv.invitedEmail, inv.designation, inv.roleName || "", inv.status]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [invitations, inviteSearch]);
-
-  const filteredRoles = useMemo(() => {
-    const q = roleSearch.trim().toLowerCase();
-    if (!q) return roles;
-    return roles.filter((r) =>
-      [r.name, r.description || "", r.accessLevel]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [roles, roleSearch]);
-
-  const filteredDepartments = useMemo(() => {
-    const q = deptSearch.trim().toLowerCase();
-    if (!q) return departments;
-    return departments.filter((d) =>
-      [d.name, d.code, d.regionOrCountryScope || ""]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [departments, deptSearch]);
 
   function startEditStaff(m: A2AStaffMemberRecord) {
     onError(null);
@@ -666,7 +762,7 @@ export function A2AStaffSection({
       setEditingStaffId(null);
       setSuccessMsg("A2A staff role and access updated.");
       showSnackbar("A2A staff role and access updated.");
-      await onReload();
+      await refreshAllLists();
     } finally {
       setSaving(false);
     }
@@ -691,7 +787,7 @@ export function A2AStaffSection({
       const removeMsg = `Removed ${m.fullName || m.email} from A2A staff.`;
       setSuccessMsg(removeMsg);
       showSnackbar(removeMsg);
-      await onReload();
+      await refreshAllLists();
     } finally {
       setRemovingId(null);
     }
@@ -743,7 +839,7 @@ export function A2AStaffSection({
       setAddExtraAccess(false);
       setInviteScopeIds([]);
       setShowInviteModal(false);
-      await onReload();
+      await refreshAllLists();
     } finally {
       setSendingInvite(false);
     }
@@ -807,7 +903,7 @@ export function A2AStaffSection({
       setEditingInviteId(null);
       setSuccessMsg("Pending A2A invitation updated.");
       showSnackbar("Pending A2A invitation updated.");
-      await onReload();
+      await refreshAllLists();
     } finally {
       setSaving(false);
     }
@@ -848,7 +944,7 @@ export function A2AStaffSection({
       const roleMsg = `Created A2A role "${data.role?.name || newRoleName}".`;
       setSuccessMsg(roleMsg);
       showSnackbar(roleMsg);
-      await onReload();
+      await refreshAllLists();
     } finally {
       setSaving(false);
     }
@@ -904,7 +1000,7 @@ export function A2AStaffSection({
       const updatedRoleMsg = `Updated role "${data.role?.name || editRoleName}".`;
       setSuccessMsg(updatedRoleMsg);
       showSnackbar(updatedRoleMsg);
-      await onReload();
+      await refreshAllLists();
     } finally {
       setSaving(false);
     }
@@ -930,7 +1026,7 @@ export function A2AStaffSection({
       const deletedRoleMsg = `Deleted A2A role "${role.name}".`;
       setSuccessMsg(deletedRoleMsg);
       showSnackbar(deletedRoleMsg);
-      await onReload();
+      await refreshAllLists();
     } finally {
       setDeletingRole(false);
     }
@@ -965,7 +1061,7 @@ export function A2AStaffSection({
       const deptMsg = `Added A2A department "${data.department?.name || deptName}".`;
       setSuccessMsg(deptMsg);
       showSnackbar(deptMsg);
-      await onReload();
+      await refreshAllLists();
     } finally {
       setSaving(false);
     }
@@ -1007,7 +1103,7 @@ export function A2AStaffSection({
       setEditingDept(null);
       setSuccessMsg(msg);
       showSnackbar(msg);
-      await onReload();
+      await refreshAllLists();
     } finally {
       setSaving(false);
     }
@@ -1032,7 +1128,7 @@ export function A2AStaffSection({
       const msg = `Deleted A2A department "${d.name}".`;
       setSuccessMsg(msg);
       showSnackbar(msg);
-      await onReload();
+      await refreshAllLists();
     } finally {
       setDeletingDept(false);
     }
@@ -1144,7 +1240,10 @@ export function A2AStaffSection({
                     <input
                       type="search"
                       value={staffSearch}
-                      onChange={(e) => setStaffSearch(e.target.value)}
+                      onChange={(e) => {
+                        setStaffSearch(e.target.value);
+                        setStaffPage(1);
+                      }}
                       placeholder="Search by name, email, contact number, or Staff ID..."
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
                     />
@@ -1155,7 +1254,10 @@ export function A2AStaffSection({
                     </label>
                     <select
                       value={deptFilter}
-                      onChange={(e) => setDeptFilter(e.target.value)}
+                      onChange={(e) => {
+                        setDeptFilter(e.target.value);
+                        setStaffPage(1);
+                      }}
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
                     >
                       <option value="ALL">All Departments</option>
@@ -1173,7 +1275,10 @@ export function A2AStaffSection({
                     </label>
                     <select
                       value={roleFilter}
-                      onChange={(e) => setRoleFilter(e.target.value)}
+                      onChange={(e) => {
+                        setRoleFilter(e.target.value);
+                        setStaffPage(1);
+                      }}
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
                     >
                       <option value="ALL">All Roles</option>
@@ -1198,11 +1303,11 @@ export function A2AStaffSection({
                   <DataListHeaderCell label="Actions" alignRight />
                 </DataListHeader>
 
-                {filteredStaff.length === 0 ? (
+                {pagedStaff.length === 0 ? (
                   <DataListEmpty message="No A2A staff match your filters." />
                 ) : (
                   <DataListBody>
-                    {filteredStaff.map((m) => {
+                    {pagedStaff.map((m) => {
                       const isEditing = editingStaffId === m.id;
                       const roleTag = formatA2ARoleTag({
                         roleName: m.roleName,
@@ -1390,6 +1495,16 @@ export function A2AStaffSection({
                   </DataListBody>
                 )}
               </DataListContainer>
+
+              <DataListPagination
+                pagination={staffPagination}
+                onPageChange={setStaffPage}
+                onPageSizeChange={(size) => {
+                  setStaffPageSize(size);
+                  setStaffPage(1);
+                }}
+                loading={fetchingPage}
+              />
             </div>
           )}
 
@@ -1397,12 +1512,15 @@ export function A2AStaffSection({
             <div className="mt-5 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Sent A2A Invitations ({invitations.length})
+                  Sent A2A Invitations ({invitePagination.total})
                 </p>
                 <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
                   <DataListSearchInput
                     value={inviteSearch}
-                    onChange={setInviteSearch}
+                    onChange={(next) => {
+                      setInviteSearch(next);
+                      setInvitePage(1);
+                    }}
                     placeholder="Search invitations..."
                   />
                   {canManageStaff && (
@@ -1429,17 +1547,17 @@ export function A2AStaffSection({
                   <DataListHeaderCell label="Actions" alignRight />
                 </DataListHeader>
 
-                {filteredInvitations.length === 0 ? (
+                {pagedInvitations.length === 0 ? (
                   <DataListEmpty
                     message={
-                      invitations.length === 0
+                      !debouncedInviteSearch.trim()
                         ? "No A2A invitations sent yet."
                         : "No invitations match your search."
                     }
                   />
                 ) : (
                   <DataListBody>
-                    {filteredInvitations.map((inv) => {
+                    {pagedInvitations.map((inv) => {
                       const isEditing = editingInviteId === inv.id;
                       const roleTag = formatA2ARoleTag({
                         roleName: inv.roleName,
@@ -1576,6 +1694,16 @@ export function A2AStaffSection({
                   </DataListBody>
                 )}
               </DataListContainer>
+
+              <DataListPagination
+                pagination={invitePagination}
+                onPageChange={setInvitePage}
+                onPageSizeChange={(size) => {
+                  setInvitePageSize(size);
+                  setInvitePage(1);
+                }}
+                loading={fetchingPage}
+              />
             </div>
           )}
         </div>
@@ -1587,7 +1715,7 @@ export function A2AStaffSection({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h4 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
-                A2A Roles &amp; Access Definitions ({roles.length})
+                A2A Roles &amp; Access Definitions ({rolePagination.total})
               </h4>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Create configurable roles for A2A Portal operations and assign
@@ -1597,7 +1725,10 @@ export function A2AStaffSection({
             <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
               <DataListSearchInput
                 value={roleSearch}
-                onChange={setRoleSearch}
+                onChange={(next) => {
+                  setRoleSearch(next);
+                  setRolePage(1);
+                }}
                 placeholder="Search A2A roles..."
               />
               {canManageRoles && (
@@ -1625,17 +1756,17 @@ export function A2AStaffSection({
                 <DataListHeaderCell label="Actions" alignRight />
               </DataListHeader>
 
-              {filteredRoles.length === 0 ? (
+              {pagedRoles.length === 0 ? (
                 <DataListEmpty
                   message={
-                    roles.length === 0
+                    !debouncedRoleSearch.trim()
                       ? "No A2A roles defined yet."
                       : "No roles match your search."
                   }
                 />
               ) : (
                 <DataListBody>
-                  {filteredRoles.map((role) => {
+                  {pagedRoles.map((role) => {
                     const isEditing = editingRoleId === role.id;
                     const pills = getA2APermissionPills(
                       role.accessLevel,
@@ -1754,6 +1885,16 @@ export function A2AStaffSection({
                 </DataListBody>
               )}
             </DataListContainer>
+
+            <DataListPagination
+              pagination={rolePagination}
+              onPageChange={setRolePage}
+              onPageSizeChange={(size) => {
+                setRolePageSize(size);
+                setRolePage(1);
+              }}
+              loading={fetchingPage}
+            />
           </div>
         </div>
       )}
@@ -1764,7 +1905,7 @@ export function A2AStaffSection({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h4 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
-                A2A Departments ({departments.length})
+                A2A Departments ({deptPagination.total})
               </h4>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Departments used for scoping A2A staff permissions and activity
@@ -1774,7 +1915,10 @@ export function A2AStaffSection({
             <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
               <DataListSearchInput
                 value={deptSearch}
-                onChange={setDeptSearch}
+                onChange={(next) => {
+                  setDeptSearch(next);
+                  setDeptPage(1);
+                }}
                 placeholder="Search departments..."
               />
               {canManageStaff && (
@@ -1801,17 +1945,17 @@ export function A2AStaffSection({
                 <DataListHeaderCell label="Actions" alignRight />
               </DataListHeader>
 
-              {filteredDepartments.length === 0 ? (
+              {pagedDepartments.length === 0 ? (
                 <DataListEmpty
                   message={
-                    departments.length === 0
+                    !debouncedDeptSearch.trim()
                       ? "No A2A departments added yet."
                       : "No departments match your search."
                   }
                 />
               ) : (
                 <DataListBody>
-                  {filteredDepartments.map((d) => (
+                  {pagedDepartments.map((d) => (
                     <DataListRow
                       key={d.id}
                       columnsClass="grid-cols-[minmax(220px,2fr)_minmax(180px,1.5fr)_110px_170px]"
@@ -1856,6 +2000,16 @@ export function A2AStaffSection({
                 </DataListBody>
               )}
             </DataListContainer>
+
+            <DataListPagination
+              pagination={deptPagination}
+              onPageChange={setDeptPage}
+              onPageSizeChange={(size) => {
+                setDeptPageSize(size);
+                setDeptPage(1);
+              }}
+              loading={fetchingPage}
+            />
           </div>
         </div>
       )}

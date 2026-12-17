@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, count, desc, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { instituteInvitations, instituteRoles } from "@/db/schema";
@@ -10,6 +10,62 @@ import {
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+
+export async function GET(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "INSTITUTE") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveInstituteContext(session.email);
+  if (!ctx || ctx.institute.validationStatus !== "VALIDATED") {
+    return NextResponse.json({
+      invitations: [],
+      pagination: buildPaginationMeta(1, 10, 0),
+    });
+  }
+
+  if (!ctx.permissions.members.view && !ctx.permissions.rolesAccess.view) {
+    return NextResponse.json(
+      { error: "You do not have permission to view invitations." },
+      { status: 403 },
+    );
+  }
+
+  const { page, pageSize, offset, pattern } = parsePaginationParams(
+    req.nextUrl.searchParams,
+    { defaultPageSize: 10 },
+  );
+
+  const baseCond = eq(instituteInvitations.instituteId, ctx.institute.id);
+  const searchCond = pattern
+    ? or(
+        ilike(instituteInvitations.invitedEmail, pattern),
+        ilike(instituteInvitations.designation, pattern),
+        ilike(instituteInvitations.roleName, pattern),
+        ilike(instituteInvitations.status, pattern),
+      )
+    : undefined;
+
+  const whereClause = searchCond ? and(baseCond, searchCond) : baseCond;
+
+  const [[totalRow], rows] = await Promise.all([
+    db.select({ total: count() }).from(instituteInvitations).where(whereClause),
+    db
+      .select()
+      .from(instituteInvitations)
+      .where(whereClause)
+      .orderBy(desc(instituteInvitations.createdAt), desc(instituteInvitations.id))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  return NextResponse.json({
+    invitations: rows,
+    pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
+  });
+}
 
 const SectionPermSchema = z.object({
   view: z.boolean(),

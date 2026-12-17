@@ -109,6 +109,12 @@ export const institutes = pgTable(
   (t) => [
     uniqueIndex("institutes_code_idx").on(t.instituteCode),
     uniqueIndex("institutes_tag_year_idx").on(t.shortTag, t.academicYear),
+    index("institutes_status_active_created_idx").on(
+      t.validationStatus,
+      t.isActive,
+      t.createdAt,
+      t.id,
+    ),
   ],
 );
 
@@ -124,7 +130,14 @@ export const instituteDepartments = pgTable(
     name: text("name").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("inst_dept_unique_idx").on(t.instituteId, t.code)],
+  (t) => [
+    uniqueIndex("inst_dept_unique_idx").on(t.instituteId, t.code),
+    index("inst_depts_inst_parent_name_idx").on(
+      t.instituteId,
+      t.parentDepartmentId,
+      t.name,
+    ),
+  ],
 );
 
 export const departmentMemberships = pgTable(
@@ -189,7 +202,16 @@ export const courses = pgTable(
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("courses_course_id_idx").on(t.courseId)],
+  (t) => [
+    uniqueIndex("courses_course_id_idx").on(t.courseId),
+    index("courses_inst_active_created_idx").on(
+      t.instituteId,
+      t.isActive,
+      t.createdAt,
+      t.id,
+    ),
+    index("courses_master_active_idx").on(t.masterCourseId, t.isActive),
+  ],
 );
 
 export const courseSubjects = pgTable(
@@ -436,7 +458,15 @@ export const studentSubmissions = pgTable(
     referredAt: timestamp("referred_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("student_sub_applicant_id_idx").on(t.applicantId)],
+  (t) => [
+    uniqueIndex("student_sub_applicant_id_idx").on(t.applicantId),
+    index("student_sub_validated_created_idx").on(
+      t.isValidated,
+      t.createdAt,
+      t.id,
+    ),
+    index("student_sub_email_idx").on(t.email),
+  ],
 );
 
 // ============================================================================
@@ -458,7 +488,10 @@ export const instituteRoles = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("inst_roles_unique_idx").on(t.instituteId, t.name)],
+  (t) => [
+    uniqueIndex("inst_roles_unique_idx").on(t.instituteId, t.name),
+    index("inst_roles_inst_created_idx").on(t.instituteId, t.createdAt, t.id),
+  ],
 );
 
 export const instituteInvitations = pgTable(
@@ -487,7 +520,14 @@ export const instituteInvitations = pgTable(
     respondedAt: timestamp("responded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("inst_invitations_email_idx").on(t.invitedEmail)],
+  (t) => [
+    index("inst_invitations_email_idx").on(t.invitedEmail),
+    index("inst_invitations_inst_created_idx").on(
+      t.instituteId,
+      t.createdAt,
+      t.id,
+    ),
+  ],
 );
 
 export const instituteMembers = pgTable(
@@ -518,6 +558,7 @@ export const instituteMembers = pgTable(
   (t) => [
     uniqueIndex("inst_members_unique_idx").on(t.instituteId, t.email),
     index("inst_members_code_idx").on(t.instituteId, t.memberCode),
+    index("inst_members_inst_created_idx").on(t.instituteId, t.createdAt, t.id),
   ],
 );
 
@@ -551,19 +592,25 @@ export const instituteActivities = pgTable(
 // 9. Published Scholarships & Multi-Institute Student Referrals
 // ============================================================================
 
-export const scholarships = pgTable("scholarships", {
-  id: serial("id").primaryKey(),
-  title: text("title").notNull(),
-  percentage: integer("percentage").notNull(), // 1 .. 100
-  eligibleMasterCourseIds: jsonb("eligible_master_course_ids")
-    .notNull()
-    .default([]),
-  eligibleInstituteIds: jsonb("eligible_institute_ids").notNull().default([]),
-  isPublished: boolean("is_published").notNull().default(true),
-  createdByEmail: text("created_by_email"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const scholarships = pgTable(
+  "scholarships",
+  {
+    id: serial("id").primaryKey(),
+    title: text("title").notNull(),
+    percentage: integer("percentage").notNull(), // 1 .. 100
+    eligibleMasterCourseIds: jsonb("eligible_master_course_ids")
+      .notNull()
+      .default([]),
+    eligibleInstituteIds: jsonb("eligible_institute_ids").notNull().default([]),
+    isPublished: boolean("is_published").notNull().default(true),
+    createdByEmail: text("created_by_email"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("scholarships_pub_created_idx").on(t.isPublished, t.createdAt, t.id),
+  ],
+);
 
 export const studentReferrals = pgTable(
   "student_referrals",
@@ -589,6 +636,12 @@ export const studentReferrals = pgTable(
   (t) => [
     uniqueIndex("student_referrals_unique_idx").on(t.studentId, t.instituteId),
     index("student_referrals_inst_idx").on(t.instituteId),
+    index("student_ref_inst_referred_idx").on(t.instituteId, t.referredAt, t.id),
+    index("student_ref_student_referred_idx").on(
+      t.studentId,
+      t.referredAt,
+      t.id,
+    ),
   ],
 );
 
@@ -636,6 +689,7 @@ export const a2aStaffMembers = pgTable(
   (t) => [
     uniqueIndex("a2a_staff_email_idx").on(t.email),
     index("a2a_staff_code_idx").on(t.staffCode),
+    index("a2a_staff_created_idx").on(t.createdAt, t.id),
   ],
 );
 
@@ -658,7 +712,10 @@ export const a2aStaffInvitations = pgTable(
     respondedAt: timestamp("responded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("a2a_invitations_email_idx").on(t.invitedEmail)],
+  (t) => [
+    index("a2a_invitations_email_idx").on(t.invitedEmail),
+    index("a2a_invitations_created_idx").on(t.createdAt, t.id),
+  ],
 );
 
 export const a2aActivities = pgTable(

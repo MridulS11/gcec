@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { formatApplicantId } from "@/lib/id-generator";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -55,7 +56,7 @@ const StudentProfileSchema = z.object({
     .optional(),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getServerSession();
   if (!session || session.portal !== "STUDENT") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -72,6 +73,130 @@ export async function GET() {
       profile: null,
       referrals: [],
       applicationStatus: null,
+    });
+  }
+
+  const sp = req.nextUrl.searchParams;
+  const section = sp.get("section");
+
+  if (section === "referrals") {
+    const { page, pageSize, offset, pattern } = parsePaginationParams(sp, {
+      defaultPageSize: 10,
+    });
+
+    const baseCond = eq(studentReferrals.studentId, profile.id);
+    const searchCond = pattern
+      ? or(
+          ilike(institutes.name, pattern),
+          ilike(institutes.instituteCode, pattern),
+          ilike(studentReferrals.scholarshipTitle, pattern),
+          ilike(studentReferrals.status, pattern),
+        )
+      : undefined;
+    const whereClause = searchCond ? and(baseCond, searchCond) : baseCond;
+
+    const [[totalRow], rows] = await Promise.all([
+      db
+        .select({ total: count() })
+        .from(studentReferrals)
+        .innerJoin(institutes, eq(studentReferrals.instituteId, institutes.id))
+        .where(whereClause),
+      db
+        .select({
+          id: studentReferrals.id,
+          instituteId: studentReferrals.instituteId,
+          instituteName: institutes.name,
+          instituteCode: institutes.instituteCode,
+          scholarshipTitle: studentReferrals.scholarshipTitle,
+          scholarshipPercentage: studentReferrals.scholarshipPercentage,
+          status: studentReferrals.status,
+          referredAt: studentReferrals.referredAt,
+          offeredAt: studentReferrals.offeredAt,
+          acceptedAt: studentReferrals.acceptedAt,
+        })
+        .from(studentReferrals)
+        .innerJoin(institutes, eq(studentReferrals.instituteId, institutes.id))
+        .where(whereClause)
+        .orderBy(desc(studentReferrals.referredAt), desc(studentReferrals.id))
+        .limit(pageSize)
+        .offset(offset),
+    ]);
+
+    return NextResponse.json({
+      referrals: rows,
+      pagination: buildPaginationMeta(
+        page,
+        pageSize,
+        Number(totalRow?.total ?? 0),
+      ),
+    });
+  }
+
+  if (section === "history") {
+    const { q, page, pageSize, offset } = parsePaginationParams(sp, {
+      defaultPageSize: 5,
+    });
+
+    interface MappingLike {
+      key: string;
+      instituteName: string;
+      instituteCode: string;
+      courseTitle: string;
+      courseCode: string;
+      scholarshipTitle: string | null;
+      scholarshipPercentage: number | null;
+    }
+    interface HistoryEntryLike {
+      appliedAt: string;
+      mappings: MappingLike[];
+    }
+
+    const rawPrefs = profile.appliedPreferences as {
+      history?: HistoryEntryLike[];
+      mappings?: MappingLike[];
+      appliedAt?: string | null;
+    } | null;
+
+    let allEntries: HistoryEntryLike[] = [];
+    if (Array.isArray(rawPrefs?.history) && rawPrefs.history.length > 0) {
+      allEntries = rawPrefs.history;
+    } else if (
+      rawPrefs?.appliedAt &&
+      Array.isArray(rawPrefs?.mappings) &&
+      rawPrefs.mappings.length > 0
+    ) {
+      allEntries = [
+        { appliedAt: rawPrefs.appliedAt, mappings: rawPrefs.mappings },
+      ];
+    }
+
+    const needle = q.toLowerCase();
+    const filtered = needle
+      ? allEntries
+          .map((entry) => ({
+            appliedAt: entry.appliedAt,
+            mappings: entry.mappings.filter((m) =>
+              [
+                m.instituteName,
+                m.instituteCode,
+                m.courseTitle,
+                m.courseCode,
+                m.scholarshipTitle || "",
+              ]
+                .join(" ")
+                .toLowerCase()
+                .includes(needle),
+            ),
+          }))
+          .filter((entry) => entry.mappings.length > 0)
+      : allEntries;
+
+    const total = filtered.length;
+    const paged = filtered.slice(offset, offset + pageSize);
+
+    return NextResponse.json({
+      historyEntries: paged,
+      pagination: buildPaginationMeta(page, pageSize, total),
     });
   }
 

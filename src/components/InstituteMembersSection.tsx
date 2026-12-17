@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
@@ -10,6 +12,7 @@ import {
   DataListEmpty,
   DataListHeader,
   DataListHeaderCell,
+  DataListPagination,
   DataListRow,
   DataListSearchInput,
   DataListStatusBadge,
@@ -59,12 +62,28 @@ export function InstituteMembersSection({
 
   // Members Search & Filter state (Division 1)
   const [memberSearch, setMemberSearch] = useState("");
+  const debouncedMemberSearch = useDebouncedValue(memberSearch, 250);
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
+  const [memberPage, setMemberPage] = useState(1);
+  const [memberPageSize, setMemberPageSize] = useState(10);
+  const [pagedMembers, setPagedMembers] = useState<MemberRecord[]>(members);
+  const [memberPagination, setMemberPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, members.length),
+  );
 
   // Send Invite state
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteSearch, setInviteSearch] = useState("");
+  const debouncedInviteSearch = useDebouncedValue(inviteSearch, 250);
+  const [invitePage, setInvitePage] = useState(1);
+  const [invitePageSize, setInvitePageSize] = useState(10);
+  const [pagedInvitations, setPagedInvitations] =
+    useState<InvitationRecord[]>(invitations);
+  const [invitePagination, setInvitePagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, invitations.length),
+  );
+  const [fetchingPage, setFetchingPage] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteDesignation, setInviteDesignation] = useState("");
   const [selectedRoleId, setSelectedRoleId] = useState<number>(0);
@@ -105,17 +124,6 @@ export function InstituteMembersSection({
   const [removingMemberId, setRemovingMemberId] = useState<number | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  const filteredInvitations = useMemo(() => {
-    const q = inviteSearch.trim().toLowerCase();
-    if (!q) return invitations;
-    return invitations.filter((inv) =>
-      [inv.invitedEmail, inv.designation, inv.roleName || "", inv.status]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [invitations, inviteSearch]);
-
   const effectiveInviteRoleId =
     selectedRoleId && roles.some((r) => r.id === selectedRoleId)
       ? selectedRoleId
@@ -141,79 +149,80 @@ export function InstituteMembersSection({
     return map;
   }, [allDepartments]);
 
-  const filteredMembers = useMemo(() => {
-    const q = memberSearch.trim().toLowerCase();
-    return members.filter((m) => {
-      if (q) {
-        const nameMatch = (m.fullName || "").toLowerCase().includes(q);
-        const emailMatch = m.email.toLowerCase().includes(q);
-        const phoneMatch = (m.phone || "").toLowerCase().includes(q);
-        const codeMatch = (m.memberCode || "").toLowerCase().includes(q);
-        const numericIdMatch = String(m.id).includes(q);
-        if (
-          !nameMatch &&
-          !emailMatch &&
-          !phoneMatch &&
-          !codeMatch &&
-          !numericIdMatch
-        ) {
-          return false;
-        }
+  const fetchMembers = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(memberPage),
+        pageSize: String(memberPageSize),
+      });
+      if (debouncedMemberSearch.trim()) {
+        params.set("q", debouncedMemberSearch.trim());
       }
-
-      if (roleFilter !== "ALL") {
-        if (roleFilter === "SUPER_ADMIN") {
-          if (!m.isCreator && m.accessLevel !== "SUPER_ADMIN") return false;
-        } else if (roleFilter === "UNASSIGNED") {
-          if (m.roleId || m.isCreator || m.accessLevel === "SUPER_ADMIN") {
-            return false;
-          }
-        } else if (roleFilter.startsWith("ROLE:")) {
-          const targetRoleId = Number(roleFilter.slice(5));
-          if (m.roleId !== targetRoleId) return false;
-        }
-      }
-
+      if (roleFilter !== "ALL") params.set("roleId", roleFilter);
       if (departmentFilter !== "ALL") {
-        const scoped = Array.isArray(m.scopedDepartmentIds)
-          ? m.scopedDepartmentIds
-          : [];
-        const isInstituteWide =
-          m.isCreator ||
-          m.accessLevel === "SUPER_ADMIN" ||
-          m.accessLevel === "VC_REGISTRAR" ||
-          scoped.length === 0;
-
-        if (departmentFilter === "INSTITUTE_WIDE") {
-          if (!isInstituteWide) return false;
-        } else if (departmentFilter.startsWith("DEPT:")) {
-          const targetDeptId = Number(departmentFilter.slice(5));
-          const targetDept = allDepartments.find((d) => d.id === targetDeptId);
-          const childIds = new Set(
-            (subDeptsByParent.get(targetDeptId) ?? []).map((c) => c.id),
-          );
-          const directMatch = scoped.includes(targetDeptId);
-          const parentMatch = Boolean(
-            targetDept?.parentDepartmentId &&
-              scoped.includes(targetDept.parentDepartmentId),
-          );
-          const childMatch = scoped.some((id) => childIds.has(id));
-          if (!directMatch && !parentMatch && !childMatch) {
-            return false;
-          }
-        }
+        params.set("departmentId", departmentFilter);
       }
-
-      return true;
-    });
+      const res = await fetch(`/api/institute/members?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPagedMembers(data.members || []);
+        if (data.pagination) setMemberPagination(data.pagination);
+      }
+    } finally {
+      setFetchingPage(false);
+    }
   }, [
-    members,
-    memberSearch,
+    memberPage,
+    memberPageSize,
+    debouncedMemberSearch,
     roleFilter,
     departmentFilter,
-    allDepartments,
-    subDeptsByParent,
   ]);
+
+  const fetchInvitations = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(invitePage),
+        pageSize: String(invitePageSize),
+      });
+      if (debouncedInviteSearch.trim()) {
+        params.set("q", debouncedInviteSearch.trim());
+      }
+      const res = await fetch(
+        `/api/institute/invitations?${params.toString()}`,
+        { cache: "no-store" },
+      );
+      const data = await res.json();
+      if (res.ok) {
+        setPagedInvitations(data.invitations || []);
+        if (data.pagination) setInvitePagination(data.pagination);
+      }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [invitePage, invitePageSize, debouncedInviteSearch]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchMembers();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchMembers]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchInvitations();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchInvitations]);
+
+  const refreshAllMembersAndInvites = useCallback(async () => {
+    await Promise.all([fetchMembers(), fetchInvitations(), onReload()]);
+  }, [fetchMembers, fetchInvitations, onReload]);
 
   const hasActiveMemberFilters =
     memberSearch.trim().length > 0 ||
@@ -311,7 +320,7 @@ export function InstituteMembersSection({
       setAddExtraAccess(false);
       setInviteScopedDeptIds([]);
       setShowInviteModal(false);
-      await onReload();
+      await refreshAllMembersAndInvites();
     } finally {
       setSendingInvite(false);
     }
@@ -377,7 +386,7 @@ export function InstituteMembersSection({
       setEditingMemberId(null);
       setActionSuccess("Member role and access updated.");
       showSnackbar("Member role and access updated.");
-      await onReload();
+      await refreshAllMembersAndInvites();
     } finally {
       setSavingUpdate(false);
     }
@@ -441,7 +450,7 @@ export function InstituteMembersSection({
       setEditingInviteId(null);
       setActionSuccess("Pending invitation access updated.");
       showSnackbar("Pending invitation access updated.");
-      await onReload();
+      await refreshAllMembersAndInvites();
     } finally {
       setSavingUpdate(false);
     }
@@ -467,7 +476,7 @@ export function InstituteMembersSection({
       const removedMsg = `Removed ${m.fullName || m.email} from the institute.`;
       setActionSuccess(removedMsg);
       showSnackbar(removedMsg);
-      await onReload();
+      await refreshAllMembersAndInvites();
     } finally {
       setRemovingMemberId(null);
     }
@@ -540,7 +549,10 @@ export function InstituteMembersSection({
                 <input
                   type="search"
                   value={memberSearch}
-                  onChange={(e) => setMemberSearch(e.target.value)}
+                  onChange={(e) => {
+                    setMemberSearch(e.target.value);
+                    setMemberPage(1);
+                  }}
                   placeholder="Search by name, email ID, contact number, or Member ID..."
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
                 />
@@ -552,7 +564,10 @@ export function InstituteMembersSection({
                 </label>
                 <select
                   value={departmentFilter}
-                  onChange={(e) => setDepartmentFilter(e.target.value)}
+                  onChange={(e) => {
+                    setDepartmentFilter(e.target.value);
+                    setMemberPage(1);
+                  }}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
                 >
                   <option value="ALL">All Departments</option>
@@ -581,7 +596,10 @@ export function InstituteMembersSection({
                 </label>
                 <select
                   value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
+                  onChange={(e) => {
+                    setRoleFilter(e.target.value);
+                    setMemberPage(1);
+                  }}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
                 >
                   <option value="ALL">All Roles</option>
@@ -598,8 +616,8 @@ export function InstituteMembersSection({
 
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
               <span>
-                Showing {filteredMembers.length} of {members.length} member
-                {members.length === 1 ? "" : "s"}
+                Showing {pagedMembers.length} of {memberPagination.total} member
+                {memberPagination.total === 1 ? "" : "s"}
               </span>
               {hasActiveMemberFilters && (
                 <button
@@ -608,6 +626,7 @@ export function InstituteMembersSection({
                     setMemberSearch("");
                     setRoleFilter("ALL");
                     setDepartmentFilter("ALL");
+                    setMemberPage(1);
                   }}
                   className="font-semibold text-blue-700 hover:underline"
                 >
@@ -626,17 +645,17 @@ export function InstituteMembersSection({
               <DataListHeaderCell label="Actions" alignRight />
             </DataListHeader>
 
-            {filteredMembers.length === 0 ? (
+            {pagedMembers.length === 0 ? (
               <DataListEmpty
                 message={
-                  members.length === 0
+                  !hasActiveMemberFilters
                     ? "No institute members found yet."
                     : "No members match the selected search or filters."
                 }
               />
             ) : (
               <DataListBody>
-                {filteredMembers.map((m) => {
+                {pagedMembers.map((m) => {
                   const isEditing = editingMemberId === m.id;
                   const roleTag = formatMemberRoleTag({
                     roleName: m.roleName,
@@ -823,6 +842,16 @@ export function InstituteMembersSection({
               </DataListBody>
             )}
           </DataListContainer>
+
+          <DataListPagination
+            pagination={memberPagination}
+            onPageChange={setMemberPage}
+            onPageSizeChange={(size) => {
+              setMemberPageSize(size);
+              setMemberPage(1);
+            }}
+            loading={fetchingPage}
+          />
         </div>
       )}
 
@@ -831,12 +860,15 @@ export function InstituteMembersSection({
         <div className="mt-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Sent Invitations ({invitations.length})
+              Sent Invitations ({invitePagination.total})
             </p>
             <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
               <DataListSearchInput
                 value={inviteSearch}
-                onChange={setInviteSearch}
+                onChange={(next) => {
+                  setInviteSearch(next);
+                  setInvitePage(1);
+                }}
                 placeholder="Search invitations..."
               />
               {canManageMembers && (
@@ -863,17 +895,17 @@ export function InstituteMembersSection({
               <DataListHeaderCell label="Actions" alignRight />
             </DataListHeader>
 
-            {filteredInvitations.length === 0 ? (
+            {pagedInvitations.length === 0 ? (
               <DataListEmpty
                 message={
-                  invitations.length === 0
+                  !debouncedInviteSearch.trim()
                     ? "No invitations sent yet."
                     : "No invitations match your search."
                 }
               />
             ) : (
               <DataListBody>
-                {filteredInvitations.map((inv) => {
+                {pagedInvitations.map((inv) => {
                     const isEditing = editingInviteId === inv.id;
                     const roleTag = formatMemberRoleTag({
                       roleName: inv.roleName,
@@ -1035,6 +1067,16 @@ export function InstituteMembersSection({
                 </DataListBody>
               )}
             </DataListContainer>
+
+            <DataListPagination
+              pagination={invitePagination}
+              onPageChange={setInvitePage}
+              onPageSizeChange={(size) => {
+                setInvitePageSize(size);
+                setInvitePage(1);
+              }}
+              loading={fetchingPage}
+            />
         </div>
       )}
 

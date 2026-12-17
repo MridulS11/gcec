@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
@@ -10,6 +12,7 @@ import {
   DataListEmpty,
   DataListHeader,
   DataListHeaderCell,
+  DataListPagination,
   DataListRow,
   DataListSearchInput,
   DataListShell,
@@ -66,10 +69,34 @@ export function AdminInstitutesClient({
   const [validatingId, setValidatingId] = useState<number | null>(null);
   const [busyInstId, setBusyInstId] = useState<number | null>(null);
 
-  // Search filters
+  // Search & pagination state
   const [pendingSearch, setPendingSearch] = useState("");
+  const debouncedPendingSearch = useDebouncedValue(pendingSearch, 250);
+  const [pendingPage, setPendingPage] = useState(1);
+  const [pendingPageSize, setPendingPageSize] = useState(10);
+  const [pendingPagination, setPendingPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, 0),
+  );
+
   const [validatedSearch, setValidatedSearch] = useState("");
+  const debouncedValidatedSearch = useDebouncedValue(validatedSearch, 250);
+  const [validatedPage, setValidatedPage] = useState(1);
+  const [validatedPageSize, setValidatedPageSize] = useState(10);
+  const [validatedPagination, setValidatedPagination] =
+    useState<PaginationMeta>(() => buildPaginationMeta(1, 10, 0));
+
   const [courseSearch, setCourseSearch] = useState("");
+  const debouncedCourseSearch = useDebouncedValue(courseSearch, 250);
+  const [coursePage, setCoursePage] = useState(1);
+  const [coursePageSize, setCoursePageSize] = useState(10);
+  const [coursePagination, setCoursePagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, 0),
+  );
+
+  const [pendingTotalBadge, setPendingTotalBadge] = useState(0);
+  const [validatedTotalBadge, setValidatedTotalBadge] = useState(0);
+  const [catalogTotalBadge, setCatalogTotalBadge] = useState(0);
+  const [fetchingPage, setFetchingPage] = useState(false);
 
   // Institute Configure / Delete Modals
   const [editingInst, setEditingInst] = useState<InstituteItem | null>(null);
@@ -104,72 +131,117 @@ export function AdminInstitutesClient({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [viewingDoc, setViewingDoc] = useState<PortalDocumentItem | null>(null);
 
-  const filteredPending = useMemo(() => {
-    const q = pendingSearch.trim().toLowerCase();
-    if (!q) return pending;
-    return pending.filter((inst) =>
-      [
-        inst.name,
-        inst.instituteCode,
-        inst.ownerEmail || "",
-        inst.officialName || "",
-        inst.address || "",
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [pending, pendingSearch]);
-
-  const filteredValidated = useMemo(() => {
-    const q = validatedSearch.trim().toLowerCase();
-    if (!q) return validated;
-    return validated.filter((inst) =>
-      [
-        inst.name,
-        inst.instituteCode,
-        inst.ownerEmail || "",
-        inst.officialName || "",
-        inst.address || "",
-        inst.isActive === false ? "paused" : "validated active",
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [validated, validatedSearch]);
-
-  const filteredMasterCourses = useMemo(() => {
-    const q = courseSearch.trim().toLowerCase();
-    if (!q) return masterCourses;
-    return masterCourses.filter((mc) =>
-      `${mc.name} ${mc.code} ${mc.level}`.toLowerCase().includes(q),
-    );
-  }, [masterCourses, courseSearch]);
-
-  const loadInstitutes = useCallback(async () => {
+  const fetchPending = useCallback(async () => {
+    setFetchingPage(true);
     try {
-      const [instRes, mcRes] = await Promise.all([
-        fetch("/api/a2a/institutes", { cache: "no-store" }),
-        fetch("/api/master-courses", { cache: "no-store" }),
-      ]);
-      const instData = await instRes.json();
-      const mcData = await mcRes.json();
-      if (instRes.ok) {
-        setPending(instData.pending || []);
-        setValidated(instData.validated || []);
+      const params = new URLSearchParams({
+        status: "PENDING",
+        page: String(pendingPage),
+        pageSize: String(pendingPageSize),
+      });
+      if (debouncedPendingSearch.trim()) {
+        params.set("q", debouncedPendingSearch.trim());
       }
-      if (mcRes.ok) {
-        setMasterCourses(mcData.masterCourses || []);
+      const res = await fetch(`/api/a2a/institutes?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPending(data.institutes || []);
+        if (data.pagination) setPendingPagination(data.pagination);
+        if (data.counts) {
+          setPendingTotalBadge(data.counts.pending ?? 0);
+          setValidatedTotalBadge(data.counts.validated ?? 0);
+        }
       }
     } finally {
+      setFetchingPage(false);
       setLoading(false);
     }
-  }, []);
+  }, [pendingPage, pendingPageSize, debouncedPendingSearch]);
+
+  const fetchValidated = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        status: "VALIDATED",
+        page: String(validatedPage),
+        pageSize: String(validatedPageSize),
+      });
+      if (debouncedValidatedSearch.trim()) {
+        params.set("q", debouncedValidatedSearch.trim());
+      }
+      const res = await fetch(`/api/a2a/institutes?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setValidated(data.institutes || []);
+        if (data.pagination) setValidatedPagination(data.pagination);
+        if (data.counts) {
+          setPendingTotalBadge(data.counts.pending ?? 0);
+          setValidatedTotalBadge(data.counts.validated ?? 0);
+        }
+      }
+    } finally {
+      setFetchingPage(false);
+      setLoading(false);
+    }
+  }, [validatedPage, validatedPageSize, debouncedValidatedSearch]);
+
+  const fetchCatalog = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(coursePage),
+        pageSize: String(coursePageSize),
+      });
+      if (debouncedCourseSearch.trim()) {
+        params.set("q", debouncedCourseSearch.trim());
+      }
+      const res = await fetch(`/api/master-courses?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setMasterCourses(data.masterCourses || []);
+        if (data.pagination) {
+          setCoursePagination(data.pagination);
+          if (!debouncedCourseSearch.trim()) {
+            setCatalogTotalBadge(data.pagination.total ?? 0);
+          }
+        }
+      }
+    } finally {
+      setFetchingPage(false);
+      setLoading(false);
+    }
+  }, [coursePage, coursePageSize, debouncedCourseSearch]);
+
+  const loadInstitutes = useCallback(async () => {
+    await Promise.all([fetchPending(), fetchValidated(), fetchCatalog()]);
+  }, [fetchPending, fetchValidated, fetchCatalog]);
 
   useEffect(() => {
-    void loadInstitutes();
-  }, [loadInstitutes]);
+    const id = setTimeout(() => {
+      void fetchPending();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchPending]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchValidated();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchValidated]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchCatalog();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchCatalog]);
 
   async function handleValidate(instituteId: number) {
     setError(null);
@@ -444,7 +516,7 @@ export function AdminInstitutesClient({
                 : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white"
             }`}
           >
-            Pending Validation ({pending.length})
+            Pending Validation ({pendingTotalBadge})
           </button>
           <button
             type="button"
@@ -455,7 +527,7 @@ export function AdminInstitutesClient({
                 : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white"
             }`}
           >
-            Validated Institutes ({validated.length})
+            Validated Institutes ({validatedTotalBadge})
           </button>
           <button
             type="button"
@@ -466,7 +538,7 @@ export function AdminInstitutesClient({
                 : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white"
             }`}
           >
-            Course Catalog ({masterCourses.length})
+            Course Catalog ({catalogTotalBadge})
           </button>
         </div>
       </div>
@@ -488,7 +560,7 @@ export function AdminInstitutesClient({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Pending Validation ({pending.length})
+              Pending Validation ({pendingPagination.total})
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Review submitted institute details and verification documents
@@ -498,7 +570,10 @@ export function AdminInstitutesClient({
           <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
             <DataListSearchInput
               value={pendingSearch}
-              onChange={setPendingSearch}
+              onChange={(next) => {
+                setPendingSearch(next);
+                setPendingPage(1);
+              }}
               placeholder="Search pending institutes..."
             />
             <DataListStatusBadge tone="warning" label="Action Required" />
@@ -514,17 +589,17 @@ export function AdminInstitutesClient({
             <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {filteredPending.length === 0 ? (
+          {pending.length === 0 ? (
             <DataListEmpty
               message={
-                pending.length === 0
+                !debouncedPendingSearch.trim()
                   ? "No institutes awaiting validation."
                   : "No pending institutes match your search."
               }
             />
           ) : (
             <DataListBody>
-              {filteredPending.map((inst) => (
+              {pending.map((inst) => (
                 <DataListRow
                   key={inst.id}
                   columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.5fr)_minmax(150px,1.3fr)_120px_220px]"
@@ -598,6 +673,16 @@ export function AdminInstitutesClient({
             </DataListBody>
           )}
         </DataListContainer>
+
+        <DataListPagination
+          pagination={pendingPagination}
+          onPageChange={setPendingPage}
+          onPageSizeChange={(size) => {
+            setPendingPageSize(size);
+            setPendingPage(1);
+          }}
+          loading={fetchingPage}
+        />
       </DataListShell>
       )}
 
@@ -607,7 +692,7 @@ export function AdminInstitutesClient({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Validated Institutes ({validated.length})
+              Validated Institutes ({validatedPagination.total})
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Listed to students and permitted to add departments and courses.
@@ -617,7 +702,10 @@ export function AdminInstitutesClient({
           <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
             <DataListSearchInput
               value={validatedSearch}
-              onChange={setValidatedSearch}
+              onChange={(next) => {
+                setValidatedSearch(next);
+                setValidatedPage(1);
+              }}
               placeholder="Search validated institutes..."
             />
             <DataListStatusBadge tone="success" label="Active & Listed" />
@@ -633,17 +721,17 @@ export function AdminInstitutesClient({
             <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {filteredValidated.length === 0 ? (
+          {validated.length === 0 ? (
             <DataListEmpty
               message={
-                validated.length === 0
+                !debouncedValidatedSearch.trim()
                   ? "No validated institutes yet."
                   : "No validated institutes match your search."
               }
             />
           ) : (
             <DataListBody>
-              {filteredValidated.map((inst) => {
+              {validated.map((inst) => {
                 const isPaused = inst.isActive === false;
                 return (
                   <DataListRow
@@ -727,6 +815,16 @@ export function AdminInstitutesClient({
             </DataListBody>
           )}
         </DataListContainer>
+
+        <DataListPagination
+          pagination={validatedPagination}
+          onPageChange={setValidatedPage}
+          onPageSizeChange={(size) => {
+            setValidatedPageSize(size);
+            setValidatedPage(1);
+          }}
+          loading={fetchingPage}
+        />
       </DataListShell>
       )}
 
@@ -736,7 +834,7 @@ export function AdminInstitutesClient({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Standardized Master Course Catalog ({masterCourses.length})
+              Standardized Master Course Catalog ({coursePagination.total})
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Institutes select their courses strictly from this approved
@@ -747,7 +845,10 @@ export function AdminInstitutesClient({
           <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
             <DataListSearchInput
               value={courseSearch}
-              onChange={setCourseSearch}
+              onChange={(next) => {
+                setCourseSearch(next);
+                setCoursePage(1);
+              }}
               placeholder="Search master courses..."
             />
             {canManage && (
@@ -773,17 +874,17 @@ export function AdminInstitutesClient({
             <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {filteredMasterCourses.length === 0 ? (
+          {masterCourses.length === 0 ? (
             <DataListEmpty
               message={
-                masterCourses.length === 0
+                !debouncedCourseSearch.trim()
                   ? "No master courses added yet."
                   : "No master courses match your search."
               }
             />
           ) : (
             <DataListBody>
-              {filteredMasterCourses.map((mc) => (
+              {masterCourses.map((mc) => (
                 <DataListRow
                   key={mc.id}
                   columnsClass="grid-cols-[minmax(220px,2.5fr)_150px_120px_170px]"
@@ -820,6 +921,16 @@ export function AdminInstitutesClient({
             </DataListBody>
           )}
         </DataListContainer>
+
+        <DataListPagination
+          pagination={coursePagination}
+          onPageChange={setCoursePage}
+          onPageSizeChange={(size) => {
+            setCoursePageSize(size);
+            setCoursePage(1);
+          }}
+          loading={fetchingPage}
+        />
       </DataListShell>
       )}
 
