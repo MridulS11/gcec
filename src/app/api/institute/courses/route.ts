@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { courses, instituteDepartments, institutes } from "@/db/schema";
+import { courses, instituteDepartments } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { formatCourseId } from "@/lib/id-generator";
+import {
+  canAccessDepartment,
+  resolveInstituteContext,
+} from "@/lib/institute-rbac";
 
 const CourseSchema = z.object({
   courseCode: z.string().min(2).max(12),
@@ -18,15 +22,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [institute] = await db
-    .select()
-    .from(institutes)
-    .where(eq(institutes.ownerEmail, session.email))
-    .limit(1);
-
-  if (!institute || institute.validationStatus !== "VALIDATED") {
+  const ctx = await resolveInstituteContext(session.email);
+  if (!ctx || ctx.institute.validationStatus !== "VALIDATED") {
     return NextResponse.json(
-      { error: "Institute must be validated by A2A Admin before adding courses." },
+      {
+        error:
+          "Institute must be validated by A2A Admin before adding courses.",
+      },
+      { status: 403 },
+    );
+  }
+
+  if (!ctx.permissions.courses.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to add or manage courses." },
       { status: 403 },
     );
   }
@@ -34,28 +43,36 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const parsed = CourseSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid course details" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid course details" },
+      { status: 400 },
+    );
   }
 
-  const [dept] = await db
+  const allDepts = await db
     .select()
     .from(instituteDepartments)
-    .where(
-      and(
-        eq(instituteDepartments.id, parsed.data.departmentId),
-        eq(instituteDepartments.instituteId, institute.id),
-      ),
-    )
-    .limit(1);
+    .where(eq(instituteDepartments.instituteId, ctx.institute.id));
 
+  const dept = allDepts.find((d) => d.id === parsed.data.departmentId);
   if (!dept) {
-    return NextResponse.json({ error: "Department not found" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Department not found" },
+      { status: 404 },
+    );
+  }
+
+  if (!canAccessDepartment(ctx, dept.id, allDepts)) {
+    return NextResponse.json(
+      { error: "You do not have permission to add courses in this department." },
+      { status: 403 },
+    );
   }
 
   const courseId = formatCourseId({
-    instituteTag: institute.shortTag,
+    instituteTag: ctx.institute.shortTag,
     courseCode: parsed.data.courseCode,
-    year: 2000 + institute.academicYear,
+    year: 2000 + ctx.institute.academicYear,
   });
 
   const [created] = await db
@@ -64,9 +81,9 @@ export async function POST(req: NextRequest) {
       courseId,
       courseCode: parsed.data.courseCode.trim().toUpperCase(),
       title: parsed.data.title.trim(),
-      instituteId: institute.id,
+      instituteId: ctx.institute.id,
       instituteDepartmentId: dept.id,
-      academicYear: institute.academicYear,
+      academicYear: ctx.institute.academicYear,
       isActive: true,
     })
     .returning();

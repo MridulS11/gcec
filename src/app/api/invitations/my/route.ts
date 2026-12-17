@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { instituteInvitations, institutes } from "@/db/schema";
+import {
+  instituteInvitations,
+  instituteMembers,
+  institutes,
+} from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
+import { normalizePermissions } from "@/lib/institute-rbac";
 
 export async function GET() {
   const session = await getServerSession();
@@ -15,6 +20,7 @@ export async function GET() {
     .select({
       id: instituteInvitations.id,
       designation: instituteInvitations.designation,
+      accessLevel: instituteInvitations.accessLevel,
       status: instituteInvitations.status,
       createdAt: instituteInvitations.createdAt,
       instituteName: institutes.name,
@@ -38,6 +44,7 @@ export async function GET() {
     invitations: rows.map((r) => ({
       id: r.id,
       designation: r.designation,
+      accessLevel: r.accessLevel,
       instituteName: r.instituteName,
       instituteCode: r.instituteCode,
       location:
@@ -63,6 +70,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
+  const email = session.email.trim().toLowerCase();
   const nextStatus = parsed.data.action === "ACCEPT" ? "ACCEPTED" : "REJECTED";
 
   const [updated] = await db
@@ -74,7 +82,7 @@ export async function PATCH(req: NextRequest) {
     .where(
       and(
         eq(instituteInvitations.id, parsed.data.invitationId),
-        eq(instituteInvitations.invitedEmail, session.email.toLowerCase()),
+        eq(instituteInvitations.invitedEmail, email),
         eq(instituteInvitations.status, "PENDING"),
       ),
     )
@@ -85,6 +93,46 @@ export async function PATCH(req: NextRequest) {
       { error: "Invitation not found or already responded." },
       { status: 404 },
     );
+  }
+
+  if (nextStatus === "ACCEPTED") {
+    const level =
+      updated.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM";
+    const perms = normalizePermissions(level, updated.permissions);
+    const scoped =
+      level === "VC_REGISTRAR"
+        ? []
+        : Array.isArray(updated.scopedDepartmentIds)
+          ? (updated.scopedDepartmentIds as unknown[]).filter(
+              (id): id is number => typeof id === "number",
+            )
+          : updated.departmentId
+            ? [updated.departmentId]
+            : [];
+
+    await db
+      .insert(instituteMembers)
+      .values({
+        instituteId: updated.instituteId,
+        email,
+        fullName: session.name,
+        designation: updated.designation,
+        accessLevel: level,
+        permissions: perms,
+        scopedDepartmentIds: scoped,
+        isCreator: false,
+      })
+      .onConflictDoUpdate({
+        target: [instituteMembers.instituteId, instituteMembers.email],
+        set: {
+          fullName: session.name,
+          designation: updated.designation,
+          accessLevel: level,
+          permissions: perms,
+          scopedDepartmentIds: scoped,
+          updatedAt: new Date(),
+        },
+      });
   }
 
   return NextResponse.json({ ok: true, status: nextStatus });

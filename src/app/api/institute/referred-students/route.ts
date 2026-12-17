@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import {
-  instituteInvitations,
-  institutes,
-  studentSubmissions,
-} from "@/db/schema";
+import { studentSubmissions } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
+import { resolveInstituteContext } from "@/lib/institute-rbac";
 
 export async function GET() {
   const session = await getServerSession();
@@ -14,43 +11,22 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let [institute] = await db
-    .select()
-    .from(institutes)
-    .where(eq(institutes.ownerEmail, session.email))
-    .limit(1);
-
-  if (!institute) {
-    const [acceptedInvite] = await db
-      .select()
-      .from(instituteInvitations)
-      .where(
-        and(
-          eq(instituteInvitations.invitedEmail, session.email),
-          eq(instituteInvitations.status, "ACCEPTED"),
-        ),
-      )
-      .orderBy(desc(instituteInvitations.respondedAt))
-      .limit(1);
-
-    if (acceptedInvite) {
-      const [invitedInst] = await db
-        .select()
-        .from(institutes)
-        .where(eq(institutes.id, acceptedInvite.instituteId))
-        .limit(1);
-      institute = invitedInst;
-    }
+  const ctx = await resolveInstituteContext(session.email);
+  if (!ctx || ctx.institute.validationStatus !== "VALIDATED") {
+    return NextResponse.json({ students: [] });
   }
 
-  if (!institute || institute.validationStatus !== "VALIDATED") {
-    return NextResponse.json({ students: [] });
+  if (!ctx.permissions.referredStudents.view) {
+    return NextResponse.json(
+      { error: "You do not have permission to view referred students." },
+      { status: 403 },
+    );
   }
 
   const referred = await db
     .select()
     .from(studentSubmissions)
-    .where(eq(studentSubmissions.referredInstituteId, institute.id))
+    .where(eq(studentSubmissions.referredInstituteId, ctx.institute.id))
     .orderBy(desc(studentSubmissions.referredAt));
 
   return NextResponse.json({ students: referred });

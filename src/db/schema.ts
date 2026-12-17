@@ -118,6 +118,7 @@ export const instituteDepartments = pgTable(
     instituteId: integer("institute_id")
       .notNull()
       .references(() => institutes.id, { onDelete: "cascade" }),
+    parentDepartmentId: integer("parent_department_id"),
     code: text("code").notNull(), // e.g., AI_CS, ADMIN_VC, ISA
     name: text("name").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -407,10 +408,33 @@ export const instituteInvitations = pgTable(
     ),
     invitedEmail: text("invited_email").notNull(),
     designation: text("designation").notNull(),
+    accessLevel: text("access_level").notNull().default("CUSTOM"), // VC_REGISTRAR | CUSTOM
+    permissions: jsonb("permissions").notNull().default({}),
+    scopedDepartmentIds: jsonb("scoped_department_ids").notNull().default([]),
     invitedByEmail: text("invited_by_email").notNull(),
     status: text("status").notNull().default("PENDING"), // PENDING | ACCEPTED | REJECTED
     respondedAt: timestamp("responded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("inst_invitations_email_idx").on(t.invitedEmail)],
+);
+
+export const instituteMembers = pgTable(
+  "institute_members",
+  {
+    id: serial("id").primaryKey(),
+    instituteId: integer("institute_id")
+      .notNull()
+      .references(() => institutes.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    fullName: text("full_name"),
+    designation: text("designation").notNull(),
+    accessLevel: text("access_level").notNull().default("CUSTOM"), // SUPER_ADMIN | VC_REGISTRAR | CUSTOM
+    permissions: jsonb("permissions").notNull().default({}),
+    scopedDepartmentIds: jsonb("scoped_department_ids").notNull().default([]),
+    isCreator: boolean("is_creator").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("inst_members_unique_idx").on(t.instituteId, t.email)],
 );
