@@ -481,6 +481,8 @@ export const instituteMembers = pgTable(
     hasCustomAccess: boolean("has_custom_access").notNull().default(false),
     email: text("email").notNull(),
     fullName: text("full_name"),
+    phone: text("phone"),
+    address: text("address"),
     designation: text("designation").notNull(),
     accessLevel: text("access_level").notNull().default("CUSTOM"), // SUPER_ADMIN | VC_REGISTRAR | CUSTOM
     permissions: jsonb("permissions").notNull().default({}),
