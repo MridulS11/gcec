@@ -114,6 +114,7 @@ export async function GET() {
 
     const rawPrefs = s.appliedPreferences as
       | {
+          mappings?: unknown[];
           institutes?: unknown[];
           courses?: unknown[];
           scholarships?: unknown[];
@@ -125,6 +126,7 @@ export async function GET() {
     return {
       ...s,
       appliedPreferences: {
+        mappings: Array.isArray(rawPrefs?.mappings) ? rawPrefs.mappings : [],
         institutes: Array.isArray(rawPrefs?.institutes)
           ? rawPrefs.institutes
           : [],

@@ -24,36 +24,29 @@ interface StudentReferralItem {
   status: string;
 }
 
-interface AppliedInstituteItem {
-  id: number;
-  instituteCode: string;
-  name: string;
-  city?: string;
-  country?: string;
-}
-
-interface AppliedCourseItem {
+interface AppliedMappingItem {
   key: string;
-  courseId?: number;
+  instituteId: number;
+  instituteName: string;
+  instituteCode: string;
+  courseId: number;
+  courseCode: string;
+  courseTitle: string;
   masterCourseId?: number | null;
-  code: string;
-  title: string;
-  instituteName?: string;
-  instituteCode?: string;
-}
-
-interface AppliedScholarshipItem {
-  id: number;
-  title: string;
-  percentage: number;
+  scholarshipId?: number | null;
+  scholarshipTitle?: string | null;
+  scholarshipPercentage?: number | null;
 }
 
 interface AppliedPreferencesData {
-  institutes: AppliedInstituteItem[];
-  courses: AppliedCourseItem[];
-  scholarships: AppliedScholarshipItem[];
+  mappings?: AppliedMappingItem[];
+  institutes?: { id: number; instituteCode: string; name: string }[];
+  courses?: { key: string; code: string; title: string }[];
+  scholarships?: { id: number; title: string; percentage: number }[];
   appliedAt: string | null;
 }
+
+type SearchMode = "BY_INSTITUTE" | "BY_COURSE" | "BY_SCHOLARSHIP";
 
 interface DiscoverInstitute {
   id: number;
@@ -104,6 +97,39 @@ interface StudentProfile {
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
+function getMatchingScholarships(
+  instituteId: number,
+  masterCourseId: number | null,
+  scholarships: DiscoverScholarship[],
+): DiscoverScholarship[] {
+  return scholarships.filter((sch) => {
+    const instMatch =
+      !sch.eligibleInstituteIds?.length ||
+      sch.eligibleInstituteIds.includes(instituteId);
+    const courseMatch =
+      !sch.eligibleMasterCourseIds?.length ||
+      (masterCourseId !== null &&
+        sch.eligibleMasterCourseIds.includes(masterCourseId));
+    return instMatch && courseMatch;
+  });
+}
+
+function getEligiblePairsForScholarship(
+  sch: DiscoverScholarship,
+  instituteCourses: DiscoverInstituteCourse[],
+): DiscoverInstituteCourse[] {
+  return instituteCourses.filter((c) => {
+    const instMatch =
+      !sch.eligibleInstituteIds?.length ||
+      sch.eligibleInstituteIds.includes(c.instituteId);
+    const courseMatch =
+      !sch.eligibleMasterCourseIds?.length ||
+      (c.masterCourseId !== null &&
+        sch.eligibleMasterCourseIds.includes(c.masterCourseId));
+    return instMatch && courseMatch;
+  });
+}
+
 export function StudentOnboardingForm() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
@@ -133,16 +159,14 @@ export function StudentOnboardingForm() {
     DiscoverScholarship[]
   >([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchFilter, setSearchFilter] = useState<
-    "ALL" | "INSTITUTES" | "COURSES" | "SCHOLARSHIPS"
-  >("ALL");
-  const [draftInstitutes, setDraftInstitutes] = useState<
-    AppliedInstituteItem[]
-  >([]);
-  const [draftCourses, setDraftCourses] = useState<AppliedCourseItem[]>([]);
-  const [draftScholarships, setDraftScholarships] = useState<
-    AppliedScholarshipItem[]
-  >([]);
+  const [searchMode, setSearchMode] = useState<SearchMode>("BY_INSTITUTE");
+  const [selectedInstId, setSelectedInstId] = useState<number | null>(null);
+  const [selectedCourseGroupKey, setSelectedCourseGroupKey] = useState<
+    string | null
+  >(null);
+  const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
+  const [selectedSchId, setSelectedSchId] = useState<number | null>(null);
+  const [draftMappings, setDraftMappings] = useState<AppliedMappingItem[]>([]);
   const [savingPreferences, setSavingPreferences] = useState(false);
   const [preferencesMsg, setPreferencesMsg] = useState<string | null>(null);
 
@@ -189,14 +213,8 @@ export function StudentOnboardingForm() {
         setReferrals(data.referrals || []);
         setApplicationStatus(data.applicationStatus ?? null);
         const applied = loadedProfile?.appliedPreferences;
-        setDraftInstitutes(
-          Array.isArray(applied?.institutes) ? applied.institutes : [],
-        );
-        setDraftCourses(
-          Array.isArray(applied?.courses) ? applied.courses : [],
-        );
-        setDraftScholarships(
-          Array.isArray(applied?.scholarships) ? applied.scholarships : [],
+        setDraftMappings(
+          Array.isArray(applied?.mappings) ? applied.mappings : [],
         );
       }
     } finally {
@@ -268,46 +286,52 @@ export function StudentOnboardingForm() {
     };
   }, [isValidatedProfile, loadDiscovery]);
 
-  function toggleInstituteInList(inst: DiscoverInstitute) {
-    setPreferencesMsg(null);
-    setDraftInstitutes((prev) =>
-      prev.some((item) => item.id === inst.id)
-        ? prev.filter((item) => item.id !== inst.id)
-        : [
-            ...prev,
-            {
-              id: inst.id,
-              instituteCode: inst.instituteCode,
-              name: inst.name,
-              city: inst.city,
-              country: inst.country,
-            },
-          ],
-    );
+  function switchSearchMode(nextMode: SearchMode) {
+    setSearchMode(nextMode);
+    setSearchQuery("");
+    setSelectedInstId(null);
+    setSelectedCourseGroupKey(null);
+    setSelectedCourseId(null);
+    setSelectedSchId(null);
   }
 
-  function toggleCourseInList(courseItem: AppliedCourseItem) {
-    setPreferencesMsg(null);
-    setDraftCourses((prev) =>
-      prev.some((item) => item.key === courseItem.key)
-        ? prev.filter((item) => item.key !== courseItem.key)
-        : [...prev, courseItem],
-    );
+  function resetHierarchy() {
+    setSearchQuery("");
+    setSelectedInstId(null);
+    setSelectedCourseGroupKey(null);
+    setSelectedCourseId(null);
+    setSelectedSchId(null);
   }
 
-  function toggleScholarshipInList(sch: DiscoverScholarship) {
+  function buildMappingItem(
+    instCourse: DiscoverInstituteCourse,
+    sch: DiscoverScholarship | null,
+  ): AppliedMappingItem {
+    return {
+      key: `${instCourse.instituteId}:${instCourse.id}:${sch?.id ?? 0}`,
+      instituteId: instCourse.instituteId,
+      instituteName: instCourse.instituteName,
+      instituteCode: instCourse.instituteCode,
+      courseId: instCourse.id,
+      courseCode: instCourse.courseCode,
+      courseTitle: instCourse.title,
+      masterCourseId: instCourse.masterCourseId,
+      scholarshipId: sch?.id ?? null,
+      scholarshipTitle: sch?.title ?? null,
+      scholarshipPercentage: sch?.percentage ?? null,
+    };
+  }
+
+  function toggleMappingInList(
+    instCourse: DiscoverInstituteCourse,
+    sch: DiscoverScholarship | null,
+  ) {
     setPreferencesMsg(null);
-    setDraftScholarships((prev) =>
-      prev.some((item) => item.id === sch.id)
-        ? prev.filter((item) => item.id !== sch.id)
-        : [
-            ...prev,
-            {
-              id: sch.id,
-              title: sch.title,
-              percentage: sch.percentage,
-            },
-          ],
+    const item = buildMappingItem(instCourse, sch);
+    setDraftMappings((prev) =>
+      prev.some((m) => m.key === item.key)
+        ? prev.filter((m) => m.key !== item.key)
+        : [...prev, item],
     );
   }
 
@@ -321,9 +345,7 @@ export function StudentOnboardingForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "SAVE_PREFERENCES",
-          institutes: draftInstitutes,
-          courses: draftCourses,
-          scholarships: draftScholarships,
+          mappings: draftMappings,
         }),
       });
       const data = await res.json();
@@ -637,70 +659,44 @@ export function StudentOnboardingForm() {
                 </span>
               )}
             </div>
-            <div className="mt-4 grid gap-4 md:grid-cols-3 text-xs">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Institutes ({draftInstitutes.length})
-                </p>
-                {draftInstitutes.length === 0 ? (
-                  <p className="mt-1 text-slate-400">None selected</p>
-                ) : (
-                  <ul className="mt-2 space-y-1">
-                    {draftInstitutes.map((inst) => (
-                      <li key={inst.id} className="font-semibold text-[#0B1F3A]">
-                        {inst.name}{" "}
-                        <span className="font-mono text-[10px] text-slate-500">
-                          ({inst.instituteCode})
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+            {draftMappings.length === 0 ? (
+              <p className="mt-4 text-xs text-slate-400">
+                No preferences recorded.
+              </p>
+            ) : (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 text-xs">
+                {draftMappings.map((m) => (
+                  <div
+                    key={m.key}
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+                  >
+                    <p className="font-bold text-[#0B1F3A]">
+                      {m.instituteName}{" "}
+                      <span className="font-mono text-[10px] font-normal text-slate-500">
+                        ({m.instituteCode})
+                      </span>
+                    </p>
+                    <p className="mt-1 font-semibold text-blue-800">
+                      {m.courseTitle}{" "}
+                      <span className="font-mono text-[10px] text-slate-500">
+                        ({m.courseCode})
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[11px] font-medium text-amber-800">
+                      {m.scholarshipTitle
+                        ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
+                        : "Merit Seat (No Scholarship)"}
+                    </p>
+                  </div>
+                ))}
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Courses ({draftCourses.length})
-                </p>
-                {draftCourses.length === 0 ? (
-                  <p className="mt-1 text-slate-400">None selected</p>
-                ) : (
-                  <ul className="mt-2 space-y-1">
-                    {draftCourses.map((c) => (
-                      <li key={c.key} className="font-semibold text-[#0B1F3A]">
-                        {c.title}{" "}
-                        <span className="font-mono text-[10px] text-slate-500">
-                          ({c.code})
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Scholarships ({draftScholarships.length})
-                </p>
-                {draftScholarships.length === 0 ? (
-                  <p className="mt-1 text-slate-400">None selected</p>
-                ) : (
-                  <ul className="mt-2 space-y-1">
-                    {draftScholarships.map((sch) => (
-                      <li key={sch.id} className="font-semibold text-[#0B1F3A]">
-                        {sch.title} ({sch.percentage}%)
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
+            )}
           </div>
         ) : (
           (() => {
             const q = searchQuery.trim().toLowerCase();
-            const offeredMasterIds = new Set(
-              discoverInstituteCourses
-                .map((c) => c.masterCourseId)
-                .filter((id): id is number => id !== null),
+            const masterCourseMap = new Map(
+              discoverMasterCourses.map((mc) => [mc.id, mc] as const),
             );
             const activeCourseCountByInst = new Map<number, number>();
             for (const c of discoverInstituteCourses) {
@@ -710,108 +706,268 @@ export function StudentOnboardingForm() {
               );
             }
 
-            const masterCourseMap = new Map(
-              discoverMasterCourses.map((m) => [m.id, m] as const),
-            );
-            const instMap = new Map(
-              discoverInstitutes.map((i) => [i.id, i] as const),
-            );
+            // Distinct offered courses for BY_COURSE step 1
+            const courseGroupsMap = new Map<
+              string,
+              {
+                groupKey: string;
+                code: string;
+                name: string;
+                rows: DiscoverInstituteCourse[];
+              }
+            >();
+            for (const c of discoverInstituteCourses) {
+              const mc =
+                c.masterCourseId !== null
+                  ? masterCourseMap.get(c.masterCourseId)
+                  : undefined;
+              const groupKey =
+                c.masterCourseId !== null
+                  ? `mc-${c.masterCourseId}`
+                  : `code-${c.courseCode}`;
+              const existingGroup = courseGroupsMap.get(groupKey);
+              if (existingGroup) {
+                existingGroup.rows.push(c);
+              } else {
+                courseGroupsMap.set(groupKey, {
+                  groupKey,
+                  code: mc?.code ?? c.courseCode,
+                  name: mc?.name ?? c.title,
+                  rows: [c],
+                });
+              }
+            }
+            const courseGroups = Array.from(courseGroupsMap.values());
 
-            const allCourseChoices: AppliedCourseItem[] = [
-              ...discoverInstituteCourses.map((c) => ({
-                key: `inst-course-${c.id}`,
-                courseId: c.id,
-                masterCourseId: c.masterCourseId,
-                code: c.courseCode,
-                title: c.title,
-                instituteName: c.instituteName,
-                instituteCode: c.instituteCode,
-              })),
-              ...discoverMasterCourses
-                .filter((m) => !offeredMasterIds.has(m.id))
-                .map((m) => ({
-                  key: `master-${m.id}`,
-                  masterCourseId: m.id,
-                  code: m.code,
-                  title: m.name,
-                })),
-            ];
+            const selectedInst =
+              discoverInstitutes.find((i) => i.id === selectedInstId) ?? null;
+            const selectedCourseRow =
+              discoverInstituteCourses.find((c) => c.id === selectedCourseId) ??
+              null;
+            const selectedCourseGroup =
+              courseGroups.find(
+                (g) => g.groupKey === selectedCourseGroupKey,
+              ) ?? null;
+            const selectedScholarship =
+              discoverScholarships.find((s) => s.id === selectedSchId) ?? null;
 
-            const filteredInstitutes = discoverInstitutes.filter(
-              (inst) =>
-                !q ||
-                inst.name.toLowerCase().includes(q) ||
-                inst.instituteCode.toLowerCase().includes(q) ||
-                inst.city.toLowerCase().includes(q) ||
-                inst.country.toLowerCase().includes(q),
-            );
-            const filteredCourses = allCourseChoices.filter(
-              (c) =>
-                !q ||
-                c.title.toLowerCase().includes(q) ||
-                c.code.toLowerCase().includes(q) ||
-                (c.instituteName?.toLowerCase().includes(q) ?? false) ||
-                (c.instituteCode?.toLowerCase().includes(q) ?? false),
-            );
-            const filteredScholarships = discoverScholarships.filter(
-              (sch) =>
-                !q ||
-                sch.title.toLowerCase().includes(q) ||
-                `${sch.percentage}%`.includes(q),
-            );
-
-            const totalDraftCount =
-              draftInstitutes.length +
-              draftCourses.length +
-              draftScholarships.length;
             const hasApplied = Boolean(profile.appliedPreferences?.appliedAt);
 
             return (
               <div className="grid gap-6 lg:grid-cols-3">
-                {/* Search & Discovery Panel */}
+                {/* Hierarchical Search & Discovery Panel */}
                 <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs lg:col-span-2">
-                  <div>
-                    <h3 className="text-base font-bold text-[#0B1F3A]">
-                      Explore Institutes, Courses &amp; Scholarships
-                    </h3>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      Search validated institutes, offered courses, and
-                      published scholarships, add them to your list, and apply.
-                    </p>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-bold text-[#0B1F3A]">
+                        Explore &amp; Build Application Preferences
+                      </h3>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Start by Institute, Course, or Scholarship to drill down
+                        into valid combinations and add complete mappings to
+                        your list.
+                      </p>
+                    </div>
+                    {(selectedInst ||
+                      selectedCourseGroup ||
+                      selectedCourseRow ||
+                      selectedScholarship) && (
+                      <button
+                        type="button"
+                        onClick={resetHierarchy}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
+                      >
+                        Start Over
+                      </button>
+                    )}
                   </div>
 
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <input
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search institutes, courses, or scholarships..."
-                      className="w-full flex-1 rounded-lg border border-slate-300 px-3.5 py-2 text-xs focus:border-blue-600 focus:outline-none"
-                    />
-                    <div className="flex flex-wrap gap-1.5">
-                      {(
-                        [
-                          { id: "ALL", label: "All" },
-                          { id: "INSTITUTES", label: "Institutes" },
-                          { id: "COURSES", label: "Courses" },
-                          { id: "SCHOLARSHIPS", label: "Scholarships" },
-                        ] as const
-                      ).map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setSearchFilter(tab.id)}
-                          className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                            searchFilter === tab.id
-                              ? "bg-[#0B1F3A] text-white"
-                              : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                  {/* Entry Mode Tabs */}
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        {
+                          id: "BY_INSTITUTE",
+                          label: "By Institute",
+                          hint: "Institute → Course → Scholarship",
+                        },
+                        {
+                          id: "BY_COURSE",
+                          label: "By Course",
+                          hint: "Course → Institute → Scholarship",
+                        },
+                        {
+                          id: "BY_SCHOLARSHIP",
+                          label: "By Scholarship",
+                          hint: "Scholarship → Course + Institute",
+                        },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => switchSearchMode(tab.id)}
+                        className={`rounded-xl px-3.5 py-2 text-left transition-colors ${
+                          searchMode === tab.id
+                            ? "bg-[#0B1F3A] text-white"
+                            : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        <span className="block text-xs font-bold">
+                          {tab.label}
+                        </span>
+                        <span
+                          className={`block text-[10px] ${
+                            searchMode === tab.id
+                              ? "text-slate-300"
+                              : "text-slate-500"
                           }`}
                         >
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
+                          {tab.hint}
+                        </span>
+                      </button>
+                    ))}
                   </div>
+
+                  {/* Breadcrumb Trail */}
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px]">
+                    {searchMode === "BY_INSTITUTE" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={resetHierarchy}
+                          className={`font-semibold ${
+                            !selectedInst
+                              ? "text-[#0B1F3A]"
+                              : "text-blue-700 hover:underline"
+                          }`}
+                        >
+                          1. Select Institute
+                        </button>
+                        {selectedInst && (
+                          <>
+                            <span className="text-slate-400">→</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedCourseId(null);
+                                setSearchQuery("");
+                              }}
+                              className={`font-semibold ${
+                                !selectedCourseRow
+                                  ? "text-[#0B1F3A]"
+                                  : "text-blue-700 hover:underline"
+                              }`}
+                            >
+                              2. {selectedInst.name} Courses
+                            </button>
+                          </>
+                        )}
+                        {selectedCourseRow && (
+                          <>
+                            <span className="text-slate-400">→</span>
+                            <span className="font-bold text-[#0B1F3A]">
+                              3. Scholarships for {selectedCourseRow.courseCode}
+                            </span>
+                          </>
+                        )}
+                      </>
+                    )}
+
+                    {searchMode === "BY_COURSE" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={resetHierarchy}
+                          className={`font-semibold ${
+                            !selectedCourseGroup
+                              ? "text-[#0B1F3A]"
+                              : "text-blue-700 hover:underline"
+                          }`}
+                        >
+                          1. Select Course
+                        </button>
+                        {selectedCourseGroup && (
+                          <>
+                            <span className="text-slate-400">→</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedCourseId(null);
+                                setSearchQuery("");
+                              }}
+                              className={`font-semibold ${
+                                !selectedCourseRow
+                                  ? "text-[#0B1F3A]"
+                                  : "text-blue-700 hover:underline"
+                              }`}
+                            >
+                              2. Institutes Offering {selectedCourseGroup.code}
+                            </button>
+                          </>
+                        )}
+                        {selectedCourseRow && (
+                          <>
+                            <span className="text-slate-400">→</span>
+                            <span className="font-bold text-[#0B1F3A]">
+                              3. Scholarships at{" "}
+                              {selectedCourseRow.instituteCode}
+                            </span>
+                          </>
+                        )}
+                      </>
+                    )}
+
+                    {searchMode === "BY_SCHOLARSHIP" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={resetHierarchy}
+                          className={`font-semibold ${
+                            !selectedScholarship
+                              ? "text-[#0B1F3A]"
+                              : "text-blue-700 hover:underline"
+                          }`}
+                        >
+                          1. Select Scholarship
+                        </button>
+                        {selectedScholarship && (
+                          <>
+                            <span className="text-slate-400">→</span>
+                            <span className="font-bold text-[#0B1F3A]">
+                              2. Eligible Courses &amp; Institutes for{" "}
+                              {selectedScholarship.title}
+                            </span>
+                          </>
+                        )}
+                      </>
+                    )}
+                  </div>
+
+                  {/* Step Search Bar */}
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={
+                      searchMode === "BY_INSTITUTE"
+                        ? !selectedInst
+                          ? "Search validated institutes..."
+                          : !selectedCourseRow
+                            ? `Search courses at ${selectedInst.name}...`
+                            : "Search matching scholarships..."
+                        : searchMode === "BY_COURSE"
+                          ? !selectedCourseGroup
+                            ? "Search courses..."
+                            : !selectedCourseRow
+                              ? `Search institutes offering ${selectedCourseGroup.name}...`
+                              : "Search matching scholarships..."
+                          : !selectedScholarship
+                            ? "Search published scholarships..."
+                            : "Search eligible course or institute pairs..."
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-xs focus:border-blue-600 focus:outline-none"
+                  />
 
                   {discoverError && (
                     <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
@@ -824,160 +980,254 @@ export function StudentOnboardingForm() {
                       Loading institutes, courses, and scholarships...
                     </p>
                   ) : (
-                    <div className="max-h-[34rem] space-y-5 overflow-y-auto pr-1 text-xs">
-                      {(searchFilter === "ALL" ||
-                        searchFilter === "INSTITUTES") && (
-                        <div>
-                          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                            Validated Institutes ({filteredInstitutes.length})
-                          </p>
-                          {filteredInstitutes.length === 0 ? (
-                            <p className="rounded-lg border border-dashed border-slate-200 py-4 text-center text-slate-400">
-                              No matching institutes found.
-                            </p>
-                          ) : (
-                            <div className="space-y-2">
-                              {filteredInstitutes.map((inst) => {
-                                const added = draftInstitutes.some(
-                                  (i) => i.id === inst.id,
+                    <div className="max-h-[32rem] space-y-2.5 overflow-y-auto pr-1 text-xs">
+                      {/* PATH A: BY INSTITUTE */}
+                      {searchMode === "BY_INSTITUTE" && !selectedInst && (
+                        <>
+                          {discoverInstitutes
+                            .filter(
+                              (inst) =>
+                                !q ||
+                                inst.name.toLowerCase().includes(q) ||
+                                inst.instituteCode.toLowerCase().includes(q) ||
+                                inst.city.toLowerCase().includes(q) ||
+                                inst.country.toLowerCase().includes(q),
+                            )
+                            .map((inst) => {
+                              const count =
+                                activeCourseCountByInst.get(inst.id) ?? 0;
+                              return (
+                                <button
+                                  key={inst.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedInstId(inst.id);
+                                    setSelectedCourseId(null);
+                                    setSearchQuery("");
+                                  }}
+                                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="truncate font-bold text-[#0B1F3A]">
+                                      {inst.name}{" "}
+                                      <span className="font-mono text-[10px] font-normal text-slate-500">
+                                        ({inst.instituteCode})
+                                      </span>
+                                    </p>
+                                    <p className="mt-0.5 text-[11px] text-slate-500">
+                                      {inst.city}, {inst.country} · {count}{" "}
+                                      active course{count === 1 ? "" : "s"}
+                                    </p>
+                                  </div>
+                                  <span className="shrink-0 text-[11px] font-semibold text-blue-700">
+                                    View Courses →
+                                  </span>
+                                </button>
+                              );
+                            })}
+                        </>
+                      )}
+
+                      {searchMode === "BY_INSTITUTE" &&
+                        selectedInst &&
+                        !selectedCourseRow && (
+                          <>
+                            {(() => {
+                              const instCourses =
+                                discoverInstituteCourses.filter(
+                                  (c) =>
+                                    c.instituteId === selectedInst.id &&
+                                    (!q ||
+                                      c.title.toLowerCase().includes(q) ||
+                                      c.courseCode.toLowerCase().includes(q)),
                                 );
-                                const courseCount =
-                                  activeCourseCountByInst.get(inst.id) ?? 0;
+                              if (instCourses.length === 0) {
                                 return (
-                                  <div
-                                    key={inst.id}
-                                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3"
+                                  <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-slate-400">
+                                    No active courses found for{" "}
+                                    {selectedInst.name}.
+                                  </p>
+                                );
+                              }
+                              return instCourses.map((c) => {
+                                const schCount = getMatchingScholarships(
+                                  selectedInst.id,
+                                  c.masterCourseId,
+                                  discoverScholarships,
+                                ).length;
+                                return (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedCourseId(c.id);
+                                      setSearchQuery("");
+                                    }}
+                                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40"
                                   >
                                     <div className="min-w-0">
                                       <p className="truncate font-bold text-[#0B1F3A]">
-                                        {inst.name}{" "}
+                                        {c.title}{" "}
                                         <span className="font-mono text-[10px] font-normal text-slate-500">
-                                          ({inst.instituteCode})
+                                          ({c.courseCode})
                                         </span>
                                       </p>
                                       <p className="mt-0.5 text-[11px] text-slate-500">
-                                        {inst.city}, {inst.country} ·{" "}
-                                        {courseCount} active course
-                                        {courseCount === 1 ? "" : "s"}
+                                        {schCount} matching scholarship
+                                        {schCount === 1 ? "" : "s"} (+ Merit
+                                        Seat option)
                                       </p>
                                     </div>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        toggleInstituteInList(inst)
-                                      }
-                                      className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                                        added
-                                          ? "border border-emerald-300 bg-emerald-50 text-emerald-800"
-                                          : "bg-[#0B1F3A] text-white hover:bg-[#14325c]"
-                                      }`}
-                                    >
-                                      {added ? "Added ✓" : "Add to List"}
-                                    </button>
-                                  </div>
+                                    <span className="shrink-0 text-[11px] font-semibold text-blue-700">
+                                      View Scholarships →
+                                    </span>
+                                  </button>
                                 );
-                              })}
-                            </div>
-                          )}
-                        </div>
+                              });
+                            })()}
+                          </>
+                        )}
+
+                      {/* PATH B: BY COURSE */}
+                      {searchMode === "BY_COURSE" && !selectedCourseGroup && (
+                        <>
+                          {(() => {
+                            const filteredGroups = courseGroups.filter(
+                              (g) =>
+                                !q ||
+                                g.name.toLowerCase().includes(q) ||
+                                g.code.toLowerCase().includes(q) ||
+                                g.rows.some((r) =>
+                                  r.title.toLowerCase().includes(q),
+                                ),
+                            );
+                            if (filteredGroups.length === 0) {
+                              return (
+                                <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-slate-400">
+                                  No active courses offered by validated
+                                  institutes match your search.
+                                </p>
+                              );
+                            }
+                            return filteredGroups.map((g) => (
+                              <button
+                                key={g.groupKey}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCourseGroupKey(g.groupKey);
+                                  setSelectedCourseId(null);
+                                  setSearchQuery("");
+                                }}
+                                className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40"
+                              >
+                                <div className="min-w-0">
+                                  <p className="truncate font-bold text-[#0B1F3A]">
+                                    {g.name}{" "}
+                                    <span className="font-mono text-[10px] font-normal text-slate-500">
+                                      ({g.code})
+                                    </span>
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] text-slate-500">
+                                    Offered by {g.rows.length} institute
+                                    {g.rows.length === 1 ? "" : "s"}
+                                  </p>
+                                </div>
+                                <span className="shrink-0 text-[11px] font-semibold text-blue-700">
+                                  View Institutes →
+                                </span>
+                              </button>
+                            ));
+                          })()}
+                        </>
                       )}
 
-                      {(searchFilter === "ALL" ||
-                        searchFilter === "COURSES") && (
-                        <div>
-                          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                            Courses ({filteredCourses.length})
-                          </p>
-                          {filteredCourses.length === 0 ? (
-                            <p className="rounded-lg border border-dashed border-slate-200 py-4 text-center text-slate-400">
-                              No matching courses found.
-                            </p>
-                          ) : (
-                            <div className="space-y-2">
-                              {filteredCourses.map((c) => {
-                                const added = draftCourses.some(
-                                  (item) => item.key === c.key,
-                                );
+                      {searchMode === "BY_COURSE" &&
+                        selectedCourseGroup &&
+                        !selectedCourseRow && (
+                          <>
+                            {selectedCourseGroup.rows
+                              .filter(
+                                (r) =>
+                                  !q ||
+                                  r.instituteName.toLowerCase().includes(q) ||
+                                  r.instituteCode.toLowerCase().includes(q) ||
+                                  r.title.toLowerCase().includes(q),
+                              )
+                              .map((r) => {
+                                const schCount = getMatchingScholarships(
+                                  r.instituteId,
+                                  r.masterCourseId,
+                                  discoverScholarships,
+                                ).length;
                                 return (
-                                  <div
-                                    key={c.key}
-                                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3"
+                                  <button
+                                    key={r.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedCourseId(r.id);
+                                      setSearchQuery("");
+                                    }}
+                                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40"
                                   >
                                     <div className="min-w-0">
-                                      <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="truncate font-bold text-[#0B1F3A]">
-                                          {c.title}
+                                      <p className="truncate font-bold text-[#0B1F3A]">
+                                        {r.instituteName}{" "}
+                                        <span className="font-mono text-[10px] font-normal text-slate-500">
+                                          ({r.instituteCode})
                                         </span>
-                                        <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-600 border border-slate-200">
-                                          {c.code}
-                                        </span>
-                                        {!c.courseId && (
-                                          <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 border border-blue-200">
-                                            Catalog
-                                          </span>
-                                        )}
-                                      </div>
-                                      {c.instituteName && (
-                                        <p className="mt-0.5 text-[11px] text-slate-500">
-                                          Offered by {c.instituteName} (
-                                          {c.instituteCode})
-                                        </p>
-                                      )}
+                                      </p>
+                                      <p className="mt-0.5 text-[11px] text-slate-500">
+                                        {r.title} ({r.courseCode}) · {schCount}{" "}
+                                        matching scholarship
+                                        {schCount === 1 ? "" : "s"}
+                                      </p>
                                     </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleCourseInList(c)}
-                                      className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                                        added
-                                          ? "border border-emerald-300 bg-emerald-50 text-emerald-800"
-                                          : "bg-[#0B1F3A] text-white hover:bg-[#14325c]"
-                                      }`}
-                                    >
-                                      {added ? "Added ✓" : "Add to List"}
-                                    </button>
-                                  </div>
+                                    <span className="shrink-0 text-[11px] font-semibold text-blue-700">
+                                      View Scholarships →
+                                    </span>
+                                  </button>
                                 );
                               })}
+                          </>
+                        )}
+
+                      {/* STEP 3 FOR BOTH BY_INSTITUTE & BY_COURSE */}
+                      {(searchMode === "BY_INSTITUTE" ||
+                        searchMode === "BY_COURSE") &&
+                        selectedCourseRow && (
+                          <>
+                            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                                Selected Combination
+                              </p>
+                              <p className="mt-0.5 font-bold text-[#0B1F3A]">
+                                {selectedCourseRow.instituteName} (
+                                {selectedCourseRow.instituteCode}) —{" "}
+                                {selectedCourseRow.title} (
+                                {selectedCourseRow.courseCode})
+                              </p>
                             </div>
-                          )}
-                        </div>
-                      )}
 
-                      {(searchFilter === "ALL" ||
-                        searchFilter === "SCHOLARSHIPS") && (
-                        <div>
-                          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                            Published Scholarships ({filteredScholarships.length})
-                          </p>
-                          {filteredScholarships.length === 0 ? (
-                            <p className="rounded-lg border border-dashed border-slate-200 py-4 text-center text-slate-400">
-                              No matching scholarships found.
-                            </p>
-                          ) : (
-                            <div className="space-y-2">
-                              {filteredScholarships.map((sch) => {
-                                const added = draftScholarships.some(
-                                  (item) => item.id === sch.id,
+                            {getMatchingScholarships(
+                              selectedCourseRow.instituteId,
+                              selectedCourseRow.masterCourseId,
+                              discoverScholarships,
+                            )
+                              .filter(
+                                (sch) =>
+                                  !q ||
+                                  sch.title.toLowerCase().includes(q) ||
+                                  `${sch.percentage}%`.includes(q),
+                              )
+                              .map((sch) => {
+                                const key = `${selectedCourseRow.instituteId}:${selectedCourseRow.id}:${sch.id}`;
+                                const added = draftMappings.some(
+                                  (m) => m.key === key,
                                 );
-                                const courseNames =
-                                  sch.eligibleMasterCourseIds
-                                    ?.map(
-                                      (id) =>
-                                        masterCourseMap.get(id)?.code ?? null,
-                                    )
-                                    .filter(Boolean) ?? [];
-                                const instNames =
-                                  sch.eligibleInstituteIds
-                                    ?.map(
-                                      (id) =>
-                                        instMap.get(id)?.instituteCode ?? null,
-                                    )
-                                    .filter(Boolean) ?? [];
-
                                 return (
                                   <div
                                     key={sch.id}
-                                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3"
+                                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5"
                                   >
                                     <div className="min-w-0">
                                       <div className="flex flex-wrap items-center gap-2">
@@ -989,20 +1239,17 @@ export function StudentOnboardingForm() {
                                         </span>
                                       </div>
                                       <p className="mt-0.5 text-[11px] text-slate-500">
-                                        Courses:{" "}
-                                        {courseNames.length > 0
-                                          ? courseNames.join(", ")
-                                          : "All Eligible"}{" "}
-                                        · Institutes:{" "}
-                                        {instNames.length > 0
-                                          ? instNames.join(", ")
-                                          : "All Eligible"}
+                                        Adds {selectedCourseRow.instituteName} +{" "}
+                                        {selectedCourseRow.title} + {sch.title}
                                       </p>
                                     </div>
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        toggleScholarshipInList(sch)
+                                        toggleMappingInList(
+                                          selectedCourseRow,
+                                          sch,
+                                        )
                                       }
                                       className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${
                                         added
@@ -1015,10 +1262,169 @@ export function StudentOnboardingForm() {
                                   </div>
                                 );
                               })}
-                            </div>
-                          )}
-                        </div>
-                      )}
+
+                            {/* Always allow adding a Merit Seat (No Scholarship) mapping */}
+                            {(() => {
+                              const meritKey = `${selectedCourseRow.instituteId}:${selectedCourseRow.id}:0`;
+                              const meritAdded = draftMappings.some(
+                                (m) => m.key === meritKey,
+                              );
+                              return (
+                                <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
+                                  <div className="min-w-0">
+                                    <p className="font-bold text-[#0B1F3A]">
+                                      Merit Seat (No Scholarship)
+                                    </p>
+                                    <p className="mt-0.5 text-[11px] text-slate-500">
+                                      Apply for {selectedCourseRow.title} at{" "}
+                                      {selectedCourseRow.instituteName} without
+                                      a scholarship scheme.
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      toggleMappingInList(
+                                        selectedCourseRow,
+                                        null,
+                                      )
+                                    }
+                                    className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                                      meritAdded
+                                        ? "border border-emerald-300 bg-emerald-50 text-emerald-800"
+                                        : "bg-[#0B1F3A] text-white hover:bg-[#14325c]"
+                                    }`}
+                                  >
+                                    {meritAdded ? "Added ✓" : "Add to List"}
+                                  </button>
+                                </div>
+                              );
+                            })()}
+                          </>
+                        )}
+
+                      {/* PATH C: BY SCHOLARSHIP */}
+                      {searchMode === "BY_SCHOLARSHIP" &&
+                        !selectedScholarship && (
+                          <>
+                            {discoverScholarships
+                              .filter(
+                                (sch) =>
+                                  !q ||
+                                  sch.title.toLowerCase().includes(q) ||
+                                  `${sch.percentage}%`.includes(q),
+                              )
+                              .map((sch) => {
+                                const pairCount =
+                                  getEligiblePairsForScholarship(
+                                    sch,
+                                    discoverInstituteCourses,
+                                  ).length;
+                                return (
+                                  <button
+                                    key={sch.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedSchId(sch.id);
+                                      setSearchQuery("");
+                                    }}
+                                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-bold text-[#0B1F3A]">
+                                          {sch.title}
+                                        </span>
+                                        <span className="rounded-full bg-[#0B1F3A] px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                                          {sch.percentage}% Coverage
+                                        </span>
+                                      </div>
+                                      <p className="mt-0.5 text-[11px] text-slate-500">
+                                        {pairCount} eligible Course + Institute
+                                        combination{pairCount === 1 ? "" : "s"}
+                                      </p>
+                                    </div>
+                                    <span className="shrink-0 text-[11px] font-semibold text-blue-700">
+                                      View Courses &amp; Institutes →
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                          </>
+                        )}
+
+                      {searchMode === "BY_SCHOLARSHIP" &&
+                        selectedScholarship && (
+                          <>
+                            {(() => {
+                              const pairs = getEligiblePairsForScholarship(
+                                selectedScholarship,
+                                discoverInstituteCourses,
+                              ).filter(
+                                (c) =>
+                                  !q ||
+                                  c.title.toLowerCase().includes(q) ||
+                                  c.courseCode.toLowerCase().includes(q) ||
+                                  c.instituteName.toLowerCase().includes(q) ||
+                                  c.instituteCode.toLowerCase().includes(q),
+                              );
+
+                              if (pairs.length === 0) {
+                                return (
+                                  <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-slate-400">
+                                    No eligible Course + Institute combinations
+                                    found for {selectedScholarship.title}.
+                                  </p>
+                                );
+                              }
+
+                              return pairs.map((c) => {
+                                const key = `${c.instituteId}:${c.id}:${selectedScholarship.id}`;
+                                const added = draftMappings.some(
+                                  (m) => m.key === key,
+                                );
+                                return (
+                                  <div
+                                    key={key}
+                                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="truncate font-bold text-[#0B1F3A]">
+                                        {c.title}{" "}
+                                        <span className="font-mono text-[10px] font-normal text-slate-500">
+                                          ({c.courseCode})
+                                        </span>
+                                      </p>
+                                      <p className="mt-0.5 text-[11px] text-slate-600">
+                                        {c.instituteName} ({c.instituteCode}) ·{" "}
+                                        <span className="font-semibold text-amber-800">
+                                          {selectedScholarship.title} (
+                                          {selectedScholarship.percentage}%)
+                                        </span>
+                                      </p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        toggleMappingInList(
+                                          c,
+                                          selectedScholarship,
+                                        )
+                                      }
+                                      className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                                        added
+                                          ? "border border-emerald-300 bg-emerald-50 text-emerald-800"
+                                          : "bg-[#0B1F3A] text-white hover:bg-[#14325c]"
+                                      }`}
+                                    >
+                                      {added ? "Added ✓" : "Add to List"}
+                                    </button>
+                                  </div>
+                                );
+                              });
+                            })()}
+                          </>
+                        )}
                     </div>
                   )}
                 </div>
@@ -1027,11 +1433,11 @@ export function StudentOnboardingForm() {
                 <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
                   <div className="border-b border-slate-100 pb-3">
                     <h3 className="text-base font-bold text-[#0B1F3A]">
-                      My Application List ({totalDraftCount})
+                      My Application List ({draftMappings.length})
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      Review shortlisted institutes, courses, and scholarships
-                      before applying.
+                      Complete Institute + Course + Scholarship selections ready
+                      to submit.
                     </p>
                     {profile.appliedPreferences?.appliedAt && (
                       <p className="mt-1.5 text-[11px] font-semibold text-emerald-700">
@@ -1049,119 +1455,57 @@ export function StudentOnboardingForm() {
                     </p>
                   )}
 
-                  <div className="mt-4 flex-1 space-y-4 text-xs">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                        Institutes ({draftInstitutes.length})
+                  <div className="mt-4 flex-1 space-y-2.5 text-xs">
+                    {draftMappings.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-slate-400">
+                        No complete mappings added yet. Use the selector on the
+                        left to pick an Institute, Course, and Scholarship.
                       </p>
-                      {draftInstitutes.length === 0 ? (
-                        <p className="mt-1 text-slate-400">
-                          No institutes added yet.
-                        </p>
-                      ) : (
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {draftInstitutes.map((inst) => (
-                            <span
-                              key={inst.id}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-800"
-                            >
-                              <span>
-                                {inst.name} ({inst.instituteCode})
+                    ) : (
+                      draftMappings.map((m) => (
+                        <div
+                          key={m.key}
+                          className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <p className="truncate font-bold text-[#0B1F3A]">
+                              {m.instituteName}{" "}
+                              <span className="font-mono text-[10px] font-normal text-slate-500">
+                                ({m.instituteCode})
                               </span>
-                              <button
-                                type="button"
-                                aria-label={`Remove ${inst.name}`}
-                                onClick={() =>
-                                  setDraftInstitutes((prev) =>
-                                    prev.filter((i) => i.id !== inst.id),
-                                  )
-                                }
-                                className="text-slate-400 hover:text-red-600"
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                        Courses ({draftCourses.length})
-                      </p>
-                      {draftCourses.length === 0 ? (
-                        <p className="mt-1 text-slate-400">
-                          No courses added yet.
-                        </p>
-                      ) : (
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {draftCourses.map((c) => (
-                            <span
-                              key={c.key}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 font-medium text-blue-900"
-                            >
-                              <span>
-                                {c.title} ({c.code})
+                            </p>
+                            <p className="truncate font-semibold text-blue-800">
+                              {m.courseTitle}{" "}
+                              <span className="font-mono text-[10px] text-slate-500">
+                                ({m.courseCode})
                               </span>
-                              <button
-                                type="button"
-                                aria-label={`Remove ${c.title}`}
-                                onClick={() =>
-                                  setDraftCourses((prev) =>
-                                    prev.filter((item) => item.key !== c.key),
-                                  )
-                                }
-                                className="text-blue-400 hover:text-red-600"
-                              >
-                                ×
-                              </button>
+                            </p>
+                            <span className="inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                              {m.scholarshipTitle
+                                ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
+                                : "Merit Seat (No Scholarship)"}
                             </span>
-                          ))}
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${m.courseTitle} at ${m.instituteName}`}
+                            onClick={() =>
+                              setDraftMappings((prev) =>
+                                prev.filter((item) => item.key !== m.key),
+                              )
+                            }
+                            className="shrink-0 rounded px-1.5 py-0.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          >
+                            ×
+                          </button>
                         </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                        Scholarships ({draftScholarships.length})
-                      </p>
-                      {draftScholarships.length === 0 ? (
-                        <p className="mt-1 text-slate-400">
-                          No scholarships added yet.
-                        </p>
-                      ) : (
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {draftScholarships.map((sch) => (
-                            <span
-                              key={sch.id}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 font-medium text-amber-900"
-                            >
-                              <span>
-                                {sch.title} ({sch.percentage}%)
-                              </span>
-                              <button
-                                type="button"
-                                aria-label={`Remove ${sch.title}`}
-                                onClick={() =>
-                                  setDraftScholarships((prev) =>
-                                    prev.filter((item) => item.id !== sch.id),
-                                  )
-                                }
-                                className="text-amber-500 hover:text-red-600"
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                      ))
+                    )}
                   </div>
 
                   <button
                     type="button"
-                    disabled={savingPreferences || totalDraftCount === 0}
+                    disabled={savingPreferences || draftMappings.length === 0}
                     onClick={handleApplyPreferences}
                     className="mt-6 w-full rounded-xl bg-[#0B1F3A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
                   >
