@@ -192,7 +192,7 @@ export function InstituteMembersSection({
         ? m.roleId
         : (roles[0]?.id ?? 0);
     setMemberRoleId(matchedId);
-    setMemberExtraAccess(Boolean(m.hasCustomAccess) || !m.roleId);
+    setMemberExtraAccess(Boolean(m.hasCustomAccess));
     setMemberAccessLevel(
       m.accessLevel === "VC_REGISTRAR" || m.accessLevel === "SUPER_ADMIN"
         ? "VC_REGISTRAR"
@@ -255,7 +255,7 @@ export function InstituteMembersSection({
         ? inv.roleId
         : (roles[0]?.id ?? 0);
     setInvRoleId(matchedId);
-    setInvExtraAccess(Boolean(inv.hasCustomAccess) || !inv.roleId);
+    setInvExtraAccess(Boolean(inv.hasCustomAccess));
     setInvAccessLevel(
       inv.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM",
     );
