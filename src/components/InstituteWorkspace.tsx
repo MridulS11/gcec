@@ -2,6 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import {
+  DataListBody,
+  DataListCell,
+  DataListContainer,
+  DataListEmpty,
+  DataListHeader,
+  DataListHeaderCell,
+  DataListRow,
+  DataListShell,
+  DataListStatusBadge,
+} from "./DataList";
 import { type PermissionsMatrixState } from "./PermissionMatrixEditor";
 import {
   InstituteActivitySection,
@@ -1006,11 +1017,11 @@ export function InstituteWorkspace() {
           )}
 
           {currentTab === "DEPARTMENTS" && rbac.permissions.departments.view && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-              <h3 className="text-base font-bold text-[#0B1F3A]">
+            <DataListShell>
+              <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Departments &amp; Sub-Departments
               </h3>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Add a department first, then add one or multiple sub-departments
                 directly underneath it.
               </p>
@@ -1026,7 +1037,7 @@ export function InstituteWorkspace() {
                     value={deptCode}
                     onChange={(e) => setDeptCode(e.target.value.toUpperCase())}
                     placeholder="Code (e.g. ENG)"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase sm:w-36"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase sm:w-36 dark:border-slate-700 dark:bg-slate-900"
                   />
                   <input
                     type="text"
@@ -1034,164 +1045,196 @@ export function InstituteWorkspace() {
                     value={deptName}
                     onChange={(e) => setDeptName(e.target.value)}
                     placeholder="Department Name (e.g. School of Engineering)"
-                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+                    className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600"
                   >
                     Add Department
                   </button>
                 </form>
               )}
 
-              <div className="mt-5 space-y-3 text-xs">
-                {departments.length === 0 ? (
-                  <p className="py-3 text-slate-400">
-                    No departments added yet.
-                  </p>
-                ) : (
-                  parentDepartments.map((parent) => {
-                    const children = subDeptsByParent.get(parent.id) ?? [];
-                    const isAddingSub = activeSubDeptParentId === parent.id;
-                    return (
-                      <div
-                        key={parent.id}
-                        className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-[#0B1F3A]">
-                              {parent.name}
-                            </span>
-                            <span className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600">
-                              {parent.code}
-                            </span>
-                          </div>
-                          {rbac.permissions.departments.manage && (
-                            <button
-                              type="button"
-                              onClick={() => openSubDeptEditor(parent.id)}
-                              className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-50"
-                            >
-                              {isAddingSub
-                                ? "Cancel"
-                                : "+ Add Sub-Departments"}
-                            </button>
-                          )}
-                        </div>
+              <div className="mt-5">
+                <DataListContainer minWidthClass="min-w-[640px]">
+                  <DataListHeader columnsClass="grid-cols-[minmax(190px,1.8fr)_minmax(200px,2fr)_110px_175px]">
+                    <DataListHeaderCell label="Department" sortable />
+                    <DataListHeaderCell label="Sub-Departments" />
+                    <DataListHeaderCell label="Status" sortable />
+                    <DataListHeaderCell label="Actions" alignRight />
+                  </DataListHeader>
 
-                        {children.length > 0 && (
-                          <ul className="mt-3 space-y-1.5 border-l-2 border-amber-400 pl-3">
-                            {children.map((sub) => (
-                              <li
-                                key={sub.id}
-                                className="flex items-center justify-between rounded-lg border border-slate-100 bg-white px-3 py-1.5"
-                              >
-                                <span className="flex items-center gap-2 font-semibold text-slate-700">
-                                  <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                                    Sub-Dept
-                                  </span>
-                                  {sub.name}
-                                </span>
-                                <span className="font-mono text-[11px] text-slate-500">
-                                  {sub.code}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
+                  {departments.length === 0 ? (
+                    <DataListEmpty message="No departments added yet." />
+                  ) : (
+                    <DataListBody>
+                      {parentDepartments.map((parent) => {
+                        const children = subDeptsByParent.get(parent.id) ?? [];
+                        const isAddingSub = activeSubDeptParentId === parent.id;
+                        return (
+                          <DataListRow
+                            key={parent.id}
+                            columnsClass="grid-cols-[minmax(190px,1.8fr)_minmax(200px,2fr)_110px_175px]"
+                            expandedContent={
+                              children.length > 0 || isAddingSub ? (
+                                <div className="space-y-3">
+                                  {children.length > 0 && (
+                                    <div className="flex flex-wrap gap-2">
+                                      {children.map((sub) => (
+                                        <span
+                                          key={sub.id}
+                                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                        >
+                                          <span className="font-semibold">
+                                            {sub.name}
+                                          </span>
+                                          <span className="font-mono text-[10px] text-slate-400">
+                                            ({sub.code})
+                                          </span>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
 
-                        {isAddingSub && (
-                          <form
-                            onSubmit={(e) =>
-                              handleSaveSubDepartments(e, parent.id)
-                            }
-                            className="mt-3 space-y-2.5 rounded-xl border border-blue-200 bg-white p-3.5"
-                          >
-                            <div className="flex items-center justify-between">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-800">
-                                Add Sub-Departments under {parent.name}
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setSubDeptRows((prev) => [
-                                    ...prev,
-                                    { code: "", name: "" },
-                                  ])
-                                }
-                                className="text-[11px] font-bold text-blue-700 hover:underline"
-                              >
-                                + Add another row
-                              </button>
-                            </div>
-
-                            <div className="space-y-2">
-                              {subDeptRows.map((row, idx) => (
-                                <div key={idx} className="flex gap-2">
-                                  <input
-                                    type="text"
-                                    required
-                                    value={row.code}
-                                    onChange={(e) =>
-                                      updateSubDeptRow(
-                                        idx,
-                                        "code",
-                                        e.target.value,
-                                      )
-                                    }
-                                    placeholder="Code (e.g. AI_ML)"
-                                    className="w-32 rounded-lg border border-slate-300 px-3 py-1.5 text-xs uppercase"
-                                  />
-                                  <input
-                                    type="text"
-                                    required
-                                    value={row.name}
-                                    onChange={(e) =>
-                                      updateSubDeptRow(
-                                        idx,
-                                        "name",
-                                        e.target.value,
-                                      )
-                                    }
-                                    placeholder="Sub-Department Name"
-                                    className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
-                                  />
-                                  {subDeptRows.length > 1 && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setSubDeptRows((prev) =>
-                                          prev.filter((_, i) => i !== idx),
-                                        )
+                                  {isAddingSub && (
+                                    <form
+                                      onSubmit={(e) =>
+                                        handleSaveSubDepartments(e, parent.id)
                                       }
-                                      className="rounded-lg border border-slate-200 px-2.5 text-xs text-slate-500 hover:bg-slate-50"
+                                      className="space-y-2.5 rounded-xl border border-blue-200 bg-white p-3.5 dark:border-blue-800/60 dark:bg-slate-900"
                                     >
-                                      ✕
-                                    </button>
+                                      <div className="flex items-center justify-between">
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300">
+                                          Add Sub-Departments under{" "}
+                                          {parent.name}
+                                        </p>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setSubDeptRows((prev) => [
+                                              ...prev,
+                                              { code: "", name: "" },
+                                            ])
+                                          }
+                                          className="text-[11px] font-bold text-blue-700 hover:underline dark:text-blue-400"
+                                        >
+                                          + Add another row
+                                        </button>
+                                      </div>
+
+                                      <div className="space-y-2">
+                                        {subDeptRows.map((row, idx) => (
+                                          <div key={idx} className="flex gap-2">
+                                            <input
+                                              type="text"
+                                              required
+                                              value={row.code}
+                                              onChange={(e) =>
+                                                updateSubDeptRow(
+                                                  idx,
+                                                  "code",
+                                                  e.target.value,
+                                                )
+                                              }
+                                              placeholder="Code (e.g. AI_ML)"
+                                              className="w-32 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs uppercase dark:border-slate-700 dark:bg-slate-800"
+                                            />
+                                            <input
+                                              type="text"
+                                              required
+                                              value={row.name}
+                                              onChange={(e) =>
+                                                updateSubDeptRow(
+                                                  idx,
+                                                  "name",
+                                                  e.target.value,
+                                                )
+                                              }
+                                              placeholder="Sub-Department Name"
+                                              className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                                            />
+                                            {subDeptRows.length > 1 && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setSubDeptRows((prev) =>
+                                                    prev.filter(
+                                                      (_, i) => i !== idx,
+                                                    ),
+                                                  )
+                                                }
+                                                className="rounded-lg border border-slate-200 px-2.5 text-xs text-slate-500 hover:bg-slate-50"
+                                              >
+                                                ✕
+                                              </button>
+                                            )}
+                                          </div>
+                                        ))}
+                                      </div>
+
+                                      <button
+                                        type="submit"
+                                        disabled={savingSubDepts}
+                                        className="rounded-xl bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600"
+                                      >
+                                        {savingSubDepts
+                                          ? "Saving..."
+                                          : `Save ${subDeptRows.length} Sub-Department${subDeptRows.length > 1 ? "s" : ""}`}
+                                      </button>
+                                    </form>
                                   )}
                                 </div>
-                              ))}
+                              ) : undefined
+                            }
+                          >
+                            <DataListCell
+                              primary={parent.name}
+                              secondary={`Code: ${parent.code}`}
+                            />
+                            <DataListCell
+                              primary={
+                                children.length > 0
+                                  ? `${children.length} Sub-Department${children.length === 1 ? "" : "s"}`
+                                  : "None added"
+                              }
+                              secondary={
+                                children.length > 0
+                                  ? children.map((c) => c.name).join(", ")
+                                  : "Parent department"
+                              }
+                            />
+                            <div>
+                              <DataListStatusBadge
+                                tone="success"
+                                label="Active"
+                              />
                             </div>
-
-                            <button
-                              type="submit"
-                              disabled={savingSubDepts}
-                              className="rounded-lg bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                            >
-                              {savingSubDepts
-                                ? "Saving..."
-                                : `Save ${subDeptRows.length} Sub-Department${subDeptRows.length > 1 ? "s" : ""}`}
-                            </button>
-                          </form>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
+                            <div className="flex justify-end">
+                              {rbac.permissions.departments.manage ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openSubDeptEditor(parent.id)}
+                                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300"
+                                >
+                                  {isAddingSub
+                                    ? "Cancel"
+                                    : "+ Sub-Departments"}
+                                </button>
+                              ) : (
+                                <span className="text-xs text-slate-400">
+                                  View only
+                                </span>
+                              )}
+                            </div>
+                          </DataListRow>
+                        );
+                      })}
+                    </DataListBody>
+                  )}
+                </DataListContainer>
               </div>
-            </div>
+            </DataListShell>
           )}
 
           {currentTab === "COURSES" && rbac.permissions.courses.view && (

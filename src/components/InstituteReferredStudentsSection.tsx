@@ -2,6 +2,18 @@
 
 import { useState } from "react";
 import {
+  DataListBody,
+  DataListCell,
+  DataListContainer,
+  DataListEmpty,
+  DataListHeader,
+  DataListHeaderCell,
+  DataListRow,
+  DataListShell,
+  DataListStatusBadge,
+  type DataListStatusTone,
+} from "./DataList";
+import {
   PortalDocumentModal,
   type PortalDocumentItem,
 } from "./PortalDocumentModal";
@@ -518,78 +530,161 @@ export function InstituteReferredStudentsSection({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-      <h3 className="text-base font-bold text-[#0B1F3A]">
-        Referred Students ({students.length})
-      </h3>
-      <p className="mt-1 text-xs text-slate-500">
-        Validated scholarship applicants referred to your institute by A2A
-        staff. Inspect each student&apos;s complete profile, credentials, and
-        documents before extending an offer.
-      </p>
+    <DataListShell>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Referred Students ({students.length})
+          </h3>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            Validated scholarship applicants referred to your institute by A2A
+            staff. Inspect each student&apos;s complete profile, credentials,
+            and documents before extending an offer.
+          </p>
+        </div>
+      </div>
 
-      {students.length === 0 ? (
-        <p className="py-8 text-center text-xs text-slate-400">
-          No students have been referred to your institute yet.
-        </p>
-      ) : (
-        <div className="mt-4 divide-y divide-slate-200 rounded-xl border border-slate-200">
-          {students.map((st) => {
-            const rowKey = `${st.id}-${st.referralId ?? 0}`;
-            const isOpen = expandedKey === rowKey;
-            const prefs = st.appliedPreferences;
-            const appliedMappings = prefs?.mappings ?? [];
-            const hasApplied =
-              appliedMappings.length > 0 ||
-              (prefs?.courses?.length ?? 0) > 0 ||
-              (prefs?.institutes?.length ?? 0) > 0 ||
-              (prefs?.scholarships?.length ?? 0) > 0;
+      <DataListContainer minWidthClass="min-w-[780px]">
+        <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(160px,1.4fr)_minmax(150px,1.4fr)_130px_210px]">
+          <DataListHeaderCell label="Student" sortable />
+          <DataListHeaderCell label="Scholarship" sortable />
+          <DataListHeaderCell label="Course / Preferences" sortable />
+          <DataListHeaderCell label="Status" sortable />
+          <DataListHeaderCell label="Actions" alignRight />
+        </DataListHeader>
 
-            return (
-              <div key={rowKey} className="bg-white p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+        {students.length === 0 ? (
+          <DataListEmpty message="No students have been referred to your institute yet." />
+        ) : (
+          <DataListBody>
+            {students.map((st) => {
+              const rowKey = `${st.id}-${st.referralId ?? 0}`;
+              const isOpen = expandedKey === rowKey;
+              const prefs = st.appliedPreferences;
+              const appliedMappings = prefs?.mappings ?? [];
+              const hasApplied =
+                appliedMappings.length > 0 ||
+                (prefs?.courses?.length ?? 0) > 0 ||
+                (prefs?.institutes?.length ?? 0) > 0 ||
+                (prefs?.scholarships?.length ?? 0) > 0;
+              const statusTone: DataListStatusTone =
+                st.referralStatus === "ACCEPTED"
+                  ? "success"
+                  : st.referralStatus === "OFFERED"
+                    ? "info"
+                    : st.referralStatus === "DECLINED"
+                      ? "danger"
+                      : "warning";
+
+              return (
+                <DataListRow
+                  key={rowKey}
+                  columnsClass="grid-cols-[minmax(190px,2fr)_minmax(160px,1.4fr)_minmax(150px,1.4fr)_130px_210px]"
+                  expandedContent={
+                    isOpen ? (
+                      <div className="space-y-4">
+                        <div className="grid gap-4 md:grid-cols-2">
+                          {renderPersonalCard(st)}
+                          {renderMeritCard(st)}
+                          {renderEducationCards(st)}
+                        </div>
+
+                        {/* Applied Preferences */}
+                        <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-700 dark:bg-slate-900">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                              Applied Preferences (Institute · Course ·
+                              Scholarship)
+                            </p>
+                            {hasApplied && prefs?.appliedAt && (
+                              <DataListStatusBadge
+                                tone="success"
+                                label={`Applied ${new Date(prefs.appliedAt).toLocaleDateString()}`}
+                              />
+                            )}
+                          </div>
+
+                          {!hasApplied ? (
+                            <p className="mt-2 text-slate-400">
+                              No preferences selected yet.
+                            </p>
+                          ) : appliedMappings.length > 0 ? (
+                            <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                              {appliedMappings.map((m) => (
+                                <div
+                                  key={m.key}
+                                  className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50"
+                                >
+                                  <p className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                                    {m.instituteName}{" "}
+                                    <span className="font-mono text-[10px] font-normal text-slate-500">
+                                      ({m.instituteCode})
+                                    </span>
+                                  </p>
+                                  <p className="mt-1 font-semibold text-blue-800 dark:text-blue-300">
+                                    {m.courseTitle}{" "}
+                                    <span className="font-mono text-[10px] text-slate-500">
+                                      ({m.courseCode})
+                                    </span>
+                                  </p>
+                                  <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                                    {m.scholarshipTitle
+                                      ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
+                                      : "Merit Seat (No Scholarship)"}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {prefs?.courses?.map((c) => (
+                                <span
+                                  key={c.key}
+                                  className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-900"
+                                >
+                                  {c.title} ({c.code})
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ) : undefined
+                  }
+                >
+                  <DataListCell
+                    primary={st.fullName}
+                    secondary={`${st.applicantId} · ${st.email}`}
+                  />
+                  <DataListCell
+                    primary={st.scholarshipTitle || "Merit Seat"}
+                    secondary={
+                      st.scholarshipPercentage != null
+                        ? `${st.scholarshipPercentage}% tuition waiver`
+                        : "Standard admission"
+                    }
+                  />
+                  <DataListCell
+                    primary={st.coursePreference || "See preferences"}
+                    secondary={
+                      appliedMappings.length > 0
+                        ? `${appliedMappings.length} applied mapping(s)`
+                        : "Referred by A2A"
+                    }
+                  />
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-[#0B1F3A]">
-                        {st.fullName}
-                      </span>
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
-                        {st.applicantId}
-                      </span>
-                      {st.referralStatus && (
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                            st.referralStatus === "ACCEPTED"
-                              ? "bg-[#0B1F3A] text-amber-300"
-                              : st.referralStatus === "OFFERED"
-                                ? "bg-purple-100 text-purple-900"
-                                : st.referralStatus === "DECLINED"
-                                  ? "bg-slate-100 text-slate-500"
-                                  : "bg-blue-50 text-blue-800"
-                          }`}
-                        >
-                          {st.referralStatus}
-                        </span>
-                      )}
-                      {st.scholarshipTitle && (
-                        <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                          {st.scholarshipTitle} ({st.scholarshipPercentage}%)
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {st.email}
-                      {st.coursePreference ? ` · ${st.coursePreference}` : ""}
-                    </p>
+                    <DataListStatusBadge
+                      tone={statusTone}
+                      label={st.referralStatus || "REFERRED"}
+                    />
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
                     <button
                       type="button"
                       onClick={() => setExpandedKey(isOpen ? null : rowKey)}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                     >
-                      {isOpen ? "Hide Full Profile" : "View Full Profile"}
+                      {isOpen ? "Hide Profile" : "Full Profile"}
                     </button>
 
                     {st.referralId &&
@@ -600,7 +695,7 @@ export function InstituteReferredStudentsSection({
                           type="button"
                           disabled={extendingOfferId === st.referralId}
                           onClick={() => onExtendOffer(st.referralId!)}
-                          className="rounded-lg bg-[#0B1F3A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                          className="rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                         >
                           {extendingOfferId === st.referralId
                             ? "Offering..."
@@ -608,86 +703,17 @@ export function InstituteReferredStudentsSection({
                         </button>
                       )}
                   </div>
-                </div>
-
-                {isOpen && (
-                  <div className="mt-4 space-y-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
-                    <div className="grid gap-4 md:grid-cols-2">
-                      {renderPersonalCard(st)}
-                      {renderMeritCard(st)}
-                      {renderEducationCards(st)}
-                    </div>
-
-                    {/* Applied Preferences */}
-                    <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                          Applied Preferences (Institute · Course · Scholarship)
-                        </p>
-                        {hasApplied && prefs?.appliedAt && (
-                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                            Applied on{" "}
-                            {new Date(prefs.appliedAt).toLocaleDateString()}
-                          </span>
-                        )}
-                      </div>
-
-                      {!hasApplied ? (
-                        <p className="mt-2 text-slate-400">
-                          No preferences selected yet.
-                        </p>
-                      ) : appliedMappings.length > 0 ? (
-                        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                          {appliedMappings.map((m) => (
-                            <div
-                              key={m.key}
-                              className="rounded-lg border border-slate-200 bg-slate-50 p-3"
-                            >
-                              <p className="font-bold text-[#0B1F3A]">
-                                {m.instituteName}{" "}
-                                <span className="font-mono text-[10px] font-normal text-slate-500">
-                                  ({m.instituteCode})
-                                </span>
-                              </p>
-                              <p className="mt-1 font-semibold text-blue-800">
-                                {m.courseTitle}{" "}
-                                <span className="font-mono text-[10px] text-slate-500">
-                                  ({m.courseCode})
-                                </span>
-                              </p>
-                              <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-                                {m.scholarshipTitle
-                                  ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
-                                  : "Merit Seat (No Scholarship)"}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {prefs?.courses?.map((c) => (
-                            <span
-                              key={c.key}
-                              className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-900"
-                            >
-                              {c.title} ({c.code})
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+                </DataListRow>
+              );
+            })}
+          </DataListBody>
+        )}
+      </DataListContainer>
 
       <PortalDocumentModal
         doc={viewingDoc}
         onClose={() => setViewingDoc(null)}
       />
-    </div>
+    </DataListShell>
   );
 }

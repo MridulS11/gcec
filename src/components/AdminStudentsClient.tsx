@@ -3,6 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import {
+  DataListBody,
+  DataListCell,
+  DataListContainer,
+  DataListEmpty,
+  DataListHeader,
+  DataListHeaderCell,
+  DataListRow,
+  DataListShell,
+  DataListStatusBadge,
+  type DataListStatusTone,
+} from "./DataList";
+import {
   PortalDocumentModal,
   type PortalDocumentItem,
 } from "./PortalDocumentModal";
@@ -762,471 +774,524 @@ export function AdminStudentsClient({
 
       {/* SUBSECTION 1: APPLICATIONS (Pending Approval) */}
       {subTab === "APPLICATIONS" && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <DataListShell>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-[#0B1F3A]">
+              <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Student Applications ({pending.length})
               </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Inspect personal information and merit credentials before
                 approving the applicant.
               </p>
             </div>
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
-              Pending Approval
-            </span>
+            <DataListStatusBadge tone="warning" label="Pending Approval" />
           </div>
 
-          {pending.length === 0 ? (
-            <p className="py-6 text-sm text-slate-500">
-              All student applications have been approved.
-            </p>
-          ) : (
-            <div className="mt-4 divide-y divide-slate-200 rounded-xl border border-slate-200">
-              {pending.map((s) => {
-                const isOpen = expandedPendingId === s.id;
-                return (
-                  <div key={s.id} className="bg-white p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-[#0B1F3A]">
-                            {s.fullName}
-                          </span>
-                          <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
-                            {s.applicantId}
-                          </span>
-                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                            Pending Approval
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {s.email}
-                        </p>
-                      </div>
+          <DataListContainer minWidthClass="min-w-[760px]">
+            <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(160px,1.5fr)_minmax(130px,1fr)_130px_210px]">
+              <DataListHeaderCell label="Applicant" sortable />
+              <DataListHeaderCell label="Academic Record" sortable />
+              <DataListHeaderCell label="Merit & Nationality" sortable />
+              <DataListHeaderCell label="Status" sortable />
+              <DataListHeaderCell label="Actions" alignRight />
+            </DataListHeader>
 
-                      <div className="flex items-center gap-2">
+            {pending.length === 0 ? (
+              <DataListEmpty message="All student applications have been approved." />
+            ) : (
+              <DataListBody>
+                {pending.map((s) => {
+                  const isOpen = expandedPendingId === s.id;
+                  const edu = (s.educationalInfo || {}) as Record<
+                    string,
+                    unknown
+                  >;
+                  const sec = (edu.secondarySchool || {}) as Record<
+                    string,
+                    string
+                  >;
+                  const merit = (s.meritCredentials || {}) as Record<
+                    string,
+                    unknown
+                  >;
+                  const personal = (s.personalInfo || {}) as Record<
+                    string,
+                    string
+                  >;
+                  const certsCount = Array.isArray(merit.certifications)
+                    ? merit.certifications.length
+                    : 0;
+
+                  return (
+                    <DataListRow
+                      key={s.id}
+                      columnsClass="grid-cols-[minmax(190px,2fr)_minmax(160px,1.5fr)_minmax(130px,1fr)_130px_210px]"
+                      expandedContent={
+                        isOpen ? (
+                          <div className="grid gap-4 md:grid-cols-2">
+                            {renderPersonalCard(s)}
+                            {renderMeritCard(s)}
+                            {renderEducationCards(s)}
+                          </div>
+                        ) : undefined
+                      }
+                    >
+                      <DataListCell
+                        primary={s.fullName}
+                        secondary={`${s.applicantId} · ${s.email}`}
+                      />
+                      <DataListCell
+                        primary={
+                          sec.overallScore ||
+                          (merit.gpa as string) ||
+                          "Score submitted"
+                        }
+                        secondary={
+                          sec.institutionName ||
+                          s.coursePreference ||
+                          "Secondary School"
+                        }
+                      />
+                      <DataListCell
+                        primary={personal.nationality || "International"}
+                        secondary={
+                          certsCount > 0
+                            ? `${certsCount} certificate${certsCount > 1 ? "s" : ""}`
+                            : "Transcript attached"
+                        }
+                      />
+                      <div>
+                        <DataListStatusBadge tone="warning" label="Pending" />
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={() =>
                             setExpandedPendingId(isOpen ? null : s.id)
                           }
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                         >
-                          {isOpen ? "Hide Details" : "Inspect Personal & Merit"}
+                          {isOpen ? "Hide" : "Inspect"}
                         </button>
                         {canManage && (
                           <button
                             type="button"
                             disabled={busyId === s.id}
                             onClick={() => handleValidate(s.id)}
-                            className="rounded-lg bg-[#0B1F3A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                            className="rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                           >
-                            {busyId === s.id
-                              ? "Approving..."
-                              : "Approve Student"}
+                            {busyId === s.id ? "Approving..." : "Approve"}
                           </button>
                         )}
                       </div>
-                    </div>
-
-                    {isOpen && (
-                      <div className="mt-4 grid gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2">
-                        {renderPersonalCard(s)}
-                        {renderMeritCard(s)}
-                        {renderEducationCards(s)}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                    </DataListRow>
+                  );
+                })}
+              </DataListBody>
+            )}
+          </DataListContainer>
+        </DataListShell>
       )}
 
       {/* SUBSECTION 2: VERIFIED STUDENTS (Full Profile, Status & Institute+Scholarship Referral) */}
       {subTab === "VERIFIED" && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <DataListShell>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-[#0B1F3A]">
+              <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Verified Students ({validated.length})
               </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Inspect full student profiles, track referral/offer status
                 (Verified → Referred → Offered → Accepted), and refer to
                 institutes with scholarships.
               </p>
             </div>
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-              Verified &amp; Referral Desk
-            </span>
+            <DataListStatusBadge
+              tone="success"
+              label="Verified & Referral Desk"
+            />
           </div>
 
-          {validated.length === 0 ? (
-            <p className="py-6 text-sm text-slate-500">
-              No verified students yet.
-            </p>
-          ) : (
-            <div className="mt-4 divide-y divide-slate-200 rounded-xl border border-slate-200">
-              {validated.map((s) => {
-                const isOpen = expandedValidatedId === s.id;
-                const badge = STATUS_BADGE[s.applicationStatus];
-                const selectedInsts = selectedInstIdsByStudent[s.id] ?? [];
-                const selectedSchId = selectedScholarshipByStudent[s.id] ?? 0;
+          <DataListContainer minWidthClass="min-w-[800px]">
+            <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(190px,1.8fr)_minmax(120px,1fr)_130px_165px]">
+              <DataListHeaderCell label="Student" sortable />
+              <DataListHeaderCell label="Applied Preferences" sortable />
+              <DataListHeaderCell label="Referrals" sortable />
+              <DataListHeaderCell label="Status" sortable />
+              <DataListHeaderCell label="Actions" alignRight />
+            </DataListHeader>
 
-                return (
-                  <div key={s.id} className="bg-white p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-[#0B1F3A]">
-                            {s.fullName}
-                          </span>
-                          <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
-                            {s.applicantId}
-                          </span>
-                          <span
-                            className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${badge.style}`}
-                          >
-                            {badge.label}
-                          </span>
-                          {s.referrals?.length > 0 && (
-                            <span className="rounded bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 border border-slate-200">
-                              {s.referrals.length} institute referral
-                              {s.referrals.length === 1 ? "" : "s"}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {s.email} ·{" "}
-                          {s.appliedPreferences?.mappings?.length
-                            ? `${s.appliedPreferences.mappings.length} applied mapping${
-                                s.appliedPreferences.mappings.length === 1
-                                  ? ""
-                                  : "s"
-                              } (${Array.from(
-                                new Set(
-                                  s.appliedPreferences.mappings.map(
-                                    (m) => m.courseCode,
-                                  ),
-                                ),
-                              ).join(", ")})`
-                            : s.appliedPreferences?.courses?.length
-                              ? s.appliedPreferences.courses
-                                  .map((c) => c.title)
-                                  .join(", ")
-                              : s.appliedPreferences?.institutes?.length ||
-                                  s.appliedPreferences?.scholarships?.length
-                                ? `${s.appliedPreferences.institutes.length} institute(s) · ${s.appliedPreferences.scholarships.length} scholarship(s)`
-                                : "No preferences selected yet"}
-                        </p>
-                      </div>
+            {validated.length === 0 ? (
+              <DataListEmpty message="No verified students yet." />
+            ) : (
+              <DataListBody>
+                {validated.map((s) => {
+                  const isOpen = expandedValidatedId === s.id;
+                  const badge = STATUS_BADGE[s.applicationStatus];
+                  const statusTone: DataListStatusTone =
+                    s.applicationStatus === "ACCEPTED"
+                      ? "success"
+                      : s.applicationStatus === "OFFERED"
+                        ? "info"
+                        : s.applicationStatus === "REFERRED"
+                          ? "warning"
+                          : "success";
+                  const selectedInsts = selectedInstIdsByStudent[s.id] ?? [];
+                  const selectedSchId =
+                    selectedScholarshipByStudent[s.id] ?? 0;
+                  const mappingSummary = s.appliedPreferences?.mappings?.length
+                    ? `${s.appliedPreferences.mappings.length} mapping${
+                        s.appliedPreferences.mappings.length === 1 ? "" : "s"
+                      }`
+                    : s.appliedPreferences?.courses?.length
+                      ? `${s.appliedPreferences.courses.length} course(s)`
+                      : "No preferences";
+                  const mappingSub = s.appliedPreferences?.mappings?.length
+                    ? Array.from(
+                        new Set(
+                          s.appliedPreferences.mappings.map(
+                            (m) => m.courseCode,
+                          ),
+                        ),
+                      ).join(", ")
+                    : s.appliedPreferences?.institutes?.length
+                      ? `${s.appliedPreferences.institutes.length} institute(s)`
+                      : "Awaiting student selection";
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedValidatedId(isOpen ? null : s.id)
-                        }
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        {isOpen ? "Hide Full Profile" : "View Full Profile & Refer"}
-                      </button>
-                    </div>
-
-                    {isOpen && (
-                      <div className="mt-4 space-y-5 rounded-xl border border-slate-100 bg-slate-50 p-4">
-                        {/* Full Profile Breakdown */}
-                        <div className="grid gap-4 md:grid-cols-2">
-                          {renderPersonalCard(s)}
-                          {renderMeritCard(s)}
-                          {renderEducationCards(s)}
-                        </div>
-
-                        {/* Applied Preferences (Complete Institute + Course + Scholarship Mappings) */}
-                        {(() => {
-                          const prefs = s.appliedPreferences;
-                          const appliedMappings = prefs?.mappings ?? [];
-                          const appliedInsts = prefs?.institutes ?? [];
-                          const appliedCourses = prefs?.courses ?? [];
-                          const appliedScholarships = prefs?.scholarships ?? [];
-                          const hasAppliedPrefs =
-                            appliedMappings.length > 0 ||
-                            appliedInsts.length > 0 ||
-                            appliedCourses.length > 0 ||
-                            appliedScholarships.length > 0;
-
-                          return (
-                            <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                                  Applied Preferences (Institute · Course ·
-                                  Scholarship)
-                                </p>
-                                {hasAppliedPrefs && prefs?.appliedAt && (
-                                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800 border border-emerald-200">
-                                    Applied on{" "}
-                                    {new Date(
-                                      prefs.appliedAt,
-                                    ).toLocaleDateString()}
-                                  </span>
-                                )}
-                              </div>
-
-                              {!hasAppliedPrefs ? (
-                                <p className="mt-2 text-slate-400">
-                                  No preferences selected yet.
-                                </p>
-                              ) : appliedMappings.length > 0 ? (
-                                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                                  {appliedMappings.map((m) => (
-                                    <div
-                                      key={m.key}
-                                      className="rounded-lg border border-slate-200 bg-slate-50 p-3"
-                                    >
-                                      <p className="font-bold text-[#0B1F3A]">
-                                        {m.instituteName}{" "}
-                                        <span className="font-mono text-[10px] font-normal text-slate-500">
-                                          ({m.instituteCode})
-                                        </span>
-                                      </p>
-                                      <p className="mt-1 font-semibold text-blue-800">
-                                        {m.courseTitle}{" "}
-                                        <span className="font-mono text-[10px] text-slate-500">
-                                          ({m.courseCode})
-                                        </span>
-                                      </p>
-                                      <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-                                        {m.scholarshipTitle
-                                          ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
-                                          : "Merit Seat (No Scholarship)"}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-                              ) : (
-                                <div className="mt-3 grid gap-3 md:grid-cols-3">
-                                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                      Courses ({appliedCourses.length})
-                                    </p>
-                                    {appliedCourses.length === 0 ? (
-                                      <p className="mt-1 text-slate-400">
-                                        None selected
-                                      </p>
-                                    ) : (
-                                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                        {appliedCourses.map((c) => (
-                                          <span
-                                            key={c.key}
-                                            className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-900"
-                                          >
-                                            {c.title} ({c.code})
-                                            {c.instituteCode
-                                              ? ` · ${c.instituteCode}`
-                                              : ""}
-                                          </span>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-
-                                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                      Institutes ({appliedInsts.length})
-                                    </p>
-                                    {appliedInsts.length === 0 ? (
-                                      <p className="mt-1 text-slate-400">
-                                        None selected
-                                      </p>
-                                    ) : (
-                                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                        {appliedInsts.map((inst) => (
-                                          <span
-                                            key={inst.id}
-                                            className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800"
-                                          >
-                                            {inst.name} ({inst.instituteCode})
-                                          </span>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-
-                                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                      Scholarships ({appliedScholarships.length})
-                                    </p>
-                                    {appliedScholarships.length === 0 ? (
-                                      <p className="mt-1 text-slate-400">
-                                        None selected
-                                      </p>
-                                    ) : (
-                                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                        {appliedScholarships.map((sch) => (
-                                          <span
-                                            key={sch.id}
-                                            className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900"
-                                          >
-                                            {sch.title} ({sch.percentage}%)
-                                          </span>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })()}
-
-                        {/* Existing Referrals & Offers Status */}
-                        {s.referrals?.length > 0 && (
-                          <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
-                            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A]">
-                              Institute Referrals &amp; Offer Tracking
-                            </p>
-                            <div className="divide-y divide-slate-100">
-                              {s.referrals.map((ref) => (
-                                <div
-                                  key={`${ref.id}-${ref.instituteId}`}
-                                  className="flex flex-wrap items-center justify-between gap-2 py-2"
-                                >
-                                  <div>
-                                    <span className="font-bold text-[#0B1F3A]">
-                                      {ref.instituteName}
-                                    </span>{" "}
-                                    <span className="font-mono text-[11px] text-slate-500">
-                                      ({ref.instituteCode})
-                                    </span>
-                                    {ref.scholarshipTitle && (
-                                      <span className="ml-2 rounded bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 border border-amber-200">
-                                        {ref.scholarshipTitle} (
-                                        {ref.scholarshipPercentage}%)
-                                      </span>
-                                    )}
-                                  </div>
-                                  <span
-                                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                                      ref.status === "ACCEPTED"
-                                        ? "bg-[#0B1F3A] text-amber-300"
-                                        : ref.status === "OFFERED"
-                                          ? "bg-purple-100 text-purple-900"
-                                          : ref.status === "DECLINED"
-                                            ? "bg-slate-100 text-slate-500"
-                                            : "bg-blue-100 text-blue-800"
-                                    }`}
-                                  >
-                                    {ref.status}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Multi-Institute + Scholarship Referral Controls */}
-                        {canManage && (
-                          <div className="space-y-3 rounded-lg border border-blue-200 bg-white p-4">
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A]">
-                              Refer Student to Validated Institute(s) with
-                              Scholarship
-                            </p>
-
+                  return (
+                    <DataListRow
+                      key={s.id}
+                      columnsClass="grid-cols-[minmax(190px,2fr)_minmax(190px,1.8fr)_minmax(120px,1fr)_130px_165px]"
+                      expandedContent={
+                        isOpen ? (
+                          <div className="space-y-5">
+                            {/* Full Profile Breakdown */}
                             <div className="grid gap-4 md:grid-cols-2">
-                              <div>
-                                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                                  Select Validated Institutes
-                                </label>
-                                <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2.5 text-xs">
-                                  {institutes.length === 0 ? (
-                                    <p className="text-slate-400">
-                                      No validated institutes available.
+                              {renderPersonalCard(s)}
+                              {renderMeritCard(s)}
+                              {renderEducationCards(s)}
+                            </div>
+
+                            {/* Applied Preferences (Complete Institute + Course + Scholarship Mappings) */}
+                            {(() => {
+                              const prefs = s.appliedPreferences;
+                              const appliedMappings = prefs?.mappings ?? [];
+                              const appliedInsts = prefs?.institutes ?? [];
+                              const appliedCourses = prefs?.courses ?? [];
+                              const appliedScholarships =
+                                prefs?.scholarships ?? [];
+                              const hasAppliedPrefs =
+                                appliedMappings.length > 0 ||
+                                appliedInsts.length > 0 ||
+                                appliedCourses.length > 0 ||
+                                appliedScholarships.length > 0;
+
+                              return (
+                                <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                                      Applied Preferences (Institute · Course ·
+                                      Scholarship)
                                     </p>
-                                  ) : (
-                                    institutes.map((inst) => (
-                                      <label
-                                        key={inst.id}
-                                        className="flex cursor-pointer items-center gap-2 text-slate-700"
-                                      >
-                                        <input
-                                          type="checkbox"
-                                          checked={selectedInsts.includes(
-                                            inst.id,
-                                          )}
-                                          onChange={() =>
-                                            toggleInstSelection(s.id, inst.id)
-                                          }
-                                          className="accent-[#0B1F3A]"
-                                        />
-                                        <span>
-                                          {inst.name}{" "}
-                                          <span className="font-mono text-[10px] text-slate-500">
-                                            ({inst.instituteCode})
+                                    {hasAppliedPrefs && prefs?.appliedAt && (
+                                      <DataListStatusBadge
+                                        tone="success"
+                                        label={`Applied ${new Date(prefs.appliedAt).toLocaleDateString()}`}
+                                      />
+                                    )}
+                                  </div>
+
+                                  {!hasAppliedPrefs ? (
+                                    <p className="mt-2 text-slate-400">
+                                      No preferences selected yet.
+                                    </p>
+                                  ) : appliedMappings.length > 0 ? (
+                                    <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                                      {appliedMappings.map((m) => (
+                                        <div
+                                          key={m.key}
+                                          className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50"
+                                        >
+                                          <p className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                                            {m.instituteName}{" "}
+                                            <span className="font-mono text-[10px] font-normal text-slate-500">
+                                              ({m.instituteCode})
+                                            </span>
+                                          </p>
+                                          <p className="mt-1 font-semibold text-blue-800 dark:text-blue-300">
+                                            {m.courseTitle}{" "}
+                                            <span className="font-mono text-[10px] text-slate-500">
+                                              ({m.courseCode})
+                                            </span>
+                                          </p>
+                                          <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                                            {m.scholarshipTitle
+                                              ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
+                                              : "Merit Seat (No Scholarship)"}
                                           </span>
-                                        </span>
-                                      </label>
-                                    ))
+                                        </div>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <div className="mt-3 grid gap-3 md:grid-cols-3">
+                                      <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
+                                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                          Courses ({appliedCourses.length})
+                                        </p>
+                                        {appliedCourses.length === 0 ? (
+                                          <p className="mt-1 text-slate-400">
+                                            None selected
+                                          </p>
+                                        ) : (
+                                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                            {appliedCourses.map((c) => (
+                                              <span
+                                                key={c.key}
+                                                className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-900"
+                                              >
+                                                {c.title} ({c.code})
+                                                {c.instituteCode
+                                                  ? ` · ${c.instituteCode}`
+                                                  : ""}
+                                              </span>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
+
+                                      <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
+                                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                          Institutes ({appliedInsts.length})
+                                        </p>
+                                        {appliedInsts.length === 0 ? (
+                                          <p className="mt-1 text-slate-400">
+                                            None selected
+                                          </p>
+                                        ) : (
+                                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                            {appliedInsts.map((inst) => (
+                                              <span
+                                                key={inst.id}
+                                                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800"
+                                              >
+                                                {inst.name} (
+                                                {inst.instituteCode})
+                                              </span>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
+
+                                      <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
+                                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                          Scholarships (
+                                          {appliedScholarships.length})
+                                        </p>
+                                        {appliedScholarships.length === 0 ? (
+                                          <p className="mt-1 text-slate-400">
+                                            None selected
+                                          </p>
+                                        ) : (
+                                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                            {appliedScholarships.map((sch) => (
+                                              <span
+                                                key={sch.id}
+                                                className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                                              >
+                                                {sch.title} ({sch.percentage}%)
+                                              </span>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
                                   )}
                                 </div>
-                              </div>
+                              );
+                            })()}
 
-                              <div className="space-y-3">
-                                <div>
-                                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                                    Attach Scholarship Scheme
-                                  </label>
-                                  <select
-                                    value={selectedSchId}
-                                    onChange={(e) =>
-                                      setSelectedScholarshipByStudent(
-                                        (prev) => ({
-                                          ...prev,
-                                          [s.id]: Number(e.target.value),
-                                        }),
-                                      )
-                                    }
-                                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                                  >
-                                    <option value={0}>
-                                      No scholarship / Merit Seat Only
-                                    </option>
-                                    {scholarships.map((sch) => (
-                                      <option key={sch.id} value={sch.id}>
-                                        {sch.title} ({sch.percentage}%)
-                                      </option>
-                                    ))}
-                                  </select>
+                            {/* Existing Referrals & Offers Status */}
+                            {s.referrals?.length > 0 && (
+                              <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-slate-200">
+                                  Institute Referrals &amp; Offer Tracking
+                                </p>
+                                <DataListBody>
+                                  {s.referrals.map((ref) => (
+                                    <div
+                                      key={`${ref.id}-${ref.instituteId}`}
+                                      className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                                    >
+                                      <DataListCell
+                                        primary={ref.instituteName}
+                                        secondary={`${ref.instituteCode}${
+                                          ref.scholarshipTitle
+                                            ? ` · ${ref.scholarshipTitle} (${ref.scholarshipPercentage}%)`
+                                            : ""
+                                        }`}
+                                      />
+                                      <DataListStatusBadge
+                                        tone={
+                                          ref.status === "ACCEPTED"
+                                            ? "success"
+                                            : ref.status === "OFFERED"
+                                              ? "info"
+                                              : ref.status === "DECLINED"
+                                                ? "danger"
+                                                : "warning"
+                                        }
+                                        label={ref.status}
+                                      />
+                                    </div>
+                                  ))}
+                                </DataListBody>
+                              </div>
+                            )}
+
+                            {/* Multi-Institute + Scholarship Referral Controls */}
+                            {canManage && (
+                              <div className="space-y-3 rounded-xl border border-blue-200 bg-white p-4 dark:border-blue-800/60 dark:bg-slate-900">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-slate-200">
+                                  Refer Student to Validated Institute(s) with
+                                  Scholarship
+                                </p>
+
+                                <div className="grid gap-4 md:grid-cols-2">
+                                  <div>
+                                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                      Select Validated Institutes
+                                    </label>
+                                    <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2.5 text-xs dark:border-slate-700">
+                                      {institutes.length === 0 ? (
+                                        <p className="text-slate-400">
+                                          No validated institutes available.
+                                        </p>
+                                      ) : (
+                                        institutes.map((inst) => (
+                                          <label
+                                            key={inst.id}
+                                            className="flex cursor-pointer items-center gap-2 text-slate-700 dark:text-slate-200"
+                                          >
+                                            <input
+                                              type="checkbox"
+                                              checked={selectedInsts.includes(
+                                                inst.id,
+                                              )}
+                                              onChange={() =>
+                                                toggleInstSelection(
+                                                  s.id,
+                                                  inst.id,
+                                                )
+                                              }
+                                              className="accent-[#0B1F3A]"
+                                            />
+                                            <span>
+                                              {inst.name}{" "}
+                                              <span className="font-mono text-[10px] text-slate-500">
+                                                ({inst.instituteCode})
+                                              </span>
+                                            </span>
+                                          </label>
+                                        ))
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="space-y-3">
+                                    <div>
+                                      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                        Attach Scholarship Scheme
+                                      </label>
+                                      <select
+                                        value={selectedSchId}
+                                        onChange={(e) =>
+                                          setSelectedScholarshipByStudent(
+                                            (prev) => ({
+                                              ...prev,
+                                              [s.id]: Number(e.target.value),
+                                            }),
+                                          )
+                                        }
+                                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                                      >
+                                        <option value={0}>
+                                          No scholarship / Merit Seat Only
+                                        </option>
+                                        {scholarships.map((sch) => (
+                                          <option key={sch.id} value={sch.id}>
+                                            {sch.title} ({sch.percentage}%)
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        busyId === s.id ||
+                                        institutes.length === 0 ||
+                                        selectedInsts.length === 0
+                                      }
+                                      onClick={() => handleRefer(s.id)}
+                                      className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                                    >
+                                      {busyId === s.id
+                                        ? "Referring..."
+                                        : `Refer to ${selectedInsts.length || 0} Institute(s)`}
+                                    </button>
+                                  </div>
                                 </div>
-
-                                <button
-                                  type="button"
-                                  disabled={
-                                    busyId === s.id ||
-                                    institutes.length === 0 ||
-                                    selectedInsts.length === 0
-                                  }
-                                  onClick={() => handleRefer(s.id)}
-                                  className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                                >
-                                  {busyId === s.id
-                                    ? "Referring..."
-                                    : `Refer to ${selectedInsts.length || 0} Institute(s)`}
-                                </button>
                               </div>
-                            </div>
+                            )}
                           </div>
-                        )}
+                        ) : undefined
+                      }
+                    >
+                      <DataListCell
+                        primary={s.fullName}
+                        secondary={`${s.applicantId} · ${s.email}`}
+                      />
+                      <DataListCell
+                        primary={mappingSummary}
+                        secondary={mappingSub}
+                      />
+                      <DataListCell
+                        primary={`${s.referrals?.length || 0} Referral${(s.referrals?.length || 0) === 1 ? "" : "s"}`}
+                        secondary={
+                          s.referrals?.length
+                            ? s.referrals
+                                .slice(0, 2)
+                                .map((r) => r.instituteCode)
+                                .join(", ")
+                            : "Not referred yet"
+                        }
+                      />
+                      <div>
+                        <DataListStatusBadge
+                          tone={statusTone}
+                          label={badge.label}
+                        />
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedValidatedId(isOpen ? null : s.id)
+                          }
+                          className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                        >
+                          {isOpen ? "Hide Profile" : "Profile & Refer"}
+                        </button>
+                      </div>
+                    </DataListRow>
+                  );
+                })}
+              </DataListBody>
+            )}
+          </DataListContainer>
+        </DataListShell>
       )}
       {/* In-Portal Document Viewer Modal */}
       <PortalDocumentModal
