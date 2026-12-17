@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
 import { GcecLogo } from "@/components/GcecLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 type AuthMode = "LOGIN" | "SIGNUP";
 
@@ -88,12 +89,15 @@ export default function A2AAdminLoginPage() {
           <Link href="/" className="focus:outline-none">
             <GcecLogo variant="dark" />
           </Link>
-          <Link
-            href="/"
-            className="text-xs font-semibold text-slate-300 hover:text-white"
-          >
-            ← Public Portal
-          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <Link
+              href="/"
+              className="text-xs font-semibold text-slate-300 hover:text-white"
+            >
+              ← Public Portal
+            </Link>
+          </div>
         </div>
       </header>
 

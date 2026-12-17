@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { GcecLogo } from "./GcecLogo";
+import { ThemeToggle } from "./ThemeToggle";
 
 type OpenMenu = "PARTNERS" | "GRIEVANCES" | null;
 
@@ -182,6 +183,7 @@ export function SiteHeader() {
             </nav>
 
             <div className="hidden items-center gap-2.5 sm:flex">
+              <ThemeToggle />
               <Link
                 href="/login"
                 className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#14325c] transition-colors"
@@ -196,13 +198,17 @@ export function SiteHeader() {
               </Link>
             </div>
 
-            {/* Mobile Menu Toggle */}
-            <button
-              type="button"
-              aria-label="Toggle Menu"
-              onClick={() => setMobileOpen(!mobileOpen)}
-              className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-50 lg:hidden"
-            >
+            <div className="flex items-center gap-2 lg:hidden">
+              <div className="sm:hidden">
+                <ThemeToggle compact />
+              </div>
+              {/* Mobile Menu Toggle */}
+              <button
+                type="button"
+                aria-label="Toggle Menu"
+                onClick={() => setMobileOpen(!mobileOpen)}
+                className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-50"
+              >
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -216,7 +222,8 @@ export function SiteHeader() {
                   <path d="M4 6h16M4 12h16M4 18h16" />
                 )}
               </svg>
-            </button>
+              </button>
+            </div>
           </div>
         </div>
 
