@@ -13,26 +13,6 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md">
-      {/* Official Diplomatic Top Strip */}
-      <div className="border-b border-slate-800 bg-[#0B1F3A] text-slate-200">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-1.5 text-[11px]">
-          <div className="flex items-center gap-2 font-medium">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />
-            <span>
-              Ministry of External Affairs · Official Foreign-Student Scholarship Gateway
-            </span>
-          </div>
-          <div className="hidden items-center gap-4 text-slate-300 sm:flex">
-            <span className="inline-flex items-center gap-1.5 font-medium text-amber-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              2026–27 Intake Open
-            </span>
-            <span className="text-slate-600">|</span>
-            <span>GIGW &amp; DPDP Compliant</span>
-          </div>
-        </div>
-      </div>
-
       {/* Main Navigation Bar */}
       <div className="border-b border-slate-200/90">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3.5">

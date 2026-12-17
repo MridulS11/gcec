@@ -41,7 +41,8 @@ body {
 
 /* ScholarBridge-style OKLCH Layered Dark Mode */
 html.dark body,
-html.dark div.min-h-screen.bg-slate-50 {
+html.dark div.min-h-screen.bg-slate-50,
+html.dark div.min-h-screen.bg-white {
   background-color: var(--background) !important;
   color: var(--foreground);
 }
