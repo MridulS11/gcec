@@ -20,6 +20,7 @@ import {
 import {
   FULL_PERMISSIONS,
   canAccessDepartment,
+  normalizePermissions,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 
@@ -133,7 +134,7 @@ export async function GET() {
           .orderBy(desc(instituteInvitations.createdAt))
       : [];
 
-  const members =
+  let members =
     ctx.permissions.rolesAccess.view || ctx.permissions.members.view
       ? await db
           .select()
@@ -141,6 +142,56 @@ export async function GET() {
           .where(eq(instituteMembers.instituteId, ctx.institute.id))
           .orderBy(desc(instituteMembers.isCreator), instituteMembers.createdAt)
       : [];
+
+  // Ensure every ACCEPTED invitation for this institute is reflected in institute_members
+  if (ctx.permissions.rolesAccess.view || ctx.permissions.members.view) {
+    const memberEmails = new Set(members.map((m) => m.email.toLowerCase()));
+    const missingAccepted = invites.filter(
+      (inv) =>
+        inv.status === "ACCEPTED" &&
+        !memberEmails.has(inv.invitedEmail.trim().toLowerCase()),
+    );
+
+    if (missingAccepted.length > 0) {
+      for (const inv of missingAccepted) {
+        const level =
+          inv.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM";
+        const perms = normalizePermissions(level, inv.permissions);
+        const scoped =
+          level === "VC_REGISTRAR"
+            ? []
+            : Array.isArray(inv.scopedDepartmentIds)
+              ? (inv.scopedDepartmentIds as unknown[]).filter(
+                  (id): id is number => typeof id === "number",
+                )
+              : inv.departmentId
+                ? [inv.departmentId]
+                : [];
+
+        await db
+          .insert(instituteMembers)
+          .values({
+            instituteId: ctx.institute.id,
+            roleId: inv.roleId ?? null,
+            roleName: inv.roleName ?? null,
+            hasCustomAccess: inv.hasCustomAccess ?? false,
+            email: inv.invitedEmail.trim().toLowerCase(),
+            designation: inv.designation,
+            accessLevel: level,
+            permissions: perms,
+            scopedDepartmentIds: scoped,
+            isCreator: false,
+          })
+          .onConflictDoNothing();
+      }
+
+      members = await db
+        .select()
+        .from(instituteMembers)
+        .where(eq(instituteMembers.instituteId, ctx.institute.id))
+        .orderBy(desc(instituteMembers.isCreator), instituteMembers.createdAt);
+    }
+  }
 
   let roles: (typeof instituteRoles.$inferSelect)[] = [];
   if (
