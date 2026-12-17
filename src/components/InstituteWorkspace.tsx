@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
@@ -10,6 +12,7 @@ import {
   DataListEmpty,
   DataListHeader,
   DataListHeaderCell,
+  DataListPagination,
   DataListRow,
   DataListSearchInput,
   DataListShell,
@@ -73,6 +76,10 @@ interface DepartmentRecord {
   name: string;
 }
 
+interface GroupedDepartmentRecord extends DepartmentRecord {
+  subDepartments?: DepartmentRecord[];
+}
+
 interface RbacState {
   accessLevel: "SUPER_ADMIN" | "VC_REGISTRAR" | "CUSTOM";
   isSuperAdmin: boolean;
@@ -122,6 +129,13 @@ export function InstituteWorkspace() {
     ValidatedInstituteOption[]
   >([]);
   const [instSearch, setInstSearch] = useState("");
+  const debouncedInstSearch = useDebouncedValue(instSearch, 250);
+  const [instPage, setInstPage] = useState(1);
+  const [instPageSize, setInstPageSize] = useState(10);
+  const [instPagination, setInstPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, 0),
+  );
+  const [instFetching, setInstFetching] = useState(false);
   const [selectedInst, setSelectedInst] =
     useState<ValidatedInstituteOption | null>(null);
   const [joinRequestSent, setJoinRequestSent] = useState(false);
@@ -142,6 +156,16 @@ export function InstituteWorkspace() {
   // Department Add, Configure, Delete & Sub-department states
   const [showAddDeptModal, setShowAddDeptModal] = useState(false);
   const [deptSearch, setDeptSearch] = useState("");
+  const debouncedDeptSearch = useDebouncedValue(deptSearch, 250);
+  const [deptPage, setDeptPage] = useState(1);
+  const [deptPageSize, setDeptPageSize] = useState(10);
+  const [pagedDepartments, setPagedDepartments] = useState<
+    GroupedDepartmentRecord[]
+  >([]);
+  const [deptPagination, setDeptPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, 0),
+  );
+  const [deptFetching, setDeptFetching] = useState(false);
   const [deptCode, setDeptCode] = useState("");
   const [deptName, setDeptName] = useState("");
   const [editingDeptModal, setEditingDeptModal] =
@@ -197,35 +221,85 @@ export function InstituteWorkspace() {
     }
   }, []);
 
+  const fetchDepartmentsPage = useCallback(async () => {
+    setDeptFetching(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(deptPage),
+        pageSize: String(deptPageSize),
+      });
+      if (debouncedDeptSearch.trim()) {
+        params.set("q", debouncedDeptSearch.trim());
+      }
+      const res = await fetch(`/api/institute/departments?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPagedDepartments(data.departments || []);
+        if (data.pagination) setDeptPagination(data.pagination);
+      }
+    } finally {
+      setDeptFetching(false);
+    }
+  }, [deptPage, deptPageSize, debouncedDeptSearch]);
+
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
   useEffect(() => {
+    if (
+      institute?.validationStatus === "VALIDATED" &&
+      rbac.permissions.departments.view
+    ) {
+      const id = setTimeout(() => {
+        void fetchDepartmentsPage();
+      }, 0);
+      return () => clearTimeout(id);
+    }
+  }, [
+    institute?.validationStatus,
+    rbac.permissions.departments.view,
+    fetchDepartmentsPage,
+  ]);
+
+  useEffect(() => {
     if (entryChoice !== "WORK_IN_INSTITUTE") return;
     let active = true;
-    fetch("/api/institutes/validated")
-      .then((r) => r.json())
-      .then((data) => {
-        if (active && Array.isArray(data.institutes)) {
-          setValidatedInstitutes(data.institutes);
-        }
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({
+        page: String(instPage),
+        pageSize: String(instPageSize),
+      });
+      if (debouncedInstSearch.trim()) {
+        params.set("q", debouncedInstSearch.trim());
+      }
+      setInstFetching(true);
+      fetch(`/api/institutes/validated?${params.toString()}`, {
+        cache: "no-store",
       })
-      .catch(() => {});
+        .then((r) => r.json())
+        .then((data) => {
+          if (active) {
+            if (Array.isArray(data.institutes)) {
+              setValidatedInstitutes(data.institutes);
+            }
+            if (data.pagination) {
+              setInstPagination(data.pagination);
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setInstFetching(false);
+        });
+    }, 0);
     return () => {
       active = false;
+      clearTimeout(timer);
     };
-  }, [entryChoice]);
-
-  const filteredValidatedInstitutes = useMemo(() => {
-    const q = instSearch.trim().toLowerCase();
-    if (!q) return validatedInstitutes;
-    return validatedInstitutes.filter(
-      (i) =>
-        i.name.toLowerCase().includes(q) ||
-        i.instituteCode.toLowerCase().includes(q),
-    );
-  }, [instSearch, validatedInstitutes]);
+  }, [entryChoice, instPage, instPageSize, debouncedInstSearch]);
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     setError(null);
@@ -340,7 +414,7 @@ export function InstituteWorkspace() {
     setDeptName("");
     setShowAddDeptModal(false);
     showSnackbar(`Department "${addedDeptName}" added.`);
-    await loadData();
+    await Promise.all([loadData(), fetchDepartmentsPage()]);
   }
 
   function startEditDept(d: DepartmentRecord) {
@@ -374,7 +448,7 @@ export function InstituteWorkspace() {
       }
       setEditingDeptModal(null);
       showSnackbar(`Updated department "${data.department?.name || editDeptName}".`);
-      await loadData();
+      await Promise.all([loadData(), fetchDepartmentsPage()]);
     } finally {
       setSavingDeptModal(false);
     }
@@ -399,7 +473,7 @@ export function InstituteWorkspace() {
       const deletedName = confirmDeleteDept.name;
       setConfirmDeleteDept(null);
       showSnackbar(`Deleted department "${deletedName}".`);
-      await loadData();
+      await Promise.all([loadData(), fetchDepartmentsPage()]);
     } finally {
       setDeletingDept(false);
     }
@@ -462,7 +536,7 @@ export function InstituteWorkspace() {
       showSnackbar(
         `Added ${valid.length} sub-department${valid.length > 1 ? "s" : ""}.`,
       );
-      await loadData();
+      await Promise.all([loadData(), fetchDepartmentsPage()]);
     } finally {
       setSavingSubDepts(false);
     }
@@ -593,18 +667,21 @@ export function InstituteWorkspace() {
             <input
               type="search"
               value={instSearch}
-              onChange={(e) => setInstSearch(e.target.value)}
+              onChange={(e) => {
+                setInstSearch(e.target.value);
+                setInstPage(1);
+              }}
               placeholder="Search by institute name or ID (e.g. PC-USCASA-26)"
               className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:outline-none"
             />
 
             <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
-              {filteredValidatedInstitutes.length === 0 ? (
+              {validatedInstitutes.length === 0 ? (
                 <p className="p-4 text-xs text-slate-500">
                   No validated institutes match your search.
                 </p>
               ) : (
-                filteredValidatedInstitutes.map((inst) => (
+                validatedInstitutes.map((inst) => (
                   <button
                     key={inst.id}
                     type="button"
@@ -626,6 +703,17 @@ export function InstituteWorkspace() {
                 ))
               )}
             </div>
+
+            <DataListPagination
+              pagination={instPagination}
+              onPageChange={setInstPage}
+              onPageSizeChange={(size) => {
+                setInstPageSize(size);
+                setInstPage(1);
+              }}
+              loading={instFetching}
+              className="border-t-0 pt-1"
+            />
 
             {joinRequestSent && selectedInst && (
               <p className="rounded-lg bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
@@ -1107,7 +1195,10 @@ export function InstituteWorkspace() {
                 <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
                   <DataListSearchInput
                     value={deptSearch}
-                    onChange={setDeptSearch}
+                    onChange={(next) => {
+                      setDeptSearch(next);
+                      setDeptPage(1);
+                    }}
                     placeholder="Search departments & sub-depts..."
                   />
                   {rbac.permissions.departments.manage && (
@@ -1134,26 +1225,11 @@ export function InstituteWorkspace() {
                 </DataListHeader>
 
                 {(() => {
-                  const q = deptSearch.trim().toLowerCase();
-                  const visibleParents = q
-                    ? parentDepartments.filter((p) => {
-                        const kids = subDeptsByParent.get(p.id) ?? [];
-                        const text = [
-                          p.name,
-                          p.code,
-                          ...kids.map((k) => `${k.name} ${k.code}`),
-                        ]
-                          .join(" ")
-                          .toLowerCase();
-                        return text.includes(q);
-                      })
-                    : parentDepartments;
-
-                  if (visibleParents.length === 0) {
+                  if (pagedDepartments.length === 0) {
                     return (
                       <DataListEmpty
                         message={
-                          departments.length === 0
+                          !debouncedDeptSearch.trim()
                             ? "No departments added yet. Click '+ Add Department' to create one."
                             : "No departments match your search."
                         }
@@ -1163,8 +1239,8 @@ export function InstituteWorkspace() {
 
                   return (
                     <DataListBody>
-                      {visibleParents.map((parent) => {
-                        const children = subDeptsByParent.get(parent.id) ?? [];
+                      {pagedDepartments.map((parent) => {
+                        const children = parent.subDepartments ?? [];
                         const isAddingSub = activeSubDeptParentId === parent.id;
                         return (
                           <DataListRow
@@ -1342,6 +1418,16 @@ export function InstituteWorkspace() {
                   );
                 })()}
               </DataListContainer>
+
+              <DataListPagination
+                pagination={deptPagination}
+                onPageChange={setDeptPage}
+                onPageSizeChange={(size) => {
+                  setDeptPageSize(size);
+                  setDeptPage(1);
+                }}
+                loading={deptFetching}
+              />
 
               {/* Add Department Modal */}
               <ActionModal

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -14,6 +14,7 @@ import {
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 const SectionPermSchema = z.object({
   view: z.boolean(),
@@ -88,7 +89,7 @@ function toNumberArray(raw: unknown): number[] {
     : [];
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getServerSession();
   if (!session || session.portal !== "INSTITUTE") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -106,13 +107,44 @@ export async function GET() {
     );
   }
 
-  const roles = await db
-    .select()
-    .from(instituteRoles)
-    .where(eq(instituteRoles.instituteId, ctx.institute.id))
-    .orderBy(asc(instituteRoles.createdAt));
+  const { page, pageSize, offset, pattern, isPaginated } =
+    parsePaginationParams(req.nextUrl.searchParams, { defaultPageSize: 10 });
 
-  return NextResponse.json({ roles });
+  if (!isPaginated) {
+    const roles = await db
+      .select()
+      .from(instituteRoles)
+      .where(eq(instituteRoles.instituteId, ctx.institute.id))
+      .orderBy(asc(instituteRoles.createdAt), asc(instituteRoles.id));
+
+    return NextResponse.json({ roles });
+  }
+
+  const baseCond = eq(instituteRoles.instituteId, ctx.institute.id);
+  const searchCond = pattern
+    ? or(
+        ilike(instituteRoles.name, pattern),
+        ilike(instituteRoles.description, pattern),
+        ilike(instituteRoles.accessLevel, pattern),
+      )
+    : undefined;
+  const whereClause = searchCond ? and(baseCond, searchCond) : baseCond;
+
+  const [[totalRow], rows] = await Promise.all([
+    db.select({ total: count() }).from(instituteRoles).where(whereClause),
+    db
+      .select()
+      .from(instituteRoles)
+      .where(whereClause)
+      .orderBy(asc(instituteRoles.createdAt), asc(instituteRoles.id))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  return NextResponse.json({
+    roles: rows,
+    pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
+  });
 }
 
 export async function POST(req: NextRequest) {

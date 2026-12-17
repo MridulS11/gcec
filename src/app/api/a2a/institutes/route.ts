@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, ilike, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { institutes } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 async function ensureSeedInstitutes() {
   const existing = await db.select().from(institutes).limit(1);
@@ -61,7 +62,7 @@ async function ensureSeedInstitutes() {
   ]);
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getServerSession();
   if (!session || session.portal !== "A2A") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -78,10 +79,66 @@ export async function GET() {
 
   await ensureSeedInstitutes();
 
+  const statusParam = req.nextUrl.searchParams.get("status")?.toUpperCase();
+  if (statusParam === "PENDING" || statusParam === "VALIDATED") {
+    const { page, pageSize, offset, pattern } = parsePaginationParams(
+      req.nextUrl.searchParams,
+      { defaultPageSize: 10 },
+    );
+    const statusCond =
+      statusParam === "VALIDATED"
+        ? eq(institutes.validationStatus, "VALIDATED")
+        : ne(institutes.validationStatus, "VALIDATED");
+
+    const searchCond = pattern
+      ? or(
+          ilike(institutes.name, pattern),
+          ilike(institutes.instituteCode, pattern),
+          ilike(institutes.ownerEmail, pattern),
+          ilike(institutes.officialName, pattern),
+          ilike(institutes.address, pattern),
+          ilike(institutes.city, pattern),
+          ilike(institutes.state, pattern),
+          ilike(institutes.country, pattern),
+        )
+      : undefined;
+
+    const whereClause = searchCond ? and(statusCond, searchCond) : statusCond;
+
+    const [[totalRow], [pendingRow], [validatedRow], rows] = await Promise.all([
+      db.select({ total: count() }).from(institutes).where(whereClause),
+      db
+        .select({ total: count() })
+        .from(institutes)
+        .where(ne(institutes.validationStatus, "VALIDATED")),
+      db
+        .select({ total: count() })
+        .from(institutes)
+        .where(eq(institutes.validationStatus, "VALIDATED")),
+      db
+        .select()
+        .from(institutes)
+        .where(whereClause)
+        .orderBy(desc(institutes.createdAt), desc(institutes.id))
+        .limit(pageSize)
+        .offset(offset),
+    ]);
+
+    const total = Number(totalRow?.total ?? 0);
+    return NextResponse.json({
+      institutes: rows,
+      pagination: buildPaginationMeta(page, pageSize, total),
+      counts: {
+        pending: Number(pendingRow?.total ?? 0),
+        validated: Number(validatedRow?.total ?? 0),
+      },
+    });
+  }
+
   const all = await db
     .select()
     .from(institutes)
-    .orderBy(desc(institutes.createdAt));
+    .orderBy(desc(institutes.createdAt), desc(institutes.id));
 
   return NextResponse.json({
     pending: all.filter((i) => i.validationStatus !== "VALIDATED"),

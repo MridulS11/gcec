@@ -1,5 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { db } from "@/db";
 import { instituteInvitations, instituteMembers } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
@@ -7,6 +17,123 @@ import {
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+
+export async function GET(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "INSTITUTE") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveInstituteContext(session.email);
+  if (!ctx || ctx.institute.validationStatus !== "VALIDATED") {
+    return NextResponse.json({
+      members: [],
+      pagination: buildPaginationMeta(1, 10, 0),
+    });
+  }
+
+  if (!ctx.permissions.members.view && !ctx.permissions.rolesAccess.view) {
+    return NextResponse.json(
+      { error: "You do not have permission to view institute members." },
+      { status: 403 },
+    );
+  }
+
+  const sp = req.nextUrl.searchParams;
+  const { page, pageSize, offset, pattern } = parsePaginationParams(sp, {
+    defaultPageSize: 10,
+  });
+  const roleIdParam = sp.get("roleId");
+  const deptIdParam = sp.get("departmentId");
+
+  const conditions: SQL[] = [eq(instituteMembers.instituteId, ctx.institute.id)];
+
+  if (pattern) {
+    const searchCond = or(
+      ilike(instituteMembers.fullName, pattern),
+      ilike(instituteMembers.email, pattern),
+      ilike(instituteMembers.phone, pattern),
+      ilike(instituteMembers.memberCode, pattern),
+      ilike(instituteMembers.designation, pattern),
+      ilike(instituteMembers.roleName, pattern),
+    );
+    if (searchCond) conditions.push(searchCond);
+  }
+
+  if (roleIdParam && roleIdParam !== "ALL") {
+    if (roleIdParam === "SUPER_ADMIN") {
+      const saCond = or(
+        eq(instituteMembers.isCreator, true),
+        eq(instituteMembers.accessLevel, "SUPER_ADMIN"),
+      );
+      if (saCond) conditions.push(saCond);
+    } else if (roleIdParam === "NONE" || roleIdParam === "UNASSIGNED") {
+      conditions.push(
+        and(
+          sql`${instituteMembers.roleId} IS NULL`,
+          eq(instituteMembers.isCreator, false),
+          sql`${instituteMembers.accessLevel} <> 'SUPER_ADMIN'`,
+        )!,
+      );
+    } else {
+      const numericRole = roleIdParam.startsWith("ROLE:")
+        ? roleIdParam.slice(5)
+        : roleIdParam;
+      const parsedRole = Number.parseInt(numericRole, 10);
+      if (Number.isFinite(parsedRole) && parsedRole > 0) {
+        conditions.push(eq(instituteMembers.roleId, parsedRole));
+      }
+    }
+  }
+
+  if (deptIdParam && deptIdParam !== "ALL") {
+    if (deptIdParam === "INSTITUTE_WIDE") {
+      const wideCond = or(
+        eq(instituteMembers.accessLevel, "SUPER_ADMIN"),
+        eq(instituteMembers.accessLevel, "VC_REGISTRAR"),
+        sql`jsonb_array_length(${instituteMembers.scopedDepartmentIds}) = 0`,
+      );
+      if (wideCond) conditions.push(wideCond);
+    } else {
+      const numericDept = deptIdParam.startsWith("DEPT:")
+        ? deptIdParam.slice(5)
+        : deptIdParam;
+      const parsedDept = Number.parseInt(numericDept, 10);
+      if (Number.isFinite(parsedDept) && parsedDept > 0) {
+        const deptCond = or(
+          eq(instituteMembers.accessLevel, "SUPER_ADMIN"),
+          eq(instituteMembers.accessLevel, "VC_REGISTRAR"),
+          sql`jsonb_array_length(${instituteMembers.scopedDepartmentIds}) = 0`,
+          sql`${instituteMembers.scopedDepartmentIds} @> ${JSON.stringify([parsedDept])}::jsonb`,
+        );
+        if (deptCond) conditions.push(deptCond);
+      }
+    }
+  }
+
+  const whereClause = and(...conditions);
+
+  const [[totalRow], rows] = await Promise.all([
+    db.select({ total: count() }).from(instituteMembers).where(whereClause),
+    db
+      .select()
+      .from(instituteMembers)
+      .where(whereClause)
+      .orderBy(
+        desc(instituteMembers.isCreator),
+        instituteMembers.createdAt,
+        instituteMembers.id,
+      )
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  return NextResponse.json({
+    members: rows,
+    pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
+  });
+}
 
 export async function DELETE(req: NextRequest) {
   const session = await getServerSession();

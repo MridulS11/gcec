@@ -1,10 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { courses, institutes, scholarships } from "@/db/schema";
+import { courses, institutes, masterCourses, scholarships } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 const CreateScholarshipSchema = z.object({
   title: z.string().trim().min(2).max(160),
@@ -79,7 +90,7 @@ async function validateInstituteCourseEligibility(
   return `These institute(s) have no active catalog courses yet: ${labels}.`;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getServerSession();
   if (!session || session.portal !== "A2A") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -98,12 +109,71 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const list = await db
-    .select()
-    .from(scholarships)
-    .orderBy(desc(scholarships.createdAt));
+  const { page, pageSize, offset, pattern, isPaginated } =
+    parsePaginationParams(req.nextUrl.searchParams, { defaultPageSize: 10 });
 
-  return NextResponse.json({ scholarships: list });
+  if (!isPaginated) {
+    const list = await db
+      .select()
+      .from(scholarships)
+      .orderBy(desc(scholarships.createdAt), desc(scholarships.id));
+
+    return NextResponse.json({ scholarships: list });
+  }
+
+  let whereClause = undefined;
+  if (pattern) {
+    const [matchedCourses, matchedInsts] = await Promise.all([
+      db
+        .select({ id: masterCourses.id })
+        .from(masterCourses)
+        .where(
+          or(ilike(masterCourses.name, pattern), ilike(masterCourses.code, pattern)),
+        ),
+      db
+        .select({ id: institutes.id })
+        .from(institutes)
+        .where(
+          or(
+            ilike(institutes.name, pattern),
+            ilike(institutes.instituteCode, pattern),
+          ),
+        ),
+    ]);
+
+    const conditions = [
+      ilike(scholarships.title, pattern),
+      sql`CAST(${scholarships.percentage} AS TEXT) ILIKE ${pattern}`,
+    ];
+    for (const c of matchedCourses) {
+      conditions.push(
+        sql`${scholarships.eligibleMasterCourseIds} @> ${JSON.stringify([c.id])}::jsonb`,
+      );
+    }
+    for (const inst of matchedInsts) {
+      conditions.push(
+        sql`${scholarships.eligibleInstituteIds} @> ${JSON.stringify([inst.id])}::jsonb`,
+      );
+    }
+    whereClause = or(...conditions);
+  }
+
+  const [[totalRow], rows] = await Promise.all([
+    db.select({ total: count() }).from(scholarships).where(whereClause),
+    db
+      .select()
+      .from(scholarships)
+      .where(whereClause)
+      .orderBy(desc(scholarships.createdAt), desc(scholarships.id))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  const total = Number(totalRow?.total ?? 0);
+  return NextResponse.json({
+    scholarships: rows,
+    pagination: buildPaginationMeta(page, pageSize, total),
+  });
 }
 
 export async function POST(req: NextRequest) {

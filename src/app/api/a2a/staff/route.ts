@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -14,6 +14,150 @@ import {
   recordA2AActivity,
   resolveA2AContext,
 } from "@/lib/a2a-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+
+export async function GET(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (
+    !ctx.isSuperAdmin &&
+    !ctx.permissions.staff.view &&
+    !ctx.permissions.rolesAccess.view
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const sp = req.nextUrl.searchParams;
+  const typeParam = sp.get("type")?.toLowerCase() === "invitations"
+    ? "invitations"
+    : "members";
+  const { page, pageSize, offset, pattern } = parsePaginationParams(sp, {
+    defaultPageSize: 10,
+  });
+
+  if (typeParam === "invitations") {
+    const whereClause = pattern
+      ? or(
+          ilike(a2aStaffInvitations.invitedEmail, pattern),
+          ilike(a2aStaffInvitations.designation, pattern),
+          ilike(a2aStaffInvitations.roleName, pattern),
+          ilike(a2aStaffInvitations.status, pattern),
+        )
+      : undefined;
+
+    const [[totalRow], rows] = await Promise.all([
+      db.select({ total: count() }).from(a2aStaffInvitations).where(whereClause),
+      db
+        .select()
+        .from(a2aStaffInvitations)
+        .where(whereClause)
+        .orderBy(desc(a2aStaffInvitations.createdAt), desc(a2aStaffInvitations.id))
+        .limit(pageSize)
+        .offset(offset),
+    ]);
+
+    return NextResponse.json({
+      invitations: rows,
+      pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
+    });
+  }
+
+  const roleIdParam = sp.get("roleId");
+  const deptIdParam = sp.get("departmentId");
+  const conditions = [];
+
+  if (pattern) {
+    conditions.push(
+      or(
+        ilike(a2aStaffMembers.fullName, pattern),
+        ilike(a2aStaffMembers.email, pattern),
+        ilike(a2aStaffMembers.phone, pattern),
+        ilike(a2aStaffMembers.staffCode, pattern),
+        ilike(a2aStaffMembers.designation, pattern),
+        ilike(a2aStaffMembers.roleName, pattern),
+      ),
+    );
+  }
+
+  if (roleIdParam && roleIdParam !== "ALL") {
+    if (roleIdParam === "SUPER_ADMIN") {
+      conditions.push(
+        or(
+          eq(a2aStaffMembers.isSuperAdmin, true),
+          eq(a2aStaffMembers.accessLevel, "SUPER_ADMIN"),
+        ),
+      );
+    } else if (roleIdParam === "NONE" || roleIdParam === "UNASSIGNED") {
+      conditions.push(
+        and(
+          sql`${a2aStaffMembers.roleId} IS NULL`,
+          eq(a2aStaffMembers.isSuperAdmin, false),
+          sql`${a2aStaffMembers.accessLevel} <> 'SUPER_ADMIN'`,
+        ),
+      );
+    } else {
+      const numericPart = roleIdParam.startsWith("ROLE:")
+        ? roleIdParam.slice(5)
+        : roleIdParam;
+      const parsedRoleId = Number.parseInt(numericPart, 10);
+      if (Number.isFinite(parsedRoleId) && parsedRoleId > 0) {
+        conditions.push(eq(a2aStaffMembers.roleId, parsedRoleId));
+      }
+    }
+  }
+
+  if (deptIdParam && deptIdParam !== "ALL") {
+    if (deptIdParam === "ALL_DEPTS") {
+      conditions.push(
+        or(
+          eq(a2aStaffMembers.accessLevel, "SUPER_ADMIN"),
+          eq(a2aStaffMembers.isSuperAdmin, true),
+          sql`jsonb_array_length(${a2aStaffMembers.scopedDepartmentIds}) = 0`,
+        ),
+      );
+    } else {
+      const numericDept = deptIdParam.startsWith("DEPT:")
+        ? deptIdParam.slice(5)
+        : deptIdParam;
+      const parsedDeptId = Number.parseInt(numericDept, 10);
+      if (Number.isFinite(parsedDeptId) && parsedDeptId > 0) {
+        conditions.push(
+          sql`${a2aStaffMembers.scopedDepartmentIds} @> ${JSON.stringify([parsedDeptId])}::jsonb`,
+        );
+      }
+    }
+  }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [[totalRow], rows] = await Promise.all([
+    db.select({ total: count() }).from(a2aStaffMembers).where(whereClause),
+    db
+      .select()
+      .from(a2aStaffMembers)
+      .where(whereClause)
+      .orderBy(
+        desc(a2aStaffMembers.isSuperAdmin),
+        a2aStaffMembers.createdAt,
+        a2aStaffMembers.id,
+      )
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  return NextResponse.json({
+    staffMembers: rows,
+    pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
+  });
+}
 
 const SectionPermSchema = z.object({
   view: z.boolean(),

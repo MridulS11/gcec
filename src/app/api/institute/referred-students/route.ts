@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { studentReferrals, studentSubmissions } from "@/db/schema";
@@ -8,8 +8,9 @@ import {
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getServerSession();
   if (!session || session.portal !== "INSTITUTE") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -17,7 +18,10 @@ export async function GET() {
 
   const ctx = await resolveInstituteContext(session.email);
   if (!ctx || ctx.institute.validationStatus !== "VALIDATED") {
-    return NextResponse.json({ students: [] });
+    return NextResponse.json({
+      students: [],
+      pagination: buildPaginationMeta(1, 10, 0),
+    });
   }
 
   if (!ctx.permissions.referredStudents.view) {
@@ -27,74 +31,122 @@ export async function GET() {
     );
   }
 
-  const referralRows = await db
-    .select({
-      referralId: studentReferrals.id,
-      referralStatus: studentReferrals.status,
-      scholarshipTitle: studentReferrals.scholarshipTitle,
-      scholarshipPercentage: studentReferrals.scholarshipPercentage,
-      referredAt: studentReferrals.referredAt,
-      offeredAt: studentReferrals.offeredAt,
-      acceptedAt: studentReferrals.acceptedAt,
-      id: studentSubmissions.id,
-      applicantId: studentSubmissions.applicantId,
-      fullName: studentSubmissions.fullName,
-      email: studentSubmissions.email,
-      personalInfo: studentSubmissions.personalInfo,
-      meritCredentials: studentSubmissions.meritCredentials,
-      coursePreference: studentSubmissions.coursePreference,
-      subjectPreferences: studentSubmissions.subjectPreferences,
-      educationalInfo: studentSubmissions.educationalInfo,
-      appliedPreferences: studentSubmissions.appliedPreferences,
-    })
-    .from(studentReferrals)
-    .innerJoin(
-      studentSubmissions,
-      eq(studentReferrals.studentId, studentSubmissions.id),
-    )
-    .where(eq(studentReferrals.instituteId, ctx.institute.id))
-    .orderBy(desc(studentReferrals.referredAt));
-
-  // Fallback for legacy referredInstituteId rows not yet in student_referrals
+  // Sync any legacy referredInstituteId rows into student_referrals so SQL pagination is exact
   const legacyReferred = await db
-    .select()
+    .select({
+      id: studentSubmissions.id,
+      referredAt: studentSubmissions.referredAt,
+      createdAt: studentSubmissions.createdAt,
+    })
     .from(studentSubmissions)
-    .where(eq(studentSubmissions.referredInstituteId, ctx.institute.id))
-    .orderBy(desc(studentSubmissions.referredAt));
+    .where(eq(studentSubmissions.referredInstituteId, ctx.institute.id));
 
-  const seenStudentIds = new Set(referralRows.map((r) => r.id));
-  const combined = [...referralRows];
-
-  for (const s of legacyReferred) {
-    if (!seenStudentIds.has(s.id)) {
-      combined.push({
-        referralId: 0,
-        referralStatus: "REFERRED",
-        scholarshipTitle: null,
-        scholarshipPercentage: null,
-        referredAt: s.referredAt ?? s.createdAt,
-        offeredAt: null,
-        acceptedAt: null,
-        id: s.id,
-        applicantId: s.applicantId,
-        fullName: s.fullName,
-        email: s.email,
-        personalInfo: (s.personalInfo as Record<string, string>) ?? {},
-        meritCredentials:
-          (s.meritCredentials as Record<string, unknown>) ?? {},
-        coursePreference: s.coursePreference,
-        subjectPreferences: Array.isArray(s.subjectPreferences)
-          ? (s.subjectPreferences as string[])
-          : [],
-        educationalInfo:
-          (s.educationalInfo as Record<string, string>) ?? {},
-        appliedPreferences:
-          (s.appliedPreferences as Record<string, unknown>) ?? {},
-      });
-    }
+  if (legacyReferred.length > 0) {
+    await db
+      .insert(studentReferrals)
+      .values(
+        legacyReferred.map((s) => ({
+          studentId: s.id,
+          instituteId: ctx.institute.id,
+          status: "REFERRED",
+          referredAt: s.referredAt ?? s.createdAt,
+        })),
+      )
+      .onConflictDoNothing();
   }
 
-  return NextResponse.json({ students: combined });
+  const { page, pageSize, offset, pattern, isPaginated } =
+    parsePaginationParams(req.nextUrl.searchParams, { defaultPageSize: 10 });
+
+  const baseCond = eq(studentReferrals.instituteId, ctx.institute.id);
+  const searchCond = pattern
+    ? or(
+        ilike(studentSubmissions.fullName, pattern),
+        ilike(studentSubmissions.applicantId, pattern),
+        ilike(studentSubmissions.email, pattern),
+        ilike(studentSubmissions.coursePreference, pattern),
+        ilike(studentReferrals.scholarshipTitle, pattern),
+        ilike(studentReferrals.status, pattern),
+      )
+    : undefined;
+  const whereClause = searchCond ? and(baseCond, searchCond) : baseCond;
+
+  if (!isPaginated) {
+    const referralRows = await db
+      .select({
+        referralId: studentReferrals.id,
+        referralStatus: studentReferrals.status,
+        scholarshipTitle: studentReferrals.scholarshipTitle,
+        scholarshipPercentage: studentReferrals.scholarshipPercentage,
+        referredAt: studentReferrals.referredAt,
+        offeredAt: studentReferrals.offeredAt,
+        acceptedAt: studentReferrals.acceptedAt,
+        id: studentSubmissions.id,
+        applicantId: studentSubmissions.applicantId,
+        fullName: studentSubmissions.fullName,
+        email: studentSubmissions.email,
+        personalInfo: studentSubmissions.personalInfo,
+        meritCredentials: studentSubmissions.meritCredentials,
+        coursePreference: studentSubmissions.coursePreference,
+        subjectPreferences: studentSubmissions.subjectPreferences,
+        educationalInfo: studentSubmissions.educationalInfo,
+        appliedPreferences: studentSubmissions.appliedPreferences,
+      })
+      .from(studentReferrals)
+      .innerJoin(
+        studentSubmissions,
+        eq(studentReferrals.studentId, studentSubmissions.id),
+      )
+      .where(whereClause)
+      .orderBy(desc(studentReferrals.referredAt), desc(studentReferrals.id));
+
+    return NextResponse.json({ students: referralRows });
+  }
+
+  const [[totalRow], referralRows] = await Promise.all([
+    db
+      .select({ total: count() })
+      .from(studentReferrals)
+      .innerJoin(
+        studentSubmissions,
+        eq(studentReferrals.studentId, studentSubmissions.id),
+      )
+      .where(whereClause),
+    db
+      .select({
+        referralId: studentReferrals.id,
+        referralStatus: studentReferrals.status,
+        scholarshipTitle: studentReferrals.scholarshipTitle,
+        scholarshipPercentage: studentReferrals.scholarshipPercentage,
+        referredAt: studentReferrals.referredAt,
+        offeredAt: studentReferrals.offeredAt,
+        acceptedAt: studentReferrals.acceptedAt,
+        id: studentSubmissions.id,
+        applicantId: studentSubmissions.applicantId,
+        fullName: studentSubmissions.fullName,
+        email: studentSubmissions.email,
+        personalInfo: studentSubmissions.personalInfo,
+        meritCredentials: studentSubmissions.meritCredentials,
+        coursePreference: studentSubmissions.coursePreference,
+        subjectPreferences: studentSubmissions.subjectPreferences,
+        educationalInfo: studentSubmissions.educationalInfo,
+        appliedPreferences: studentSubmissions.appliedPreferences,
+      })
+      .from(studentReferrals)
+      .innerJoin(
+        studentSubmissions,
+        eq(studentReferrals.studentId, studentSubmissions.id),
+      )
+      .where(whereClause)
+      .orderBy(desc(studentReferrals.referredAt), desc(studentReferrals.id))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  return NextResponse.json({
+    students: referralRows,
+    pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
+  });
 }
 
 const OfferSchema = z.object({

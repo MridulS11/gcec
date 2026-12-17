@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { A2ADepartmentItem } from "./A2AStaffSection";
 import {
   DataListBody,
@@ -9,6 +11,7 @@ import {
   DataListEmpty,
   DataListHeader,
   DataListHeaderCell,
+  DataListPagination,
   DataListRow,
   DataListShell,
   DataListStatusBadge,
@@ -74,9 +77,18 @@ export function A2AActivitySection({
   onRefresh: () => Promise<void>;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 250);
   const [userFilter, setUserFilter] = useState("ALL");
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const [pagedActivities, setPagedActivities] =
+    useState<A2AActivityRecord[]>(activities);
+  const [pagination, setPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 15, activities.length),
+  );
+  const [fetchingPage, setFetchingPage] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const visibleDepartments = useMemo(() => {
@@ -85,8 +97,10 @@ export function A2AActivitySection({
   }, [departments, scopedDepartmentIds, isSuperAdmin]);
 
   const hasHQWide = useMemo(
-    () => activities.some((a) => a.departmentId === null),
-    [activities],
+    () =>
+      activities.some((a) => a.departmentId === null) ||
+      pagedActivities.some((a) => a.departmentId === null),
+    [activities, pagedActivities],
   );
 
   const actorOptions = useMemo(() => {
@@ -94,55 +108,49 @@ export function A2AActivitySection({
       string,
       { email: string; name: string | null }
     >();
-    for (const act of activities) {
+    for (const act of [...activities, ...pagedActivities]) {
       const key = act.actorEmail.toLowerCase();
       if (!map.has(key)) map.set(key, { email: key, name: act.actorName });
     }
     return Array.from(map.values());
-  }, [activities]);
+  }, [activities, pagedActivities]);
 
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return activities.filter((act) => {
-      if (q) {
-        const hay = [
-          act.actorName || "",
-          act.actorEmail,
-          act.actorStaffCode || "",
-          act.action,
-          formatActionLabel(act.action),
-          act.entityLabel,
-          act.details || "",
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
+  const fetchActivities = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
+      if (userFilter !== "ALL") params.set("actorEmail", userFilter);
+      if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
+      if (categoryFilter !== "ALL") params.set("entityType", categoryFilter);
+
+      const res = await fetch(`/api/a2a/activities?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPagedActivities(data.activities || []);
+        if (data.pagination) setPagination(data.pagination);
       }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [page, pageSize, debouncedSearch, userFilter, deptFilter, categoryFilter]);
 
-      if (userFilter !== "ALL" && act.actorEmail.toLowerCase() !== userFilter) {
-        return false;
-      }
-
-      if (categoryFilter !== "ALL" && act.entityType !== categoryFilter) {
-        return false;
-      }
-
-      if (deptFilter !== "ALL") {
-        if (deptFilter === "HQ_WIDE") {
-          if (act.departmentId !== null) return false;
-        } else if (act.departmentId !== Number(deptFilter)) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [activities, searchQuery, userFilter, categoryFilter, deptFilter]);
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchActivities();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchActivities]);
 
   async function handleRefresh() {
     setRefreshing(true);
     try {
-      await onRefresh();
+      await Promise.all([fetchActivities(), onRefresh()]);
     } finally {
       setRefreshing(false);
     }
@@ -180,7 +188,10 @@ export function A2AActivitySection({
             <input
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search user, Staff ID, action..."
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             />
@@ -192,7 +203,10 @@ export function A2AActivitySection({
             </label>
             <select
               value={userFilter}
-              onChange={(e) => setUserFilter(e.target.value)}
+              onChange={(e) => {
+                setUserFilter(e.target.value);
+                setPage(1);
+              }}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
               <option value="ALL">All Users</option>
@@ -210,7 +224,10 @@ export function A2AActivitySection({
             </label>
             <select
               value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
+              onChange={(e) => {
+                setDeptFilter(e.target.value);
+                setPage(1);
+              }}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
               <option value="ALL">All Permitted Departments</option>
@@ -229,7 +246,10 @@ export function A2AActivitySection({
             </label>
             <select
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setPage(1);
+              }}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
               <option value="ALL">All Categories</option>
@@ -254,11 +274,11 @@ export function A2AActivitySection({
           <DataListHeaderCell label="Timestamp" sortable alignRight />
         </DataListHeader>
 
-        {filtered.length === 0 ? (
+        {pagedActivities.length === 0 ? (
           <DataListEmpty message="No A2A activity records match the selected filters." />
         ) : (
           <DataListBody>
-            {filtered.map((act) => {
+            {pagedActivities.map((act) => {
               const dept = act.departmentId
                 ? departments.find((d) => d.id === act.departmentId)
                 : null;
@@ -299,6 +319,17 @@ export function A2AActivitySection({
           </DataListBody>
         )}
       </DataListContainer>
+
+      <DataListPagination
+        pagination={pagination}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+        pageSizeOptions={[15, 30, 50]}
+        loading={fetchingPage}
+      />
     </DataListShell>
   );
 }

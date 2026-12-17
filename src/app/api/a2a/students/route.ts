@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  or,
+} from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -10,8 +19,9 @@ import {
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getServerSession();
   if (!session || session.portal !== "A2A") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -26,10 +36,10 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const allStudents = await db
-    .select()
-    .from(studentSubmissions)
-    .orderBy(desc(studentSubmissions.createdAt));
+  const statusParam = req.nextUrl.searchParams.get("status")?.toUpperCase();
+  const usePaginatedMode =
+    statusParam === "PENDING" || statusParam === "VALIDATED";
+
   const validatedInstitutes = await db
     .select({
       id: institutes.id,
@@ -38,6 +48,221 @@ export async function GET() {
     })
     .from(institutes)
     .where(eq(institutes.validationStatus, "VALIDATED"));
+
+  const publishedScholarships = await db
+    .select()
+    .from(scholarships)
+    .where(eq(scholarships.isPublished, true))
+    .orderBy(desc(scholarships.createdAt));
+
+  const instMap = new Map(validatedInstitutes.map((i) => [i.id, i]));
+
+  function enrichStudents(
+    rows: (typeof studentSubmissions.$inferSelect)[],
+    refsList: {
+      id: number;
+      studentId: number;
+      instituteId: number;
+      instituteName: string;
+      instituteCode: string;
+      scholarshipId: number | null;
+      scholarshipTitle: string | null;
+      scholarshipPercentage: number | null;
+      status: string;
+      referredAt: Date;
+      offeredAt: Date | null;
+      acceptedAt: Date | null;
+    }[],
+  ) {
+    const referralsByStudent = new Map<number, typeof refsList>();
+    for (const ref of refsList) {
+      const list = referralsByStudent.get(ref.studentId) ?? [];
+      list.push(ref);
+      referralsByStudent.set(ref.studentId, list);
+    }
+
+    return rows.map((s) => {
+      const refs = [...(referralsByStudent.get(s.id) ?? [])];
+      if (
+        s.referredInstituteId &&
+        !refs.some((r) => r.instituteId === s.referredInstituteId)
+      ) {
+        const inst = instMap.get(s.referredInstituteId);
+        if (inst) {
+          refs.push({
+            id: -s.id,
+            studentId: s.id,
+            instituteId: inst.id,
+            instituteName: inst.name,
+            instituteCode: inst.instituteCode,
+            scholarshipId: null,
+            scholarshipTitle: null,
+            scholarshipPercentage: null,
+            status: "REFERRED",
+            referredAt: s.referredAt ?? s.createdAt,
+            offeredAt: null,
+            acceptedAt: null,
+          });
+        }
+      }
+
+      let applicationStatus:
+        | "PENDING"
+        | "VERIFIED"
+        | "REFERRED"
+        | "OFFERED"
+        | "ACCEPTED" = s.isValidated ? "VERIFIED" : "PENDING";
+
+      if (s.isValidated && refs.length > 0) {
+        if (refs.some((r) => r.status === "ACCEPTED")) {
+          applicationStatus = "ACCEPTED";
+        } else if (refs.some((r) => r.status === "OFFERED")) {
+          applicationStatus = "OFFERED";
+        } else {
+          applicationStatus = "REFERRED";
+        }
+      }
+
+      const rawPrefs = s.appliedPreferences as
+        | {
+            mappings?: unknown[];
+            institutes?: unknown[];
+            courses?: unknown[];
+            scholarships?: unknown[];
+            appliedAt?: string | null;
+          }
+        | null
+        | undefined;
+
+      return {
+        ...s,
+        appliedPreferences: {
+          mappings: Array.isArray(rawPrefs?.mappings) ? rawPrefs.mappings : [],
+          institutes: Array.isArray(rawPrefs?.institutes)
+            ? rawPrefs.institutes
+            : [],
+          courses: Array.isArray(rawPrefs?.courses) ? rawPrefs.courses : [],
+          scholarships: Array.isArray(rawPrefs?.scholarships)
+            ? rawPrefs.scholarships
+            : [],
+          appliedAt:
+            typeof rawPrefs?.appliedAt === "string" ? rawPrefs.appliedAt : null,
+        },
+        referrals: refs,
+        applicationStatus,
+      };
+    });
+  }
+
+  if (usePaginatedMode) {
+    const { page, pageSize, offset, pattern } = parsePaginationParams(
+      req.nextUrl.searchParams,
+      { defaultPageSize: 10 },
+    );
+
+    const statusCond = eq(
+      studentSubmissions.isValidated,
+      statusParam === "VALIDATED",
+    );
+
+    const searchCond = pattern
+      ? or(
+          ilike(studentSubmissions.fullName, pattern),
+          ilike(studentSubmissions.applicantId, pattern),
+          ilike(studentSubmissions.email, pattern),
+          ilike(studentSubmissions.coursePreference, pattern),
+          exists(
+            db
+              .select({ one: studentReferrals.id })
+              .from(studentReferrals)
+              .innerJoin(
+                institutes,
+                eq(studentReferrals.instituteId, institutes.id),
+              )
+              .where(
+                and(
+                  eq(studentReferrals.studentId, studentSubmissions.id),
+                  or(
+                    ilike(institutes.name, pattern),
+                    ilike(institutes.instituteCode, pattern),
+                    ilike(studentReferrals.scholarshipTitle, pattern),
+                    ilike(studentReferrals.status, pattern),
+                  ),
+                ),
+              ),
+          ),
+        )
+      : undefined;
+
+    const whereClause = searchCond ? and(statusCond, searchCond) : statusCond;
+
+    const [[totalRow], [pendingRow], [validatedRow], pageRows] =
+      await Promise.all([
+        db
+          .select({ total: count() })
+          .from(studentSubmissions)
+          .where(whereClause),
+        db
+          .select({ total: count() })
+          .from(studentSubmissions)
+          .where(eq(studentSubmissions.isValidated, false)),
+        db
+          .select({ total: count() })
+          .from(studentSubmissions)
+          .where(eq(studentSubmissions.isValidated, true)),
+        db
+          .select()
+          .from(studentSubmissions)
+          .where(whereClause)
+          .orderBy(desc(studentSubmissions.createdAt), desc(studentSubmissions.id))
+          .limit(pageSize)
+          .offset(offset),
+      ]);
+
+    const pageIds = pageRows.map((s) => s.id);
+    const pageReferrals =
+      pageIds.length > 0
+        ? await db
+            .select({
+              id: studentReferrals.id,
+              studentId: studentReferrals.studentId,
+              instituteId: studentReferrals.instituteId,
+              instituteName: institutes.name,
+              instituteCode: institutes.instituteCode,
+              scholarshipId: studentReferrals.scholarshipId,
+              scholarshipTitle: studentReferrals.scholarshipTitle,
+              scholarshipPercentage: studentReferrals.scholarshipPercentage,
+              status: studentReferrals.status,
+              referredAt: studentReferrals.referredAt,
+              offeredAt: studentReferrals.offeredAt,
+              acceptedAt: studentReferrals.acceptedAt,
+            })
+            .from(studentReferrals)
+            .innerJoin(
+              institutes,
+              eq(studentReferrals.instituteId, institutes.id),
+            )
+            .where(inArray(studentReferrals.studentId, pageIds))
+            .orderBy(desc(studentReferrals.referredAt))
+        : [];
+
+    const total = Number(totalRow?.total ?? 0);
+    return NextResponse.json({
+      students: enrichStudents(pageRows, pageReferrals),
+      pagination: buildPaginationMeta(page, pageSize, total),
+      counts: {
+        applications: Number(pendingRow?.total ?? 0),
+        verified: Number(validatedRow?.total ?? 0),
+      },
+      validatedInstitutes,
+      scholarships: publishedScholarships,
+    });
+  }
+
+  const allStudents = await db
+    .select()
+    .from(studentSubmissions)
+    .orderBy(desc(studentSubmissions.createdAt), desc(studentSubmissions.id));
   const allReferrals = await db
     .select({
       id: studentReferrals.id,
@@ -56,92 +281,8 @@ export async function GET() {
     .from(studentReferrals)
     .innerJoin(institutes, eq(studentReferrals.instituteId, institutes.id))
     .orderBy(desc(studentReferrals.referredAt));
-  const publishedScholarships = await db
-    .select()
-    .from(scholarships)
-    .where(eq(scholarships.isPublished, true))
-    .orderBy(desc(scholarships.createdAt));
 
-  const instMap = new Map(validatedInstitutes.map((i) => [i.id, i]));
-  const referralsByStudent = new Map<
-    number,
-    (typeof allReferrals)[number][]
-  >();
-  for (const ref of allReferrals) {
-    const list = referralsByStudent.get(ref.studentId) ?? [];
-    list.push(ref);
-    referralsByStudent.set(ref.studentId, list);
-  }
-
-  const enriched = allStudents.map((s) => {
-    const refs = [...(referralsByStudent.get(s.id) ?? [])];
-    // Include legacy referredInstituteId fallback if not already in student_referrals
-    if (
-      s.referredInstituteId &&
-      !refs.some((r) => r.instituteId === s.referredInstituteId)
-    ) {
-      const inst = instMap.get(s.referredInstituteId);
-      if (inst) {
-        refs.push({
-          id: -s.id,
-          studentId: s.id,
-          instituteId: inst.id,
-          instituteName: inst.name,
-          instituteCode: inst.instituteCode,
-          scholarshipId: null,
-          scholarshipTitle: null,
-          scholarshipPercentage: null,
-          status: "REFERRED",
-          referredAt: s.referredAt ?? s.createdAt,
-          offeredAt: null,
-          acceptedAt: null,
-        });
-      }
-    }
-
-    let applicationStatus: "PENDING" | "VERIFIED" | "REFERRED" | "OFFERED" | "ACCEPTED" =
-      s.isValidated ? "VERIFIED" : "PENDING";
-
-    if (s.isValidated && refs.length > 0) {
-      if (refs.some((r) => r.status === "ACCEPTED")) {
-        applicationStatus = "ACCEPTED";
-      } else if (refs.some((r) => r.status === "OFFERED")) {
-        applicationStatus = "OFFERED";
-      } else {
-        applicationStatus = "REFERRED";
-      }
-    }
-
-    const rawPrefs = s.appliedPreferences as
-      | {
-          mappings?: unknown[];
-          institutes?: unknown[];
-          courses?: unknown[];
-          scholarships?: unknown[];
-          appliedAt?: string | null;
-        }
-      | null
-      | undefined;
-
-    return {
-      ...s,
-      appliedPreferences: {
-        mappings: Array.isArray(rawPrefs?.mappings) ? rawPrefs.mappings : [],
-        institutes: Array.isArray(rawPrefs?.institutes)
-          ? rawPrefs.institutes
-          : [],
-        courses: Array.isArray(rawPrefs?.courses) ? rawPrefs.courses : [],
-        scholarships: Array.isArray(rawPrefs?.scholarships)
-          ? rawPrefs.scholarships
-          : [],
-        appliedAt:
-          typeof rawPrefs?.appliedAt === "string" ? rawPrefs.appliedAt : null,
-      },
-      referrals: refs,
-      applicationStatus,
-    };
-  });
-
+  const enriched = enrichStudents(allStudents, allReferrals);
   return NextResponse.json({
     pending: enriched.filter((s) => !s.isValidated),
     validated: enriched.filter((s) => s.isValidated),

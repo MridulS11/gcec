@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { asc, count, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { masterCourses } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { ensureMasterCourses } from "@/lib/master-courses";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 const AddMasterCourseSchema = z.object({
   code: z
@@ -20,9 +21,41 @@ const AddMasterCourseSchema = z.object({
     .default("UNDERGRADUATE"),
 });
 
-export async function GET() {
-  const list = await ensureMasterCourses();
-  return NextResponse.json({ masterCourses: list });
+export async function GET(req: NextRequest) {
+  const { page, pageSize, offset, pattern, isPaginated } =
+    parsePaginationParams(req.nextUrl.searchParams, { defaultPageSize: 10 });
+
+  if (!isPaginated) {
+    const list = await ensureMasterCourses();
+    return NextResponse.json({ masterCourses: list });
+  }
+
+  await ensureMasterCourses();
+
+  const whereClause = pattern
+    ? or(
+        ilike(masterCourses.name, pattern),
+        ilike(masterCourses.code, pattern),
+        ilike(masterCourses.level, pattern),
+      )
+    : undefined;
+
+  const [[totalRow], rows] = await Promise.all([
+    db.select({ total: count() }).from(masterCourses).where(whereClause),
+    db
+      .select()
+      .from(masterCourses)
+      .where(whereClause)
+      .orderBy(asc(masterCourses.name), asc(masterCourses.id))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  const total = Number(totalRow?.total ?? 0);
+  return NextResponse.json({
+    masterCourses: rows,
+    pagination: buildPaginationMeta(page, pageSize, total),
+  });
 }
 
 export async function POST(req: NextRequest) {

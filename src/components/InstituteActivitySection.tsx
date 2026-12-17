@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   DataListBody,
   DataListCell,
@@ -8,6 +10,7 @@ import {
   DataListEmpty,
   DataListHeader,
   DataListHeaderCell,
+  DataListPagination,
   DataListRow,
   DataListShell,
   DataListStatusBadge,
@@ -72,16 +75,25 @@ export function InstituteActivitySection({
   onRefresh: () => Promise<void>;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 250);
   const [userFilter, setUserFilter] = useState("ALL");
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const [pagedActivities, setPagedActivities] =
+    useState<ActivityRecord[]>(activities);
+  const [pagination, setPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 15, activities.length),
+  );
+  const [fetchingPage, setFetchingPage] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const visibleDeptOptions = useMemo(() => {
     if (departments.length > 0) return departments;
     const seen = new Set<number>();
     const list: DeptScopeItem[] = [];
-    for (const act of activities) {
+    for (const act of [...activities, ...pagedActivities]) {
       if (act.departmentId && !seen.has(act.departmentId)) {
         const match = allDepartments.find((d) => d.id === act.departmentId);
         if (match) {
@@ -91,11 +103,13 @@ export function InstituteActivitySection({
       }
     }
     return list;
-  }, [departments, activities, allDepartments]);
+  }, [departments, activities, pagedActivities, allDepartments]);
 
   const hasInstituteWideActivities = useMemo(
-    () => activities.some((a) => a.departmentId === null),
-    [activities],
+    () =>
+      activities.some((a) => a.departmentId === null) ||
+      pagedActivities.some((a) => a.departmentId === null),
+    [activities, pagedActivities],
   );
 
   const actorOptions = useMemo(() => {
@@ -103,7 +117,7 @@ export function InstituteActivitySection({
       string,
       { email: string; name: string | null; memberCode: string | null }
     >();
-    for (const act of activities) {
+    for (const act of [...activities, ...pagedActivities]) {
       const key = act.actorEmail.toLowerCase();
       if (!map.has(key)) {
         map.set(key, {
@@ -114,7 +128,7 @@ export function InstituteActivitySection({
       }
     }
     return Array.from(map.values());
-  }, [activities]);
+  }, [activities, pagedActivities]);
 
   function resolveDepartmentLabel(departmentId: number | null): string | null {
     if (!departmentId) return null;
@@ -127,59 +141,38 @@ export function InstituteActivitySection({
       : `${dept.name} (${dept.code})`;
   }
 
-  const filteredActivities = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return activities.filter((act) => {
-      if (q) {
-        const hay = [
-          act.actorName || "",
-          act.actorEmail,
-          act.actorMemberCode || "",
-          act.action,
-          formatActionLabel(act.action),
-          act.entityLabel,
-          act.details || "",
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
+  const fetchActivities = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
+      if (userFilter !== "ALL") params.set("actorEmail", userFilter);
+      if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
+      if (categoryFilter !== "ALL") params.set("entityType", categoryFilter);
 
-      if (userFilter !== "ALL") {
-        if (act.actorEmail.toLowerCase() !== userFilter) return false;
+      const res = await fetch(
+        `/api/institute/activities?${params.toString()}`,
+        { cache: "no-store" },
+      );
+      const data = await res.json();
+      if (res.ok) {
+        setPagedActivities(data.activities || []);
+        if (data.pagination) setPagination(data.pagination);
       }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [page, pageSize, debouncedSearch, userFilter, deptFilter, categoryFilter]);
 
-      if (categoryFilter !== "ALL") {
-        if (act.entityType !== categoryFilter) return false;
-      }
-
-      if (deptFilter !== "ALL") {
-        if (deptFilter === "INSTITUTE_WIDE") {
-          if (act.departmentId !== null) return false;
-        } else {
-          const targetId = Number(deptFilter);
-          if (!act.departmentId) return false;
-          if (act.departmentId !== targetId) {
-            const actDept = allDepartments.find(
-              (d) => d.id === act.departmentId,
-            );
-            if (actDept?.parentDepartmentId !== targetId) {
-              return false;
-            }
-          }
-        }
-      }
-
-      return true;
-    });
-  }, [
-    activities,
-    searchQuery,
-    userFilter,
-    categoryFilter,
-    deptFilter,
-    allDepartments,
-  ]);
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchActivities();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchActivities]);
 
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
@@ -190,7 +183,7 @@ export function InstituteActivitySection({
   async function handleRefresh() {
     setRefreshing(true);
     try {
-      await onRefresh();
+      await Promise.all([fetchActivities(), onRefresh()]);
     } finally {
       setRefreshing(false);
     }
@@ -229,7 +222,10 @@ export function InstituteActivitySection({
             <input
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search user, Member ID, action, item..."
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900"
             />
@@ -241,7 +237,10 @@ export function InstituteActivitySection({
             </label>
             <select
               value={userFilter}
-              onChange={(e) => setUserFilter(e.target.value)}
+              onChange={(e) => {
+                setUserFilter(e.target.value);
+                setPage(1);
+              }}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
               <option value="ALL">All Users</option>
@@ -259,7 +258,10 @@ export function InstituteActivitySection({
             </label>
             <select
               value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
+              onChange={(e) => {
+                setDeptFilter(e.target.value);
+                setPage(1);
+              }}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
               <option value="ALL">All Permitted Departments</option>
@@ -280,7 +282,10 @@ export function InstituteActivitySection({
             </label>
             <select
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setPage(1);
+              }}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
               <option value="ALL">All Categories</option>
@@ -296,8 +301,8 @@ export function InstituteActivitySection({
 
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
           <span>
-            Showing {filteredActivities.length} of {activities.length} record
-            {activities.length === 1 ? "" : "s"}
+            Showing {pagedActivities.length} of {pagination.total} record
+            {pagination.total === 1 ? "" : "s"}
           </span>
           {hasActiveFilters && (
             <button
@@ -307,6 +312,7 @@ export function InstituteActivitySection({
                 setUserFilter("ALL");
                 setDeptFilter("ALL");
                 setCategoryFilter("ALL");
+                setPage(1);
               }}
               className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
             >
@@ -325,17 +331,17 @@ export function InstituteActivitySection({
           <DataListHeaderCell label="Timestamp" sortable alignRight />
         </DataListHeader>
 
-        {filteredActivities.length === 0 ? (
+        {pagedActivities.length === 0 ? (
           <DataListEmpty
             message={
-              activities.length === 0
+              !hasActiveFilters
                 ? "No activity recorded yet in your permitted departments."
                 : "No activity records match the selected filters."
             }
           />
         ) : (
           <DataListBody>
-            {filteredActivities.map((act) => {
+            {pagedActivities.map((act) => {
               const deptLabel = resolveDepartmentLabel(act.departmentId);
 
               return (
@@ -369,6 +375,17 @@ export function InstituteActivitySection({
           </DataListBody>
         )}
       </DataListContainer>
+
+      <DataListPagination
+        pagination={pagination}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+        pageSizeOptions={[15, 30, 50]}
+        loading={fetchingPage}
+      />
     </DataListShell>
   );
 }

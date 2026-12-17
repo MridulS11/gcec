@@ -1,0 +1,105 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import { db } from "@/db";
+import { a2aActivities } from "@/db/schema";
+import { getServerSession } from "@/lib/demo-session";
+import { resolveA2AContext } from "@/lib/a2a-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+
+export async function GET(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin && !ctx.permissions.activity.view) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const sp = req.nextUrl.searchParams;
+  const { page, pageSize, offset, pattern } = parsePaginationParams(sp, {
+    defaultPageSize: 15,
+  });
+  const entityTypeParam = sp.get("entityType");
+  const deptIdParam = sp.get("departmentId");
+  const actorEmailParam = sp.get("actorEmail");
+
+  const conditions: SQL[] = [];
+
+  // Enforce RBAC department scoping directly in SQL
+  if (
+    !ctx.isSuperAdmin &&
+    ctx.accessLevel !== "SUPER_ADMIN" &&
+    ctx.scopedDepartmentIds.length > 0
+  ) {
+    conditions.push(
+      inArray(a2aActivities.departmentId, ctx.scopedDepartmentIds),
+    );
+  }
+
+  if (actorEmailParam && actorEmailParam !== "ALL") {
+    conditions.push(
+      eq(a2aActivities.actorEmail, actorEmailParam.trim().toLowerCase()),
+    );
+  }
+
+  if (entityTypeParam && entityTypeParam !== "ALL") {
+    conditions.push(eq(a2aActivities.entityType, entityTypeParam));
+  }
+
+  if (deptIdParam && deptIdParam !== "ALL") {
+    if (deptIdParam === "HQ_WIDE") {
+      conditions.push(sql`${a2aActivities.departmentId} IS NULL`);
+    } else {
+      const parsedDept = Number.parseInt(deptIdParam, 10);
+      if (Number.isFinite(parsedDept) && parsedDept > 0) {
+        conditions.push(eq(a2aActivities.departmentId, parsedDept));
+      }
+    }
+  }
+
+  if (pattern) {
+    const searchCond = or(
+      ilike(a2aActivities.actorName, pattern),
+      ilike(a2aActivities.actorEmail, pattern),
+      ilike(a2aActivities.actorStaffCode, pattern),
+      ilike(a2aActivities.action, pattern),
+      ilike(a2aActivities.entityLabel, pattern),
+      ilike(a2aActivities.details, pattern),
+    );
+    if (searchCond) conditions.push(searchCond);
+  }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [[totalRow], rows] = await Promise.all([
+    db.select({ total: count() }).from(a2aActivities).where(whereClause),
+    db
+      .select()
+      .from(a2aActivities)
+      .where(whereClause)
+      .orderBy(desc(a2aActivities.createdAt), desc(a2aActivities.id))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  return NextResponse.json({
+    activities: rows,
+    pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
+  });
+}

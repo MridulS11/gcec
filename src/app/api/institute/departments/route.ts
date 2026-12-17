@@ -1,5 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db";
 import { courses, instituteDepartments } from "@/db/schema";
@@ -9,6 +22,156 @@ import {
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+
+export async function GET(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "INSTITUTE") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveInstituteContext(session.email);
+  if (!ctx || ctx.institute.validationStatus !== "VALIDATED") {
+    return NextResponse.json({
+      departments: [],
+      pagination: buildPaginationMeta(1, 10, 0),
+    });
+  }
+
+  if (!ctx.permissions.departments.view) {
+    return NextResponse.json(
+      { error: "You do not have permission to view departments." },
+      { status: 403 },
+    );
+  }
+
+  const { page, pageSize, offset, pattern } = parsePaginationParams(
+    req.nextUrl.searchParams,
+    { defaultPageSize: 10 },
+  );
+
+  const subAlias = alias(instituteDepartments, "sub_depts");
+  const parentAlias = alias(instituteDepartments, "parent_depts");
+
+  const conditions: SQL[] = [
+    eq(instituteDepartments.instituteId, ctx.institute.id),
+    isNull(instituteDepartments.parentDepartmentId),
+  ];
+
+  // Apply RBAC scoping in SQL: parent is accessible if scopedDepartmentIds includes parent.id OR includes any child sub-department of parent
+  if (
+    ctx.accessLevel !== "SUPER_ADMIN" &&
+    ctx.accessLevel !== "VC_REGISTRAR" &&
+    ctx.scopedDepartmentIds.length > 0
+  ) {
+    const rbacCond = or(
+      inArray(instituteDepartments.id, ctx.scopedDepartmentIds),
+      exists(
+        db
+          .select({ one: subAlias.id })
+          .from(subAlias)
+          .where(
+            and(
+              eq(subAlias.instituteId, ctx.institute.id),
+              eq(subAlias.parentDepartmentId, instituteDepartments.id),
+              inArray(subAlias.id, ctx.scopedDepartmentIds),
+            ),
+          ),
+      ),
+    );
+    if (rbacCond) conditions.push(rbacCond);
+  }
+
+  if (pattern) {
+    const searchCond = or(
+      ilike(instituteDepartments.name, pattern),
+      ilike(instituteDepartments.code, pattern),
+      exists(
+        db
+          .select({ one: parentAlias.id })
+          .from(parentAlias)
+          .where(
+            and(
+              eq(parentAlias.instituteId, ctx.institute.id),
+              eq(parentAlias.parentDepartmentId, instituteDepartments.id),
+              or(
+                ilike(parentAlias.name, pattern),
+                ilike(parentAlias.code, pattern),
+              ),
+            ),
+          ),
+      ),
+    );
+    if (searchCond) conditions.push(searchCond);
+  }
+
+  const whereClause = and(...conditions);
+
+  const [[totalRow], parentRows] = await Promise.all([
+    db
+      .select({ total: count() })
+      .from(instituteDepartments)
+      .where(whereClause),
+    db
+      .select()
+      .from(instituteDepartments)
+      .where(whereClause)
+      .orderBy(asc(instituteDepartments.name), asc(instituteDepartments.id))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  const parentIds = parentRows.map((p) => p.id);
+  const childRows =
+    parentIds.length > 0
+      ? await db
+          .select()
+          .from(instituteDepartments)
+          .where(
+            and(
+              eq(instituteDepartments.instituteId, ctx.institute.id),
+              inArray(instituteDepartments.parentDepartmentId, parentIds),
+            ),
+          )
+          .orderBy(asc(instituteDepartments.name), asc(instituteDepartments.id))
+      : [];
+
+  const allInstituteDepts = await db
+    .select({
+      id: instituteDepartments.id,
+      parentDepartmentId: instituteDepartments.parentDepartmentId,
+    })
+    .from(instituteDepartments)
+    .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+  const visibleChildren = childRows.filter((c) =>
+    canAccessDepartment(ctx, c.id, allInstituteDepts),
+  );
+
+  // Also preserve reference if unused sql
+  void sql;
+
+  const childrenByParent = new Map<
+    number,
+    (typeof instituteDepartments.$inferSelect)[]
+  >();
+  for (const child of visibleChildren) {
+    if (!child.parentDepartmentId) continue;
+    const arr = childrenByParent.get(child.parentDepartmentId) ?? [];
+    arr.push(child);
+    childrenByParent.set(child.parentDepartmentId, arr);
+  }
+
+  const grouped = parentRows.map((p) => ({
+    ...p,
+    subDepartments: childrenByParent.get(p.id) ?? [],
+  }));
+
+  return NextResponse.json({
+    departments: grouped,
+    pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
+  });
+}
 
 const DeptItemSchema = z.object({
   code: z.string().min(2).max(16),

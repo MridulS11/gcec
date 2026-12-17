@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -14,6 +14,7 @@ import {
   recordA2AActivity,
   resolveA2AContext,
 } from "@/lib/a2a-rbac";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 const SectionPermSchema = z.object({
   view: z.boolean(),
@@ -85,18 +86,48 @@ function toNumberArray(raw: unknown): number[] {
     : [];
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getServerSession();
   if (!session || session.portal !== "A2A") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const roles = await db
-    .select()
-    .from(a2aRoles)
-    .orderBy(asc(a2aRoles.createdAt));
+  const { page, pageSize, offset, pattern, isPaginated } =
+    parsePaginationParams(req.nextUrl.searchParams, { defaultPageSize: 10 });
 
-  return NextResponse.json({ roles });
+  if (!isPaginated) {
+    const roles = await db
+      .select()
+      .from(a2aRoles)
+      .orderBy(asc(a2aRoles.createdAt), asc(a2aRoles.id));
+
+    return NextResponse.json({ roles });
+  }
+
+  const whereClause = pattern
+    ? or(
+        ilike(a2aRoles.name, pattern),
+        ilike(a2aRoles.description, pattern),
+        ilike(a2aRoles.accessLevel, pattern),
+      )
+    : undefined;
+
+  const [[totalRow], rows] = await Promise.all([
+    db.select({ total: count() }).from(a2aRoles).where(whereClause),
+    db
+      .select()
+      .from(a2aRoles)
+      .where(whereClause)
+      .orderBy(asc(a2aRoles.createdAt), asc(a2aRoles.id))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  const total = Number(totalRow?.total ?? 0);
+  return NextResponse.json({
+    roles: rows,
+    pagination: buildPaginationMeta(page, pageSize, total),
+  });
 }
 
 export async function POST(req: NextRequest) {

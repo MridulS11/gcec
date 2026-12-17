@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
   DataListBody,
@@ -10,6 +12,7 @@ import {
   DataListEmpty,
   DataListHeader,
   DataListHeaderCell,
+  DataListPagination,
   DataListRow,
   DataListSearchInput,
   DataListStatusBadge,
@@ -88,6 +91,16 @@ export function InstituteCoursesSection({
   // Add Course State
   const [showAddCourseModal, setShowAddCourseModal] = useState(false);
   const [courseSearch, setCourseSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(courseSearch, 250);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [pagedCourses, setPagedCourses] = useState<CourseRecord[]>(courses);
+  const [pagedSubjects, setPagedSubjects] =
+    useState<CourseSubjectRecord[]>(courseSubjects);
+  const [pagination, setPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, courses.length),
+  );
+  const [fetchingPage, setFetchingPage] = useState(false);
   const [courseParentDeptId, setCourseParentDeptId] = useState<number>(0);
   const [courseSubDeptId, setCourseSubDeptId] = useState<number>(0);
   const [selectedMasterCourseId, setSelectedMasterCourseId] =
@@ -233,28 +246,40 @@ export function InstituteCoursesSection({
     return `${selectedMasterCourse.code}${suffix}`.slice(0, 12);
   })();
 
-  const filteredCourses = useMemo(() => {
-    const q = courseSearch.trim().toLowerCase();
-    if (!q) return courses;
-    return courses.filter((c) => {
-      const dept =
-        allDepartments.find((d) => d.id === c.instituteDepartmentId) ??
-        departments.find((d) => d.id === c.instituteDepartmentId);
-      return [
-        c.title,
-        c.courseId,
-        c.courseCode,
-        String(c.startYear ?? 2026),
-        c.termType,
-        dept?.name || "",
-        dept?.code || "",
-        c.isActive === false ? "paused" : "active",
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q);
-    });
-  }, [courses, courseSearch, allDepartments, departments]);
+  const fetchCourses = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      if (debouncedSearch.trim()) {
+        params.set("q", debouncedSearch.trim());
+      }
+      const res = await fetch(`/api/institute/courses?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPagedCourses(data.courses || []);
+        setPagedSubjects(data.courseSubjects || []);
+        if (data.pagination) setPagination(data.pagination);
+      }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [page, pageSize, debouncedSearch]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchCourses();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchCourses]);
+
+  const refreshAllCourses = useCallback(async () => {
+    await Promise.all([fetchCourses(), onReload()]);
+  }, [fetchCourses, onReload]);
 
   async function handleAddCourse(e: React.FormEvent) {
     e.preventDefault();
@@ -302,7 +327,7 @@ export function InstituteCoursesSection({
       const courseMsg = `Added course ${data.course?.courseId || ""}.`;
       setSuccessMsg(courseMsg);
       showSnackbar(courseMsg);
-      await onReload();
+      await refreshAllCourses();
     } finally {
       setAddingCourse(false);
     }
@@ -335,7 +360,7 @@ export function InstituteCoursesSection({
         : `Paused "${c.title}".`;
       setSuccessMsg(msg);
       showSnackbar(msg, nextActive ? "success" : "info");
-      await onReload();
+      await refreshAllCourses();
     } finally {
       setBusyCourseId(null);
     }
@@ -379,7 +404,7 @@ export function InstituteCoursesSection({
       setEditingCourseModal(null);
       setSuccessMsg(msg);
       showSnackbar(msg);
-      await onReload();
+      await refreshAllCourses();
     } finally {
       setSavingCourseModal(false);
     }
@@ -409,7 +434,7 @@ export function InstituteCoursesSection({
       setConfirmDeleteCourse(null);
       setSuccessMsg(msg);
       showSnackbar(msg);
-      await onReload();
+      await refreshAllCourses();
     } finally {
       setDeletingCourse(false);
     }
@@ -454,7 +479,7 @@ export function InstituteCoursesSection({
       if (editTermType === "SEMESTER" && selectedTerm > 2) setSelectedTerm(1);
       setSuccessMsg("Course duration & term structure updated.");
       showSnackbar("Course duration & term structure updated.");
-      await onReload();
+      await refreshAllCourses();
     } finally {
       setSavingCourseMeta(false);
     }
@@ -504,7 +529,7 @@ export function InstituteCoursesSection({
       const subMsg = `Added subject "${data.subject?.subjectName || subjectName}" to ${formatOrdinalYear(activeYear)}, ${course.termType === "TRIMESTER" ? "Trimester" : "Semester"} ${activeTerm}.`;
       setSuccessMsg(subMsg);
       showSnackbar(subMsg);
-      await onReload();
+      await refreshAllCourses();
     } finally {
       setAddingSubject(false);
     }
@@ -529,7 +554,7 @@ export function InstituteCoursesSection({
       setConfirmDeleteSubjectItem(null);
       setSuccessMsg("Subject removed from curriculum.");
       showSnackbar("Subject removed from curriculum.");
-      await onReload();
+      await refreshAllCourses();
     } finally {
       setDeletingSubject(false);
     }
@@ -540,7 +565,7 @@ export function InstituteCoursesSection({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Courses &amp; Curriculum ({courses.length})
+            Courses &amp; Curriculum ({pagination.total})
           </h3>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Course IDs are automatically generated from your institute tag and
@@ -553,7 +578,10 @@ export function InstituteCoursesSection({
         <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
           <DataListSearchInput
             value={courseSearch}
-            onChange={setCourseSearch}
+            onChange={(next) => {
+              setCourseSearch(next);
+              setPage(1);
+            }}
             placeholder="Search courses, departments, start year..."
           />
           {canManageCourses && (
@@ -588,21 +616,21 @@ export function InstituteCoursesSection({
             <DataListHeaderCell label="Actions" alignRight />
           </DataListHeader>
 
-          {filteredCourses.length === 0 ? (
+          {pagedCourses.length === 0 ? (
             <DataListEmpty
               message={
-                courses.length === 0
+                !debouncedSearch.trim()
                   ? "No courses added yet. Click '+ Add Course' to create your first course."
                   : "No courses match your search."
               }
             />
           ) : (
             <DataListBody>
-              {filteredCourses.map((c) => {
+              {pagedCourses.map((c) => {
                 const dept =
                   allDepartments.find((d) => d.id === c.instituteDepartmentId) ??
                   departments.find((d) => d.id === c.instituteDepartmentId);
-                const subjectsForCourse = courseSubjects.filter(
+                const subjectsForCourse = pagedSubjects.filter(
                   (s) => s.courseId === c.id,
                 );
                 const isExpanded = expandedCourseId === c.id;
@@ -1018,6 +1046,16 @@ export function InstituteCoursesSection({
             </DataListBody>
           )}
         </DataListContainer>
+
+        <DataListPagination
+          pagination={pagination}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          loading={fetchingPage}
+        />
       </div>
 
       {/* Add Course Modal */}

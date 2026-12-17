@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { PaginationMeta } from "@/lib/pagination";
 
 export function DataListShell({
   children,
@@ -281,6 +282,96 @@ export function DataListSearchInput({
         placeholder={placeholder}
         className="w-full rounded-full border border-slate-200 bg-slate-50/90 py-2 pl-9 pr-4 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900"
       />
+    </div>
+  );
+}
+
+export function DataListPagination({
+  pagination,
+  onPageChange,
+  onPageSizeChange,
+  loading = false,
+  pageSizeOptions = [10, 25, 50],
+  className = "",
+}: {
+  pagination: PaginationMeta;
+  onPageChange: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
+  loading?: boolean;
+  pageSizeOptions?: number[];
+  className?: string;
+}) {
+  const startItem =
+    pagination.total === 0
+      ? 0
+      : (pagination.page - 1) * pagination.pageSize + 1;
+  const endItem = Math.min(
+    pagination.total,
+    pagination.page * pagination.pageSize,
+  );
+
+  return (
+    <div
+      className={`mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 ${className}`}
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <span>
+          Showing{" "}
+          <span className="font-semibold text-slate-800 dark:text-slate-200">
+            {startItem}–{endItem}
+          </span>{" "}
+          of{" "}
+          <span className="font-semibold text-slate-800 dark:text-slate-200">
+            {pagination.total}
+          </span>
+        </span>
+        {loading && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+            Updating...
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {onPageSizeChange && (
+          <label className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <span>Rows</span>
+            <select
+              value={pagination.pageSize}
+              onChange={(e) => onPageSizeChange(Number(e.target.value))}
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              {pageSizeOptions.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <div className="inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={!pagination.hasPrev || loading}
+            onClick={() => onPageChange(pagination.page - 1)}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            Previous
+          </button>
+          <span className="px-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+            Page {pagination.page} of {pagination.totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={!pagination.hasNext || loading}
+            onClick={() => onPageChange(pagination.page + 1)}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            Next
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

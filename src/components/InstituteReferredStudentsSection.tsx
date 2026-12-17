@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   DataListBody,
   DataListCell,
@@ -8,6 +10,7 @@ import {
   DataListEmpty,
   DataListHeader,
   DataListHeaderCell,
+  DataListPagination,
   DataListRow,
   DataListSearchInput,
   DataListShell,
@@ -116,24 +119,46 @@ export function InstituteReferredStudentsSection({
   >({});
   const [viewingDoc, setViewingDoc] = useState<PortalDocumentItem | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 250);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [pagedStudents, setPagedStudents] =
+    useState<ReferredStudentRecord[]>(students);
+  const [pagination, setPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, students.length),
+  );
+  const [fetchingPage, setFetchingPage] = useState(false);
 
-  const filteredStudents = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return students;
-    return students.filter((st) =>
-      [
-        st.fullName,
-        st.applicantId,
-        st.email,
-        st.scholarshipTitle || "",
-        st.coursePreference || "",
-        st.referralStatus || "",
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [students, searchQuery]);
+  const fetchReferred = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      if (debouncedSearch.trim()) {
+        params.set("q", debouncedSearch.trim());
+      }
+      const res = await fetch(
+        `/api/institute/referred-students?${params.toString()}`,
+        { cache: "no-store" },
+      );
+      const data = await res.json();
+      if (res.ok) {
+        setPagedStudents(data.students || []);
+        if (data.pagination) setPagination(data.pagination);
+      }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [page, pageSize, debouncedSearch]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchReferred();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchReferred]);
 
   function toggleSubjects(key: string) {
     setExpandedSubjects((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -554,7 +579,7 @@ export function InstituteReferredStudentsSection({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Referred Students ({students.length})
+            Referred Students ({pagination.total})
           </h3>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Validated scholarship applicants referred to your institute by A2A
@@ -564,7 +589,10 @@ export function InstituteReferredStudentsSection({
         </div>
         <DataListSearchInput
           value={searchQuery}
-          onChange={setSearchQuery}
+          onChange={(next) => {
+            setSearchQuery(next);
+            setPage(1);
+          }}
           placeholder="Search referred students, ID, scholarship..."
         />
       </div>
@@ -578,17 +606,17 @@ export function InstituteReferredStudentsSection({
           <DataListHeaderCell label="Actions" alignRight />
         </DataListHeader>
 
-        {filteredStudents.length === 0 ? (
+        {pagedStudents.length === 0 ? (
           <DataListEmpty
             message={
-              students.length === 0
+              !debouncedSearch.trim()
                 ? "No students have been referred to your institute yet."
                 : "No referred students match your search."
             }
           />
         ) : (
           <DataListBody>
-            {filteredStudents.map((st) => {
+            {pagedStudents.map((st) => {
               const rowKey = `${st.id}-${st.referralId ?? 0}`;
               const isOpen = expandedKey === rowKey;
               const prefs = st.appliedPreferences;
@@ -725,7 +753,10 @@ export function InstituteReferredStudentsSection({
                         <button
                           type="button"
                           disabled={extendingOfferId === st.referralId}
-                          onClick={() => onExtendOffer(st.referralId!)}
+                          onClick={async () => {
+                            await onExtendOffer(st.referralId!);
+                            await fetchReferred();
+                          }}
                           className="rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                         >
                           {extendingOfferId === st.referralId
@@ -740,6 +771,16 @@ export function InstituteReferredStudentsSection({
           </DataListBody>
         )}
       </DataListContainer>
+
+      <DataListPagination
+        pagination={pagination}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+        loading={fetchingPage}
+      />
 
       <PortalDocumentModal
         doc={viewingDoc}

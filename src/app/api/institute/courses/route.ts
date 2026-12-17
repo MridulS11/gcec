@@ -1,8 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { courses, instituteDepartments, masterCourses } from "@/db/schema";
+import {
+  courseSubjects,
+  courses,
+  instituteDepartments,
+  masterCourses,
+} from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { formatCourseId } from "@/lib/id-generator";
 import {
@@ -11,6 +26,120 @@ import {
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 import { deriveCourseCodeAndTitle } from "@/lib/master-courses";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+
+export async function GET(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "INSTITUTE") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveInstituteContext(session.email);
+  if (!ctx || ctx.institute.validationStatus !== "VALIDATED") {
+    return NextResponse.json({
+      courses: [],
+      courseSubjects: [],
+      pagination: buildPaginationMeta(1, 10, 0),
+    });
+  }
+
+  if (!ctx.permissions.courses.view) {
+    return NextResponse.json(
+      { error: "You do not have permission to view courses." },
+      { status: 403 },
+    );
+  }
+
+  const sp = req.nextUrl.searchParams;
+  const { page, pageSize, offset, pattern } = parsePaginationParams(sp, {
+    defaultPageSize: 10,
+  });
+  const deptIdParam = sp.get("departmentId");
+
+  const allDepts = await db
+    .select()
+    .from(instituteDepartments)
+    .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+  const accessibleDeptIds = allDepts
+    .filter((d) => canAccessDepartment(ctx, d.id, allDepts))
+    .map((d) => d.id);
+
+  if (accessibleDeptIds.length === 0) {
+    return NextResponse.json({
+      courses: [],
+      courseSubjects: [],
+      pagination: buildPaginationMeta(1, pageSize, 0),
+    });
+  }
+
+  const conditions: SQL[] = [
+    eq(courses.instituteId, ctx.institute.id),
+    inArray(courses.instituteDepartmentId, accessibleDeptIds),
+  ];
+
+  if (deptIdParam && deptIdParam !== "ALL") {
+    const parsedDept = Number.parseInt(deptIdParam, 10);
+    if (Number.isFinite(parsedDept) && parsedDept > 0) {
+      conditions.push(eq(courses.instituteDepartmentId, parsedDept));
+    }
+  }
+
+  if (pattern) {
+    const searchCond = or(
+      ilike(courses.title, pattern),
+      ilike(courses.courseId, pattern),
+      ilike(courses.courseCode, pattern),
+      ilike(courses.specializationName, pattern),
+      ilike(courses.termType, pattern),
+      sql`CAST(${courses.startYear} AS TEXT) ILIKE ${pattern}`,
+      ilike(instituteDepartments.name, pattern),
+      ilike(instituteDepartments.code, pattern),
+    );
+    if (searchCond) conditions.push(searchCond);
+  }
+
+  const whereClause = and(...conditions);
+
+  const [[totalRow], rows] = await Promise.all([
+    db
+      .select({ total: count() })
+      .from(courses)
+      .leftJoin(
+        instituteDepartments,
+        eq(courses.instituteDepartmentId, instituteDepartments.id),
+      )
+      .where(whereClause),
+    db
+      .select({ course: courses })
+      .from(courses)
+      .leftJoin(
+        instituteDepartments,
+        eq(courses.instituteDepartmentId, instituteDepartments.id),
+      )
+      .where(whereClause)
+      .orderBy(desc(courses.createdAt), desc(courses.id))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  const pageCourses = rows.map((r) => r.course);
+  const pageCourseIds = pageCourses.map((c) => c.id);
+  const pageSubjects =
+    pageCourseIds.length > 0
+      ? await db
+          .select()
+          .from(courseSubjects)
+          .where(inArray(courseSubjects.courseId, pageCourseIds))
+          .orderBy(courseSubjects.yearNumber, courseSubjects.termNumber)
+      : [];
+
+  return NextResponse.json({
+    courses: pageCourses,
+    courseSubjects: pageSubjects,
+    pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
+  });
+}
 
 const CourseSchema = z.object({
   masterCourseId: z.number().int().positive(),
