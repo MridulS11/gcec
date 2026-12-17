@@ -78,11 +78,11 @@ export default function Home() {
 
       <main className="flex-1">
         {/* 1. Hero Section with Real People Photography & Professional Accent */}
-        <section className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-slate-50 via-white to-white">
+        <section className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-slate-50 via-white to-white dark:border-white/10 dark:bg-none dark:bg-[var(--background)]">
           {/* Subtle architectural background grid accent */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:28px_28px] opacity-30"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:28px_28px] opacity-30 dark:opacity-10"
           />
 
           <div className="relative mx-auto grid max-w-7xl items-center gap-x-12 gap-y-7 px-6 py-14 lg:grid-cols-12 lg:py-20">
