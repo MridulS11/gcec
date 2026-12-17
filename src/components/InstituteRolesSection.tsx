@@ -339,7 +339,7 @@ export function InstituteRolesSection({
         ? m.roleId
         : roles[0]?.id ?? 0;
     setAssignRoleId(matchedRoleId);
-    setAssignExtraAccess(Boolean(m.hasCustomAccess));
+    setAssignExtraAccess(false);
     setAssignAccessLevel(
       m.accessLevel === "VC_REGISTRAR" || m.accessLevel === "SUPER_ADMIN"
         ? "VC_REGISTRAR"
