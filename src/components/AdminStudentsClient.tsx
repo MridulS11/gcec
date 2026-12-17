@@ -67,6 +67,26 @@ interface AppliedPreferencesData {
   appliedAt: string | null;
 }
 
+interface StudentCertificationRecord {
+  id: string;
+  title: string;
+  issuer: string;
+  year?: string;
+  document?: {
+    name: string;
+    sizeBytes: number;
+    mimeType: string;
+    url: string;
+  } | null;
+}
+
+interface StudentExtracurricularRecord {
+  id: string;
+  activity: string;
+  roleOrAchievement?: string;
+  year?: string;
+}
+
 interface StudentRecord {
   id: number;
   applicantId: string;
@@ -74,7 +94,7 @@ interface StudentRecord {
   email: string;
   isValidated: boolean;
   personalInfo: Record<string, string>;
-  meritCredentials: Record<string, string>;
+  meritCredentials: Record<string, unknown>;
   educationalInfo: Record<string, string>;
   coursePreference: string;
   subjectPreferences: string[];
@@ -287,7 +307,9 @@ export function AdminStudentsClient({
                     title: `${s.fullName} — Secondary Education Transcript`,
                     fileName:
                       edu.secondaryTranscriptName ||
-                      s.meritCredentials?.secondaryTranscript ||
+                      (typeof s.meritCredentials?.secondaryTranscript === "string"
+                        ? s.meritCredentials.secondaryTranscript
+                        : undefined) ||
                       "Secondary Transcript",
                     mimeType: edu.secondaryTranscriptMime,
                     url: edu.secondaryTranscriptUrl,
@@ -381,7 +403,9 @@ export function AdminStudentsClient({
                     title: `${s.fullName} — Graduation Transcript`,
                     fileName:
                       edu.graduationTranscriptName ||
-                      s.meritCredentials?.graduationTranscript ||
+                      (typeof s.meritCredentials?.graduationTranscript === "string"
+                        ? s.meritCredentials.graduationTranscript
+                        : undefined) ||
                       "Graduation Transcript",
                     mimeType: edu.graduationTranscriptMime,
                     url: edu.graduationTranscriptUrl,
@@ -472,27 +496,111 @@ export function AdminStudentsClient({
   }
 
   function renderMeritCard(s: StudentRecord) {
-    const entries = Object.entries(s.meritCredentials || {}).filter(
-      ([k, v]) => Boolean(v) && !isUrlLike(v) && !/url$/i.test(k),
-    );
+    const merit = s.meritCredentials || {};
+    const entries = Object.entries(merit).filter(
+      ([k, v]) =>
+        typeof v === "string" &&
+        Boolean(v) &&
+        !isUrlLike(v) &&
+        !/url$/i.test(k),
+    ) as [string, string][];
+
+    const certifications = Array.isArray(merit.certifications)
+      ? (merit.certifications as StudentCertificationRecord[])
+      : [];
+    const extracurriculars = Array.isArray(merit.extracurriculars)
+      ? (merit.extracurriculars as StudentExtracurricularRecord[])
+      : [];
+
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-          Merit Credentials
-        </p>
-        {entries.length === 0 ? (
-          <p className="mt-2 text-slate-400">No merit credentials recorded.</p>
-        ) : (
-          <dl className="mt-2 space-y-1.5">
-            {entries.map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4">
-                <dt className="capitalize text-slate-500">
-                  {k.replace(/([A-Z])/g, " $1").trim()}
-                </dt>
-                <dd className="text-right font-semibold text-slate-800">{v}</dd>
-              </div>
-            ))}
-          </dl>
+      <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs space-y-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+            Merit Credentials
+          </p>
+          {entries.length === 0 && certifications.length === 0 ? (
+            <p className="mt-2 text-slate-400">No merit credentials recorded.</p>
+          ) : (
+            <dl className="mt-2 space-y-1.5">
+              {entries.map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4">
+                  <dt className="capitalize text-slate-500">
+                    {k.replace(/([A-Z])/g, " $1").trim()}
+                  </dt>
+                  <dd className="text-right font-semibold text-slate-800">
+                    {v}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+
+        {certifications.length > 0 && (
+          <div className="border-t border-slate-100 pt-2.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Certifications ({certifications.length})
+            </p>
+            <div className="mt-1.5 space-y-1.5">
+              {certifications.map((cert) => (
+                <div
+                  key={cert.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-100 bg-slate-50 px-2.5 py-1.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-[#0B1F3A]">
+                      {cert.title}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {cert.issuer}
+                      {cert.year ? ` · ${cert.year}` : ""}
+                    </p>
+                  </div>
+                  {cert.document?.url && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setViewingDoc({
+                          title: `${s.fullName} — Certificate: ${cert.title}`,
+                          fileName: cert.document?.name || cert.title,
+                          mimeType: cert.document?.mimeType,
+                          url: cert.document!.url,
+                        })
+                      }
+                      className="shrink-0 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-800 hover:bg-blue-100"
+                    >
+                      View Certificate
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {extracurriculars.length > 0 && (
+          <div className="border-t border-slate-100 pt-2.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Extracurricular Activities ({extracurriculars.length})
+            </p>
+            <div className="mt-1.5 space-y-1">
+              {extracurriculars.map((ext) => (
+                <div
+                  key={ext.id}
+                  className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-slate-100 bg-slate-50 px-2.5 py-1.5"
+                >
+                  <span className="font-semibold text-slate-800">
+                    {ext.activity}
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    {[ext.roleOrAchievement, ext.year]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
       </div>
     );

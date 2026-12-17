@@ -214,6 +214,7 @@ export async function POST(req: NextRequest) {
         institutes: [],
         courses: [],
         scholarships: [],
+        history: [],
         appliedAt: null,
       },
     })
@@ -236,6 +237,21 @@ const AppliedMappingSchema = z.object({
   scholarshipPercentage: z.number().int().min(1).max(100).nullable().optional(),
 });
 
+const CertificationInputSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(2, "Certification title is required").max(160),
+  issuer: z.string().trim().min(2, "Issuing organization is required").max(140),
+  year: z.string().trim().max(20).optional().default(""),
+  document: TranscriptSchema.optional().nullable(),
+});
+
+const ExtracurricularInputSchema = z.object({
+  id: z.string().min(1),
+  activity: z.string().trim().min(2, "Activity name is required").max(160),
+  roleOrAchievement: z.string().trim().max(200).optional().default(""),
+  year: z.string().trim().max(20).optional().default(""),
+});
+
 const PatchStudentSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("ACCEPT_OFFER"),
@@ -249,6 +265,11 @@ const PatchStudentSchema = z.discriminatedUnion("action", [
         1,
         "Please add at least one complete Institute + Course preference before applying.",
       ),
+  }),
+  z.object({
+    action: z.literal("UPDATE_PROFILE_EXTRAS"),
+    certifications: z.array(CertificationInputSchema).default([]),
+    extracurriculars: z.array(ExtracurricularInputSchema).default([]),
   }),
 ]);
 
@@ -370,12 +391,25 @@ export async function PATCH(req: NextRequest) {
     const courseList = Array.from(courseMap.values());
     const schList = Array.from(schMap.values());
 
+    const nowIso = new Date().toISOString();
+    const prevApplied = (profile.appliedPreferences ?? {}) as {
+      history?: { appliedAt: string; mappings: typeof mappings }[];
+    };
+    const prevHistory = Array.isArray(prevApplied.history)
+      ? prevApplied.history
+      : [];
+    const nextHistory = [{ appliedAt: nowIso, mappings }, ...prevHistory].slice(
+      0,
+      20,
+    );
+
     const appliedPreferences = {
       mappings,
       institutes: instList,
       courses: courseList,
       scholarships: schList,
-      appliedAt: new Date().toISOString(),
+      history: nextHistory,
+      appliedAt: nowIso,
     };
 
     const uniqueCourseTitles = Array.from(
@@ -392,6 +426,27 @@ export async function PATCH(req: NextRequest) {
         coursePreference: uniqueCourseTitles.join(", "),
         institutePreferences: uniqueInstLabels,
       })
+      .where(eq(studentSubmissions.id, profile.id))
+      .returning();
+
+    return NextResponse.json({ ok: true, profile: updated });
+  }
+
+  if (parsed.data.action === "UPDATE_PROFILE_EXTRAS") {
+    const existingMerit =
+      profile.meritCredentials && typeof profile.meritCredentials === "object"
+        ? (profile.meritCredentials as Record<string, unknown>)
+        : {};
+
+    const nextMerit = {
+      ...existingMerit,
+      certifications: parsed.data.certifications,
+      extracurriculars: parsed.data.extracurriculars,
+    };
+
+    const [updated] = await db
+      .update(studentSubmissions)
+      .set({ meritCredentials: nextMerit })
       .where(eq(studentSubmissions.id, profile.id))
       .returning();
 

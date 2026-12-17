@@ -8,6 +8,8 @@ import {
   instituteInvitations,
   instituteMembers,
   institutes,
+  studentReferrals,
+  studentSubmissions,
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
@@ -24,7 +26,40 @@ import {
 export async function GET() {
   const session = await getServerSession();
   if (!session) {
-    return NextResponse.json({ invitations: [] });
+    return NextResponse.json({ invitations: [], offers: [] });
+  }
+
+  if (session.portal === "STUDENT") {
+    const [student] = await db
+      .select({ id: studentSubmissions.id })
+      .from(studentSubmissions)
+      .where(eq(studentSubmissions.email, session.email.toLowerCase()))
+      .limit(1);
+
+    if (!student) {
+      return NextResponse.json({ invitations: [], offers: [] });
+    }
+
+    const offerRows = await db
+      .select({
+        id: studentReferrals.id,
+        instituteName: institutes.name,
+        instituteCode: institutes.instituteCode,
+        scholarshipTitle: studentReferrals.scholarshipTitle,
+        scholarshipPercentage: studentReferrals.scholarshipPercentage,
+        offeredAt: studentReferrals.offeredAt,
+      })
+      .from(studentReferrals)
+      .innerJoin(institutes, eq(studentReferrals.instituteId, institutes.id))
+      .where(
+        and(
+          eq(studentReferrals.studentId, student.id),
+          eq(studentReferrals.status, "OFFERED"),
+        ),
+      )
+      .orderBy(desc(studentReferrals.offeredAt));
+
+    return NextResponse.json({ invitations: [], offers: offerRows });
   }
 
   if (session.portal === "A2A") {
