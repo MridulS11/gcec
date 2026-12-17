@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { instituteInvitations } from "@/db/schema";
+import { instituteInvitations, instituteRoles } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
   normalizePermissions,
+  permissionsDiffer,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 
@@ -17,7 +19,9 @@ const InviteSchema = z.object({
   invitedEmail: z.string().email(),
   designation: z.string().min(2).max(80),
   departmentId: z.number().int().positive().optional(),
-  accessLevel: z.enum(["VC_REGISTRAR", "CUSTOM"]).default("CUSTOM"),
+  roleId: z.number().int().positive("Please select a role for this invite"),
+  addExtraAccess: z.boolean().default(false),
+  accessLevel: z.enum(["VC_REGISTRAR", "CUSTOM"]).optional(),
   permissions: z
     .object({
       departments: SectionPermSchema,
@@ -60,28 +64,75 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const accessLevel = parsed.data.accessLevel;
-  const permissions = normalizePermissions(accessLevel, parsed.data.permissions);
-  const scopedDepartmentIds =
-    accessLevel === "VC_REGISTRAR"
+  const [role] = await db
+    .select()
+    .from(instituteRoles)
+    .where(
+      and(
+        eq(instituteRoles.id, parsed.data.roleId),
+        eq(instituteRoles.instituteId, ctx.institute.id),
+      ),
+    )
+    .limit(1);
+
+  if (!role) {
+    return NextResponse.json(
+      { error: "Selected role not found for this institute." },
+      { status: 400 },
+    );
+  }
+
+  const baseLevel =
+    role.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM";
+  const basePerms = normalizePermissions(baseLevel, role.permissions);
+  const baseScope =
+    baseLevel === "VC_REGISTRAR"
       ? []
-      : parsed.data.scopedDepartmentIds &&
-          parsed.data.scopedDepartmentIds.length > 0
-        ? parsed.data.scopedDepartmentIds
-        : parsed.data.departmentId
-          ? [parsed.data.departmentId]
-          : [];
+      : Array.isArray(role.scopedDepartmentIds)
+        ? (role.scopedDepartmentIds as unknown[]).filter(
+            (id): id is number => typeof id === "number",
+          )
+        : [];
+
+  let effectiveLevel: "VC_REGISTRAR" | "CUSTOM" = baseLevel;
+  let effectivePerms = basePerms;
+  let effectiveScope = baseScope;
+  let hasCustomAccess = false;
+
+  if (parsed.data.addExtraAccess) {
+    effectiveLevel = parsed.data.accessLevel ?? baseLevel;
+    effectivePerms = normalizePermissions(
+      effectiveLevel,
+      parsed.data.permissions ?? basePerms,
+    );
+    effectiveScope =
+      effectiveLevel === "VC_REGISTRAR"
+        ? []
+        : (parsed.data.scopedDepartmentIds ?? baseScope);
+
+    hasCustomAccess = permissionsDiffer(
+      effectiveLevel,
+      effectivePerms,
+      effectiveScope,
+      baseLevel,
+      basePerms,
+      baseScope,
+    );
+  }
 
   const [created] = await db
     .insert(instituteInvitations)
     .values({
       instituteId: ctx.institute.id,
       departmentId: parsed.data.departmentId ?? null,
+      roleId: role.id,
+      roleName: role.name,
+      hasCustomAccess,
       invitedEmail: parsed.data.invitedEmail.trim().toLowerCase(),
       designation: parsed.data.designation.trim(),
-      accessLevel,
-      permissions,
-      scopedDepartmentIds,
+      accessLevel: effectiveLevel,
+      permissions: effectivePerms,
+      scopedDepartmentIds: effectiveScope,
       invitedByEmail: session.email,
       status: "PENDING",
     })

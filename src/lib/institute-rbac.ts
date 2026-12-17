@@ -78,6 +78,64 @@ export function normalizePermissions(
   };
 }
 
+export function permissionsDiffer(
+  levelA: string,
+  permsA: unknown,
+  scopeA: number[],
+  levelB: string,
+  permsB: unknown,
+  scopeB: number[],
+): boolean {
+  const normLevelA =
+    levelA === "SUPER_ADMIN" || levelA === "VC_REGISTRAR"
+      ? "VC_REGISTRAR"
+      : "CUSTOM";
+  const normLevelB =
+    levelB === "SUPER_ADMIN" || levelB === "VC_REGISTRAR"
+      ? "VC_REGISTRAR"
+      : "CUSTOM";
+  if (normLevelA !== normLevelB) return true;
+  if (normLevelA === "VC_REGISTRAR") return false;
+
+  const a = normalizePermissions(normLevelA, permsA);
+  const b = normalizePermissions(normLevelB, permsB);
+  const keys: (keyof InstitutePermissions)[] = [
+    "departments",
+    "courses",
+    "members",
+    "referredStudents",
+    "rolesAccess",
+  ];
+  for (const key of keys) {
+    if (a[key].view !== b[key].view || a[key].manage !== b[key].manage) {
+      return true;
+    }
+  }
+
+  const sortedA = [...new Set(scopeA)].sort((x, y) => x - y);
+  const sortedB = [...new Set(scopeB)].sort((x, y) => x - y);
+  if (sortedA.length !== sortedB.length) return true;
+  return sortedA.some((id, idx) => id !== sortedB[idx]);
+}
+
+export function formatRoleTag(opts: {
+  roleName?: string | null;
+  accessLevel: string;
+  isCreator?: boolean;
+  hasCustomAccess?: boolean;
+}): string {
+  if (opts.roleName) {
+    return `${opts.roleName}${opts.hasCustomAccess ? " (custom)" : ""}`;
+  }
+  if (opts.isCreator || opts.accessLevel === "SUPER_ADMIN") {
+    return "Institute Super-Admin";
+  }
+  if (opts.accessLevel === "VC_REGISTRAR") {
+    return "VC / Registrar";
+  }
+  return "Custom Access";
+}
+
 export interface ResolvedInstituteContext {
   institute: typeof institutes.$inferSelect;
   member: typeof instituteMembers.$inferSelect | null;
@@ -226,6 +284,9 @@ export async function resolveInstituteContext(
     .insert(instituteMembers)
     .values({
       instituteId: inst.id,
+      roleId: acceptedInvite.roleId ?? null,
+      roleName: acceptedInvite.roleName ?? null,
+      hasCustomAccess: acceptedInvite.hasCustomAccess ?? false,
       email,
       designation: acceptedInvite.designation,
       accessLevel: level,
@@ -236,6 +297,9 @@ export async function resolveInstituteContext(
     .onConflictDoUpdate({
       target: [instituteMembers.instituteId, instituteMembers.email],
       set: {
+        roleId: acceptedInvite.roleId ?? null,
+        roleName: acceptedInvite.roleName ?? null,
+        hasCustomAccess: acceptedInvite.hasCustomAccess ?? false,
         designation: acceptedInvite.designation,
         accessLevel: level,
         permissions: perms,
