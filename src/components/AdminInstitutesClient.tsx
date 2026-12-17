@@ -3,6 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import {
+  DataListBody,
+  DataListCell,
+  DataListContainer,
+  DataListEmpty,
+  DataListHeader,
+  DataListHeaderCell,
+  DataListRow,
+  DataListShell,
+  DataListStatusBadge,
+} from "./DataList";
+import {
   PortalDocumentModal,
   type PortalDocumentItem,
 } from "./PortalDocumentModal";
@@ -163,49 +174,49 @@ export function AdminInstitutesClient({
       )}
 
       {/* Subsection 1: Pending Validation */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+      <DataListShell>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-[#0B1F3A]">
+            <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Pending Validation ({pending.length})
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Review submitted institute details and verification documents
               before approving operations.
             </p>
           </div>
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
-            Action Required
-          </span>
+          <DataListStatusBadge tone="warning" label="Action Required" />
         </div>
 
-        {pending.length === 0 ? (
-          <p className="py-6 text-sm text-slate-500">
-            No institutes awaiting validation.
-          </p>
-        ) : (
-          <div className="mt-4 space-y-4">
-            {pending.map((inst) => (
-              <div
-                key={inst.id}
-                className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 md:flex-row md:items-center"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-[#0B1F3A]">
-                      {inst.name}
-                    </h3>
-                    <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 border border-slate-200">
-                      {inst.instituteCode}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600">
-                    {inst.officialName || "Official"} · {inst.ownerEmail} ·{" "}
-                    Registrar: {inst.registrarPhone || "N/A"} · {inst.address}
-                  </p>
-                  {inst.documents?.length > 0 && (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {inst.documents.map((d, idx) => (
+        <DataListContainer minWidthClass="min-w-[780px]">
+          <DataListHeader columnsClass="grid-cols-[minmax(200px,2fr)_minmax(180px,1.5fr)_minmax(160px,1.4fr)_130px_140px]">
+            <DataListHeaderCell label="Institute" sortable />
+            <DataListHeaderCell label="Contact & Location" sortable />
+            <DataListHeaderCell label="Documents" />
+            <DataListHeaderCell label="Status" sortable />
+            <DataListHeaderCell label="Action" alignRight />
+          </DataListHeader>
+
+          {pending.length === 0 ? (
+            <DataListEmpty message="No institutes awaiting validation." />
+          ) : (
+            <DataListBody>
+              {pending.map((inst) => (
+                <DataListRow
+                  key={inst.id}
+                  columnsClass="grid-cols-[minmax(200px,2fr)_minmax(180px,1.5fr)_minmax(160px,1.4fr)_130px_140px]"
+                >
+                  <DataListCell
+                    primary={inst.name}
+                    secondary={inst.instituteCode}
+                  />
+                  <DataListCell
+                    primary={inst.ownerEmail || inst.officialName || "Registrar"}
+                    secondary={`${inst.registrarPhone || "No phone"} · ${inst.address || "Address N/A"}`}
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {inst.documents?.length > 0 ? (
+                      inst.documents.map((d, idx) => (
                         <button
                           key={`${d.name}-${idx}`}
                           type="button"
@@ -217,122 +228,132 @@ export function AdminInstitutesClient({
                               url: d.url,
                             })
                           }
-                          className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
+                          className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
                         >
-                          View: {d.name} (
-                          {(d.sizeBytes / (1024 * 1024)).toFixed(2)} MB)
+                          {d.name} ({(d.sizeBytes / (1024 * 1024)).toFixed(1)} MB)
                         </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {canManage && (
-                  <button
-                    type="button"
-                    disabled={validatingId === inst.id}
-                    onClick={() => handleValidate(inst.id)}
-                    className="shrink-0 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                  >
-                    {validatingId === inst.id
-                      ? "Validating..."
-                      : "Validate & Approve"}
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+                      ))
+                    ) : (
+                      <span className="text-xs text-slate-400">No docs</span>
+                    )}
+                  </div>
+                  <div>
+                    <DataListStatusBadge tone="warning" label="Pending" />
+                  </div>
+                  <div className="flex justify-end">
+                    {canManage ? (
+                      <button
+                        type="button"
+                        disabled={validatingId === inst.id}
+                        onClick={() => handleValidate(inst.id)}
+                        className="rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                      >
+                        {validatingId === inst.id
+                          ? "Validating..."
+                          : "Validate"}
+                      </button>
+                    ) : (
+                      <span className="text-xs text-slate-400">View only</span>
+                    )}
+                  </div>
+                </DataListRow>
+              ))}
+            </DataListBody>
+          )}
+        </DataListContainer>
+      </DataListShell>
 
       {/* Subsection 2: Validated Institutes */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+      <DataListShell>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-[#0B1F3A]">
+            <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Validated Institutes ({validated.length})
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Listed to students and permitted to add departments and courses.
             </p>
           </div>
-          <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-            Active &amp; Listed
-          </span>
+          <DataListStatusBadge tone="success" label="Active & Listed" />
         </div>
 
-        {validated.length === 0 ? (
-          <p className="py-6 text-sm text-slate-500">
-            No validated institutes yet.
-          </p>
-        ) : (
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            {validated.map((inst) => (
-              <div
-                key={inst.id}
-                className="rounded-xl border border-slate-200 bg-white p-4"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#0B1F3A]">
-                    {inst.name}
-                  </h3>
-                  <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-800">
-                    {inst.instituteCode}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-600">
-                  {inst.officialName} · {inst.ownerEmail}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">{inst.address}</p>
-                {inst.documents?.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-2 border-t border-slate-100 pt-2.5">
-                    {inst.documents.map((d, idx) => (
-                      <button
-                        key={`${d.name}-${idx}`}
-                        type="button"
-                        onClick={() =>
-                          setViewingDoc({
-                            title: `${inst.name} — Verification Document`,
-                            fileName: d.name,
-                            mimeType: d.mimeType,
-                            url: d.url,
-                          })
-                        }
-                        className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
-                      >
-                        View: {d.name} (
-                        {(d.sizeBytes / (1024 * 1024)).toFixed(2)} MB)
-                      </button>
-                    ))}
+        <DataListContainer minWidthClass="min-w-[720px]">
+          <DataListHeader columnsClass="grid-cols-[minmax(200px,2fr)_minmax(180px,1.6fr)_minmax(170px,1.4fr)_130px]">
+            <DataListHeaderCell label="Institute" sortable />
+            <DataListHeaderCell label="Contact & Address" sortable />
+            <DataListHeaderCell label="Documents" />
+            <DataListHeaderCell label="Status" sortable />
+          </DataListHeader>
+
+          {validated.length === 0 ? (
+            <DataListEmpty message="No validated institutes yet." />
+          ) : (
+            <DataListBody>
+              {validated.map((inst) => (
+                <DataListRow
+                  key={inst.id}
+                  columnsClass="grid-cols-[minmax(200px,2fr)_minmax(180px,1.6fr)_minmax(170px,1.4fr)_130px]"
+                >
+                  <DataListCell
+                    primary={inst.name}
+                    secondary={inst.instituteCode}
+                  />
+                  <DataListCell
+                    primary={inst.ownerEmail || inst.officialName || "Official"}
+                    secondary={inst.address || "Address N/A"}
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {inst.documents?.length > 0 ? (
+                      inst.documents.map((d, idx) => (
+                        <button
+                          key={`${d.name}-${idx}`}
+                          type="button"
+                          onClick={() =>
+                            setViewingDoc({
+                              title: `${inst.name} — Verification Document`,
+                              fileName: d.name,
+                              mimeType: d.mimeType,
+                              url: d.url,
+                            })
+                          }
+                          className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
+                        >
+                          {d.name} ({(d.sizeBytes / (1024 * 1024)).toFixed(1)} MB)
+                        </button>
+                      ))
+                    ) : (
+                      <span className="text-xs text-slate-400">No docs</span>
+                    )}
                   </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+                  <div>
+                    <DataListStatusBadge tone="success" label="Validated" />
+                  </div>
+                </DataListRow>
+              ))}
+            </DataListBody>
+          )}
+        </DataListContainer>
+      </DataListShell>
 
       {/* Subsection 3: Standardized Master Course Catalog */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+      <DataListShell>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-[#0B1F3A]">
+            <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Standardized Master Course Catalog ({masterCourses.length})
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Institutes select their courses strictly from this approved
               catalog and may attach an optional specialization name.
             </p>
           </div>
-          <span className="rounded-full bg-blue-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-800">
-            Standardized Catalog
-          </span>
+          <DataListStatusBadge tone="info" label="Standardized Catalog" />
         </div>
 
         {canManage && (
           <form
             onSubmit={handleAddMasterCourse}
-            className="mt-4 grid gap-2.5 sm:grid-cols-4"
+            className="mb-5 grid gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-900/40"
           >
             <input
               type="text"
@@ -340,7 +361,7 @@ export function AdminInstitutesClient({
               value={mcCode}
               onChange={(e) => setMcCode(e.target.value.toUpperCase())}
               placeholder="Code (e.g. BDS)"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
             />
             <input
               type="text"
@@ -348,13 +369,13 @@ export function AdminInstitutesClient({
               value={mcName}
               onChange={(e) => setMcName(e.target.value)}
               placeholder="Course Name (e.g. Bachelor of Dental Surgery)"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs sm:col-span-2"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:col-span-2 dark:border-slate-700 dark:bg-slate-900"
             />
             <div className="flex gap-2">
               <select
                 value={mcLevel}
                 onChange={(e) => setMcLevel(e.target.value)}
-                className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
               >
                 <option value="UNDERGRADUATE">Undergraduate</option>
                 <option value="POSTGRADUATE">Postgraduate</option>
@@ -364,7 +385,7 @@ export function AdminInstitutesClient({
               <button
                 type="submit"
                 disabled={addingMaster}
-                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 Add
               </button>
@@ -372,25 +393,33 @@ export function AdminInstitutesClient({
           </form>
         )}
 
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {masterCourses.map((mc) => (
-            <div
-              key={mc.id}
-              className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs"
-            >
-              <div>
-                <p className="font-semibold text-[#0B1F3A]">{mc.name}</p>
-                <p className="text-[10px] font-bold uppercase text-slate-400">
-                  {mc.level}
-                </p>
-              </div>
-              <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 border border-slate-200">
-                {mc.code}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
+        <DataListContainer minWidthClass="min-w-[540px]">
+          <DataListHeader columnsClass="grid-cols-[minmax(240px,2.5fr)_160px_140px]">
+            <DataListHeaderCell label="Course" sortable />
+            <DataListHeaderCell label="Degree Level" sortable />
+            <DataListHeaderCell label="Status" sortable />
+          </DataListHeader>
+
+          {masterCourses.length === 0 ? (
+            <DataListEmpty message="No master courses added yet." />
+          ) : (
+            <DataListBody>
+              {masterCourses.map((mc) => (
+                <DataListRow
+                  key={mc.id}
+                  columnsClass="grid-cols-[minmax(240px,2.5fr)_160px_140px]"
+                >
+                  <DataListCell primary={mc.name} secondary={`Code: ${mc.code}`} />
+                  <DataListCell primary={mc.level} secondary="Standardized" />
+                  <div>
+                    <DataListStatusBadge tone="success" label="Active" />
+                  </div>
+                </DataListRow>
+              ))}
+            </DataListBody>
+          )}
+        </DataListContainer>
+      </DataListShell>
 
       <PortalDocumentModal
         doc={viewingDoc}

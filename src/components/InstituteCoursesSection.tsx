@@ -2,6 +2,16 @@
 
 import { useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import {
+  DataListBody,
+  DataListCell,
+  DataListContainer,
+  DataListEmpty,
+  DataListHeader,
+  DataListHeaderCell,
+  DataListRow,
+  DataListStatusBadge,
+} from "./DataList";
 
 export interface CourseDepartmentItem {
   id: number;
@@ -547,388 +557,407 @@ export function InstituteCoursesSection({
         </form>
       )}
 
-      <div className="mt-6 space-y-3 text-xs">
-        {courses.length === 0 ? (
-          <p className="py-4 text-slate-400">No courses added yet.</p>
-        ) : (
-          courses.map((c) => {
-            const dept =
-              allDepartments.find((d) => d.id === c.instituteDepartmentId) ??
-              departments.find((d) => d.id === c.instituteDepartmentId);
-            const subjectsForCourse = courseSubjects.filter(
-              (s) => s.courseId === c.id,
-            );
-            const isExpanded = expandedCourseId === c.id;
-            const courseDuration = c.durationYears || 4;
-            const courseTermType =
-              c.termType === "TRIMESTER" ? "TRIMESTER" : "SEMESTER";
-            const maxTerms = courseTermType === "TRIMESTER" ? 3 : 2;
-            const activeYear =
-              selectedYear <= courseDuration ? selectedYear : 1;
-            const activeTerm = selectedTerm <= maxTerms ? selectedTerm : 1;
-            const termLabel =
-              courseTermType === "TRIMESTER" ? "Trimester" : "Semester";
-            const filteredSubjects = subjectsForCourse.filter(
-              (s) =>
-                s.yearNumber === activeYear && s.termNumber === activeTerm,
-            );
+      <div className="mt-6">
+        <DataListContainer minWidthClass="min-w-[780px]">
+          <DataListHeader columnsClass="grid-cols-[minmax(200px,2fr)_minmax(160px,1.5fr)_140px_110px_165px]">
+            <DataListHeaderCell label="Course" sortable />
+            <DataListHeaderCell label="Department" sortable />
+            <DataListHeaderCell label="Structure" sortable />
+            <DataListHeaderCell label="Subjects" sortable />
+            <DataListHeaderCell label="Actions" alignRight />
+          </DataListHeader>
 
-            return (
-              <div
-                key={c.id}
-                className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-[#0B1F3A]">
-                      {c.title}
-                    </span>
-                    {dept && (
-                      <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 border border-slate-200">
-                        {formatDeptLabel(dept)}
-                      </span>
-                    )}
-                    <span className="rounded bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 border border-amber-200">
-                      {courseDuration} {courseDuration === 1 ? "Yr" : "Yrs"} ·{" "}
-                      {termLabel}
-                    </span>
-                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                      {subjectsForCourse.length} subject
-                      {subjectsForCourse.length === 1 ? "" : "s"}
-                    </span>
-                  </div>
+          {courses.length === 0 ? (
+            <DataListEmpty message="No courses added yet." />
+          ) : (
+            <DataListBody>
+              {courses.map((c) => {
+                const dept =
+                  allDepartments.find((d) => d.id === c.instituteDepartmentId) ??
+                  departments.find((d) => d.id === c.instituteDepartmentId);
+                const subjectsForCourse = courseSubjects.filter(
+                  (s) => s.courseId === c.id,
+                );
+                const isExpanded = expandedCourseId === c.id;
+                const courseDuration = c.durationYears || 4;
+                const courseTermType =
+                  c.termType === "TRIMESTER" ? "TRIMESTER" : "SEMESTER";
+                const maxTerms = courseTermType === "TRIMESTER" ? 3 : 2;
+                const activeYear =
+                  selectedYear <= courseDuration ? selectedYear : 1;
+                const activeTerm = selectedTerm <= maxTerms ? selectedTerm : 1;
+                const termLabel =
+                  courseTermType === "TRIMESTER" ? "Trimester" : "Semester";
+                const filteredSubjects = subjectsForCourse.filter(
+                  (s) =>
+                    s.yearNumber === activeYear && s.termNumber === activeTerm,
+                );
 
-                  <div className="flex items-center gap-2">
-                    <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-800">
-                      {c.courseId}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => toggleCourseCurriculum(c)}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50"
-                    >
-                      {isExpanded
-                        ? "Close Curriculum"
-                        : canManageCourses
-                          ? "Manage Subjects"
-                          : "View Subjects"}
-                    </button>
-                  </div>
-                </div>
-
-                {isExpanded && (
-                  <div className="mt-4 space-y-4 rounded-xl border border-slate-200 bg-white p-4">
-                    {/* Duration & Term System Configuration */}
-                    {canManageCourses && (
-                      <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 pb-3">
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                            Course Duration
-                          </label>
-                          <select
-                            value={editDuration}
-                            onChange={(e) =>
-                              setEditDuration(Number(e.target.value))
-                            }
-                            className="mt-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                          >
-                            {[1, 2, 3, 4, 5, 6].map((y) => (
-                              <option key={y} value={y}>
-                                {y} {y === 1 ? "Year" : "Years"}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                            Academic System
-                          </label>
-                          <select
-                            value={editTermType}
-                            onChange={(e) =>
-                              setEditTermType(
-                                e.target.value as "SEMESTER" | "TRIMESTER",
-                              )
-                            }
-                            className="mt-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                          >
-                            <option value="SEMESTER">
-                              Semester (2 per year)
-                            </option>
-                            <option value="TRIMESTER">
-                              Trimester (3 per year)
-                            </option>
-                          </select>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={savingCourseMeta}
-                          onClick={() => handleUpdateCourseStructure(c.id)}
-                          className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-100 disabled:opacity-50"
-                        >
-                          {savingCourseMeta
-                            ? "Updating..."
-                            : "Update Duration / Term"}
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Year Tabs (1st Year .. Duration) */}
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Year:
-                        </span>
-                        {Array.from(
-                          { length: courseDuration },
-                          (_, i) => i + 1,
-                        ).map((yr) => {
-                          const yrCount = subjectsForCourse.filter(
-                            (s) => s.yearNumber === yr,
-                          ).length;
-                          return (
-                            <button
-                              key={yr}
-                              type="button"
-                              onClick={() => setSelectedYear(yr)}
-                              className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition-colors ${
-                                activeYear === yr
-                                  ? "bg-[#0B1F3A] text-white"
-                                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                              }`}
-                            >
-                              {formatOrdinalYear(yr)} ({yrCount})
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Semester / Trimester Tabs */}
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          {termLabel}:
-                        </span>
-                        {Array.from({ length: maxTerms }, (_, i) => i + 1).map(
-                          (tm) => {
-                            const tmCount = subjectsForCourse.filter(
-                              (s) =>
-                                s.yearNumber === activeYear &&
-                                s.termNumber === tm,
-                            ).length;
-                            return (
+                return (
+                  <DataListRow
+                    key={c.id}
+                    columnsClass="grid-cols-[minmax(200px,2fr)_minmax(160px,1.5fr)_140px_110px_165px]"
+                    expandedContent={
+                      isExpanded ? (
+                        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+                          {/* Duration & Term System Configuration */}
+                          {canManageCourses && (
+                            <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                  Course Duration
+                                </label>
+                                <select
+                                  value={editDuration}
+                                  onChange={(e) =>
+                                    setEditDuration(Number(e.target.value))
+                                  }
+                                  className="mt-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                                >
+                                  {[1, 2, 3, 4, 5, 6].map((y) => (
+                                    <option key={y} value={y}>
+                                      {y} {y === 1 ? "Year" : "Years"}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                  Academic System
+                                </label>
+                                <select
+                                  value={editTermType}
+                                  onChange={(e) =>
+                                    setEditTermType(
+                                      e.target.value as "SEMESTER" | "TRIMESTER",
+                                    )
+                                  }
+                                  className="mt-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                                >
+                                  <option value="SEMESTER">
+                                    Semester (2 per year)
+                                  </option>
+                                  <option value="TRIMESTER">
+                                    Trimester (3 per year)
+                                  </option>
+                                </select>
+                              </div>
                               <button
-                                key={tm}
                                 type="button"
-                                onClick={() => setSelectedTerm(tm)}
-                                className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition-colors ${
-                                  activeTerm === tm
-                                    ? "bg-amber-400 text-slate-950"
-                                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                                }`}
+                                disabled={savingCourseMeta}
+                                onClick={() =>
+                                  handleUpdateCourseStructure(c.id)
+                                }
+                                className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                               >
-                                {termLabel} {tm} ({tmCount})
+                                {savingCourseMeta
+                                  ? "Updating..."
+                                  : "Update Duration / Term"}
                               </button>
-                            );
-                          },
-                        )}
-                      </div>
-                    </div>
+                            </div>
+                          )}
 
-                    {/* Add Subject Form for Selected Year & Term */}
-                    {canManageCourses && (
-                      <form
-                        onSubmit={(e) =>
-                          handleAddSubject(e, c, activeYear, activeTerm)
-                        }
-                        className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/30 p-3.5"
-                      >
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A]">
-                          Add Subject · {formatOrdinalYear(activeYear)} ·{" "}
-                          {termLabel} {activeTerm}
-                        </p>
-
-                        <div className="grid gap-2.5 sm:grid-cols-3">
-                          <div>
-                            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                              Subject Code (Optional)
-                            </label>
-                            <input
-                              type="text"
-                              value={subjectCode}
-                              onChange={(e) =>
-                                setSubjectCode(e.target.value.toUpperCase())
-                              }
-                              placeholder="e.g. AI101"
-                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs uppercase"
-                            />
-                          </div>
-                          <div className="sm:col-span-2">
-                            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                              Subject Name
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              value={subjectName}
-                              onChange={(e) => setSubjectName(e.target.value)}
-                              placeholder="e.g. Foundations of Artificial Intelligence"
-                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="grid gap-2.5 sm:grid-cols-3">
-                          <div>
-                            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                              Credits
-                            </label>
-                            <input
-                              type="number"
-                              min={0}
-                              max={30}
-                              required
-                              value={credits}
-                              onChange={(e) =>
-                                setCredits(Number(e.target.value))
-                              }
-                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                            />
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                              Weekly Theory Classes
-                            </label>
-                            <input
-                              type="number"
-                              min={0}
-                              max={40}
-                              required
-                              value={weeklyTheoryCount}
-                              onChange={(e) =>
-                                setWeeklyTheoryCount(Number(e.target.value))
-                              }
-                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                            />
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                              Weekly Labs Count
-                            </label>
-                            <input
-                              type="number"
-                              min={0}
-                              max={40}
-                              required
-                              value={weeklyLabCount}
-                              onChange={(e) =>
-                                setWeeklyLabCount(Number(e.target.value))
-                              }
-                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                            Topics (comma or newline separated)
-                          </label>
-                          <textarea
-                            rows={2}
-                            value={topicsInput}
-                            onChange={(e) => setTopicsInput(e.target.value)}
-                            placeholder="e.g. Search Algorithms, Knowledge Representation, Neural Networks"
-                            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                          />
-                        </div>
-
-                        <button
-                          type="submit"
-                          disabled={addingSubject}
-                          className="rounded-lg bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                        >
-                          {addingSubject ? "Adding Subject..." : "Add Subject"}
-                        </button>
-                      </form>
-                    )}
-
-                    {/* Subjects List for Selected Year & Term */}
-                    <div>
-                      <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Subjects in {formatOrdinalYear(activeYear)} ·{" "}
-                        {termLabel} {activeTerm} ({filteredSubjects.length})
-                      </p>
-                      {filteredSubjects.length === 0 ? (
-                        <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
-                          No subjects added for {formatOrdinalYear(activeYear)}{" "}
-                          · {termLabel} {activeTerm} yet.
-                        </p>
-                      ) : (
-                        <div className="space-y-2">
-                          {filteredSubjects.map((sub) => (
-                            <div
-                              key={sub.id}
-                              className="rounded-lg border border-slate-200 bg-slate-50/70 p-3"
-                            >
-                              <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div>
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    {sub.subjectCode && (
-                                      <span className="rounded bg-[#0B1F3A] px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                                        {sub.subjectCode}
-                                      </span>
-                                    )}
-                                    <span className="text-xs font-bold text-[#0B1F3A]">
-                                      {sub.subjectName}
-                                    </span>
-                                  </div>
-                                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                    <span className="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-800 border border-blue-200">
-                                      {sub.credits} Credits
-                                    </span>
-                                    <span className="rounded bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 border border-slate-200">
-                                      Theory: {sub.weeklyTheoryCount}/week
-                                    </span>
-                                    <span className="rounded bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 border border-slate-200">
-                                      Labs: {sub.weeklyLabCount}/week
-                                    </span>
-                                  </div>
-                                </div>
-
-                                {canManageCourses && (
+                          {/* Year Tabs (1st Year .. Duration) */}
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                Year:
+                              </span>
+                              {Array.from(
+                                { length: courseDuration },
+                                (_, i) => i + 1,
+                              ).map((yr) => {
+                                const yrCount = subjectsForCourse.filter(
+                                  (s) => s.yearNumber === yr,
+                                ).length;
+                                return (
                                   <button
+                                    key={yr}
                                     type="button"
-                                    onClick={() => handleDeleteSubject(sub.id)}
-                                    className="rounded border border-red-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50"
+                                    onClick={() => setSelectedYear(yr)}
+                                    className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition-colors ${
+                                      activeYear === yr
+                                        ? "bg-[#0B1F3A] text-white"
+                                        : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+                                    }`}
                                   >
-                                    Remove
+                                    {formatOrdinalYear(yr)} ({yrCount})
                                   </button>
-                                )}
+                                );
+                              })}
+                            </div>
+
+                            {/* Semester / Trimester Tabs */}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                {termLabel}:
+                              </span>
+                              {Array.from(
+                                { length: maxTerms },
+                                (_, i) => i + 1,
+                              ).map((tm) => {
+                                const tmCount = subjectsForCourse.filter(
+                                  (s) =>
+                                    s.yearNumber === activeYear &&
+                                    s.termNumber === tm,
+                                ).length;
+                                return (
+                                  <button
+                                    key={tm}
+                                    type="button"
+                                    onClick={() => setSelectedTerm(tm)}
+                                    className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition-colors ${
+                                      activeTerm === tm
+                                        ? "bg-amber-400 text-slate-950"
+                                        : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                    }`}
+                                  >
+                                    {termLabel} {tm} ({tmCount})
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* Add Subject Form for Selected Year & Term */}
+                          {canManageCourses && (
+                            <form
+                              onSubmit={(e) =>
+                                handleAddSubject(e, c, activeYear, activeTerm)
+                              }
+                              className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/30 p-3.5 dark:border-blue-800/60 dark:bg-blue-950/20"
+                            >
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-slate-200">
+                                Add Subject · {formatOrdinalYear(activeYear)} ·{" "}
+                                {termLabel} {activeTerm}
+                              </p>
+
+                              <div className="grid gap-2.5 sm:grid-cols-3">
+                                <div>
+                                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                    Subject Code (Optional)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={subjectCode}
+                                    onChange={(e) =>
+                                      setSubjectCode(
+                                        e.target.value.toUpperCase(),
+                                      )
+                                    }
+                                    placeholder="e.g. AI101"
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
+                                  />
+                                </div>
+                                <div className="sm:col-span-2">
+                                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                    Subject Name
+                                  </label>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={subjectName}
+                                    onChange={(e) =>
+                                      setSubjectName(e.target.value)
+                                    }
+                                    placeholder="e.g. Foundations of Artificial Intelligence"
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                  />
+                                </div>
                               </div>
 
-                              {Array.isArray(sub.topics) &&
-                                sub.topics.length > 0 && (
-                                  <div className="mt-2 flex flex-wrap gap-1">
-                                    {sub.topics.map((topic, idx) => (
-                                      <span
-                                        key={`${sub.id}-t-${idx}`}
-                                        className="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-900 border border-amber-200/80"
-                                      >
-                                        {topic}
-                                      </span>
-                                    ))}
-                                  </div>
-                                )}
-                            </div>
-                          ))}
+                              <div className="grid gap-2.5 sm:grid-cols-3">
+                                <div>
+                                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                    Credits
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={30}
+                                    required
+                                    value={credits}
+                                    onChange={(e) =>
+                                      setCredits(Number(e.target.value))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                    Weekly Theory Classes
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={40}
+                                    required
+                                    value={weeklyTheoryCount}
+                                    onChange={(e) =>
+                                      setWeeklyTheoryCount(
+                                        Number(e.target.value),
+                                      )
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                    Weekly Labs Count
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={40}
+                                    required
+                                    value={weeklyLabCount}
+                                    onChange={(e) =>
+                                      setWeeklyLabCount(Number(e.target.value))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                  Topics (comma or newline separated)
+                                </label>
+                                <textarea
+                                  rows={2}
+                                  value={topicsInput}
+                                  onChange={(e) =>
+                                    setTopicsInput(e.target.value)
+                                  }
+                                  placeholder="e.g. Search Algorithms, Knowledge Representation, Neural Networks"
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                />
+                              </div>
+
+                              <button
+                                type="submit"
+                                disabled={addingSubject}
+                                className="rounded-xl bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600"
+                              >
+                                {addingSubject
+                                  ? "Adding Subject..."
+                                  : "Add Subject"}
+                              </button>
+                            </form>
+                          )}
+
+                          {/* Subjects List for Selected Year & Term */}
+                          <div>
+                            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              Subjects in {formatOrdinalYear(activeYear)} ·{" "}
+                              {termLabel} {activeTerm} (
+                              {filteredSubjects.length})
+                            </p>
+                            <DataListContainer minWidthClass="min-w-[540px]">
+                              <DataListHeader columnsClass="grid-cols-[minmax(180px,2fr)_140px_minmax(150px,1.5fr)_90px]">
+                                <DataListHeaderCell label="Subject" sortable />
+                                <DataListHeaderCell label="Schedule" sortable />
+                                <DataListHeaderCell label="Topics" />
+                                <DataListHeaderCell label="Action" alignRight />
+                              </DataListHeader>
+
+                              {filteredSubjects.length === 0 ? (
+                                <DataListEmpty
+                                  message={`No subjects added for ${formatOrdinalYear(activeYear)} · ${termLabel} ${activeTerm} yet.`}
+                                />
+                              ) : (
+                                <DataListBody>
+                                  {filteredSubjects.map((sub) => (
+                                    <DataListRow
+                                      key={sub.id}
+                                      columnsClass="grid-cols-[minmax(180px,2fr)_140px_minmax(150px,1.5fr)_90px]"
+                                    >
+                                      <DataListCell
+                                        primary={sub.subjectName}
+                                        secondary={`${sub.subjectCode ? `${sub.subjectCode} · ` : ""}${sub.credits} Credits`}
+                                      />
+                                      <DataListCell
+                                        primary={`${sub.weeklyTheoryCount} Theory / wk`}
+                                        secondary={`${sub.weeklyLabCount} Labs / wk`}
+                                      />
+                                      <DataListCell
+                                        primary={
+                                          Array.isArray(sub.topics) &&
+                                          sub.topics.length > 0
+                                            ? `${sub.topics.length} topic${sub.topics.length === 1 ? "" : "s"}`
+                                            : "No topics"
+                                        }
+                                        secondary={
+                                          Array.isArray(sub.topics) &&
+                                          sub.topics.length > 0
+                                            ? sub.topics.slice(0, 3).join(", ")
+                                            : undefined
+                                        }
+                                      />
+                                      <div className="flex justify-end">
+                                        {canManageCourses ? (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleDeleteSubject(sub.id)
+                                            }
+                                            className="rounded-xl border border-red-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                                          >
+                                            Remove
+                                          </button>
+                                        ) : (
+                                          <span className="text-xs text-slate-400">
+                                            —
+                                          </span>
+                                        )}
+                                      </div>
+                                    </DataListRow>
+                                  ))}
+                                </DataListBody>
+                              )}
+                            </DataListContainer>
+                          </div>
                         </div>
-                      )}
+                      ) : undefined
+                    }
+                  >
+                    <DataListCell
+                      primary={c.title}
+                      secondary={c.courseId}
+                    />
+                    <DataListCell
+                      primary={dept ? formatDeptLabel(dept) : "Unassigned"}
+                      secondary={c.courseCode}
+                    />
+                    <DataListCell
+                      primary={`${courseDuration} ${courseDuration === 1 ? "Yr" : "Yrs"}`}
+                      secondary={termLabel}
+                    />
+                    <div>
+                      <DataListStatusBadge
+                        tone="info"
+                        label={`${subjectsForCourse.length} subject${subjectsForCourse.length === 1 ? "" : "s"}`}
+                      />
                     </div>
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => toggleCourseCurriculum(c)}
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300"
+                      >
+                        {isExpanded
+                          ? "Close"
+                          : canManageCourses
+                            ? "Manage Subjects"
+                            : "View Subjects"}
+                      </button>
+                    </div>
+                  </DataListRow>
+                );
+              })}
+            </DataListBody>
+          )}
+        </DataListContainer>
       </div>
     </div>
   );

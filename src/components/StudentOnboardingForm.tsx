@@ -2,6 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import {
+  DataListBody,
+  DataListCell,
+  DataListContainer,
+  DataListEmpty,
+  DataListHeader,
+  DataListHeaderCell,
+  DataListRow,
+  DataListShell,
+  DataListStatusBadge,
+} from "./DataList";
 
 interface TranscriptDoc {
   name: string;
@@ -2062,169 +2073,190 @@ export function StudentOnboardingForm() {
 
             {/* TAB 3: PREFERENCES HISTORY */}
             {activeTab === "HISTORY" && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-                <h3 className="text-base font-bold text-[#0B1F3A]">
+              <DataListShell>
+                <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                   Applied Preferences History ({historyEntries.length})
                 </h3>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   Chronological record of the Institute, Course, and Scholarship
                   preferences you have submitted.
                 </p>
 
                 {historyEntries.length === 0 ? (
-                  <p className="mt-4 rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
-                    No applied preferences history yet. Use Explore &amp; Apply
-                    to submit your first preferences.
-                  </p>
+                  <DataListEmpty message="No applied preferences history yet. Use Explore & Apply to submit your first preferences." />
                 ) : (
-                  <div className="mt-4 space-y-4">
+                  <div className="mt-5 space-y-6">
                     {historyEntries.map((entry, idx) => (
-                      <div
-                        key={`${entry.appliedAt}-${idx}`}
-                        className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
-                          <span className="font-bold text-[#0B1F3A]">
+                      <div key={`${entry.appliedAt}-${idx}`} className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-slate-200">
                             {idx === 0
                               ? "Latest Applied Preferences"
                               : `Previous Submission #${historyEntries.length - idx}`}
                           </span>
-                          <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-600 border border-slate-200">
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
                             {new Date(entry.appliedAt).toLocaleString()}
                           </span>
                         </div>
-                        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                          {entry.mappings.map((m) => (
-                            <div
-                              key={m.key}
-                              className="rounded-lg border border-slate-200 bg-white p-3"
-                            >
-                              <p className="font-bold text-[#0B1F3A]">
-                                {m.instituteName}{" "}
-                                <span className="font-mono text-[10px] font-normal text-slate-500">
-                                  ({m.instituteCode})
-                                </span>
-                              </p>
-                              <p className="mt-1 font-semibold text-blue-800">
-                                {m.courseTitle}{" "}
-                                <span className="font-mono text-[10px] text-slate-500">
-                                  ({m.courseCode})
-                                </span>
-                              </p>
-                              <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-                                {m.scholarshipTitle
-                                  ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
-                                  : "Merit Seat (No Scholarship)"}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
+
+                        <DataListContainer minWidthClass="min-w-[680px]">
+                          <DataListHeader columnsClass="grid-cols-[minmax(180px,1.8fr)_minmax(180px,1.8fr)_minmax(160px,1.5fr)_120px]">
+                            <DataListHeaderCell label="Institute" sortable />
+                            <DataListHeaderCell label="Course" sortable />
+                            <DataListHeaderCell label="Scholarship" sortable />
+                            <DataListHeaderCell label="Status" sortable />
+                          </DataListHeader>
+                          <DataListBody>
+                            {entry.mappings.map((m) => (
+                              <DataListRow
+                                key={m.key}
+                                columnsClass="grid-cols-[minmax(180px,1.8fr)_minmax(180px,1.8fr)_minmax(160px,1.5fr)_120px]"
+                              >
+                                <DataListCell
+                                  primary={m.instituteName}
+                                  secondary={m.instituteCode}
+                                />
+                                <DataListCell
+                                  primary={m.courseTitle}
+                                  secondary={m.courseCode}
+                                />
+                                <DataListCell
+                                  primary={
+                                    m.scholarshipTitle || "Merit Seat"
+                                  }
+                                  secondary={
+                                    m.scholarshipPercentage != null
+                                      ? `${m.scholarshipPercentage}% tuition waiver`
+                                      : "No scholarship attached"
+                                  }
+                                />
+                                <div>
+                                  <DataListStatusBadge
+                                    tone="success"
+                                    label={idx === 0 ? "Active" : "Archived"}
+                                  />
+                                </div>
+                              </DataListRow>
+                            ))}
+                          </DataListBody>
+                        </DataListContainer>
                       </div>
                     ))}
                   </div>
                 )}
-              </div>
+              </DataListShell>
             )}
 
             {/* TAB 4: REFERRALS & OFFERS (Separate per Institute) */}
             {activeTab === "REFERRALS" && (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-                  <h3 className="text-base font-bold text-[#0B1F3A]">
+                <DataListShell>
+                  <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                     Referrals &amp; Admission Offers ({referrals.length})
                   </h3>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     Institute-by-institute view of referrals sent by A2A and
                     admission offers extended to you.
                   </p>
-                </div>
+                </DataListShell>
 
                 {referralsByInstitute.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
-                    No institute referrals received yet.
-                  </div>
+                  <DataListShell>
+                    <DataListEmpty message="No institute referrals received yet." />
+                  </DataListShell>
                 ) : (
                   referralsByInstitute.map((group) => (
-                    <div
-                      key={group.instituteId}
-                      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="text-sm font-bold text-[#0B1F3A]">
+                    <DataListShell key={group.instituteId}>
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
                             {group.instituteName}
                           </h4>
-                          <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                          <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
                             {group.instituteCode}
-                          </span>
+                          </p>
                         </div>
-                        <span className="text-[11px] font-medium text-slate-500">
-                          {group.items.length} referral
-                          {group.items.length === 1 ? "" : "s"}
-                        </span>
+                        <DataListStatusBadge
+                          tone="info"
+                          label={`${group.items.length} referral${group.items.length === 1 ? "" : "s"}`}
+                        />
                       </div>
 
-                      <div className="mt-3 divide-y divide-slate-100 text-xs">
-                        {group.items.map((ref) => (
-                          <div
-                            key={ref.id}
-                            className="flex flex-wrap items-center justify-between gap-3 py-3"
-                          >
-                            <div className="space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span
-                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                      <DataListContainer minWidthClass="min-w-[680px]">
+                        <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.8fr)_130px_140px]">
+                          <DataListHeaderCell label="Scholarship" sortable />
+                          <DataListHeaderCell label="Timeline" sortable />
+                          <DataListHeaderCell label="Status" sortable />
+                          <DataListHeaderCell label="Action" alignRight />
+                        </DataListHeader>
+
+                        <DataListBody>
+                          {group.items.map((ref) => (
+                            <DataListRow
+                              key={ref.id}
+                              columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.8fr)_130px_140px]"
+                            >
+                              <DataListCell
+                                primary={
+                                  ref.scholarshipTitle || "Merit Seat Referral"
+                                }
+                                secondary={
+                                  ref.scholarshipPercentage != null
+                                    ? `${ref.scholarshipPercentage}% tuition waiver`
+                                    : "Standard merit admission"
+                                }
+                              />
+                              <DataListCell
+                                primary={
+                                  ref.referredAt
+                                    ? `Referred ${new Date(ref.referredAt).toLocaleDateString()}`
+                                    : "Referred by A2A"
+                                }
+                                secondary={
+                                  ref.acceptedAt
+                                    ? `Accepted ${new Date(ref.acceptedAt).toLocaleDateString()}`
+                                    : ref.offeredAt
+                                      ? `Offered ${new Date(ref.offeredAt).toLocaleDateString()}`
+                                      : "Awaiting institute offer"
+                                }
+                              />
+                              <div>
+                                <DataListStatusBadge
+                                  tone={
                                     ref.status === "ACCEPTED"
-                                      ? "bg-[#0B1F3A] text-amber-300"
+                                      ? "success"
                                       : ref.status === "OFFERED"
-                                        ? "bg-purple-100 text-purple-900"
+                                        ? "info"
                                         : ref.status === "DECLINED"
-                                          ? "bg-slate-100 text-slate-500"
-                                          : "bg-blue-50 text-blue-800"
-                                  }`}
-                                >
-                                  {ref.status}
-                                </span>
-                                {ref.scholarshipTitle ? (
-                                  <span className="font-semibold text-amber-800">
-                                    {ref.scholarshipTitle} (
-                                    {ref.scholarshipPercentage}%)
-                                  </span>
+                                          ? "danger"
+                                          : "warning"
+                                  }
+                                  label={ref.status}
+                                />
+                              </div>
+                              <div className="flex justify-end">
+                                {ref.status === "OFFERED" ? (
+                                  <button
+                                    type="button"
+                                    disabled={acceptingReferralId === ref.id}
+                                    onClick={() => handleAcceptOffer(ref.id)}
+                                    className="rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                                  >
+                                    {acceptingReferralId === ref.id
+                                      ? "Accepting..."
+                                      : "Accept Offer"}
+                                  </button>
                                 ) : (
-                                  <span className="text-slate-600">
-                                    Merit Seat Referral
+                                  <span className="text-xs text-slate-400">
+                                    —
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[11px] text-slate-500">
-                                {ref.referredAt
-                                  ? `Referred: ${new Date(ref.referredAt).toLocaleDateString()}`
-                                  : ""}
-                                {ref.offeredAt
-                                  ? ` · Offered: ${new Date(ref.offeredAt).toLocaleDateString()}`
-                                  : ""}
-                                {ref.acceptedAt
-                                  ? ` · Accepted: ${new Date(ref.acceptedAt).toLocaleDateString()}`
-                                  : ""}
-                              </p>
-                            </div>
-
-                            {ref.status === "OFFERED" && (
-                              <button
-                                type="button"
-                                disabled={acceptingReferralId === ref.id}
-                                onClick={() => handleAcceptOffer(ref.id)}
-                                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                              >
-                                {acceptingReferralId === ref.id
-                                  ? "Accepting..."
-                                  : "Accept Offer"}
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                            </DataListRow>
+                          ))}
+                        </DataListBody>
+                      </DataListContainer>
+                    </DataListShell>
                   ))
                 )}
               </div>

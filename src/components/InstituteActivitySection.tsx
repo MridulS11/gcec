@@ -1,6 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {
+  DataListBody,
+  DataListCell,
+  DataListContainer,
+  DataListEmpty,
+  DataListHeader,
+  DataListHeaderCell,
+  DataListRow,
+  DataListShell,
+  DataListStatusBadge,
+  type DataListStatusTone,
+} from "./DataList";
 import type { DeptScopeItem } from "./PermissionMatrixEditor";
 
 export interface ActivityRecord {
@@ -16,23 +28,18 @@ export interface ActivityRecord {
   createdAt: string;
 }
 
-const ACTION_BADGE_STYLES: Record<string, string> = {
-  DEPARTMENT_CREATED: "bg-blue-50 text-blue-800 border-blue-200",
-  SUB_DEPARTMENTS_ADDED: "bg-blue-50 text-blue-800 border-blue-200",
-  COURSE_CREATED: "bg-indigo-50 text-indigo-800 border-indigo-200",
-  COURSE_UPDATED: "bg-indigo-50 text-indigo-800 border-indigo-200",
-  SUBJECT_ADDED: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  SUBJECT_REMOVED: "bg-red-50 text-red-700 border-red-200",
-  INVITE_SENT: "bg-amber-50 text-amber-900 border-amber-200",
-  INVITE_ACCEPTED: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  INVITE_REJECTED: "bg-red-50 text-red-700 border-red-200",
-  INVITE_ROLE_UPDATED: "bg-amber-50 text-amber-900 border-amber-200",
-  ROLE_CREATED: "bg-slate-100 text-[#0B1F3A] border-slate-300",
-  ROLE_UPDATED: "bg-slate-100 text-[#0B1F3A] border-slate-300",
-  ROLE_DELETED: "bg-red-50 text-red-700 border-red-200",
-  MEMBER_ROLE_UPDATED: "bg-purple-50 text-purple-800 border-purple-200",
-  MEMBER_REMOVED: "bg-red-50 text-red-700 border-red-200",
-};
+function getActionTone(action: string): DataListStatusTone {
+  if (action.includes("REMOVED") || action.includes("DELETED") || action.includes("REJECTED")) {
+    return "danger";
+  }
+  if (action.includes("INVITE")) {
+    return "warning";
+  }
+  if (action.includes("ADDED") || action.includes("ACCEPTED") || action.includes("CREATED")) {
+    return "success";
+  }
+  return "info";
+}
 
 function formatActionLabel(action: string): string {
   return action
@@ -190,11 +197,13 @@ export function InstituteActivitySection({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+    <DataListShell>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-[#0B1F3A]">Activity Log</h3>
-          <p className="mt-1 text-xs text-slate-500">
+          <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Activity Log
+          </h3>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Audit trail of user actions across your institute, filtered to your
             permitted departments.
           </p>
@@ -204,14 +213,14 @@ export function InstituteActivitySection({
           type="button"
           disabled={refreshing}
           onClick={handleRefresh}
-          className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50 disabled:opacity-50"
+          className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
         >
           {refreshing ? "Refreshing..." : "Refresh"}
         </button>
       </div>
 
       {/* Filters */}
-      <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+      <div className="mb-5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/40">
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -222,7 +231,7 @@ export function InstituteActivitySection({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search user, Member ID, action, item..."
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900"
             />
           </div>
 
@@ -233,7 +242,7 @@ export function InstituteActivitySection({
             <select
               value={userFilter}
               onChange={(e) => setUserFilter(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
               <option value="ALL">All Users</option>
               {actorOptions.map((u) => (
@@ -251,7 +260,7 @@ export function InstituteActivitySection({
             <select
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
               <option value="ALL">All Permitted Departments</option>
               {hasInstituteWideActivities && (
@@ -272,7 +281,7 @@ export function InstituteActivitySection({
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
               <option value="ALL">All Categories</option>
               <option value="DEPARTMENT">Department</option>
@@ -299,7 +308,7 @@ export function InstituteActivitySection({
                 setDeptFilter("ALL");
                 setCategoryFilter("ALL");
               }}
-              className="font-semibold text-blue-700 hover:underline"
+              className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
             >
               Clear filters
             </button>
@@ -308,67 +317,58 @@ export function InstituteActivitySection({
       </div>
 
       {/* Activity Feed */}
-      <div className="mt-4 space-y-2.5">
+      <DataListContainer minWidthClass="min-w-[780px]">
+        <DataListHeader columnsClass="grid-cols-[minmax(170px,1.5fr)_minmax(180px,1.6fr)_180px_150px]">
+          <DataListHeaderCell label="Target & Details" sortable />
+          <DataListHeaderCell label="Actor" sortable />
+          <DataListHeaderCell label="Action" sortable />
+          <DataListHeaderCell label="Timestamp" sortable alignRight />
+        </DataListHeader>
+
         {filteredActivities.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
-            {activities.length === 0
-              ? "No activity recorded yet in your permitted departments."
-              : "No activity records match the selected filters."}
-          </p>
+          <DataListEmpty
+            message={
+              activities.length === 0
+                ? "No activity recorded yet in your permitted departments."
+                : "No activity records match the selected filters."
+            }
+          />
         ) : (
-          filteredActivities.map((act) => {
-            const deptLabel = resolveDepartmentLabel(act.departmentId);
-            const badgeStyle =
-              ACTION_BADGE_STYLES[act.action] ||
-              "bg-slate-100 text-slate-700 border-slate-200";
+          <DataListBody>
+            {filteredActivities.map((act) => {
+              const deptLabel = resolveDepartmentLabel(act.departmentId);
 
-            return (
-              <div
-                key={act.id}
-                className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-xs"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${badgeStyle}`}
-                    >
-                      {formatActionLabel(act.action)}
-                    </span>
-                    <span className="font-bold text-[#0B1F3A]">
-                      {act.entityLabel}
-                    </span>
-                    {deptLabel && (
-                      <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-800">
-                        {deptLabel}
-                      </span>
-                    )}
+              return (
+                <DataListRow
+                  key={act.id}
+                  columnsClass="grid-cols-[minmax(170px,1.5fr)_minmax(180px,1.6fr)_180px_150px]"
+                >
+                  <DataListCell
+                    primary={act.entityLabel}
+                    secondary={act.details || deptLabel || act.entityType}
+                  />
+                  <DataListCell
+                    primary={act.actorName || act.actorEmail}
+                    secondary={`${act.actorEmail}${act.actorMemberCode ? ` · ${act.actorMemberCode}` : ""}`}
+                  />
+                  <div>
+                    <DataListStatusBadge
+                      tone={getActionTone(act.action)}
+                      label={formatActionLabel(act.action)}
+                    />
                   </div>
-
-                  <span className="text-[11px] font-medium text-slate-400">
-                    {formatTimestamp(act.createdAt)}
-                  </span>
-                </div>
-
-                {act.details && (
-                  <p className="mt-1.5 text-xs text-slate-600">{act.details}</p>
-                )}
-
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                  <span className="font-semibold text-slate-700">
-                    {act.actorName || act.actorEmail}
-                  </span>
-                  <span>({act.actorEmail})</span>
-                  {act.actorMemberCode && (
-                    <span className="rounded bg-[#0B1F3A] px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                      {act.actorMemberCode}
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })
+                  <div className="text-right">
+                    <DataListCell
+                      primary={formatTimestamp(act.createdAt)}
+                      secondary={deptLabel || "Institute-Wide"}
+                    />
+                  </div>
+                </DataListRow>
+              );
+            })}
+          </DataListBody>
         )}
-      </div>
-    </div>
+      </DataListContainer>
+    </DataListShell>
   );
 }

@@ -3,6 +3,17 @@
 import { useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import {
+  DataListBody,
+  DataListCell,
+  DataListContainer,
+  DataListEmpty,
+  DataListHeader,
+  DataListHeaderCell,
+  DataListRow,
+  DataListShell,
+  DataListStatusBadge,
+} from "./DataList";
+import {
   PermissionMatrixEditor,
   type AccessLevelChoice,
   type DeptScopeItem,
@@ -534,299 +545,327 @@ export function InstituteRolesSection({
           </form>
         )}
 
-        <div className="mt-5 space-y-3">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+        <div className="mt-5">
+          <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Configured Roles ({roles.length})
           </p>
-          {roles.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-xs text-slate-400">
-              No roles configured yet. Click &ldquo;+ Create New Role&rdquo; to
-              define your first role.
-            </p>
-          ) : (
-            roles.map((role) => {
-              const isEditing = editingRoleId === role.id;
-              const assignedCount = members.filter(
-                (m) => m.roleId === role.id,
-              ).length;
-              const pills = getPermissionPills(role.accessLevel, role.permissions);
-              const scopeLabel = getScopeSummary(
-                role.accessLevel,
-                role.scopedDepartmentIds,
-                allDepartments,
-              );
+          <DataListContainer minWidthClass="min-w-[780px]">
+            <DataListHeader columnsClass="grid-cols-[minmax(190px,1.8fr)_150px_minmax(200px,1.8fr)_120px_170px]">
+              <DataListHeaderCell label="Role" sortable />
+              <DataListHeaderCell label="Access & Scope" sortable />
+              <DataListHeaderCell label="Permissions" />
+              <DataListHeaderCell label="Assigned" sortable />
+              <DataListHeaderCell label="Actions" alignRight />
+            </DataListHeader>
 
-              return (
-                <div
-                  key={role.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-[#0B1F3A]">
-                          {role.name}
-                        </span>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                            role.accessLevel === "VC_REGISTRAR"
-                              ? "bg-blue-100 text-blue-900"
-                              : "bg-slate-200 text-slate-700"
-                          }`}
-                        >
-                          {role.accessLevel === "VC_REGISTRAR"
-                            ? "VC / Registrar (Full)"
-                            : "Custom Granular"}
-                        </span>
-                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
-                          {assignedCount} member{assignedCount === 1 ? "" : "s"}
-                        </span>
-                      </div>
-                      {role.description && (
-                        <p className="mt-1 text-xs text-slate-600">
-                          {role.description}
-                        </p>
-                      )}
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {pills.map((pill) => (
-                          <span
-                            key={pill}
-                            className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700"
+            {roles.length === 0 ? (
+              <DataListEmpty message='No roles configured yet. Click "+ Create New Role" to define your first role.' />
+            ) : (
+              <DataListBody>
+                {roles.map((role) => {
+                  const isEditing = editingRoleId === role.id;
+                  const assignedCount = members.filter(
+                    (m) => m.roleId === role.id,
+                  ).length;
+                  const pills = getPermissionPills(
+                    role.accessLevel,
+                    role.permissions,
+                  );
+                  const scopeLabel = getScopeSummary(
+                    role.accessLevel,
+                    role.scopedDepartmentIds,
+                    allDepartments,
+                  );
+
+                  return (
+                    <DataListRow
+                      key={role.id}
+                      columnsClass="grid-cols-[minmax(190px,1.8fr)_150px_minmax(200px,1.8fr)_120px_170px]"
+                      expandedContent={
+                        isEditing ? (
+                          <form
+                            onSubmit={(e) => handleSaveRoleDef(e, role.id)}
+                            className="space-y-4"
                           >
-                            {pill}
-                          </span>
-                        ))}
-                        <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800">
-                          {scopeLabel}
-                        </span>
-                      </div>
-                    </div>
-
-                    {canManageRoles && (
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            isEditing
-                              ? setEditingRoleId(null)
-                              : startEditRole(role)
-                          }
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                        >
-                          {isEditing ? "Cancel" : "Configure Role"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRole(role)}
-                          className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {isEditing && (
-                    <form
-                      onSubmit={(e) => handleSaveRoleDef(e, role.id)}
-                      className="mt-4 space-y-4 border-t border-slate-200 pt-4"
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <div>
+                                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                  Role Name
+                                </label>
+                                <input
+                                  type="text"
+                                  required
+                                  value={editRoleName}
+                                  onChange={(e) =>
+                                    setEditRoleName(e.target.value)
+                                  }
+                                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                  Description
+                                </label>
+                                <input
+                                  type="text"
+                                  value={editRoleDesc}
+                                  onChange={(e) =>
+                                    setEditRoleDesc(e.target.value)
+                                  }
+                                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                />
+                              </div>
+                            </div>
+                            <PermissionMatrixEditor
+                              accessLevel={editRoleLevel}
+                              onAccessLevelChange={setEditRoleLevel}
+                              permissions={editRolePerms}
+                              onPermissionsChange={setEditRolePerms}
+                              departments={allDepartments}
+                              scopedDepartmentIds={editRoleScopeIds}
+                              onScopedDepartmentIdsChange={setEditRoleScopeIds}
+                            />
+                            <button
+                              type="submit"
+                              disabled={savingRoleDef}
+                              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600"
+                            >
+                              {savingRoleDef
+                                ? "Saving..."
+                                : "Save Role Configuration"}
+                            </button>
+                          </form>
+                        ) : undefined
+                      }
                     >
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                            Role Name
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            value={editRoleName}
-                            onChange={(e) => setEditRoleName(e.target.value)}
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                            Description
-                          </label>
-                          <input
-                            type="text"
-                            value={editRoleDesc}
-                            onChange={(e) => setEditRoleDesc(e.target.value)}
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                          />
-                        </div>
-                      </div>
-                      <PermissionMatrixEditor
-                        accessLevel={editRoleLevel}
-                        onAccessLevelChange={setEditRoleLevel}
-                        permissions={editRolePerms}
-                        onPermissionsChange={setEditRolePerms}
-                        departments={allDepartments}
-                        scopedDepartmentIds={editRoleScopeIds}
-                        onScopedDepartmentIdsChange={setEditRoleScopeIds}
+                      <DataListCell
+                        primary={role.name}
+                        secondary={role.description || "Institute Role"}
                       />
-                      <button
-                        type="submit"
-                        disabled={savingRoleDef}
-                        className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                      >
-                        {savingRoleDef ? "Saving..." : "Save Role Configuration"}
-                      </button>
-                    </form>
-                  )}
-                </div>
-              );
-            })
-          )}
+                      <DataListCell
+                        primary={
+                          role.accessLevel === "VC_REGISTRAR"
+                            ? "VC / Registrar"
+                            : "Custom Granular"
+                        }
+                        secondary={scopeLabel}
+                      />
+                      <DataListCell
+                        primary={`${pills.length} permission${pills.length === 1 ? "" : "s"}`}
+                        secondary={pills.slice(0, 3).join(", ")}
+                      />
+                      <div>
+                        <DataListStatusBadge
+                          tone="info"
+                          label={`${assignedCount} member${assignedCount === 1 ? "" : "s"}`}
+                        />
+                      </div>
+                      <div className="flex items-center justify-end gap-1.5">
+                        {canManageRoles ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                isEditing
+                                  ? setEditingRoleId(null)
+                                  : startEditRole(role)
+                              }
+                              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                            >
+                              {isEditing ? "Cancel" : "Configure"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRole(role)}
+                              className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                            >
+                              Delete
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            View only
+                          </span>
+                        )}
+                      </div>
+                    </DataListRow>
+                  );
+                })}
+              </DataListBody>
+            )}
+          </DataListContainer>
         </div>
       </div>
 
       {/* Staff Role Assignments */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-        <h4 className="text-sm font-bold text-[#0B1F3A]">
-          Staff Role Assignments ({members.length})
-        </h4>
-        <p className="mt-1 text-xs text-slate-500">
-          Assign any configured role to institute staff, with optional extra
-          access tagged as <code>(custom)</code>. Every user remains
-          configurable at all times.
-        </p>
+      <DataListShell>
+        <div className="mb-4">
+          <h4 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Staff Role Assignments ({members.length})
+          </h4>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Assign any configured role to institute staff, with optional extra
+            access tagged as <code>(custom)</code>. Every user remains
+            configurable at all times.
+          </p>
+        </div>
 
-        <div className="mt-4 space-y-3">
-          {members.map((m) => {
-            const isEditing = assignMemberId === m.id;
-            const roleTag = formatMemberRoleTag({
-              roleName: m.roleName,
-              accessLevel: m.accessLevel,
-              isCreator: m.isCreator,
-              hasCustomAccess: m.hasCustomAccess,
-            });
-            const selectedAssignRole = roles.find((r) => r.id === assignRoleId);
+        <DataListContainer minWidthClass="min-w-[760px]">
+          <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(160px,1.4fr)_120px_190px]">
+            <DataListHeaderCell label="Member" sortable />
+            <DataListHeaderCell label="Designation" sortable />
+            <DataListHeaderCell label="Assigned Role" sortable />
+            <DataListHeaderCell label="Status" sortable />
+            <DataListHeaderCell label="Actions" alignRight />
+          </DataListHeader>
 
-            return (
-              <div
-                key={m.id}
-                className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-[#0B1F3A]">
-                        {m.fullName || m.email}
-                      </span>
-                      {m.memberCode && (
-                        <span className="rounded bg-slate-200/80 px-2 py-0.5 font-mono text-[10px] font-bold text-[#0B1F3A]">
-                          {m.memberCode}
+          {members.length === 0 ? (
+            <DataListEmpty message="No institute members available." />
+          ) : (
+            <DataListBody>
+              {members.map((m) => {
+                const isEditing = assignMemberId === m.id;
+                const roleTag = formatMemberRoleTag({
+                  roleName: m.roleName,
+                  accessLevel: m.accessLevel,
+                  isCreator: m.isCreator,
+                  hasCustomAccess: m.hasCustomAccess,
+                });
+                const selectedAssignRole = roles.find(
+                  (r) => r.id === assignRoleId,
+                );
+
+                return (
+                  <DataListRow
+                    key={m.id}
+                    columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(160px,1.4fr)_120px_190px]"
+                    expandedContent={
+                      isEditing ? (
+                        <div className="space-y-4">
+                          {roles.length > 0 && (
+                            <div>
+                              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                Assigned Role
+                              </label>
+                              <select
+                                value={assignRoleId}
+                                onChange={(e) =>
+                                  handleSelectAssignRole(Number(e.target.value))
+                                }
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:max-w-sm dark:border-slate-700 dark:bg-slate-900"
+                              >
+                                {roles.map((r) => (
+                                  <option key={r.id} value={r.id}>
+                                    {r.name} (
+                                    {r.accessLevel === "VC_REGISTRAR"
+                                      ? "Full Access"
+                                      : "Custom Role"}
+                                    )
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+
+                          {selectedAssignRole && (
+                            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+                              <input
+                                type="checkbox"
+                                checked={assignExtraAccess}
+                                onChange={(e) =>
+                                  handleToggleAssignExtra(e.target.checked)
+                                }
+                                className="accent-[#0B1F3A]"
+                              />
+                              <span>
+                                Add extra access on top of &ldquo;
+                                {selectedAssignRole.name}&rdquo; (marks role tag
+                                as <code>(custom)</code>)
+                              </span>
+                            </label>
+                          )}
+
+                          {(assignExtraAccess || !selectedAssignRole) && (
+                            <PermissionMatrixEditor
+                              accessLevel={assignAccessLevel}
+                              onAccessLevelChange={setAssignAccessLevel}
+                              permissions={assignPerms}
+                              onPermissionsChange={setAssignPerms}
+                              departments={allDepartments}
+                              scopedDepartmentIds={assignScopeIds}
+                              onScopedDepartmentIdsChange={setAssignScopeIds}
+                            />
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={savingAssignment}
+                            onClick={() => handleSaveAssignment(m.id)}
+                            className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600"
+                          >
+                            {savingAssignment
+                              ? "Saving..."
+                              : "Save Staff Assignment"}
+                          </button>
+                        </div>
+                      ) : undefined
+                    }
+                  >
+                    <DataListCell
+                      primary={m.fullName || m.email}
+                      secondary={`${m.memberCode ? `${m.memberCode} · ` : ""}${m.email}`}
+                    />
+                    <DataListCell primary={m.designation} />
+                    <DataListCell
+                      primary={roleTag}
+                      secondary={
+                        m.hasCustomAccess ? "Custom override" : "Role defaults"
+                      }
+                    />
+                    <div>
+                      <DataListStatusBadge
+                        tone={
+                          m.isCreator || m.accessLevel === "SUPER_ADMIN"
+                            ? "info"
+                            : m.hasCustomAccess
+                              ? "warning"
+                              : "success"
+                        }
+                        label={
+                          m.isCreator || m.accessLevel === "SUPER_ADMIN"
+                            ? "Creator"
+                            : m.hasCustomAccess
+                              ? "Custom"
+                              : "Assigned"
+                        }
+                      />
+                    </div>
+                    <div className="flex justify-end">
+                      {canManageRoles ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isEditing
+                              ? setAssignMemberId(null)
+                              : startAssignMember(m)
+                          }
+                          className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                        >
+                          {isEditing ? "Cancel" : "Configure Access"}
+                        </button>
+                      ) : (
+                        <span className="text-xs text-slate-400">
+                          View only
                         </span>
                       )}
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                          m.hasCustomAccess
-                            ? "bg-amber-100 text-amber-900 border border-amber-300"
-                            : m.isCreator || m.accessLevel === "SUPER_ADMIN"
-                              ? "bg-[#0B1F3A] text-amber-300"
-                              : m.accessLevel === "VC_REGISTRAR"
-                                ? "bg-blue-100 text-blue-900"
-                                : "bg-slate-200 text-slate-700"
-                        }`}
-                      >
-                        {roleTag}
-                      </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {m.email} · {m.designation}
-                    </p>
-                  </div>
-
-                  {canManageRoles && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        isEditing
-                          ? setAssignMemberId(null)
-                          : startAssignMember(m)
-                      }
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      {isEditing ? "Cancel" : "Assign / Configure Access"}
-                    </button>
-                  )}
-                </div>
-
-                {isEditing && (
-                  <div className="mt-4 space-y-4 border-t border-slate-200 pt-4">
-                    {roles.length > 0 && (
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                          Assigned Role
-                        </label>
-                        <select
-                          value={assignRoleId}
-                          onChange={(e) =>
-                            handleSelectAssignRole(Number(e.target.value))
-                          }
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:max-w-sm"
-                        >
-                          {roles.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.name} (
-                              {r.accessLevel === "VC_REGISTRAR"
-                                ? "Full Access"
-                                : "Custom Role"}
-                              )
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    {selectedAssignRole && (
-                      <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
-                        <input
-                          type="checkbox"
-                          checked={assignExtraAccess}
-                          onChange={(e) =>
-                            handleToggleAssignExtra(e.target.checked)
-                          }
-                          className="accent-[#0B1F3A]"
-                        />
-                        <span>
-                          Add extra access on top of &ldquo;
-                          {selectedAssignRole.name}&rdquo; (marks role tag as{" "}
-                          <code>(custom)</code>)
-                        </span>
-                      </label>
-                    )}
-
-                    {(assignExtraAccess || !selectedAssignRole) && (
-                      <PermissionMatrixEditor
-                        accessLevel={assignAccessLevel}
-                        onAccessLevelChange={setAssignAccessLevel}
-                        permissions={assignPerms}
-                        onPermissionsChange={setAssignPerms}
-                        departments={allDepartments}
-                        scopedDepartmentIds={assignScopeIds}
-                        onScopedDepartmentIdsChange={setAssignScopeIds}
-                      />
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={savingAssignment}
-                      onClick={() => handleSaveAssignment(m.id)}
-                      className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                    >
-                      {savingAssignment
-                        ? "Saving..."
-                        : "Save Staff Assignment"}
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
+                  </DataListRow>
+                );
+              })}
+            </DataListBody>
+          )}
+        </DataListContainer>
+      </DataListShell>
     </div>
   );
 }

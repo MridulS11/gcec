@@ -2,6 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import {
+  DataListBody,
+  DataListCell,
+  DataListContainer,
+  DataListEmpty,
+  DataListHeader,
+  DataListHeaderCell,
+  DataListRow,
+  DataListStatusBadge,
+} from "./DataList";
 
 export interface A2ADepartmentItem {
   id: number;
@@ -1049,230 +1059,225 @@ export function A2AStaffSection({
                 </div>
               </div>
 
-              {filteredStaff.length === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-400">
-                  No A2A staff match your filters.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {filteredStaff.map((m) => {
-                    const isEditing = editingStaffId === m.id;
-                    const roleTag = formatA2ARoleTag({
-                      roleName: m.roleName,
-                      accessLevel: m.accessLevel,
-                      isSuperAdmin: m.isSuperAdmin,
-                      hasCustomAccess: m.hasCustomAccess,
-                    });
-                    const pills = getA2APermissionPills(
-                      m.accessLevel,
-                      m.permissions,
-                    );
-                    const scopeLabel = getA2AScopeSummary(
-                      m.accessLevel,
-                      m.scopedDepartmentIds,
-                      departments,
-                    );
-                    const selectedRole =
-                      roles.find((r) => r.id === staffRoleId) ?? null;
+              <DataListContainer minWidthClass="min-w-[820px]">
+                <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(190px,1.7fr)_130px_190px]">
+                  <DataListHeaderCell label="Staff Member" sortable />
+                  <DataListHeaderCell label="Designation" sortable />
+                  <DataListHeaderCell label="Role & Scope" sortable />
+                  <DataListHeaderCell label="Status" sortable />
+                  <DataListHeaderCell label="Actions" alignRight />
+                </DataListHeader>
 
-                    return (
-                      <div
-                        key={m.id}
-                        className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-bold text-[#0B1F3A]">
-                                {m.fullName || m.email}
-                              </span>
-                              {m.staffCode && (
-                                <span className="rounded bg-[#0B1F3A] px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                                  {m.staffCode}
-                                </span>
-                              )}
-                              <span
-                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                                  m.hasCustomAccess
-                                    ? "border border-amber-300 bg-amber-100 text-amber-900"
-                                    : m.isSuperAdmin ||
-                                        m.accessLevel === "SUPER_ADMIN"
-                                      ? "bg-[#0B1F3A] text-amber-300"
-                                      : "bg-blue-100 text-blue-900"
-                                }`}
-                              >
-                                {roleTag}
-                              </span>
-                            </div>
-                            <p className="mt-1 text-xs text-slate-600">
-                              <span className="font-medium text-slate-800">
-                                {m.email}
-                              </span>{" "}
-                              · {m.designation}
-                            </p>
-                            {(m.phone || m.address) && (
-                              <p className="mt-1 text-[11px] text-slate-500">
-                                {m.phone && <span>Contact: {m.phone}</span>}
-                                {m.phone && m.address && <span> · </span>}
-                                {m.address && <span>Address: {m.address}</span>}
-                              </p>
-                            )}
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {pills.map((pill) => (
-                                <span
-                                  key={pill}
-                                  className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700"
-                                >
-                                  {pill}
-                                </span>
-                              ))}
-                              <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800">
-                                {scopeLabel}
-                              </span>
-                            </div>
-                          </div>
+                {filteredStaff.length === 0 ? (
+                  <DataListEmpty message="No A2A staff match your filters." />
+                ) : (
+                  <DataListBody>
+                    {filteredStaff.map((m) => {
+                      const isEditing = editingStaffId === m.id;
+                      const roleTag = formatA2ARoleTag({
+                        roleName: m.roleName,
+                        accessLevel: m.accessLevel,
+                        isSuperAdmin: m.isSuperAdmin,
+                        hasCustomAccess: m.hasCustomAccess,
+                      });
+                      const pills = getA2APermissionPills(
+                        m.accessLevel,
+                        m.permissions,
+                      );
+                      const scopeLabel = getA2AScopeSummary(
+                        m.accessLevel,
+                        m.scopedDepartmentIds,
+                        departments,
+                      );
+                      const selectedRole =
+                        roles.find((r) => r.id === staffRoleId) ?? null;
 
-                          {(canManageRoles || canManageStaff) && (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  isEditing
-                                    ? setEditingStaffId(null)
-                                    : startEditStaff(m)
-                                }
-                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                              >
-                                {isEditing ? "Cancel" : "Change Role / Access"}
-                              </button>
-                              {!m.isSuperAdmin &&
-                                (confirmRemoveId === m.id ? (
-                                  <div className="flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      disabled={removingId === m.id}
-                                      onClick={() => handleRemoveStaff(m)}
-                                      className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                      return (
+                        <DataListRow
+                          key={m.id}
+                          columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(190px,1.7fr)_130px_190px]"
+                          expandedContent={
+                            isEditing ? (
+                              <div className="space-y-4">
+                                {roles.length > 0 && (
+                                  <div>
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                      Role
+                                    </label>
+                                    <select
+                                      value={staffRoleId}
+                                      onChange={(e) => {
+                                        const nextId = Number(e.target.value);
+                                        setStaffRoleId(nextId);
+                                        const nextRole = roles.find(
+                                          (r) => r.id === nextId,
+                                        );
+                                        if (nextRole && !staffExtraAccess) {
+                                          setStaffAccessLevel(
+                                            nextRole.accessLevel,
+                                          );
+                                          setStaffPerms(
+                                            nextRole.accessLevel ===
+                                              "SUPER_ADMIN"
+                                              ? A2A_FULL_MATRIX
+                                              : nextRole.permissions ||
+                                                  A2A_DEFAULT_CUSTOM_MATRIX,
+                                          );
+                                          setStaffScopeIds(
+                                            nextRole.scopedDepartmentIds || [],
+                                          );
+                                        }
+                                      }}
+                                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:max-w-sm dark:border-slate-700 dark:bg-slate-900"
                                     >
-                                      Confirm Remove
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmRemoveId(null)}
-                                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600"
-                                    >
-                                      Cancel
-                                    </button>
+                                      {roles.map((r) => (
+                                        <option key={r.id} value={r.id}>
+                                          {r.name}
+                                        </option>
+                                      ))}
+                                    </select>
                                   </div>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmRemoveId(m.id)}
-                                    className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
-                                  >
-                                    Remove
-                                  </button>
-                                ))}
-                            </div>
-                          )}
-                        </div>
+                                )}
 
-                        {isEditing && (
-                          <div className="mt-4 space-y-4 border-t border-slate-200 pt-4">
-                            {roles.length > 0 && (
-                              <div>
-                                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                                  Role
-                                </label>
-                                <select
-                                  value={staffRoleId}
-                                  onChange={(e) => {
-                                    const nextId = Number(e.target.value);
-                                    setStaffRoleId(nextId);
-                                    const nextRole = roles.find(
-                                      (r) => r.id === nextId,
-                                    );
-                                    if (nextRole && !staffExtraAccess) {
-                                      setStaffAccessLevel(nextRole.accessLevel);
-                                      setStaffPerms(
-                                        nextRole.accessLevel === "SUPER_ADMIN"
-                                          ? A2A_FULL_MATRIX
-                                          : nextRole.permissions ||
-                                              A2A_DEFAULT_CUSTOM_MATRIX,
-                                      );
-                                      setStaffScopeIds(
-                                        nextRole.scopedDepartmentIds || [],
-                                      );
+                                {selectedRole && (
+                                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+                                    <input
+                                      type="checkbox"
+                                      checked={staffExtraAccess}
+                                      onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        setStaffExtraAccess(checked);
+                                        setStaffAccessLevel(
+                                          selectedRole.accessLevel,
+                                        );
+                                        setStaffPerms(
+                                          selectedRole.accessLevel ===
+                                            "SUPER_ADMIN"
+                                            ? A2A_FULL_MATRIX
+                                            : selectedRole.permissions ||
+                                                A2A_DEFAULT_CUSTOM_MATRIX,
+                                        );
+                                        setStaffScopeIds(
+                                          selectedRole.scopedDepartmentIds ||
+                                            [],
+                                        );
+                                      }}
+                                      className="accent-[#0B1F3A]"
+                                    />
+                                    <span>
+                                      Add extra access on top of this role
+                                      (shows <code>(custom)</code>)
+                                    </span>
+                                  </label>
+                                )}
+
+                                {(staffExtraAccess || !selectedRole) && (
+                                  <A2APermissionMatrixEditor
+                                    accessLevel={staffAccessLevel}
+                                    onAccessLevelChange={setStaffAccessLevel}
+                                    permissions={staffPerms}
+                                    onPermissionsChange={setStaffPerms}
+                                    departments={departments}
+                                    scopedDepartmentIds={staffScopeIds}
+                                    onScopedDepartmentIdsChange={
+                                      setStaffScopeIds
                                     }
-                                  }}
-                                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:max-w-sm"
+                                  />
+                                )}
+
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() => handleSaveStaffRole(m.id)}
+                                  className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                                 >
-                                  {roles.map((r) => (
-                                    <option key={r.id} value={r.id}>
-                                      {r.name}
-                                    </option>
-                                  ))}
-                                </select>
+                                  {saving ? "Saving..." : "Save Staff Role"}
+                                </button>
                               </div>
-                            )}
-
-                            {selectedRole && (
-                              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
-                                <input
-                                  type="checkbox"
-                                  checked={staffExtraAccess}
-                                  onChange={(e) => {
-                                    const checked = e.target.checked;
-                                    setStaffExtraAccess(checked);
-                                    setStaffAccessLevel(
-                                      selectedRole.accessLevel,
-                                    );
-                                    setStaffPerms(
-                                      selectedRole.accessLevel === "SUPER_ADMIN"
-                                        ? A2A_FULL_MATRIX
-                                        : selectedRole.permissions ||
-                                            A2A_DEFAULT_CUSTOM_MATRIX,
-                                    );
-                                    setStaffScopeIds(
-                                      selectedRole.scopedDepartmentIds || [],
-                                    );
-                                  }}
-                                  className="accent-[#0B1F3A]"
-                                />
-                                <span>
-                                  Add extra access on top of this role (shows{" "}
-                                  <code>(custom)</code>)
-                                </span>
-                              </label>
-                            )}
-
-                            {(staffExtraAccess || !selectedRole) && (
-                              <A2APermissionMatrixEditor
-                                accessLevel={staffAccessLevel}
-                                onAccessLevelChange={setStaffAccessLevel}
-                                permissions={staffPerms}
-                                onPermissionsChange={setStaffPerms}
-                                departments={departments}
-                                scopedDepartmentIds={staffScopeIds}
-                                onScopedDepartmentIdsChange={setStaffScopeIds}
-                              />
-                            )}
-
-                            <button
-                              type="button"
-                              disabled={saving}
-                              onClick={() => handleSaveStaffRole(m.id)}
-                              className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-                            >
-                              {saving ? "Saving..." : "Save Staff Role"}
-                            </button>
+                            ) : undefined
+                          }
+                        >
+                          <DataListCell
+                            primary={m.fullName || m.email}
+                            secondary={`${m.staffCode ? `${m.staffCode} · ` : ""}${m.email}`}
+                          />
+                          <DataListCell
+                            primary={m.designation}
+                            secondary={m.phone || m.address || "HQ Staff"}
+                          />
+                          <DataListCell
+                            primary={roleTag}
+                            secondary={`${pills.slice(0, 2).join(", ")}${pills.length > 2 ? ` +${pills.length - 2}` : ""} · ${scopeLabel}`}
+                          />
+                          <div>
+                            <DataListStatusBadge
+                              tone={
+                                m.isSuperAdmin || m.accessLevel === "SUPER_ADMIN"
+                                  ? "info"
+                                  : m.hasCustomAccess
+                                    ? "warning"
+                                    : "success"
+                              }
+                              label={
+                                m.isSuperAdmin || m.accessLevel === "SUPER_ADMIN"
+                                  ? "Super-Admin"
+                                  : m.hasCustomAccess
+                                    ? "Custom"
+                                    : "Active"
+                              }
+                            />
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            {(canManageRoles || canManageStaff) && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    isEditing
+                                      ? setEditingStaffId(null)
+                                      : startEditStaff(m)
+                                  }
+                                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                >
+                                  {isEditing ? "Cancel" : "Access"}
+                                </button>
+                                {!m.isSuperAdmin &&
+                                  (confirmRemoveId === m.id ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={removingId === m.id}
+                                        onClick={() => handleRemoveStaff(m)}
+                                        className="rounded-xl bg-red-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-red-700"
+                                      >
+                                        Confirm
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmRemoveId(null)}
+                                        className="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                                      >
+                                        No
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmRemoveId(m.id)}
+                                      className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                                    >
+                                      Remove
+                                    </button>
+                                  ))}
+                              </>
+                            )}
+                          </div>
+                        </DataListRow>
+                      );
+                    })}
+                  </DataListBody>
+                )}
+              </DataListContainer>
             </div>
           )}
 
@@ -1408,40 +1413,142 @@ export function A2AStaffSection({
               )}
 
               <div>
-                <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   Sent A2A Invitations ({invitations.length})
                 </p>
-                <div className="space-y-2.5">
-                  {invitations.map((inv) => {
-                    const isEditing = editingInviteId === inv.id;
-                    const roleTag = formatA2ARoleTag({
-                      roleName: inv.roleName,
-                      accessLevel: inv.accessLevel,
-                      hasCustomAccess: inv.hasCustomAccess,
-                    });
-                    const selectedInvRole =
-                      roles.find((r) => r.id === invRoleId) ?? null;
+                <DataListContainer minWidthClass="min-w-[740px]">
+                  <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(150px,1.3fr)_120px_170px]">
+                    <DataListHeaderCell label="Invited User" sortable />
+                    <DataListHeaderCell label="Designation" sortable />
+                    <DataListHeaderCell label="Assigned Role" sortable />
+                    <DataListHeaderCell label="Status" sortable />
+                    <DataListHeaderCell label="Actions" alignRight />
+                  </DataListHeader>
 
-                    return (
-                      <div
-                        key={inv.id}
-                        className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-slate-800">
-                              {inv.invitedEmail}
-                            </span>
-                            <span className="text-slate-500">
-                              · {inv.designation}
-                            </span>
-                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-slate-700">
-                              {roleTag}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {inv.status === "PENDING" &&
-                              (canManageRoles || canManageStaff) && (
+                  {invitations.length === 0 ? (
+                    <DataListEmpty message="No A2A invitations sent yet." />
+                  ) : (
+                    <DataListBody>
+                      {invitations.map((inv) => {
+                        const isEditing = editingInviteId === inv.id;
+                        const roleTag = formatA2ARoleTag({
+                          roleName: inv.roleName,
+                          accessLevel: inv.accessLevel,
+                          hasCustomAccess: inv.hasCustomAccess,
+                        });
+                        const selectedInvRole =
+                          roles.find((r) => r.id === invRoleId) ?? null;
+
+                        return (
+                          <DataListRow
+                            key={inv.id}
+                            columnsClass="grid-cols-[minmax(190px,2fr)_minmax(140px,1.2fr)_minmax(150px,1.3fr)_120px_170px]"
+                            expandedContent={
+                              isEditing ? (
+                                <div className="space-y-3">
+                                  <select
+                                    value={invRoleId}
+                                    onChange={(e) =>
+                                      setInvRoleId(Number(e.target.value))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:max-w-sm dark:border-slate-700 dark:bg-slate-900"
+                                  >
+                                    {roles.map((r) => (
+                                      <option key={r.id} value={r.id}>
+                                        {r.name}
+                                      </option>
+                                    ))}
+                                  </select>
+
+                                  {selectedInvRole && (
+                                    <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+                                      <input
+                                        type="checkbox"
+                                        checked={invExtraAccess}
+                                        onChange={(e) => {
+                                          const checked = e.target.checked;
+                                          setInvExtraAccess(checked);
+                                          setInvAccessLevel(
+                                            selectedInvRole.accessLevel,
+                                          );
+                                          setInvPerms(
+                                            selectedInvRole.accessLevel ===
+                                              "SUPER_ADMIN"
+                                              ? A2A_FULL_MATRIX
+                                              : selectedInvRole.permissions ||
+                                                  A2A_DEFAULT_CUSTOM_MATRIX,
+                                          );
+                                          setInvScopeIds(
+                                            selectedInvRole
+                                              .scopedDepartmentIds || [],
+                                          );
+                                        }}
+                                        className="accent-[#0B1F3A]"
+                                      />
+                                      <span>
+                                        Add extra access on top of this role
+                                        (shows <code>(custom)</code>)
+                                      </span>
+                                    </label>
+                                  )}
+
+                                  {(invExtraAccess || !selectedInvRole) && (
+                                    <A2APermissionMatrixEditor
+                                      accessLevel={invAccessLevel}
+                                      onAccessLevelChange={setInvAccessLevel}
+                                      permissions={invPerms}
+                                      onPermissionsChange={setInvPerms}
+                                      departments={departments}
+                                      scopedDepartmentIds={invScopeIds}
+                                      onScopedDepartmentIdsChange={
+                                        setInvScopeIds
+                                      }
+                                    />
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() => handleSaveInviteRole(inv.id)}
+                                    className="rounded-xl bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white dark:bg-blue-600"
+                                  >
+                                    {saving
+                                      ? "Saving..."
+                                      : "Save Invite Access"}
+                                  </button>
+                                </div>
+                              ) : undefined
+                            }
+                          >
+                            <DataListCell
+                              primary={inv.invitedEmail}
+                              secondary="A2A Invitation"
+                            />
+                            <DataListCell primary={inv.designation} />
+                            <DataListCell
+                              primary={roleTag}
+                              secondary={
+                                inv.hasCustomAccess
+                                  ? "Custom access"
+                                  : "Standard role"
+                              }
+                            />
+                            <div>
+                              <DataListStatusBadge
+                                tone={
+                                  inv.status === "ACCEPTED"
+                                    ? "success"
+                                    : inv.status === "REJECTED" ||
+                                        inv.status === "REMOVED"
+                                      ? "danger"
+                                      : "warning"
+                                }
+                                label={inv.status}
+                              />
+                            </div>
+                            <div className="flex justify-end">
+                              {inv.status === "PENDING" &&
+                              (canManageRoles || canManageStaff) ? (
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1449,92 +1556,22 @@ export function A2AStaffSection({
                                       ? setEditingInviteId(null)
                                       : startEditInvite(inv)
                                   }
-                                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                                 >
-                                  {isEditing
-                                    ? "Cancel"
-                                    : "Configure Role / Access"}
+                                  {isEditing ? "Cancel" : "Configure"}
                                 </button>
-                              )}
-                            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
-                              {inv.status}
-                            </span>
-                          </div>
-                        </div>
-
-                        {isEditing && (
-                          <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
-                            <select
-                              value={invRoleId}
-                              onChange={(e) =>
-                                setInvRoleId(Number(e.target.value))
-                              }
-                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:max-w-sm"
-                            >
-                              {roles.map((r) => (
-                                <option key={r.id} value={r.id}>
-                                  {r.name}
-                                </option>
-                              ))}
-                            </select>
-
-                            {selectedInvRole && (
-                              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
-                                <input
-                                  type="checkbox"
-                                  checked={invExtraAccess}
-                                  onChange={(e) => {
-                                    const checked = e.target.checked;
-                                    setInvExtraAccess(checked);
-                                    setInvAccessLevel(
-                                      selectedInvRole.accessLevel,
-                                    );
-                                    setInvPerms(
-                                      selectedInvRole.accessLevel ===
-                                        "SUPER_ADMIN"
-                                        ? A2A_FULL_MATRIX
-                                        : selectedInvRole.permissions ||
-                                            A2A_DEFAULT_CUSTOM_MATRIX,
-                                    );
-                                    setInvScopeIds(
-                                      selectedInvRole.scopedDepartmentIds || [],
-                                    );
-                                  }}
-                                  className="accent-[#0B1F3A]"
-                                />
-                                <span>
-                                  Add extra access on top of this role (shows{" "}
-                                  <code>(custom)</code>)
+                              ) : (
+                                <span className="text-xs text-slate-400">
+                                  —
                                 </span>
-                              </label>
-                            )}
-
-                            {(invExtraAccess || !selectedInvRole) && (
-                              <A2APermissionMatrixEditor
-                                accessLevel={invAccessLevel}
-                                onAccessLevelChange={setInvAccessLevel}
-                                permissions={invPerms}
-                                onPermissionsChange={setInvPerms}
-                                departments={departments}
-                                scopedDepartmentIds={invScopeIds}
-                                onScopedDepartmentIdsChange={setInvScopeIds}
-                              />
-                            )}
-
-                            <button
-                              type="button"
-                              disabled={saving}
-                              onClick={() => handleSaveInviteRole(inv.id)}
-                              className="rounded-lg bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white"
-                            >
-                              {saving ? "Saving..." : "Save Invite Access"}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                              )}
+                            </div>
+                          </DataListRow>
+                        );
+                      })}
+                    </DataListBody>
+                  )}
+                </DataListContainer>
               </div>
             </div>
           )}
@@ -1608,122 +1645,139 @@ export function A2AStaffSection({
             </form>
           )}
 
-          <div className="mt-4 space-y-3">
-            {roles.map((role) => {
-              const isEditing = editingRoleId === role.id;
-              const pills = getA2APermissionPills(
-                role.accessLevel,
-                role.permissions,
-              );
-              const scopeLabel = getA2AScopeSummary(
-                role.accessLevel,
-                role.scopedDepartmentIds,
-                departments,
-              );
-              return (
-                <div
-                  key={role.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-[#0B1F3A]">
-                          {role.name}
-                        </span>
-                        <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-900">
-                          {role.accessLevel === "SUPER_ADMIN"
-                            ? "Super-Admin"
-                            : "Custom Granular"}
-                        </span>
-                      </div>
-                      {role.description && (
-                        <p className="mt-1 text-xs text-slate-600">
-                          {role.description}
-                        </p>
-                      )}
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {pills.map((p) => (
-                          <span
-                            key={p}
-                            className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700"
-                          >
-                            {p}
-                          </span>
-                        ))}
-                        <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800">
-                          {scopeLabel}
-                        </span>
-                      </div>
-                    </div>
+          <div className="mt-5">
+            <DataListContainer minWidthClass="min-w-[780px]">
+              <DataListHeader columnsClass="grid-cols-[minmax(190px,1.8fr)_150px_minmax(200px,1.8fr)_110px_170px]">
+                <DataListHeaderCell label="Role" sortable />
+                <DataListHeaderCell label="Access Level" sortable />
+                <DataListHeaderCell label="Permissions & Scope" />
+                <DataListHeaderCell label="Status" sortable />
+                <DataListHeaderCell label="Actions" alignRight />
+              </DataListHeader>
 
-                    {canManageRoles && (
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            isEditing
-                              ? setEditingRoleId(null)
-                              : startEditRoleDef(role)
-                          }
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
-                        >
-                          {isEditing ? "Cancel" : "Configure Role"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRoleDef(role)}
-                          className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </div>
+              {roles.length === 0 ? (
+                <DataListEmpty message="No A2A roles defined yet." />
+              ) : (
+                <DataListBody>
+                  {roles.map((role) => {
+                    const isEditing = editingRoleId === role.id;
+                    const pills = getA2APermissionPills(
+                      role.accessLevel,
+                      role.permissions,
+                    );
+                    const scopeLabel = getA2AScopeSummary(
+                      role.accessLevel,
+                      role.scopedDepartmentIds,
+                      departments,
+                    );
+                    return (
+                      <DataListRow
+                        key={role.id}
+                        columnsClass="grid-cols-[minmax(190px,1.8fr)_150px_minmax(200px,1.8fr)_110px_170px]"
+                        expandedContent={
+                          isEditing ? (
+                            <form
+                              onSubmit={(e) => handleSaveRoleDef(e, role.id)}
+                              className="space-y-4"
+                            >
+                              <div className="grid gap-3 sm:grid-cols-2">
+                                <input
+                                  type="text"
+                                  required
+                                  value={editRoleName}
+                                  onChange={(e) =>
+                                    setEditRoleName(e.target.value)
+                                  }
+                                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                />
+                                <input
+                                  type="text"
+                                  value={editRoleDesc}
+                                  onChange={(e) =>
+                                    setEditRoleDesc(e.target.value)
+                                  }
+                                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                />
+                              </div>
 
-                  {isEditing && (
-                    <form
-                      onSubmit={(e) => handleSaveRoleDef(e, role.id)}
-                      className="mt-4 space-y-4 border-t border-slate-200 pt-4"
-                    >
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <input
-                          type="text"
-                          required
-                          value={editRoleName}
-                          onChange={(e) => setEditRoleName(e.target.value)}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={editRoleDesc}
-                          onChange={(e) => setEditRoleDesc(e.target.value)}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                        />
-                      </div>
+                              <A2APermissionMatrixEditor
+                                accessLevel={editRoleLevel}
+                                onAccessLevelChange={setEditRoleLevel}
+                                permissions={editRolePerms}
+                                onPermissionsChange={setEditRolePerms}
+                                departments={departments}
+                                scopedDepartmentIds={editRoleScopeIds}
+                                onScopedDepartmentIdsChange={
+                                  setEditRoleScopeIds
+                                }
+                              />
 
-                      <A2APermissionMatrixEditor
-                        accessLevel={editRoleLevel}
-                        onAccessLevelChange={setEditRoleLevel}
-                        permissions={editRolePerms}
-                        onPermissionsChange={setEditRolePerms}
-                        departments={departments}
-                        scopedDepartmentIds={editRoleScopeIds}
-                        onScopedDepartmentIdsChange={setEditRoleScopeIds}
-                      />
-
-                      <button
-                        type="submit"
-                        disabled={saving}
-                        className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white"
+                              <button
+                                type="submit"
+                                disabled={saving}
+                                className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white dark:bg-blue-600"
+                              >
+                                {saving
+                                  ? "Saving..."
+                                  : "Save Role Configuration"}
+                              </button>
+                            </form>
+                          ) : undefined
+                        }
                       >
-                        {saving ? "Saving..." : "Save Role Configuration"}
-                      </button>
-                    </form>
-                  )}
-                </div>
-              );
-            })}
+                        <DataListCell
+                          primary={role.name}
+                          secondary={role.description || "A2A Portal Role"}
+                        />
+                        <DataListCell
+                          primary={
+                            role.accessLevel === "SUPER_ADMIN"
+                              ? "Super-Admin"
+                              : "Custom Granular"
+                          }
+                          secondary={scopeLabel}
+                        />
+                        <DataListCell
+                          primary={`${pills.length} permission${pills.length === 1 ? "" : "s"}`}
+                          secondary={pills.slice(0, 3).join(", ")}
+                        />
+                        <div>
+                          <DataListStatusBadge tone="success" label="Active" />
+                        </div>
+                        <div className="flex items-center justify-end gap-1.5">
+                          {canManageRoles ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  isEditing
+                                    ? setEditingRoleId(null)
+                                    : startEditRoleDef(role)
+                                }
+                                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                              >
+                                {isEditing ? "Cancel" : "Configure"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteRoleDef(role)}
+                                className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                              >
+                                Delete
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-xs text-slate-400">
+                              View only
+                            </span>
+                          )}
+                        </div>
+                      </DataListRow>
+                    );
+                  })}
+                </DataListBody>
+              )}
+            </DataListContainer>
           </div>
         </div>
       )}
@@ -1777,25 +1831,39 @@ export function A2AStaffSection({
             </form>
           )}
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {departments.map((d) => (
-              <div
-                key={d.id}
-                className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-xs"
-              >
-                <div>
-                  <p className="font-bold text-[#0B1F3A]">{d.name}</p>
-                  {d.regionOrCountryScope && (
-                    <p className="mt-0.5 text-[11px] text-slate-500">
-                      {d.regionOrCountryScope}
-                    </p>
-                  )}
-                </div>
-                <span className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-                  {d.code}
-                </span>
-              </div>
-            ))}
+          <div className="mt-5">
+            <DataListContainer minWidthClass="min-w-[540px]">
+              <DataListHeader columnsClass="grid-cols-[minmax(220px,2fr)_minmax(180px,1.5fr)_130px]">
+                <DataListHeaderCell label="Department" sortable />
+                <DataListHeaderCell label="Region / Scope" sortable />
+                <DataListHeaderCell label="Status" sortable />
+              </DataListHeader>
+
+              {departments.length === 0 ? (
+                <DataListEmpty message="No A2A departments added yet." />
+              ) : (
+                <DataListBody>
+                  {departments.map((d) => (
+                    <DataListRow
+                      key={d.id}
+                      columnsClass="grid-cols-[minmax(220px,2fr)_minmax(180px,1.5fr)_130px]"
+                    >
+                      <DataListCell
+                        primary={d.name}
+                        secondary={`Code: ${d.code}`}
+                      />
+                      <DataListCell
+                        primary={d.regionOrCountryScope || "Global / HQ"}
+                        secondary="Permission scope"
+                      />
+                      <div>
+                        <DataListStatusBadge tone="success" label="Active" />
+                      </div>
+                    </DataListRow>
+                  ))}
+                </DataListBody>
+              )}
+            </DataListContainer>
           </div>
         </div>
       )}
