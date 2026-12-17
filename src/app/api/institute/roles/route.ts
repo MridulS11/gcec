@@ -65,9 +65,9 @@ const UpdateInvitationAccessSchema = z.object({
 });
 
 const PatchSchema = z.union([
-  UpdateRoleDefinitionSchema,
   UpdateMemberAccessSchema,
   UpdateInvitationAccessSchema,
+  UpdateRoleDefinitionSchema,
 ]);
 
 function canManageRoles(
