@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/demo-session";
 import { GcecLogo } from "./GcecLogo";
 import { LogoutButton } from "./LogoutButton";
+import { InviteNotifications } from "./InviteNotifications";
+import { A2AWorkspace, type A2ASidebarTab } from "./A2AWorkspace";
 
 export async function A2ASubpageShell({
   title,
@@ -21,27 +23,22 @@ export async function A2ASubpageShell({
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
       <div className="border-b border-slate-800 bg-[#0B1F3A] text-slate-200">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-1.5 text-[11px]">
+        <div className="mx-auto flex max-w-full items-center justify-between px-6 py-1.5 text-[11px]">
           <span className="inline-flex items-center gap-2 font-medium">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
             GCEC · A2A Super-Admin Workspace
           </span>
-          <span className="font-semibold text-amber-300">{title}</span>
+          <span className="font-semibold text-amber-300">{session.email}</span>
         </div>
       </div>
 
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
+        <div className="mx-auto flex max-w-full items-center justify-between px-6 py-3.5">
           <Link href="/" className="focus:outline-none">
             <GcecLogo />
           </Link>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/a2a"
-              className="text-xs font-semibold text-blue-700 hover:text-[#0B1F3A]"
-            >
-              ← Back to A2A Admin
-            </Link>
+          <div className="flex items-center gap-3">
+            <InviteNotifications />
             <LogoutButton redirectTo="/a2a-admin/login" />
           </div>
         </div>
@@ -56,6 +53,47 @@ export async function A2ASubpageShell({
         </div>
 
         {children && <div className="mt-6">{children}</div>}
+      </main>
+    </div>
+  );
+}
+
+export async function A2ASidebarShell({
+  initialTab = "STUDENTS",
+}: {
+  initialTab?: A2ASidebarTab;
+}) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    redirect("/a2a-admin/login");
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
+      <div className="border-b border-slate-800 bg-[#0B1F3A] text-slate-200">
+        <div className="mx-auto flex max-w-full items-center justify-between px-6 py-1.5 text-[11px]">
+          <span className="inline-flex items-center gap-2 font-medium">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            GCEC · A2A Super-Admin Workspace
+          </span>
+          <span className="font-semibold text-amber-300">{session.email}</span>
+        </div>
+      </div>
+
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-full items-center justify-between px-6 py-3.5">
+          <Link href="/" className="focus:outline-none">
+            <GcecLogo />
+          </Link>
+          <div className="flex items-center gap-3">
+            <InviteNotifications />
+            <LogoutButton redirectTo="/a2a-admin/login" />
+          </div>
+        </div>
+      </header>
+
+      <main className="flex w-full flex-1 flex-col">
+        <A2AWorkspace initialTab={initialTab} />
       </main>
     </div>
   );

@@ -10,6 +10,7 @@ import {
   InstituteCoursesSection,
   type CourseRecord,
   type CourseSubjectRecord,
+  type MasterCourseItem,
 } from "./InstituteCoursesSection";
 import { InstituteMembersSection } from "./InstituteMembersSection";
 import {
@@ -63,6 +64,10 @@ interface RbacState {
 
 interface ReferredStudentRecord {
   id: number;
+  referralId?: number;
+  referralStatus?: string;
+  scholarshipTitle?: string | null;
+  scholarshipPercentage?: number | null;
   applicantId: string;
   fullName: string;
   email: string;
@@ -90,6 +95,7 @@ export function InstituteWorkspace() {
   const [courseSubjects, setCourseSubjects] = useState<CourseSubjectRecord[]>(
     [],
   );
+  const [masterCourses, setMasterCourses] = useState<MasterCourseItem[]>([]);
   const [invitations, setInvitations] = useState<InvitationRecord[]>([]);
   const [members, setMembers] = useState<MemberRecord[]>([]);
   const [roles, setRoles] = useState<RoleRecord[]>([]);
@@ -139,6 +145,7 @@ export function InstituteWorkspace() {
     { code: string; name: string }[]
   >([{ code: "", name: "" }]);
   const [savingSubDepts, setSavingSubDepts] = useState(false);
+  const [extendingOfferId, setExtendingOfferId] = useState<number | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -152,6 +159,7 @@ export function InstituteWorkspace() {
         setAllDepartments(data.allDepartments || data.departments || []);
         setCourses(data.courses || []);
         setCourseSubjects(data.courseSubjects || []);
+        setMasterCourses(data.masterCourses || []);
         setInvitations(data.invitations || []);
         setMembers(data.members || []);
         setRoles(data.roles || []);
@@ -365,6 +373,26 @@ export function InstituteWorkspace() {
       await loadData();
     } finally {
       setSavingSubDepts(false);
+    }
+  }
+
+  async function handleExtendOffer(referralId: number) {
+    setError(null);
+    setExtendingOfferId(referralId);
+    try {
+      const res = await fetch("/api/institute/referred-students", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ referralId, action: "EXTEND_OFFER" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to extend admission offer.");
+        return;
+      }
+      await loadData();
+    } finally {
+      setExtendingOfferId(null);
     }
   }
 
@@ -1164,6 +1192,7 @@ export function InstituteWorkspace() {
               allDepartments={allDepartments}
               courses={courses}
               courseSubjects={courseSubjects}
+              masterCourses={masterCourses}
               canManageCourses={rbac.permissions.courses.manage}
               onReload={loadData}
               onError={setError}
@@ -1206,19 +1235,60 @@ export function InstituteWorkspace() {
                 ) : (
                   <div className="mt-4 divide-y divide-slate-100">
                     {referredStudents.map((st) => (
-                      <div key={st.id} className="py-3.5">
+                      <div key={`${st.id}-${st.referralId ?? 0}`} className="py-3.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-bold text-[#0B1F3A]">
                               {st.fullName}
-                            </span>{" "}
+                            </span>
                             <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
                               {st.applicantId}
                             </span>
+                            {st.referralStatus && (
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                  st.referralStatus === "ACCEPTED"
+                                    ? "bg-[#0B1F3A] text-amber-300"
+                                    : st.referralStatus === "OFFERED"
+                                      ? "bg-purple-100 text-purple-900"
+                                      : st.referralStatus === "DECLINED"
+                                        ? "bg-slate-100 text-slate-500"
+                                        : "bg-blue-50 text-blue-800"
+                                }`}
+                              >
+                                {st.referralStatus}
+                              </span>
+                            )}
+                            {st.scholarshipTitle && (
+                              <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                                {st.scholarshipTitle} (
+                                {st.scholarshipPercentage}%)
+                              </span>
+                            )}
                           </div>
-                          <span className="text-xs font-medium text-blue-700">
-                            {st.coursePreference}
-                          </span>
+
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-medium text-blue-700">
+                              {st.coursePreference}
+                            </span>
+                            {st.referralId &&
+                              st.referralId > 0 &&
+                              st.referralStatus === "REFERRED" &&
+                              rbac.permissions.referredStudents.manage && (
+                                <button
+                                  type="button"
+                                  disabled={extendingOfferId === st.referralId}
+                                  onClick={() =>
+                                    handleExtendOffer(st.referralId!)
+                                  }
+                                  className="rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                                >
+                                  {extendingOfferId === st.referralId
+                                    ? "Offering..."
+                                    : "Extend Offer"}
+                                </button>
+                              )}
+                          </div>
                         </div>
                         <p className="mt-1 text-xs text-slate-500">
                           {st.email}

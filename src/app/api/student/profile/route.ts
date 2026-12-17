@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { studentSubmissions } from "@/db/schema";
+import {
+  institutes,
+  studentReferrals,
+  studentSubmissions,
+} from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { formatApplicantId } from "@/lib/id-generator";
 
@@ -63,7 +67,54 @@ export async function GET() {
     .where(eq(studentSubmissions.email, session.email))
     .limit(1);
 
-  return NextResponse.json({ profile: profile ?? null });
+  if (!profile) {
+    return NextResponse.json({
+      profile: null,
+      referrals: [],
+      applicationStatus: null,
+    });
+  }
+
+  const referrals = await db
+    .select({
+      id: studentReferrals.id,
+      instituteId: studentReferrals.instituteId,
+      instituteName: institutes.name,
+      instituteCode: institutes.instituteCode,
+      scholarshipTitle: studentReferrals.scholarshipTitle,
+      scholarshipPercentage: studentReferrals.scholarshipPercentage,
+      status: studentReferrals.status,
+      referredAt: studentReferrals.referredAt,
+      offeredAt: studentReferrals.offeredAt,
+      acceptedAt: studentReferrals.acceptedAt,
+    })
+    .from(studentReferrals)
+    .innerJoin(institutes, eq(studentReferrals.instituteId, institutes.id))
+    .where(eq(studentReferrals.studentId, profile.id))
+    .orderBy(desc(studentReferrals.referredAt));
+
+  let applicationStatus:
+    | "PENDING"
+    | "VERIFIED"
+    | "REFERRED"
+    | "OFFERED"
+    | "ACCEPTED" = profile.isValidated ? "VERIFIED" : "PENDING";
+
+  if (profile.isValidated && referrals.length > 0) {
+    if (referrals.some((r) => r.status === "ACCEPTED")) {
+      applicationStatus = "ACCEPTED";
+    } else if (referrals.some((r) => r.status === "OFFERED")) {
+      applicationStatus = "OFFERED";
+    } else {
+      applicationStatus = "REFERRED";
+    }
+  }
+
+  return NextResponse.json({
+    profile,
+    referrals,
+    applicationStatus,
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -168,4 +219,71 @@ export async function POST(req: NextRequest) {
     .returning();
 
   return NextResponse.json({ ok: true, profile: created });
+}
+
+const AcceptOfferSchema = z.object({
+  action: z.literal("ACCEPT_OFFER"),
+  referralId: z.number().int().positive(),
+});
+
+export async function PATCH(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "STUDENT") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = AcceptOfferSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  const [profile] = await db
+    .select()
+    .from(studentSubmissions)
+    .where(eq(studentSubmissions.email, session.email))
+    .limit(1);
+
+  if (!profile) {
+    return NextResponse.json(
+      { error: "Student profile not found." },
+      { status: 404 },
+    );
+  }
+
+  const [accepted] = await db
+    .update(studentReferrals)
+    .set({
+      status: "ACCEPTED",
+      acceptedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(studentReferrals.id, parsed.data.referralId),
+        eq(studentReferrals.studentId, profile.id),
+        eq(studentReferrals.status, "OFFERED"),
+      ),
+    )
+    .returning();
+
+  if (!accepted) {
+    return NextResponse.json(
+      { error: "No pending admission offer found to accept." },
+      { status: 404 },
+    );
+  }
+
+  // Mark any other offers for this student as DECLINED
+  await db
+    .update(studentReferrals)
+    .set({ status: "DECLINED" })
+    .where(
+      and(
+        eq(studentReferrals.studentId, profile.id),
+        eq(studentReferrals.status, "OFFERED"),
+        ne(studentReferrals.id, accepted.id),
+      ),
+    );
+
+  return NextResponse.json({ ok: true, referral: accepted });
 }

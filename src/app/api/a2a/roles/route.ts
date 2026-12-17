@@ -1,0 +1,575 @@
+import { NextRequest, NextResponse } from "next/server";
+import { and, asc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import {
+  a2aRoles,
+  a2aStaffInvitations,
+  a2aStaffMembers,
+} from "@/db/schema";
+import { getServerSession } from "@/lib/demo-session";
+import {
+  a2aPermissionsDiffer,
+  normalizeA2APermissions,
+  recordA2AActivity,
+  resolveA2AContext,
+} from "@/lib/a2a-rbac";
+
+const SectionPermSchema = z.object({
+  view: z.boolean(),
+  manage: z.boolean(),
+});
+
+const A2APermissionsSchema = z.object({
+  students: SectionPermSchema,
+  institutes: SectionPermSchema,
+  scholarships: SectionPermSchema,
+  staff: SectionPermSchema,
+  rolesAccess: SectionPermSchema,
+  activity: SectionPermSchema.optional(),
+});
+
+const CreateRoleSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(240).optional(),
+  accessLevel: z.enum(["SUPER_ADMIN", "CUSTOM"]),
+  permissions: A2APermissionsSchema,
+  scopedDepartmentIds: z.array(z.number().int().positive()),
+});
+
+const UpdateMemberAccessSchema = z.object({
+  memberId: z.number().int().positive(),
+  roleId: z.number().int().positive().nullable().optional(),
+  accessLevel: z.enum(["SUPER_ADMIN", "CUSTOM"]),
+  designation: z.string().trim().min(2).max(80).optional(),
+  permissions: A2APermissionsSchema,
+  scopedDepartmentIds: z.array(z.number().int().positive()),
+  hasExtraAccess: z.boolean().optional(),
+});
+
+const UpdateInviteAccessSchema = z.object({
+  invitationId: z.number().int().positive(),
+  roleId: z.number().int().positive().nullable().optional(),
+  accessLevel: z.enum(["SUPER_ADMIN", "CUSTOM"]),
+  designation: z.string().trim().min(2).max(80).optional(),
+  permissions: A2APermissionsSchema,
+  scopedDepartmentIds: z.array(z.number().int().positive()),
+  hasExtraAccess: z.boolean().optional(),
+});
+
+const UpdateRoleDefSchema = z.object({
+  roleId: z.number().int().positive(),
+  name: z.string().trim().min(2).max(80).optional(),
+  description: z.string().trim().max(240).optional(),
+  accessLevel: z.enum(["SUPER_ADMIN", "CUSTOM"]),
+  permissions: A2APermissionsSchema,
+  scopedDepartmentIds: z.array(z.number().int().positive()),
+});
+
+// Keep Member & Invitation schemas BEFORE UpdateRoleDefSchema so roleId does not shadow them
+const PatchSchema = z.union([
+  UpdateMemberAccessSchema,
+  UpdateInviteAccessSchema,
+  UpdateRoleDefSchema,
+]);
+
+function canManageA2ARoles(
+  ctx: Awaited<ReturnType<typeof resolveA2AContext>>,
+): boolean {
+  return ctx.isSuperAdmin || ctx.permissions.rolesAccess.manage;
+}
+
+function toNumberArray(raw: unknown): number[] {
+  return Array.isArray(raw)
+    ? raw.filter((id): id is number => typeof id === "number")
+    : [];
+}
+
+export async function GET() {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const roles = await db
+    .select()
+    .from(a2aRoles)
+    .orderBy(asc(a2aRoles.createdAt));
+
+  return NextResponse.json({ roles });
+}
+
+export async function POST(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!canManageA2ARoles(ctx)) {
+    return NextResponse.json(
+      { error: "You do not have permission to create A2A roles." },
+      { status: 403 },
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = CreateRoleSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid role payload" },
+      { status: 400 },
+    );
+  }
+
+  const normalizedPerms = normalizeA2APermissions(
+    parsed.data.accessLevel,
+    parsed.data.permissions,
+  );
+  const scopedIds =
+    parsed.data.accessLevel === "SUPER_ADMIN"
+      ? []
+      : parsed.data.scopedDepartmentIds;
+
+  try {
+    const [created] = await db
+      .insert(a2aRoles)
+      .values({
+        name: parsed.data.name,
+        description: parsed.data.description || null,
+        accessLevel: parsed.data.accessLevel,
+        permissions: normalizedPerms,
+        scopedDepartmentIds: scopedIds,
+      })
+      .returning();
+
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: "A2A_ROLE_CREATED",
+      entityType: "ROLE",
+      entityLabel: created.name,
+      departmentId: scopedIds[0] ?? null,
+      details: `Access: ${created.accessLevel}`,
+    });
+
+    return NextResponse.json({ ok: true, role: created });
+  } catch (err) {
+    const pgCode =
+      (err as { code?: string; cause?: { code?: string } })?.code ??
+      (err as { cause?: { code?: string } })?.cause?.code;
+    if (pgCode === "23505") {
+      return NextResponse.json(
+        { error: "An A2A role with this name already exists." },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json(
+      { error: "Failed to create A2A role." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!canManageA2ARoles(ctx)) {
+    return NextResponse.json(
+      { error: "You do not have permission to update A2A roles & access." },
+      { status: 403 },
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = PatchSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid update payload" },
+      { status: 400 },
+    );
+  }
+
+  async function resolveRoleAssignment(
+    roleId: number | null | undefined,
+    requestedLevel: string,
+    requestedPerms: z.infer<typeof A2APermissionsSchema>,
+    requestedScope: number[],
+    hasExtraAccess?: boolean,
+  ) {
+    if (!roleId) {
+      const normalized = normalizeA2APermissions(
+        requestedLevel,
+        requestedPerms,
+      );
+      const scoped = requestedLevel === "SUPER_ADMIN" ? [] : requestedScope;
+      return {
+        roleId: null as number | null,
+        roleName: null as string | null,
+        hasCustomAccess: false,
+        accessLevel: requestedLevel,
+        permissions: normalized,
+        scopedDepartmentIds: scoped,
+      };
+    }
+
+    const [role] = await db
+      .select()
+      .from(a2aRoles)
+      .where(eq(a2aRoles.id, roleId))
+      .limit(1);
+
+    if (!role) return null;
+
+    const baseLevel = role.accessLevel;
+    const basePerms = normalizeA2APermissions(baseLevel, role.permissions);
+    const baseScope =
+      baseLevel === "SUPER_ADMIN" ? [] : toNumberArray(role.scopedDepartmentIds);
+
+    if (!hasExtraAccess) {
+      return {
+        roleId: role.id,
+        roleName: role.name,
+        hasCustomAccess: false,
+        accessLevel: baseLevel,
+        permissions: basePerms,
+        scopedDepartmentIds: baseScope,
+      };
+    }
+
+    const effectivePerms = normalizeA2APermissions(
+      requestedLevel,
+      requestedPerms,
+    );
+    const effectiveScope =
+      requestedLevel === "SUPER_ADMIN" ? [] : requestedScope;
+    const differs = a2aPermissionsDiffer(
+      requestedLevel,
+      effectivePerms,
+      effectiveScope,
+      baseLevel,
+      basePerms,
+      baseScope,
+    );
+
+    return {
+      roleId: role.id,
+      roleName: role.name,
+      hasCustomAccess: differs,
+      accessLevel: requestedLevel,
+      permissions: effectivePerms,
+      scopedDepartmentIds: effectiveScope,
+    };
+  }
+
+  // 1. Update Staff Member
+  if ("memberId" in parsed.data) {
+    const [target] = await db
+      .select()
+      .from(a2aStaffMembers)
+      .where(eq(a2aStaffMembers.id, parsed.data.memberId))
+      .limit(1);
+
+    if (!target) {
+      return NextResponse.json(
+        { error: "A2A staff member not found." },
+        { status: 404 },
+      );
+    }
+
+    const resolved = await resolveRoleAssignment(
+      parsed.data.roleId,
+      parsed.data.accessLevel,
+      parsed.data.permissions,
+      parsed.data.scopedDepartmentIds,
+      parsed.data.hasExtraAccess,
+    );
+
+    if (!resolved) {
+      return NextResponse.json(
+        { error: "Selected A2A role not found." },
+        { status: 400 },
+      );
+    }
+
+    const [updated] = await db
+      .update(a2aStaffMembers)
+      .set({
+        roleId: resolved.roleId,
+        roleName: resolved.roleName,
+        hasCustomAccess: resolved.hasCustomAccess,
+        accessLevel: resolved.accessLevel,
+        isSuperAdmin: resolved.accessLevel === "SUPER_ADMIN",
+        designation: parsed.data.designation || target.designation,
+        permissions: resolved.permissions,
+        scopedDepartmentIds: resolved.scopedDepartmentIds,
+        updatedAt: new Date(),
+      })
+      .where(eq(a2aStaffMembers.id, target.id))
+      .returning();
+
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: "A2A_STAFF_ROLE_UPDATED",
+      entityType: "STAFF",
+      entityLabel: `${updated.fullName || updated.email}${updated.staffCode ? ` (${updated.staffCode})` : ""}`,
+      departmentId: resolved.scopedDepartmentIds[0] ?? null,
+      details: resolved.roleName
+        ? `Assigned role: ${resolved.roleName}${resolved.hasCustomAccess ? " (custom)" : ""}`
+        : `Updated access (${resolved.accessLevel})`,
+    });
+
+    return NextResponse.json({ ok: true, member: updated });
+  }
+
+  // 2. Update Pending Invitation
+  if ("invitationId" in parsed.data) {
+    const [targetInv] = await db
+      .select()
+      .from(a2aStaffInvitations)
+      .where(eq(a2aStaffInvitations.id, parsed.data.invitationId))
+      .limit(1);
+
+    if (!targetInv) {
+      return NextResponse.json(
+        { error: "Invitation not found." },
+        { status: 404 },
+      );
+    }
+
+    const resolved = await resolveRoleAssignment(
+      parsed.data.roleId,
+      parsed.data.accessLevel,
+      parsed.data.permissions,
+      parsed.data.scopedDepartmentIds,
+      parsed.data.hasExtraAccess,
+    );
+
+    if (!resolved) {
+      return NextResponse.json(
+        { error: "Selected A2A role not found." },
+        { status: 400 },
+      );
+    }
+
+    const [updatedInv] = await db
+      .update(a2aStaffInvitations)
+      .set({
+        roleId: resolved.roleId,
+        roleName: resolved.roleName,
+        hasCustomAccess: resolved.hasCustomAccess,
+        accessLevel: resolved.accessLevel,
+        designation: parsed.data.designation || targetInv.designation,
+        permissions: resolved.permissions,
+        scopedDepartmentIds: resolved.scopedDepartmentIds,
+      })
+      .where(eq(a2aStaffInvitations.id, targetInv.id))
+      .returning();
+
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: "A2A_INVITE_ROLE_UPDATED",
+      entityType: "INVITATION",
+      entityLabel: `${updatedInv.invitedEmail} (${updatedInv.designation})`,
+      departmentId: resolved.scopedDepartmentIds[0] ?? null,
+      details: resolved.roleName
+        ? `Assigned role: ${resolved.roleName}${resolved.hasCustomAccess ? " (custom)" : ""}`
+        : `Updated access (${resolved.accessLevel})`,
+    });
+
+    return NextResponse.json({ ok: true, invitation: updatedInv });
+  }
+
+  // 3. Update Role Definition & Sync Non-Custom Linked Staff/Pending Invites
+  if ("roleId" in parsed.data) {
+    const [existingRole] = await db
+      .select()
+      .from(a2aRoles)
+      .where(eq(a2aRoles.id, parsed.data.roleId))
+      .limit(1);
+
+    if (!existingRole) {
+      return NextResponse.json(
+        { error: "A2A role not found." },
+        { status: 404 },
+      );
+    }
+
+    const nextName = parsed.data.name || existingRole.name;
+    const normalizedPerms = normalizeA2APermissions(
+      parsed.data.accessLevel,
+      parsed.data.permissions,
+    );
+    const scopedIds =
+      parsed.data.accessLevel === "SUPER_ADMIN"
+        ? []
+        : parsed.data.scopedDepartmentIds;
+
+    try {
+      const [updatedRole] = await db
+        .update(a2aRoles)
+        .set({
+          name: nextName,
+          description:
+            parsed.data.description !== undefined
+              ? parsed.data.description || null
+              : existingRole.description,
+          accessLevel: parsed.data.accessLevel,
+          permissions: normalizedPerms,
+          scopedDepartmentIds: scopedIds,
+          updatedAt: new Date(),
+        })
+        .where(eq(a2aRoles.id, existingRole.id))
+        .returning();
+
+      await db
+        .update(a2aStaffMembers)
+        .set({
+          roleName: nextName,
+          accessLevel: parsed.data.accessLevel,
+          isSuperAdmin: parsed.data.accessLevel === "SUPER_ADMIN",
+          permissions: normalizedPerms,
+          scopedDepartmentIds: scopedIds,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(a2aStaffMembers.roleId, existingRole.id),
+            eq(a2aStaffMembers.hasCustomAccess, false),
+          ),
+        );
+
+      await db
+        .update(a2aStaffMembers)
+        .set({ roleName: nextName, updatedAt: new Date() })
+        .where(
+          and(
+            eq(a2aStaffMembers.roleId, existingRole.id),
+            eq(a2aStaffMembers.hasCustomAccess, true),
+          ),
+        );
+
+      await db
+        .update(a2aStaffInvitations)
+        .set({
+          roleName: nextName,
+          accessLevel: parsed.data.accessLevel,
+          permissions: normalizedPerms,
+          scopedDepartmentIds: scopedIds,
+        })
+        .where(
+          and(
+            eq(a2aStaffInvitations.roleId, existingRole.id),
+            eq(a2aStaffInvitations.status, "PENDING"),
+            eq(a2aStaffInvitations.hasCustomAccess, false),
+          ),
+        );
+
+      await db
+        .update(a2aStaffInvitations)
+        .set({ roleName: nextName })
+        .where(
+          and(
+            eq(a2aStaffInvitations.roleId, existingRole.id),
+            eq(a2aStaffInvitations.status, "PENDING"),
+            eq(a2aStaffInvitations.hasCustomAccess, true),
+          ),
+        );
+
+      await recordA2AActivity({
+        actorEmail: session.email,
+        actorName: ctx.staff?.fullName ?? session.name,
+        actorStaffCode: ctx.staff?.staffCode ?? null,
+        action: "A2A_ROLE_UPDATED",
+        entityType: "ROLE",
+        entityLabel: updatedRole.name,
+        departmentId: scopedIds[0] ?? null,
+        details: `Updated A2A role (${updatedRole.accessLevel})`,
+      });
+
+      return NextResponse.json({ ok: true, role: updatedRole });
+    } catch (err) {
+      const pgCode =
+        (err as { code?: string; cause?: { code?: string } })?.code ??
+        (err as { cause?: { code?: string } })?.cause?.code;
+      if (pgCode === "23505") {
+        return NextResponse.json(
+          { error: "An A2A role with this name already exists." },
+          { status: 409 },
+        );
+      }
+      return NextResponse.json(
+        { error: "Failed to update A2A role." },
+        { status: 500 },
+      );
+    }
+  }
+
+  return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+}
+
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!canManageA2ARoles(ctx)) {
+    return NextResponse.json(
+      { error: "You do not have permission to delete A2A roles." },
+      { status: 403 },
+    );
+  }
+
+  const roleId = Number(req.nextUrl.searchParams.get("roleId"));
+  if (!Number.isInteger(roleId) || roleId <= 0) {
+    return NextResponse.json(
+      { error: "Valid roleId is required." },
+      { status: 400 },
+    );
+  }
+
+  const [deleted] = await db
+    .delete(a2aRoles)
+    .where(eq(a2aRoles.id, roleId))
+    .returning();
+
+  if (!deleted) {
+    return NextResponse.json({ error: "Role not found." }, { status: 404 });
+  }
+
+  await recordA2AActivity({
+    actorEmail: session.email,
+    actorName: ctx.staff?.fullName ?? session.name,
+    actorStaffCode: ctx.staff?.staffCode ?? null,
+    action: "A2A_ROLE_DELETED",
+    entityType: "ROLE",
+    entityLabel: deleted.name,
+    departmentId: null,
+    details: "Deleted A2A role",
+  });
+
+  return NextResponse.json({ ok: true });
+}

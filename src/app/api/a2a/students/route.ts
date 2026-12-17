@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { institutes, studentSubmissions } from "@/db/schema";
+import {
+  institutes,
+  scholarships,
+  studentReferrals,
+  studentSubmissions,
+} from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
+import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
 
 async function ensureSeedStudents() {
   const existing = await db.select().from(studentSubmissions).limit(1);
@@ -34,7 +40,7 @@ async function ensureSeedStudents() {
         physicsScore: "95/100",
         englishProficiency: "IELTS 8.0",
       },
-      coursePreference: "BE in Artificial Intelligence (BEAI)",
+      coursePreference: "Bachelor of Technology (B.Tech) — AI",
       subjectPreferences: [
         "Machine Learning",
         "Neural Networks",
@@ -69,7 +75,7 @@ async function ensureSeedStudents() {
         capstone: "Distributed Federated Learning",
         englishProficiency: "TOEFL iBT 109",
       },
-      coursePreference: "M.S. in Computer Science (MSCS)",
+      coursePreference: "Master of Science in Computer Science (MSCS)",
       subjectPreferences: [
         "Distributed Systems",
         "Cloud Security",
@@ -86,26 +92,118 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin && !ctx.permissions.students.view) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   await ensureSeedStudents();
 
-  const allStudents = await db
-    .select()
-    .from(studentSubmissions)
-    .orderBy(desc(studentSubmissions.createdAt));
+  const [allStudents, validatedInstitutes, allReferrals, publishedScholarships] =
+    await Promise.all([
+      db
+        .select()
+        .from(studentSubmissions)
+        .orderBy(desc(studentSubmissions.createdAt)),
+      db
+        .select({
+          id: institutes.id,
+          instituteCode: institutes.instituteCode,
+          name: institutes.name,
+        })
+        .from(institutes)
+        .where(eq(institutes.validationStatus, "VALIDATED")),
+      db
+        .select({
+          id: studentReferrals.id,
+          studentId: studentReferrals.studentId,
+          instituteId: studentReferrals.instituteId,
+          instituteName: institutes.name,
+          instituteCode: institutes.instituteCode,
+          scholarshipId: studentReferrals.scholarshipId,
+          scholarshipTitle: studentReferrals.scholarshipTitle,
+          scholarshipPercentage: studentReferrals.scholarshipPercentage,
+          status: studentReferrals.status,
+          referredAt: studentReferrals.referredAt,
+          offeredAt: studentReferrals.offeredAt,
+          acceptedAt: studentReferrals.acceptedAt,
+        })
+        .from(studentReferrals)
+        .innerJoin(institutes, eq(studentReferrals.instituteId, institutes.id))
+        .orderBy(desc(studentReferrals.referredAt)),
+      db
+        .select()
+        .from(scholarships)
+        .where(eq(scholarships.isPublished, true))
+        .orderBy(desc(scholarships.createdAt)),
+    ]);
 
-  const validatedInstitutes = await db
-    .select({
-      id: institutes.id,
-      instituteCode: institutes.instituteCode,
-      name: institutes.name,
-    })
-    .from(institutes)
-    .where(eq(institutes.validationStatus, "VALIDATED"));
+  const instMap = new Map(validatedInstitutes.map((i) => [i.id, i]));
+  const referralsByStudent = new Map<
+    number,
+    (typeof allReferrals)[number][]
+  >();
+  for (const ref of allReferrals) {
+    const list = referralsByStudent.get(ref.studentId) ?? [];
+    list.push(ref);
+    referralsByStudent.set(ref.studentId, list);
+  }
+
+  const enriched = allStudents.map((s) => {
+    const refs = [...(referralsByStudent.get(s.id) ?? [])];
+    // Include legacy referredInstituteId fallback if not already in student_referrals
+    if (
+      s.referredInstituteId &&
+      !refs.some((r) => r.instituteId === s.referredInstituteId)
+    ) {
+      const inst = instMap.get(s.referredInstituteId);
+      if (inst) {
+        refs.push({
+          id: -s.id,
+          studentId: s.id,
+          instituteId: inst.id,
+          instituteName: inst.name,
+          instituteCode: inst.instituteCode,
+          scholarshipId: null,
+          scholarshipTitle: null,
+          scholarshipPercentage: null,
+          status: "REFERRED",
+          referredAt: s.referredAt ?? s.createdAt,
+          offeredAt: null,
+          acceptedAt: null,
+        });
+      }
+    }
+
+    let applicationStatus: "PENDING" | "VERIFIED" | "REFERRED" | "OFFERED" | "ACCEPTED" =
+      s.isValidated ? "VERIFIED" : "PENDING";
+
+    if (s.isValidated && refs.length > 0) {
+      if (refs.some((r) => r.status === "ACCEPTED")) {
+        applicationStatus = "ACCEPTED";
+      } else if (refs.some((r) => r.status === "OFFERED")) {
+        applicationStatus = "OFFERED";
+      } else {
+        applicationStatus = "REFERRED";
+      }
+    }
+
+    return {
+      ...s,
+      referrals: refs,
+      applicationStatus,
+    };
+  });
 
   return NextResponse.json({
-    pending: allStudents.filter((s) => !s.isValidated),
-    validated: allStudents.filter((s) => s.isValidated),
+    pending: enriched.filter((s) => !s.isValidated),
+    validated: enriched.filter((s) => s.isValidated),
     validatedInstitutes,
+    scholarships: publishedScholarships,
   });
 }
 
@@ -117,7 +215,9 @@ const ActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("REFER"),
     studentId: z.number().int().positive(),
-    instituteId: z.number().int().positive(),
+    instituteIds: z.array(z.number().int().positive()).min(1).optional(),
+    instituteId: z.number().int().positive().optional(),
+    scholarshipId: z.number().int().positive().nullable().optional(),
   }),
 ]);
 
@@ -127,10 +227,25 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin && !ctx.permissions.students.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to manage students." },
+      { status: 403 },
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = ActionSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid action payload" }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid action payload" },
+      { status: 400 },
+    );
   }
 
   if (parsed.data.action === "VALIDATE") {
@@ -143,34 +258,127 @@ export async function PATCH(req: NextRequest) {
     if (!updated) {
       return NextResponse.json({ error: "Student not found" }, { status: 404 });
     }
+
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: "STUDENT_VERIFIED",
+      entityType: "STUDENT",
+      entityLabel: `${updated.fullName} (${updated.applicantId})`,
+      departmentId: null,
+      details: "Approved student application and credentials",
+    });
+
     return NextResponse.json({ ok: true, student: updated });
   }
 
-  const [inst] = await db
-    .select()
-    .from(institutes)
-    .where(eq(institutes.id, parsed.data.instituteId))
-    .limit(1);
+  const targetIds =
+    parsed.data.instituteIds && parsed.data.instituteIds.length > 0
+      ? parsed.data.instituteIds
+      : parsed.data.instituteId
+        ? [parsed.data.instituteId]
+        : [];
 
-  if (!inst || inst.validationStatus !== "VALIDATED") {
+  if (targetIds.length === 0) {
     return NextResponse.json(
-      { error: "Target institute must be validated before referral." },
+      { error: "Select at least one validated institute to refer." },
       { status: 400 },
     );
+  }
+
+  const [student] = await db
+    .select()
+    .from(studentSubmissions)
+    .where(eq(studentSubmissions.id, parsed.data.studentId))
+    .limit(1);
+
+  if (!student || !student.isValidated) {
+    return NextResponse.json(
+      { error: "Student must be verified before referral." },
+      { status: 400 },
+    );
+  }
+
+  const targetInsts = await db
+    .select()
+    .from(institutes)
+    .where(
+      and(
+        inArray(institutes.id, targetIds),
+        eq(institutes.validationStatus, "VALIDATED"),
+      ),
+    );
+
+  if (targetInsts.length === 0) {
+    return NextResponse.json(
+      { error: "No validated target institutes found." },
+      { status: 400 },
+    );
+  }
+
+  let scholarshipRow: typeof scholarships.$inferSelect | null = null;
+  if (parsed.data.scholarshipId) {
+    const [found] = await db
+      .select()
+      .from(scholarships)
+      .where(eq(scholarships.id, parsed.data.scholarshipId))
+      .limit(1);
+    if (!found) {
+      return NextResponse.json(
+        { error: "Selected scholarship not found." },
+        { status: 400 },
+      );
+    }
+    scholarshipRow = found;
+  }
+
+  for (const inst of targetInsts) {
+    await db
+      .insert(studentReferrals)
+      .values({
+        studentId: student.id,
+        instituteId: inst.id,
+        scholarshipId: scholarshipRow?.id ?? null,
+        scholarshipTitle: scholarshipRow?.title ?? null,
+        scholarshipPercentage: scholarshipRow?.percentage ?? null,
+        status: "REFERRED",
+        referredByEmail: session.email,
+      })
+      .onConflictDoUpdate({
+        target: [studentReferrals.studentId, studentReferrals.instituteId],
+        set: {
+          scholarshipId: scholarshipRow?.id ?? null,
+          scholarshipTitle: scholarshipRow?.title ?? null,
+          scholarshipPercentage: scholarshipRow?.percentage ?? null,
+          referredByEmail: session.email,
+        },
+      });
   }
 
   const [updated] = await db
     .update(studentSubmissions)
     .set({
-      referredInstituteId: inst.id,
+      referredInstituteId: targetInsts[0].id,
       referredAt: new Date(),
     })
-    .where(eq(studentSubmissions.id, parsed.data.studentId))
+    .where(eq(studentSubmissions.id, student.id))
     .returning();
 
-  if (!updated) {
-    return NextResponse.json({ error: "Student not found" }, { status: 404 });
-  }
+  await recordA2AActivity({
+    actorEmail: session.email,
+    actorName: ctx.staff?.fullName ?? session.name,
+    actorStaffCode: ctx.staff?.staffCode ?? null,
+    action: "STUDENT_REFERRED",
+    entityType: "STUDENT",
+    entityLabel: `${student.fullName} (${student.applicantId})`,
+    departmentId: null,
+    details: `Referred to ${targetInsts.map((i) => i.instituteCode).join(", ")}${
+      scholarshipRow
+        ? ` · Scholarship: ${scholarshipRow.title} (${scholarshipRow.percentage}%)`
+        : ""
+    }`,
+  });
 
   return NextResponse.json({ ok: true, student: updated });
 }

@@ -150,6 +150,18 @@ export const departmentMemberships = pgTable(
   (t) => [index("dept_memberships_user_idx").on(t.userId)],
 );
 
+export const masterCourses = pgTable(
+  "master_courses",
+  {
+    id: serial("id").primaryKey(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    level: text("level").notNull().default("UNDERGRADUATE"), // UNDERGRADUATE | POSTGRADUATE | DIPLOMA | DOCTORAL
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("master_courses_code_idx").on(t.code)],
+);
+
 export const courses = pgTable(
   "courses",
   {
@@ -157,6 +169,12 @@ export const courses = pgTable(
     courseId: text("course_id").notNull(), // e.g., PC-BEAI-26
     courseCode: text("course_code").notNull(), // e.g., BEAI
     title: text("title").notNull(),
+    masterCourseId: integer("master_course_id").references(
+      () => masterCourses.id,
+      { onDelete: "set null" },
+    ),
+    hasSpecialization: boolean("has_specialization").notNull().default(false),
+    specializationName: text("specialization_name"),
     instituteId: integer("institute_id")
       .notNull()
       .references(() => institutes.id, { onDelete: "cascade" }),
@@ -521,5 +539,142 @@ export const instituteActivities = pgTable(
   (t) => [
     index("inst_activities_inst_created_idx").on(t.instituteId, t.createdAt),
     index("inst_activities_dept_idx").on(t.departmentId),
+  ],
+);
+
+// ============================================================================
+// 9. Published Scholarships & Multi-Institute Student Referrals
+// ============================================================================
+
+export const scholarships = pgTable("scholarships", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  percentage: integer("percentage").notNull(), // 1 .. 100
+  eligibleMasterCourseIds: jsonb("eligible_master_course_ids")
+    .notNull()
+    .default([]),
+  eligibleInstituteIds: jsonb("eligible_institute_ids").notNull().default([]),
+  isPublished: boolean("is_published").notNull().default(true),
+  createdByEmail: text("created_by_email"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const studentReferrals = pgTable(
+  "student_referrals",
+  {
+    id: serial("id").primaryKey(),
+    studentId: integer("student_id")
+      .notNull()
+      .references(() => studentSubmissions.id, { onDelete: "cascade" }),
+    instituteId: integer("institute_id")
+      .notNull()
+      .references(() => institutes.id, { onDelete: "cascade" }),
+    scholarshipId: integer("scholarship_id").references(() => scholarships.id, {
+      onDelete: "set null",
+    }),
+    scholarshipTitle: text("scholarship_title"),
+    scholarshipPercentage: integer("scholarship_percentage"),
+    status: text("status").notNull().default("REFERRED"), // REFERRED | OFFERED | ACCEPTED | DECLINED
+    referredByEmail: text("referred_by_email"),
+    referredAt: timestamp("referred_at", { withTimezone: true }).notNull().defaultNow(),
+    offeredAt: timestamp("offered_at", { withTimezone: true }),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("student_referrals_unique_idx").on(t.studentId, t.instituteId),
+    index("student_referrals_inst_idx").on(t.instituteId),
+  ],
+);
+
+// ============================================================================
+// 10. A2A Portal RBAC (Roles, Staff, Invitations & Activity Log)
+// ============================================================================
+
+export const a2aRoles = pgTable(
+  "a2a_roles",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    description: text("description"),
+    accessLevel: text("access_level").notNull().default("CUSTOM"), // SUPER_ADMIN | CUSTOM
+    permissions: jsonb("permissions").notNull().default({}),
+    scopedDepartmentIds: jsonb("scoped_department_ids").notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("a2a_roles_name_idx").on(t.name)],
+);
+
+export const a2aStaffMembers = pgTable(
+  "a2a_staff_members",
+  {
+    id: serial("id").primaryKey(),
+    staffCode: text("staff_code"),
+    roleId: integer("role_id").references(() => a2aRoles.id, {
+      onDelete: "set null",
+    }),
+    roleName: text("role_name"),
+    hasCustomAccess: boolean("has_custom_access").notNull().default(false),
+    email: text("email").notNull(),
+    fullName: text("full_name"),
+    phone: text("phone"),
+    address: text("address"),
+    designation: text("designation").notNull(),
+    accessLevel: text("access_level").notNull().default("CUSTOM"), // SUPER_ADMIN | CUSTOM
+    permissions: jsonb("permissions").notNull().default({}),
+    scopedDepartmentIds: jsonb("scoped_department_ids").notNull().default([]),
+    isSuperAdmin: boolean("is_super_admin").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("a2a_staff_email_idx").on(t.email),
+    index("a2a_staff_code_idx").on(t.staffCode),
+  ],
+);
+
+export const a2aStaffInvitations = pgTable(
+  "a2a_staff_invitations",
+  {
+    id: serial("id").primaryKey(),
+    roleId: integer("role_id").references(() => a2aRoles.id, {
+      onDelete: "set null",
+    }),
+    roleName: text("role_name"),
+    hasCustomAccess: boolean("has_custom_access").notNull().default(false),
+    invitedEmail: text("invited_email").notNull(),
+    designation: text("designation").notNull(),
+    accessLevel: text("access_level").notNull().default("CUSTOM"), // SUPER_ADMIN | CUSTOM
+    permissions: jsonb("permissions").notNull().default({}),
+    scopedDepartmentIds: jsonb("scoped_department_ids").notNull().default([]),
+    invitedByEmail: text("invited_by_email").notNull(),
+    status: text("status").notNull().default("PENDING"), // PENDING | ACCEPTED | REJECTED | REMOVED
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("a2a_invitations_email_idx").on(t.invitedEmail)],
+);
+
+export const a2aActivities = pgTable(
+  "a2a_activities",
+  {
+    id: serial("id").primaryKey(),
+    actorEmail: text("actor_email").notNull(),
+    actorName: text("actor_name"),
+    actorStaffCode: text("actor_staff_code"),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(), // STUDENT | INSTITUTE | MASTER_COURSE | SCHOLARSHIP | STAFF | INVITATION | ROLE | DEPARTMENT
+    entityLabel: text("entity_label").notNull(),
+    departmentId: integer("department_id").references(
+      () => a2aDepartments.id,
+      { onDelete: "set null" },
+    ),
+    details: text("details"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("a2a_activities_created_idx").on(t.createdAt),
+    index("a2a_activities_dept_idx").on(t.departmentId),
   ],
 );

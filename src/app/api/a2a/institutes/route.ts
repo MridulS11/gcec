@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { institutes } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
+import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
 
 async function ensureSeedInstitutes() {
   const existing = await db.select().from(institutes).limit(1);
@@ -66,6 +67,15 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin && !ctx.permissions.institutes.view) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   await ensureSeedInstitutes();
 
   const all = await db
@@ -90,6 +100,18 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin && !ctx.permissions.institutes.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to validate institutes." },
+      { status: 403 },
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = ValidateSchema.safeParse(body);
   if (!parsed.success) {
@@ -109,6 +131,17 @@ export async function PATCH(req: NextRequest) {
   if (!updated) {
     return NextResponse.json({ error: "Institute not found" }, { status: 404 });
   }
+
+  await recordA2AActivity({
+    actorEmail: session.email,
+    actorName: ctx.staff?.fullName ?? session.name,
+    actorStaffCode: ctx.staff?.staffCode ?? null,
+    action: "INSTITUTE_VALIDATED",
+    entityType: "INSTITUTE",
+    entityLabel: `${updated.name} (${updated.instituteCode})`,
+    departmentId: null,
+    details: "Approved institute onboarding & unlocked operations",
+  });
 
   return NextResponse.json({ ok: true, institute: updated });
 }

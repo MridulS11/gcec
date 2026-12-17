@@ -14,6 +14,16 @@ interface SubjectRow {
   score: string;
 }
 
+interface StudentReferralItem {
+  id: number;
+  instituteId: number;
+  instituteName: string;
+  instituteCode: string;
+  scholarshipTitle: string | null;
+  scholarshipPercentage: number | null;
+  status: string;
+}
+
 interface StudentProfile {
   id: number;
   applicantId: string;
@@ -28,6 +38,13 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export function StudentOnboardingForm() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
+  const [referrals, setReferrals] = useState<StudentReferralItem[]>([]);
+  const [applicationStatus, setApplicationStatus] = useState<string | null>(
+    null,
+  );
+  const [acceptingReferralId, setAcceptingReferralId] = useState<number | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -66,15 +83,37 @@ export function StudentOnboardingForm() {
 
   const loadProfile = useCallback(async () => {
     try {
-      const res = await fetch("/api/student/profile");
+      const res = await fetch("/api/student/profile", { cache: "no-store" });
       const data = await res.json();
       if (res.ok) {
         setProfile(data.profile ?? null);
+        setReferrals(data.referrals || []);
+        setApplicationStatus(data.applicationStatus ?? null);
       }
     } finally {
       setLoading(false);
     }
   }, []);
+
+  async function handleAcceptOffer(referralId: number) {
+    setError(null);
+    setAcceptingReferralId(referralId);
+    try {
+      const res = await fetch("/api/student/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "ACCEPT_OFFER", referralId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to accept offer.");
+        return;
+      }
+      await loadProfile();
+    } finally {
+      setAcceptingReferralId(null);
+    }
+  }
 
   useEffect(() => {
     void loadProfile();
@@ -230,33 +269,119 @@ export function StudentOnboardingForm() {
   }
 
   if (profile) {
+    const statusLabel =
+      applicationStatus === "ACCEPTED"
+        ? "Offer Accepted"
+        : applicationStatus === "OFFERED"
+          ? "Admission Offer Received"
+          : applicationStatus === "REFERRED"
+            ? "Referred to Institute(s)"
+            : profile.isValidated
+              ? "Verified Profile"
+              : "Pending Validation";
+
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <span
-              className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${
-                profile.isValidated
-                  ? "bg-emerald-100 text-emerald-800"
-                  : "bg-amber-100 text-amber-900"
-              }`}
-            >
-              {profile.isValidated ? "Validated Profile" : "Pending Validation"}
-            </span>
-            <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
-              {profile.fullName}
-            </h2>
-            <p className="text-xs text-slate-500">{profile.email}</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-right">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Applicant ID
-            </p>
-            <p className="font-mono text-sm font-bold text-[#0B1F3A]">
-              {profile.applicantId}
-            </p>
+      <div className="space-y-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span
+                className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${
+                  applicationStatus === "ACCEPTED"
+                    ? "bg-[#0B1F3A] text-amber-300"
+                    : applicationStatus === "OFFERED"
+                      ? "bg-purple-100 text-purple-900"
+                      : profile.isValidated
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-amber-100 text-amber-900"
+                }`}
+              >
+                {statusLabel}
+              </span>
+              <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
+                {profile.fullName}
+              </h2>
+              <p className="text-xs text-slate-500">{profile.email}</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-right">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Applicant ID
+              </p>
+              <p className="font-mono text-sm font-bold text-[#0B1F3A]">
+                {profile.applicantId}
+              </p>
+            </div>
           </div>
         </div>
+
+        {error && (
+          <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+            {error}
+          </p>
+        )}
+
+        {referrals.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+            <h3 className="text-base font-bold text-[#0B1F3A]">
+              Institute Referrals &amp; Offers ({referrals.length})
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Track your referrals, scholarships, and accept an admission offer
+              once extended by an institute.
+            </p>
+            <div className="mt-4 divide-y divide-slate-100 text-xs">
+              {referrals.map((ref) => (
+                <div
+                  key={ref.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-[#0B1F3A]">
+                        {ref.instituteName}
+                      </span>
+                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
+                        {ref.instituteCode}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          ref.status === "ACCEPTED"
+                            ? "bg-[#0B1F3A] text-amber-300"
+                            : ref.status === "OFFERED"
+                              ? "bg-purple-100 text-purple-900"
+                              : ref.status === "DECLINED"
+                                ? "bg-slate-100 text-slate-500"
+                                : "bg-blue-50 text-blue-800"
+                        }`}
+                      >
+                        {ref.status}
+                      </span>
+                    </div>
+                    {ref.scholarshipTitle && (
+                      <p className="mt-1 text-xs font-semibold text-amber-800">
+                        Scholarship: {ref.scholarshipTitle} (
+                        {ref.scholarshipPercentage}%)
+                      </p>
+                    )}
+                  </div>
+
+                  {ref.status === "OFFERED" && (
+                    <button
+                      type="button"
+                      disabled={acceptingReferralId === ref.id}
+                      onClick={() => handleAcceptOffer(ref.id)}
+                      className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                    >
+                      {acceptingReferralId === ref.id
+                        ? "Accepting..."
+                        : "Accept Offer"}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }

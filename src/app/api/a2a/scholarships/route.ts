@@ -1,0 +1,228 @@
+import { NextRequest, NextResponse } from "next/server";
+import { desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { scholarships } from "@/db/schema";
+import { getServerSession } from "@/lib/demo-session";
+import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
+
+const CreateScholarshipSchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  percentage: z.number().int().min(1).max(100),
+  eligibleMasterCourseIds: z.array(z.number().int().positive()).default([]),
+  eligibleInstituteIds: z.array(z.number().int().positive()).default([]),
+  isPublished: z.boolean().default(true),
+});
+
+const UpdateScholarshipSchema = z.object({
+  scholarshipId: z.number().int().positive(),
+  title: z.string().trim().min(2).max(160).optional(),
+  percentage: z.number().int().min(1).max(100).optional(),
+  eligibleMasterCourseIds: z.array(z.number().int().positive()).optional(),
+  eligibleInstituteIds: z.array(z.number().int().positive()).optional(),
+  isPublished: z.boolean().optional(),
+});
+
+export async function GET() {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (
+    !ctx.isSuperAdmin &&
+    !ctx.permissions.scholarships.view &&
+    !ctx.permissions.students.view
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const list = await db
+    .select()
+    .from(scholarships)
+    .orderBy(desc(scholarships.createdAt));
+
+  return NextResponse.json({ scholarships: list });
+}
+
+export async function POST(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin && !ctx.permissions.scholarships.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to publish scholarships." },
+      { status: 403 },
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = CreateScholarshipSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid scholarship payload" },
+      { status: 400 },
+    );
+  }
+
+  const [created] = await db
+    .insert(scholarships)
+    .values({
+      title: parsed.data.title,
+      percentage: parsed.data.percentage,
+      eligibleMasterCourseIds: parsed.data.eligibleMasterCourseIds,
+      eligibleInstituteIds: parsed.data.eligibleInstituteIds,
+      isPublished: parsed.data.isPublished,
+      createdByEmail: session.email,
+    })
+    .returning();
+
+  await recordA2AActivity({
+    actorEmail: session.email,
+    actorName: ctx.staff?.fullName ?? session.name,
+    actorStaffCode: ctx.staff?.staffCode ?? null,
+    action: "SCHOLARSHIP_CREATED",
+    entityType: "SCHOLARSHIP",
+    entityLabel: `${created.title} (${created.percentage}%)`,
+    departmentId: null,
+    details: `${created.isPublished ? "Published" : "Saved as draft"} · ${parsed.data.eligibleMasterCourseIds.length} course(s) · ${parsed.data.eligibleInstituteIds.length} institute(s)`,
+  });
+
+  return NextResponse.json({ ok: true, scholarship: created });
+}
+
+export async function PATCH(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin && !ctx.permissions.scholarships.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to update scholarships." },
+      { status: 403 },
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = UpdateScholarshipSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid update payload" },
+      { status: 400 },
+    );
+  }
+
+  const [existing] = await db
+    .select()
+    .from(scholarships)
+    .where(eq(scholarships.id, parsed.data.scholarshipId))
+    .limit(1);
+
+  if (!existing) {
+    return NextResponse.json(
+      { error: "Scholarship not found." },
+      { status: 404 },
+    );
+  }
+
+  const [updated] = await db
+    .update(scholarships)
+    .set({
+      title: parsed.data.title ?? existing.title,
+      percentage: parsed.data.percentage ?? existing.percentage,
+      eligibleMasterCourseIds:
+        parsed.data.eligibleMasterCourseIds ?? existing.eligibleMasterCourseIds,
+      eligibleInstituteIds:
+        parsed.data.eligibleInstituteIds ?? existing.eligibleInstituteIds,
+      isPublished:
+        parsed.data.isPublished !== undefined
+          ? parsed.data.isPublished
+          : existing.isPublished,
+      updatedAt: new Date(),
+    })
+    .where(eq(scholarships.id, existing.id))
+    .returning();
+
+  await recordA2AActivity({
+    actorEmail: session.email,
+    actorName: ctx.staff?.fullName ?? session.name,
+    actorStaffCode: ctx.staff?.staffCode ?? null,
+    action: "SCHOLARSHIP_UPDATED",
+    entityType: "SCHOLARSHIP",
+    entityLabel: `${updated.title} (${updated.percentage}%)`,
+    departmentId: null,
+    details: `Status: ${updated.isPublished ? "Published" : "Draft"}`,
+  });
+
+  return NextResponse.json({ ok: true, scholarship: updated });
+}
+
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin && !ctx.permissions.scholarships.manage) {
+    return NextResponse.json(
+      { error: "You do not have permission to delete scholarships." },
+      { status: 403 },
+    );
+  }
+
+  const scholarshipId = Number(req.nextUrl.searchParams.get("scholarshipId"));
+  if (!Number.isInteger(scholarshipId) || scholarshipId <= 0) {
+    return NextResponse.json(
+      { error: "Valid scholarshipId is required." },
+      { status: 400 },
+    );
+  }
+
+  const [deleted] = await db
+    .delete(scholarships)
+    .where(eq(scholarships.id, scholarshipId))
+    .returning();
+
+  if (!deleted) {
+    return NextResponse.json(
+      { error: "Scholarship not found." },
+      { status: 404 },
+    );
+  }
+
+  await recordA2AActivity({
+    actorEmail: session.email,
+    actorName: ctx.staff?.fullName ?? session.name,
+    actorStaffCode: ctx.staff?.staffCode ?? null,
+    action: "SCHOLARSHIP_DELETED",
+    entityType: "SCHOLARSHIP",
+    entityLabel: `${deleted.title} (${deleted.percentage}%)`,
+    departmentId: null,
+    details: "Deleted scholarship scheme",
+  });
+
+  return NextResponse.json({ ok: true });
+}
