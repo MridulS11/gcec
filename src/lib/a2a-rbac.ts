@@ -42,6 +42,15 @@ export const A2A_DEFAULT_CUSTOM_PERMISSIONS: A2APermissions = {
   activity: { view: false, manage: false },
 };
 
+export const A2A_NO_PERMISSIONS: A2APermissions = {
+  students: { view: false, manage: false },
+  institutes: { view: false, manage: false },
+  scholarships: { view: false, manage: false },
+  staff: { view: false, manage: false },
+  rolesAccess: { view: false, manage: false },
+  activity: { view: false, manage: false },
+};
+
 function mergeSection(
   base: A2ASectionPermission,
   raw: unknown,
@@ -218,6 +227,8 @@ export async function ensureA2ASeedData() {
 
 export interface ResolvedA2AContext {
   staff: typeof a2aStaffMembers.$inferSelect | null;
+  isAuthorized: boolean;
+  hasPendingInvite: boolean;
   isSuperAdmin: boolean;
   accessLevel: A2AAccessLevel;
   permissions: A2APermissions;
@@ -251,6 +262,8 @@ export async function resolveA2AContext(
 
     return {
       staff: existing,
+      isAuthorized: true,
+      hasPendingInvite: false,
       isSuperAdmin: level === "SUPER_ADMIN",
       accessLevel: level,
       permissions: normalizeA2APermissions(level, existing.permissions),
@@ -305,6 +318,8 @@ export async function resolveA2AContext(
 
     return {
       staff: created ?? null,
+      isAuthorized: true,
+      hasPendingInvite: false,
       isSuperAdmin: level === "SUPER_ADMIN",
       accessLevel: level,
       permissions: perms,
@@ -344,6 +359,8 @@ export async function resolveA2AContext(
 
     return {
       staff: created ?? null,
+      isAuthorized: true,
+      hasPendingInvite: false,
       isSuperAdmin: true,
       accessLevel: "SUPER_ADMIN",
       permissions: A2A_FULL_PERMISSIONS,
@@ -351,11 +368,24 @@ export async function resolveA2AContext(
     };
   }
 
+  const [pendingInvite] = await db
+    .select({ id: a2aStaffInvitations.id })
+    .from(a2aStaffInvitations)
+    .where(
+      and(
+        eq(a2aStaffInvitations.invitedEmail, email),
+        eq(a2aStaffInvitations.status, "PENDING"),
+      ),
+    )
+    .limit(1);
+
   return {
     staff: null,
+    isAuthorized: false,
+    hasPendingInvite: Boolean(pendingInvite),
     isSuperAdmin: false,
     accessLevel: "CUSTOM",
-    permissions: A2A_DEFAULT_CUSTOM_PERMISSIONS,
+    permissions: A2A_NO_PERMISSIONS,
     scopedDepartmentIds: [],
   };
 }

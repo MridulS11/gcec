@@ -67,6 +67,7 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email,
+          password,
           purpose: mode,
           portal: role,
           name: mode === "SIGNUP" ? fullName : undefined,

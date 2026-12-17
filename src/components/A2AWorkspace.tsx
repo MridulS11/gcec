@@ -30,6 +30,8 @@ export type A2ASidebarTab =
   | "ACTIVITY";
 
 interface A2ARbacState {
+  isAuthorized?: boolean;
+  hasPendingInvite?: boolean;
   isSuperAdmin: boolean;
   accessLevel: "SUPER_ADMIN" | "CUSTOM";
   permissions: A2APermissionsMatrixState;
@@ -37,6 +39,8 @@ interface A2ARbacState {
 }
 
 const DEFAULT_A2A_RBAC: A2ARbacState = {
+  isAuthorized: true,
+  hasPendingInvite: false,
   isSuperAdmin: true,
   accessLevel: "SUPER_ADMIN",
   permissions: {
@@ -121,6 +125,28 @@ export function A2AWorkspace({
       <div className="mx-auto w-full max-w-5xl px-6 py-10">
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
           Loading A2A Super-Admin workspace...
+        </div>
+      </div>
+    );
+  }
+
+  if (rbac.isAuthorized === false) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-6 py-12">
+        <div className="rounded-2xl border border-amber-200 bg-white p-8 text-center shadow-2xs">
+          <span className="inline-block rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-800 border border-amber-200">
+            Invite-Only Portal
+          </span>
+          <h2 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
+            {rbac.hasPendingInvite
+              ? "Accept Your A2A Staff Invitation"
+              : "Access Denied — A2A Portal is invite-only."}
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-slate-600">
+            {rbac.hasPendingInvite
+              ? "You have a pending A2A staff invitation. Click the Invites notification button in the top-right header to accept it and unlock your assigned sections."
+              : "Your account does not have an active A2A staff invitation or membership. Contact an A2A Super-Admin to receive an invitation."}
+          </p>
         </div>
       </div>
     );

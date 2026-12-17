@@ -34,6 +34,27 @@ export async function GET() {
       session.name,
     );
 
+    if (!ctx.isAuthorized) {
+      return NextResponse.json({
+        rbac: {
+          isAuthorized: false,
+          hasPendingInvite: ctx.hasPendingInvite,
+          isSuperAdmin: false,
+          accessLevel: ctx.accessLevel,
+          permissions: ctx.permissions,
+          scopedDepartmentIds: [],
+        },
+        departments: [],
+        roles: [],
+        staffMembers: [],
+        invitations: [],
+        masterCourses: [],
+        validatedInstitutes: [],
+        scholarships: [],
+        activities: [],
+      });
+    }
+
     const departments = await db
       .select()
       .from(a2aDepartments)
@@ -184,6 +205,8 @@ export async function GET() {
 
     return NextResponse.json({
       rbac: {
+        isAuthorized: true,
+        hasPendingInvite: false,
         isSuperAdmin: ctx.isSuperAdmin,
         accessLevel: ctx.accessLevel,
         permissions: ctx.permissions,

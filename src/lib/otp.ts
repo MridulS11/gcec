@@ -14,6 +14,7 @@ export interface OtpRecord {
     portal: "STUDENT" | "INSTITUTE" | "A2A";
     role: string;
     organizationLabel: string;
+    passwordHash?: string;
   };
 }
 
@@ -27,12 +28,14 @@ const globalForOtp = globalThis as unknown as {
 };
 
 const otpStore = globalForOtp.otpStore ?? new Map<string, OtpRecord>();
-if (process.env.NODE_ENV !== "production") {
-  globalForOtp.otpStore = otpStore;
-}
+globalForOtp.otpStore = otpStore;
 
-function storeKey(email: string, purpose: "LOGIN" | "SIGNUP"): string {
-  return `${purpose}:${email.trim().toLowerCase()}`;
+function storeKey(
+  email: string,
+  purpose: "LOGIN" | "SIGNUP",
+  portal: "STUDENT" | "INSTITUTE" | "A2A",
+): string {
+  return `${portal}:${purpose}:${email.trim().toLowerCase()}`;
 }
 
 function hashOtp(otp: string): string {
@@ -93,7 +96,7 @@ export async function requestOtp(params: {
   pendingSession: OtpRecord["pendingSession"];
 }) {
   const now = Date.now();
-  const key = storeKey(params.email, params.purpose);
+  const key = storeKey(params.email, params.purpose, params.pendingSession.portal);
   const existing = otpStore.get(key);
 
   if (existing?.lockedUntil && now < existing.lockedUntil) {
@@ -160,6 +163,13 @@ export async function requestOtp(params: {
   const otp = String(crypto.randomInt(100000, 1000000));
   const cooldownSec = getCooldownSeconds(nextResendCount);
 
+  const pendingSession = {
+    ...params.pendingSession,
+    passwordHash:
+      params.pendingSession.passwordHash ??
+      activeExisting?.pendingSession.passwordHash,
+  };
+
   const record: OtpRecord = {
     email: params.email.trim().toLowerCase(),
     purpose: params.purpose,
@@ -169,7 +179,7 @@ export async function requestOtp(params: {
     resendCount: nextResendCount,
     nextResendAt: now + cooldownSec * 1000,
     lockedUntil: null,
-    pendingSession: params.pendingSession,
+    pendingSession,
   };
 
   otpStore.set(key, record);
@@ -190,10 +200,11 @@ export async function requestOtp(params: {
 export function verifyOtp(params: {
   email: string;
   purpose: "LOGIN" | "SIGNUP";
+  portal: "STUDENT" | "INSTITUTE" | "A2A";
   otp: string;
 }) {
   const now = Date.now();
-  const key = storeKey(params.email, params.purpose);
+  const key = storeKey(params.email, params.purpose, params.portal);
   const record = otpStore.get(key);
 
   if (!record) {

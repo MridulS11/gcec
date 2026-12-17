@@ -61,6 +61,7 @@ export default function A2AAdminLoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email,
+          password,
           purpose: mode,
           portal: "A2A",
           name: mode === "SIGNUP" ? fullName : undefined,
@@ -170,6 +171,10 @@ export default function A2AAdminLoginPage() {
 
               {mode === "SIGNUP" && (
                 <>
+                  <p className="rounded-md border border-amber-500/30 bg-amber-950/40 px-3 py-2 text-xs text-amber-200">
+                    Invite-only: Your official email must already have an A2A
+                    staff invitation before you can sign up.
+                  </p>
                   <div>
                     <label className="block text-sm font-medium text-slate-300">
                       Full Name

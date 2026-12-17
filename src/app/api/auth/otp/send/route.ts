@@ -1,24 +1,142 @@
 import { NextRequest, NextResponse } from "next/server";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { db } from "@/db";
+import {
+  a2aStaffInvitations,
+  a2aStaffMembers,
+  users,
+} from "@/db/schema";
 import { requestOtp } from "@/lib/otp";
+import { hashPassword, verifyPassword } from "@/lib/password";
 
 const SendOtpSchema = z.object({
   email: z.string().email(),
   purpose: z.enum(["LOGIN", "SIGNUP"]),
   portal: z.enum(["STUDENT", "INSTITUTE", "A2A"]),
+  password: z.string().min(6).optional(),
   name: z.string().optional(),
   department: z.string().optional(),
   isResend: z.boolean().optional(),
 });
 
+const PORTAL_TO_CATEGORY: Record<
+  "STUDENT" | "INSTITUTE" | "A2A",
+  "APPLICANT" | "INSTITUTE_STAFF" | "A2A_STAFF"
+> = {
+  STUDENT: "APPLICANT",
+  INSTITUTE: "INSTITUTE_STAFF",
+  A2A: "A2A_STAFF",
+};
+
+const PORTAL_LABEL: Record<"STUDENT" | "INSTITUTE" | "A2A", string> = {
+  STUDENT: "Student",
+  INSTITUTE: "Institute Management",
+  A2A: "A2A Admin",
+};
+
+async function hasA2AInviteOrMembership(email: string): Promise<boolean> {
+  const [staff] = await db
+    .select({ id: a2aStaffMembers.id })
+    .from(a2aStaffMembers)
+    .where(eq(a2aStaffMembers.email, email))
+    .limit(1);
+
+  if (staff) return true;
+
+  const [invite] = await db
+    .select({ id: a2aStaffInvitations.id })
+    .from(a2aStaffInvitations)
+    .where(
+      and(
+        eq(a2aStaffInvitations.invitedEmail, email),
+        inArray(a2aStaffInvitations.status, ["PENDING", "ACCEPTED"]),
+      ),
+    )
+    .limit(1);
+
+  return Boolean(invite);
+}
+
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const parsed = SendOtpSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid OTP request payload" }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid OTP request payload" },
+      { status: 400 },
+    );
   }
 
-  const { email, purpose, portal, name, department, isResend } = parsed.data;
+  const { purpose, portal, password, name, department, isResend } = parsed.data;
+  const email = parsed.data.email.trim().toLowerCase();
+  const userCategory = PORTAL_TO_CATEGORY[portal];
+  const portalLabel = PORTAL_LABEL[portal];
+
+  // A2A portal is strictly invite-only for every login and signup
+  if (portal === "A2A") {
+    const allowed = await hasA2AInviteOrMembership(email);
+    if (!allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "A2A Portal is invite-only. You need an official A2A staff invitation to access this portal.",
+        },
+        { status: 403 },
+      );
+    }
+  }
+
+  const [existingUser] = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.email, email), eq(users.userCategory, userCategory)))
+    .limit(1);
+
+  let passwordHashForPending: string | undefined;
+
+  if (purpose === "LOGIN") {
+    if (!existingUser) {
+      return NextResponse.json(
+        {
+          error: `No ${portalLabel} account found for this email. Please sign up for the ${portalLabel} portal first.`,
+        },
+        { status: 404 },
+      );
+    }
+    if (!existingUser.isActive) {
+      return NextResponse.json(
+        { error: "This account is deactivated." },
+        { status: 403 },
+      );
+    }
+    if (!isResend) {
+      if (!password || !verifyPassword(password, existingUser.passwordHash)) {
+        return NextResponse.json(
+          { error: "Invalid email or password." },
+          { status: 401 },
+        );
+      }
+    }
+  } else {
+    if (existingUser) {
+      return NextResponse.json(
+        {
+          error: `An account with this email already exists for the ${portalLabel} portal. Please log in instead.`,
+        },
+        { status: 409 },
+      );
+    }
+    if (!isResend) {
+      if (!password || password.length < 6) {
+        return NextResponse.json(
+          { error: "Password must be at least 6 characters." },
+          { status: 400 },
+        );
+      }
+      passwordHashForPending = hashPassword(password);
+    }
+  }
 
   const role =
     portal === "STUDENT"
@@ -39,10 +157,12 @@ export async function POST(req: NextRequest) {
     purpose,
     isResend,
     pendingSession: {
-      name: name?.trim() || email.split("@")[0],
+      name:
+        existingUser?.fullName || name?.trim() || email.split("@")[0] || "User",
       portal,
       role,
       organizationLabel,
+      passwordHash: passwordHashForPending,
     },
   });
 
