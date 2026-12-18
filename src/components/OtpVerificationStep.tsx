@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { TurnstileWidget } from "./TurnstileWidget";
 
 interface OtpVerificationStepProps {
   email: string;
@@ -12,6 +13,7 @@ interface OtpVerificationStepProps {
   initialCooldownSec: number;
   initialTriesUsed: number;
   maxTries: number;
+  turnstileSiteKey?: string;
   dark?: boolean;
   onBack: () => void;
   onVerified?: (result?: {
@@ -30,6 +32,7 @@ export function OtpVerificationStep({
   initialCooldownSec,
   initialTriesUsed,
   maxTries,
+  turnstileSiteKey = "",
   dark = false,
   onBack,
   onVerified,
@@ -42,6 +45,10 @@ export function OtpVerificationStep({
   const [info, setInfo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+
+  const requiresCaptcha = purpose === "LOGIN" && Boolean(turnstileSiteKey);
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -53,19 +60,33 @@ export function OtpVerificationStep({
 
   async function handleVerify(e: React.FormEvent) {
     e.preventDefault();
+    if (requiresCaptcha && !turnstileToken) {
+      setError("Please complete the CAPTCHA verification to continue.");
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, purpose, portal, otp }),
+        body: JSON.stringify({
+          email,
+          purpose,
+          portal,
+          otp,
+          turnstileToken: requiresCaptcha ? turnstileToken : undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         const msg = data.error || "Invalid or expired OTP.";
         setError(msg);
         showSnackbar(msg, "error");
+        if (requiresCaptcha) {
+          setTurnstileResetKey((k) => k + 1);
+          setTurnstileToken("");
+        }
         return;
       }
       setOtp("");
@@ -203,9 +224,23 @@ export function OtpVerificationStep({
         />
       </div>
 
+      {requiresCaptcha && turnstileSiteKey && (
+        <TurnstileWidget
+          siteKey={turnstileSiteKey}
+          action="login_otp"
+          dark={dark}
+          resetKey={turnstileResetKey}
+          onTokenChange={setTurnstileToken}
+        />
+      )}
+
       <button
         type="submit"
-        disabled={submitting || otp.length !== 6}
+        disabled={
+          submitting ||
+          otp.length !== 6 ||
+          (requiresCaptcha && !turnstileToken)
+        }
         className="w-full rounded-md bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 transition-colors"
       >
         {submitting ? "Verifying OTP..." : "Verify OTP & Continue"}
