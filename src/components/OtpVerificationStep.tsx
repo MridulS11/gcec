@@ -17,6 +17,7 @@ interface OtpVerificationStepProps {
   onVerified?: (result?: {
     redirectTo?: string;
     promptAuthenticator?: boolean;
+    requiresAuthenticator?: boolean;
   }) => void;
 }
 
@@ -78,6 +79,14 @@ export function OtpVerificationStep({
           "Password updated successfully. Please log in with your new password.",
         );
         onVerified?.();
+        return;
+      }
+      if (data.requiresAuthenticator) {
+        showSnackbar(
+          "Email OTP verified. Enter the 6-digit code from your authenticator app.",
+          "info",
+        );
+        onVerified?.({ requiresAuthenticator: true });
         return;
       }
       if (data.promptAuthenticator) {

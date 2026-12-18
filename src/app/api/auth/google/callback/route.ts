@@ -4,7 +4,12 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { hashPassword } from "@/lib/password";
-import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/demo-session";
+import {
+  SESSION_COOKIE_NAME,
+  TOTP_LOGIN_COOKIE_NAME,
+  signSessionToken,
+  signTotpLoginToken,
+} from "@/lib/demo-session";
 
 const OAUTH_STATE_COOKIE = "gcec_google_oauth_state";
 
@@ -163,6 +168,37 @@ export async function GET(req: NextRequest) {
 
   if (!dbUser) {
     return redirectWithError(origin, "google_login_failed");
+  }
+
+  if (dbUser.totpEnabled && dbUser.totpSecretEncrypted) {
+    const totpLoginToken = signTotpLoginToken({
+      dbUserId: dbUser.id,
+      name: dbUser.fullName,
+      email,
+      portal: "STUDENT",
+      role: "APPLICANT",
+      organizationLabel: "Student Portal",
+      redirectTo: "/student",
+    });
+
+    const mfaRes = NextResponse.redirect(
+      new URL(`/login?mfa=totp&email=${encodeURIComponent(email)}`, origin),
+    );
+    mfaRes.cookies.set(OAUTH_STATE_COOKIE, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 0,
+    });
+    mfaRes.cookies.set(TOTP_LOGIN_COOKIE_NAME, totpLoginToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 5,
+    });
+    return mfaRes;
   }
 
   const sessionToken = signSessionToken({

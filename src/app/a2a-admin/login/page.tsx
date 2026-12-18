@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
+import { AuthenticatorLoginStep } from "@/components/AuthenticatorLoginStep";
 import { AuthenticatorOnboardingModal } from "@/components/AuthenticatorOnboardingModal";
 import { PasswordStrengthChecklist } from "@/components/PasswordStrengthChecklist";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
@@ -44,6 +45,7 @@ export default function A2AAdminLoginPage() {
   const [turnstileToken, setTurnstileToken] = useState<string>("");
   const [turnstileResetKey, setTurnstileResetKey] = useState<number>(0);
   const [pendingPortalRedirect, setPendingPortalRedirect] = useState<string | null>(null);
+  const [totpChallengeActive, setTotpChallengeActive] = useState<boolean>(false);
 
   useEffect(() => {
     let active = true;
@@ -291,7 +293,7 @@ export default function A2AAdminLoginPage() {
           <div className="mt-5 grid grid-cols-2 gap-2 rounded-md bg-slate-950 p-1">
             <button
               type="button"
-              disabled={otpState !== null || (mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD")}
+              disabled={otpState !== null || totpChallengeActive || (mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD")}
               onClick={() => {
                 setFormError(null);
                 setPassword("");
@@ -310,7 +312,7 @@ export default function A2AAdminLoginPage() {
             </button>
             <button
               type="button"
-              disabled={otpState !== null || mode === "RESET_PASSWORD"}
+              disabled={otpState !== null || totpChallengeActive || mode === "RESET_PASSWORD"}
               onClick={() => {
                 setFormError(null);
                 setPassword("");
@@ -329,7 +331,16 @@ export default function A2AAdminLoginPage() {
             </button>
           </div>
 
-          {otpState ? (
+          {totpChallengeActive ? (
+            <AuthenticatorLoginStep
+              email={email.trim() || undefined}
+              dark
+              onBack={() => {
+                setTotpChallengeActive(false);
+                setFormError(null);
+              }}
+            />
+          ) : otpState ? (
             <OtpVerificationStep
               email={email.trim()}
               purpose={mode}
@@ -355,6 +366,10 @@ export default function A2AAdminLoginPage() {
                 setFormError(null);
                 if (mode === "RESET_PASSWORD") {
                   setResetStep("NEW_PASSWORD");
+                  return;
+                }
+                if (result?.requiresAuthenticator) {
+                  setTotpChallengeActive(true);
                   return;
                 }
                 if (result?.promptAuthenticator && result.redirectTo) {
@@ -618,7 +633,7 @@ export default function A2AAdminLoginPage() {
             </form>
           )}
 
-          {!otpState && (
+          {!otpState && !totpChallengeActive && (
             <div className="mt-5 border-t border-slate-800 pt-4 text-center text-sm text-slate-400">
               {mode === "LOGIN" ? (
                 <>

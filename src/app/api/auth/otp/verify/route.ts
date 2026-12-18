@@ -11,8 +11,10 @@ import { verifyOtp } from "@/lib/otp";
 import {
   PASSWORD_RESET_COOKIE_NAME,
   SESSION_COOKIE_NAME,
+  TOTP_LOGIN_COOKIE_NAME,
   signPasswordResetToken,
   signSessionToken,
+  signTotpLoginToken,
 } from "@/lib/demo-session";
 
 const VerifyOtpSchema = z.object({
@@ -195,6 +197,35 @@ export async function POST(req: NextRequest) {
       );
     }
     dbUser = existing;
+  }
+
+  if (
+    parsed.data.purpose === "LOGIN" &&
+    dbUser.totpEnabled &&
+    dbUser.totpSecretEncrypted
+  ) {
+    const totpLoginToken = signTotpLoginToken({
+      dbUserId: dbUser.id,
+      name: dbUser.fullName,
+      email,
+      portal: pendingSession.portal,
+      role: pendingSession.role,
+      organizationLabel: pendingSession.organizationLabel,
+      redirectTo,
+    });
+
+    const res = NextResponse.json(
+      { ok: true, requiresAuthenticator: true, email },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+    res.cookies.set(TOTP_LOGIN_COOKIE_NAME, totpLoginToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 5,
+    });
+    return res;
   }
 
   const token = signSessionToken({

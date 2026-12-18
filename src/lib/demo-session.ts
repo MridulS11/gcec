@@ -117,3 +117,62 @@ export function verifyPasswordResetToken(
     return null;
   }
 }
+
+export const TOTP_LOGIN_COOKIE_NAME = "gcec_totp_login";
+
+export interface TotpLoginPayload {
+  purpose: "TOTP_LOGIN";
+  dbUserId: number;
+  name: string;
+  email: string;
+  portal: "STUDENT" | "INSTITUTE" | "A2A";
+  role: string;
+  organizationLabel: string;
+  redirectTo: string;
+  exp: number;
+}
+
+export function signTotpLoginToken(
+  payload: Omit<TotpLoginPayload, "purpose" | "exp">,
+): string {
+  const fullPayload: TotpLoginPayload = {
+    purpose: "TOTP_LOGIN",
+    ...payload,
+    exp: Date.now() + 1000 * 60 * 5, // 5 minutes
+  };
+  const data = Buffer.from(JSON.stringify(fullPayload)).toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getSecret())
+    .update(`totplogin:${data}`)
+    .digest("base64url");
+  return `${data}.${sig}`;
+}
+
+export function verifyTotpLoginToken(
+  token: string | undefined,
+): TotpLoginPayload | null {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [data, sig] = parts;
+  const expectedSig = crypto
+    .createHmac("sha256", getSecret())
+    .update(`totplogin:${data}`)
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sig);
+  const expectedBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(data, "base64url").toString("utf8"),
+    ) as TotpLoginPayload;
+    if (parsed.purpose !== "TOTP_LOGIN") return null;
+    if (Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
