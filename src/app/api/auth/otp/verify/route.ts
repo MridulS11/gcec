@@ -12,7 +12,7 @@ import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/demo-session";
 
 const VerifyOtpSchema = z.object({
   email: z.string().email(),
-  purpose: z.enum(["LOGIN", "SIGNUP"]),
+  purpose: z.enum(["LOGIN", "SIGNUP", "RESET_PASSWORD"]),
   portal: z.enum(["STUDENT", "INSTITUTE", "A2A"]),
   otp: z.string().min(6).max(6),
 });
@@ -87,6 +87,55 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const redirectTo =
+    pendingSession.portal === "STUDENT"
+      ? "/student"
+      : pendingSession.portal === "INSTITUTE"
+        ? "/institute"
+        : "/a2a";
+
+  if (parsed.data.purpose === "RESET_PASSWORD") {
+    if (!pendingSession.passwordHash) {
+      return NextResponse.json(
+        { error: "Password reset session expired. Please request a new OTP." },
+        { status: 400 },
+      );
+    }
+
+    const [updatedUser] = await db
+      .update(users)
+      .set({
+        passwordHash: pendingSession.passwordHash,
+        isEmailVerified: true,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(users.email, email),
+          eq(users.userCategory, userCategory),
+          eq(users.isActive, true),
+        ),
+      )
+      .returning({ id: users.id });
+
+    if (!updatedUser) {
+      return NextResponse.json(
+        { error: "Account not found or inactive for this portal." },
+        { status: 403 },
+      );
+    }
+
+    return NextResponse.json(
+      {
+        ok: true,
+        passwordReset: true,
+        redirectTo:
+          pendingSession.portal === "A2A" ? "/a2a-admin/login" : "/login",
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   let dbUser: typeof users.$inferSelect | undefined;
 
   if (parsed.data.purpose === "SIGNUP") {
@@ -144,13 +193,6 @@ export async function POST(req: NextRequest) {
     }
     dbUser = existing;
   }
-
-  const redirectTo =
-    pendingSession.portal === "STUDENT"
-      ? "/student"
-      : pendingSession.portal === "INSTITUTE"
-        ? "/institute"
-        : "/a2a";
 
   const token = signSessionToken({
     userId: `user-${dbUser.id}`,

@@ -1,15 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
+import { PasswordStrengthChecklist } from "@/components/PasswordStrengthChecklist";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { GcecLogo } from "@/components/GcecLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { validatePasswordStrength } from "@/lib/password-policy";
 import { showSnackbar } from "@/lib/snackbar";
 
 type PortalRole = "STUDENT" | "INSTITUTE";
-type AuthMode = "LOGIN" | "SIGNUP";
+type AuthMode = "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
+
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  google_not_configured: "Google login is not configured on the server.",
+  google_access_denied: "Google sign-in was cancelled.",
+  google_invalid_state: "Google sign-in session expired. Please try again.",
+  google_token_exchange_failed: "Could not complete Google authentication.",
+  google_userinfo_failed: "Unable to retrieve your Google profile details.",
+  google_email_unverified: "Your Google account email must be verified.",
+  account_deactivated: "This account is deactivated.",
+  google_login_failed: "Unable to sign in with Google. Please try again.",
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,6 +43,40 @@ export default function LoginPage() {
     triesUsed: number;
     maxTries: number;
   } | null>(null);
+
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string>("");
+  const [turnstileToken, setTurnstileToken] = useState<string>("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState<number>(0);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/public-config", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data: { turnstileSiteKey?: string | null; googleOAuthEnabled?: boolean }) => {
+        if (!active) return;
+        if (data.turnstileSiteKey) setTurnstileSiteKey(data.turnstileSiteKey);
+        if (data.googleOAuthEnabled) setGoogleOAuthEnabled(true);
+      })
+      .catch(() => {});
+
+    const errCode = new URLSearchParams(window.location.search).get("error");
+    let errTimer: ReturnType<typeof setTimeout> | undefined;
+    if (errCode) {
+      const msg =
+        OAUTH_ERROR_MESSAGES[errCode] || "Authentication failed. Please try again.";
+      errTimer = setTimeout(() => {
+        if (!active) return;
+        setFormError(msg);
+        showSnackbar(msg, "error");
+      }, 0);
+    }
+
+    return () => {
+      active = false;
+      if (errTimer) clearTimeout(errTimer);
+    };
+  }, []);
 
   async function handleQuickLogin(preset: "STUDENT" | "VICE_CHANCELLOR") {
     setQuickLoading(preset);
@@ -56,8 +104,23 @@ export default function LoginPage() {
     e.preventDefault();
     setFormError(null);
 
-    if (mode === "SIGNUP" && password !== confirmPassword) {
-      setFormError("Passwords do not match.");
+    if (mode === "SIGNUP" || mode === "RESET_PASSWORD") {
+      const strength = validatePasswordStrength(password);
+      if (!strength.valid) {
+        setFormError(
+          strength.error ||
+            "Password does not meet complexity requirements.",
+        );
+        return;
+      }
+      if (password !== confirmPassword) {
+        setFormError("Passwords do not match.");
+        return;
+      }
+    }
+
+    if (mode === "SIGNUP" && turnstileSiteKey && !turnstileToken) {
+      setFormError("Please complete the CAPTCHA verification before signing up.");
       return;
     }
 
@@ -72,6 +135,7 @@ export default function LoginPage() {
           purpose: mode,
           portal: role,
           name: mode === "SIGNUP" ? fullName : undefined,
+          turnstileToken: mode === "SIGNUP" ? turnstileToken : undefined,
         }),
       });
       const data = await res.json();
@@ -89,6 +153,10 @@ export default function LoginPage() {
       });
     } finally {
       setSendingOtp(false);
+      if (mode === "SIGNUP") {
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
+      }
     }
   }
 
@@ -117,10 +185,16 @@ export default function LoginPage() {
             Official Applicant &amp; Partner Access
           </p>
           <h1 className="font-display mt-1 text-2xl font-semibold text-[#0B1F3A]">
-            {mode === "LOGIN" ? "Login to A2A Portal" : "Sign Up for A2A Portal"}
+            {mode === "LOGIN"
+              ? "Login to A2A Portal"
+              : mode === "SIGNUP"
+                ? "Sign Up for A2A Portal"
+                : "Reset Your Password"}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Select your portal type to continue.
+            {mode === "RESET_PASSWORD"
+              ? "Enter your account email and a new password. We will verify via OTP."
+              : "Select your portal type to continue."}
           </p>
 
           {/* Role Selector: Student vs Institute Management */}
@@ -175,6 +249,9 @@ export default function LoginPage() {
                 setOtpState(null);
                 setPassword("");
                 setConfirmPassword("");
+                if (mode === "RESET_PASSWORD") {
+                  setMode("LOGIN");
+                }
               }}
             />
           ) : (
@@ -224,9 +301,25 @@ export default function LoginPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700">
-                  Password
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-medium text-slate-700">
+                    {mode === "RESET_PASSWORD" ? "New Password" : "Password"}
+                  </label>
+                  {mode === "LOGIN" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormError(null);
+                        setPassword("");
+                        setConfirmPassword("");
+                        setMode("RESET_PASSWORD");
+                      }}
+                      className="text-xs font-semibold text-blue-700 hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
                 <input
                   type="password"
                   required
@@ -235,12 +328,17 @@ export default function LoginPage() {
                   placeholder="••••••••"
                   className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
+                {(mode === "SIGNUP" || mode === "RESET_PASSWORD") && (
+                  <PasswordStrengthChecklist password={password} />
+                )}
               </div>
 
-              {mode === "SIGNUP" && (
+              {(mode === "SIGNUP" || mode === "RESET_PASSWORD") && (
                 <div>
                   <label className="block text-sm font-medium text-slate-700">
-                    Confirm Password
+                    {mode === "RESET_PASSWORD"
+                      ? "Confirm New Password"
+                      : "Confirm Password"}
                   </label>
                   <input
                     type="password"
@@ -253,18 +351,68 @@ export default function LoginPage() {
                 </div>
               )}
 
+              {mode === "SIGNUP" && turnstileSiteKey && (
+                <TurnstileWidget
+                  siteKey={turnstileSiteKey}
+                  action="signup"
+                  resetKey={turnstileResetKey}
+                  onTokenChange={setTurnstileToken}
+                />
+              )}
+
               <button
                 type="submit"
-                disabled={sendingOtp}
+                disabled={
+                  sendingOtp ||
+                  (mode === "SIGNUP" && Boolean(turnstileSiteKey) && !turnstileToken)
+                }
                 className="w-full rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 transition-colors"
               >
                 {sendingOtp
                   ? "Sending OTP..."
                   : mode === "LOGIN"
                     ? `Login as ${role === "STUDENT" ? "Student" : "Institute"}`
-                    : `Sign Up as ${role === "STUDENT" ? "Student" : "Institute"}`}
+                    : mode === "SIGNUP"
+                      ? `Sign Up as ${role === "STUDENT" ? "Student" : "Institute"}`
+                      : "Send Password Reset OTP"}
               </button>
             </form>
+          )}
+
+          {!otpState && role === "STUDENT" && mode !== "RESET_PASSWORD" && googleOAuthEnabled && (
+            <div className="mt-4">
+              <div className="relative flex items-center py-2">
+                <div className="flex-grow border-t border-slate-200" />
+                <span className="mx-3 shrink text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Or
+                </span>
+                <div className="flex-grow border-t border-slate-200" />
+              </div>
+              <a
+                href="/api/auth/google/start"
+                className="mt-1 flex w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                  />
+                </svg>
+                Continue with Google
+              </a>
+            </div>
           )}
 
           {!otpState && (
@@ -278,6 +426,7 @@ export default function LoginPage() {
                       setFormError(null);
                       setPassword("");
                       setConfirmPassword("");
+                      setTurnstileToken("");
                       setMode("SIGNUP");
                     }}
                     className="font-semibold text-blue-700 hover:underline"
@@ -287,13 +436,14 @@ export default function LoginPage() {
                 </>
               ) : (
                 <>
-                  Already registered?{" "}
+                  {mode === "RESET_PASSWORD" ? "Remembered your password? " : "Already registered? "}
                   <button
                     type="button"
                     onClick={() => {
                       setFormError(null);
                       setPassword("");
                       setConfirmPassword("");
+                      setTurnstileToken("");
                       setMode("LOGIN");
                     }}
                     className="font-semibold text-blue-700 hover:underline"
