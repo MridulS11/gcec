@@ -1,0 +1,162 @@
+import crypto from "crypto";
+
+const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function getEncryptionKey(): Buffer {
+  const raw =
+    process.env.TOTP_ENCRYPTION_KEY ||
+    process.env.AUTH_SECRET ||
+    "dev-only-gcec-a2a-secret-change-in-prod";
+  return crypto.createHash("sha256").update(raw, "utf8").digest();
+}
+
+export function base32Encode(buffer: Buffer): string {
+  let bits = 0;
+  let value = 0;
+  let output = "";
+
+  for (const byte of buffer) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+
+  if (bits > 0) {
+    output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  }
+
+  return output;
+}
+
+export function base32Decode(encoded: string): Buffer {
+  const cleaned = encoded.toUpperCase().replace(/[\s=-]+/g, "");
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+
+  for (const ch of cleaned) {
+    const idx = BASE32_ALPHABET.indexOf(ch);
+    if (idx === -1) continue;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+
+  return Buffer.from(bytes);
+}
+
+export function generateBase32Secret(byteLength = 20): string {
+  return base32Encode(crypto.randomBytes(byteLength));
+}
+
+export function encryptTotpSecret(plaintext: string): string {
+  const key = getEncryptionKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const ciphertext = Buffer.concat([
+    cipher.update(plaintext, "utf8"),
+    cipher.final(),
+  ]);
+  const authTag = cipher.getAuthTag();
+  return `v1:${iv.toString("hex")}:${authTag.toString("hex")}:${ciphertext.toString("hex")}`;
+}
+
+export function decryptTotpSecret(encoded: string): string | null {
+  const parts = encoded.split(":");
+  if (parts.length !== 4 || parts[0] !== "v1") return null;
+
+  try {
+    const iv = Buffer.from(parts[1], "hex");
+    const authTag = Buffer.from(parts[2], "hex");
+    const ciphertext = Buffer.from(parts[3], "hex");
+    if (iv.length !== 12 || authTag.length !== 16) return null;
+
+    const decipher = crypto.createDecipheriv("aes-256-gcm", getEncryptionKey(), iv);
+    decipher.setAuthTag(authTag);
+    const plaintext = Buffer.concat([
+      decipher.update(ciphertext),
+      decipher.final(),
+    ]);
+    return plaintext.toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+export function buildOtpAuthUri(params: {
+  email: string;
+  secret: string;
+  issuer?: string;
+}): string {
+  const issuer = params.issuer ?? "GCEC";
+  const label = encodeURIComponent(`${issuer}:${params.email}`);
+  const query = new URLSearchParams({
+    secret: params.secret,
+    issuer,
+    algorithm: "SHA1",
+    digits: "6",
+    period: "30",
+  });
+  return `otpauth://totp/${label}?${query.toString()}`;
+}
+
+export function generateTotpCode(
+  secretBase32: string,
+  timestampMs = Date.now(),
+  periodSec = 30,
+  digits = 6,
+): string {
+  const keyBuf = base32Decode(secretBase32);
+  const counter = Math.floor(timestampMs / 1000 / periodSec);
+  const counterBuf = Buffer.alloc(8);
+  counterBuf.writeBigUInt64BE(BigInt(counter));
+
+  const hmac = crypto.createHmac("sha1", keyBuf).update(counterBuf).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const binary =
+    ((hmac[offset] & 0x7f) << 24) |
+    ((hmac[offset + 1] & 0xff) << 16) |
+    ((hmac[offset + 2] & 0xff) << 8) |
+    (hmac[offset + 3] & 0xff);
+
+  const otp = binary % 10 ** digits;
+  return String(otp).padStart(digits, "0");
+}
+
+export function verifyTotpCode(
+  secretBase32: string,
+  code: string,
+  window = 1,
+): boolean {
+  const normalized = code.trim();
+  if (!/^\d{6}$/.test(normalized)) return false;
+
+  const nowMs = Date.now();
+  const periodSec = 30;
+  const codeBuf = Buffer.from(normalized, "utf8");
+  let matched = false;
+
+  for (let stepOffset = -window; stepOffset <= window; stepOffset++) {
+    const candidate = generateTotpCode(
+      secretBase32,
+      nowMs + stepOffset * periodSec * 1000,
+      periodSec,
+      6,
+    );
+    const candidateBuf = Buffer.from(candidate, "utf8");
+    if (
+      candidateBuf.length === codeBuf.length &&
+      crypto.timingSafeEqual(candidateBuf, codeBuf)
+    ) {
+      matched = true;
+    }
+  }
+
+  return matched;
+}

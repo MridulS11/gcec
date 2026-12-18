@@ -207,7 +207,11 @@ export async function POST(req: NextRequest) {
   });
 
   const res = NextResponse.json(
-    { ok: true, redirectTo },
+    {
+      ok: true,
+      redirectTo,
+      promptAuthenticator: parsed.data.purpose === "SIGNUP",
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
   res.cookies.set(SESSION_COOKIE_NAME, token, {

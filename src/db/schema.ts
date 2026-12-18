@@ -25,6 +25,9 @@ export const users = pgTable(
     phone: text("phone"),
     isEmailVerified: boolean("is_email_verified").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
+    totpSecretEncrypted: text("totp_secret_encrypted"),
+    totpEnabled: boolean("totp_enabled").notNull().default(false),
+    totpEnrolledAt: timestamp("totp_enrolled_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -62,6 +65,23 @@ export const otpTokens = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("otp_email_idx").on(t.email)],
+);
+
+export const totpSetupChallenges = pgTable(
+  "totp_setup_challenges",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    secretEncrypted: text("secret_encrypted").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("totp_setup_challenges_user_idx").on(t.userId),
+    index("totp_setup_challenges_expires_idx").on(t.expiresAt),
+  ],
 );
 
 export const a2aDepartments = pgTable(

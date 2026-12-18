@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
+import { AuthenticatorOnboardingModal } from "@/components/AuthenticatorOnboardingModal";
 import { PasswordStrengthChecklist } from "@/components/PasswordStrengthChecklist";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { GcecLogo } from "@/components/GcecLogo";
@@ -42,6 +43,7 @@ export default function A2AAdminLoginPage() {
   const [turnstileSiteKey, setTurnstileSiteKey] = useState<string>("");
   const [turnstileToken, setTurnstileToken] = useState<string>("");
   const [turnstileResetKey, setTurnstileResetKey] = useState<number>(0);
+  const [pendingPortalRedirect, setPendingPortalRedirect] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -346,13 +348,17 @@ export default function A2AAdminLoginPage() {
                   setTurnstileResetKey((k) => k + 1);
                 }
               }}
-              onVerified={() => {
+              onVerified={(result) => {
                 setOtpState(null);
                 setPassword("");
                 setConfirmPassword("");
                 setFormError(null);
                 if (mode === "RESET_PASSWORD") {
                   setResetStep("NEW_PASSWORD");
+                  return;
+                }
+                if (result?.promptAuthenticator && result.redirectTo) {
+                  setPendingPortalRedirect(result.redirectTo);
                 }
               }}
             />
@@ -668,6 +674,21 @@ export default function A2AAdminLoginPage() {
           </div>
         </div>
       </main>
+      <AuthenticatorOnboardingModal
+        open={pendingPortalRedirect !== null}
+        allowSkip
+        dark
+        onSkipOrClose={() => {
+          const dest = pendingPortalRedirect;
+          setPendingPortalRedirect(null);
+          if (dest) window.location.replace(dest);
+        }}
+        onConnected={() => {
+          const dest = pendingPortalRedirect;
+          setPendingPortalRedirect(null);
+          if (dest) window.location.replace(dest);
+        }}
+      />
     </div>
   );
 }

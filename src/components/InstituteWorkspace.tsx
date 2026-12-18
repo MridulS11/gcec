@@ -5,6 +5,7 @@ import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
+import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
 import {
   DataListBody,
   DataListCell,
@@ -587,6 +588,9 @@ export function InstituteWorkspace() {
             <p className="mt-1 text-sm text-slate-600">
               Choose how you would like to proceed with your institute account.
             </p>
+            <div className="max-w-xs">
+              <AuthenticatorStatusBadge />
+            </div>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
@@ -953,6 +957,9 @@ export function InstituteWorkspace() {
           awaited—sidebar options to add courses, invite members, and view
           referred students will unlock automatically once approved.
         </p>
+        <div className="max-w-xs">
+          <AuthenticatorStatusBadge />
+        </div>
 
         <div className="mt-5 rounded-xl border border-amber-200 bg-white p-4">
           <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -1099,6 +1106,7 @@ export function InstituteWorkspace() {
               {accessBadgeText}
             </span>
           </div>
+          <AuthenticatorStatusBadge />
         </div>
 
         <div className="flex-1 overflow-y-auto p-3">
