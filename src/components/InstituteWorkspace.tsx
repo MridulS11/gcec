@@ -30,7 +30,10 @@ import {
   type CourseSubjectRecord,
   type MasterCourseItem,
 } from "./InstituteCoursesSection";
-import { InstituteMembersSection } from "./InstituteMembersSection";
+import {
+  InstituteMembersSection,
+  type JoinRequestRecord,
+} from "./InstituteMembersSection";
 import {
   FULL_PERMS_MATRIX,
   InstituteRolesSection,
@@ -47,6 +50,19 @@ interface ValidatedInstituteOption {
   id: number;
   instituteCode: string;
   name: string;
+}
+
+interface MyJoinRequestRecord {
+  id: number;
+  instituteId: number;
+  instituteName: string;
+  instituteCode: string;
+  applicantEmail: string;
+  applicantName: string;
+  status: string;
+  assignedDepartmentName?: string | null;
+  assignedRoleName?: string | null;
+  createdAt: string;
 }
 
 interface DocItem {
@@ -109,6 +125,10 @@ export function InstituteWorkspace() {
   );
   const [masterCourses, setMasterCourses] = useState<MasterCourseItem[]>([]);
   const [invitations, setInvitations] = useState<InvitationRecord[]>([]);
+  const [joinRequests, setJoinRequests] = useState<JoinRequestRecord[]>([]);
+  const [myJoinRequests, setMyJoinRequests] = useState<MyJoinRequestRecord[]>(
+    [],
+  );
   const [members, setMembers] = useState<MemberRecord[]>([]);
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [activities, setActivities] = useState<ActivityRecord[]>([]);
@@ -126,20 +146,16 @@ export function InstituteWorkspace() {
   const [entryChoice, setEntryChoice] = useState<
     "CHOOSE" | "ONBOARD_INSTITUTE" | "WORK_IN_INSTITUTE"
   >("CHOOSE");
-  const [validatedInstitutes, setValidatedInstitutes] = useState<
+  const [availableInstituteCodes, setAvailableInstituteCodes] = useState<
     ValidatedInstituteOption[]
   >([]);
-  const [instSearch, setInstSearch] = useState("");
-  const debouncedInstSearch = useDebouncedValue(instSearch, 250);
-  const [instPage, setInstPage] = useState(1);
-  const [instPageSize, setInstPageSize] = useState(10);
-  const [instPagination, setInstPagination] = useState<PaginationMeta>(() =>
-    buildPaginationMeta(1, 10, 0),
-  );
-  const [instFetching, setInstFetching] = useState(false);
-  const [selectedInst, setSelectedInst] =
-    useState<ValidatedInstituteOption | null>(null);
-  const [joinRequestSent, setJoinRequestSent] = useState(false);
+  const [loadingCodes, setLoadingCodes] = useState(false);
+  const [joinCodeInput, setJoinCodeInput] = useState("");
+  const [submittingJoinRequest, setSubmittingJoinRequest] = useState(false);
+  const [withdrawingRequestId, setWithdrawingRequestId] = useState<
+    number | null
+  >(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
 
   // Onboarding Form State
   const [name, setName] = useState("");
@@ -200,6 +216,8 @@ export function InstituteWorkspace() {
         setCourseSubjects(data.courseSubjects || []);
         setMasterCourses(data.masterCourses || []);
         setInvitations(data.invitations || []);
+        setJoinRequests(data.joinRequests || []);
+        setMyJoinRequests(data.myJoinRequests || []);
         setMembers(data.members || []);
         setRoles(data.roles || []);
         setActivities(data.activities || []);
@@ -269,38 +287,79 @@ export function InstituteWorkspace() {
     if (entryChoice !== "WORK_IN_INSTITUTE") return;
     let active = true;
     const timer = setTimeout(() => {
-      const params = new URLSearchParams({
-        page: String(instPage),
-        pageSize: String(instPageSize),
-      });
-      if (debouncedInstSearch.trim()) {
-        params.set("q", debouncedInstSearch.trim());
-      }
-      setInstFetching(true);
-      fetch(`/api/institutes/validated?${params.toString()}`, {
-        cache: "no-store",
-      })
+      setLoadingCodes(true);
+      fetch("/api/institutes/validated", { cache: "no-store" })
         .then((r) => r.json())
         .then((data) => {
-          if (active) {
-            if (Array.isArray(data.institutes)) {
-              setValidatedInstitutes(data.institutes);
-            }
-            if (data.pagination) {
-              setInstPagination(data.pagination);
-            }
+          if (active && Array.isArray(data.institutes)) {
+            setAvailableInstituteCodes(data.institutes);
           }
         })
         .catch(() => {})
         .finally(() => {
-          if (active) setInstFetching(false);
+          if (active) setLoadingCodes(false);
         });
     }, 0);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [entryChoice, instPage, instPageSize, debouncedInstSearch]);
+  }, [entryChoice]);
+
+  async function handleSendJoinRequest(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = joinCodeInput.trim().toUpperCase();
+    if (!trimmed) {
+      setJoinError("Please enter an institute code.");
+      return;
+    }
+    setJoinError(null);
+    setSubmittingJoinRequest(true);
+    try {
+      const res = await fetch("/api/institute/join-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instituteCode: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to send joining request.";
+        setJoinError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setJoinCodeInput("");
+      showSnackbar(
+        `Joining request sent to ${data.request?.instituteName || trimmed}.`,
+      );
+      await loadData();
+    } finally {
+      setSubmittingJoinRequest(false);
+    }
+  }
+
+  async function handleWithdrawJoinRequest(requestId: number) {
+    setJoinError(null);
+    setWithdrawingRequestId(requestId);
+    try {
+      const res = await fetch("/api/institute/join-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId, action: "WITHDRAW" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to pull back joining request.";
+        setJoinError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      showSnackbar("Joining request pulled back.", "info");
+      await loadData();
+    } finally {
+      setWithdrawingRequestId(null);
+    }
+  }
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     setError(null);
@@ -578,6 +637,10 @@ export function InstituteWorkspace() {
 
   // 1. Entry Choice / Onboarding / Joining Request (When not yet linked to an institute)
   if (!institute) {
+    const myPendingRequests = myJoinRequests.filter(
+      (req) => req.status === "PENDING",
+    );
+
     if (entryChoice === "CHOOSE") {
       return (
         <div className="mx-auto w-full max-w-5xl space-y-6 px-6 py-10">
@@ -592,6 +655,49 @@ export function InstituteWorkspace() {
               <AuthenticatorStatusBadge />
             </div>
           </div>
+
+          {myPendingRequests.length > 0 && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="rounded-md bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-950">
+                    Pending Joining Request
+                  </span>
+                  <p className="mt-1.5 text-sm font-semibold text-[#0B1F3A]">
+                    Waiting for {myPendingRequests[0].instituteName} (
+                    <span className="font-mono">
+                      {myPendingRequests[0].instituteCode}
+                    </span>
+                    ) to assign a department &amp; role.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={withdrawingRequestId === myPendingRequests[0].id}
+                    onClick={() =>
+                      void handleWithdrawJoinRequest(myPendingRequests[0].id)
+                    }
+                    className="rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    {withdrawingRequestId === myPendingRequests[0].id
+                      ? "Pulling back..."
+                      : "Pull Back Request"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setJoinError(null);
+                      setEntryChoice("WORK_IN_INSTITUTE");
+                    }}
+                    className="rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+                  >
+                    Manage Requests →
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="grid gap-6 md:grid-cols-2">
             <button
@@ -619,7 +725,7 @@ export function InstituteWorkspace() {
             <button
               type="button"
               onClick={() => {
-                setJoinRequestSent(false);
+                setJoinError(null);
                 setEntryChoice("WORK_IN_INSTITUTE");
               }}
               className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-2xs transition-all hover:border-blue-400 hover:shadow-md"
@@ -632,12 +738,12 @@ export function InstituteWorkspace() {
                   I work in an institute
                 </h3>
                 <p className="mt-2 text-sm text-slate-600">
-                  Search for your validated university or college and send a
-                  joining request to your institution&apos;s administration.
+                  Enter your institution&apos;s official institute code to send
+                  a joining request for department and role assignment.
                 </p>
               </div>
               <span className="mt-6 text-xs font-bold text-blue-700">
-                Search Validated Institutes →
+                Join by Institute Code →
               </span>
             </button>
           </div>
@@ -649,93 +755,152 @@ export function InstituteWorkspace() {
       return (
         <div className="mx-auto w-full max-w-3xl px-6 py-10">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div>
-              <h2 className="font-display text-xl font-semibold text-[#0B1F3A]">
-                Find Your Institute
-              </h2>
-              <p className="mt-1 text-xs text-slate-600">
-                Search validated institutes and send a joining request.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setEntryChoice("CHOOSE")}
-              className="text-xs font-semibold text-blue-700 hover:underline"
-            >
-              ← Back to options
-            </button>
-          </div>
-
-          <div className="mt-5 space-y-4">
-            <input
-              type="search"
-              value={instSearch}
-              onChange={(e) => {
-                setInstSearch(e.target.value);
-                setInstPage(1);
-              }}
-              placeholder="Search by institute name or ID (e.g. PC-USCASA-26)"
-              className="w-full rounded-lg border border-blue-300/90 bg-blue-50/40 px-3.5 py-2.5 text-sm font-medium text-slate-900 shadow-2xs transition-colors placeholder:text-slate-500 hover:border-blue-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-blue-500/45 dark:bg-blue-950/35 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400 dark:focus:bg-slate-900"
-            />
-
-            <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
-              {validatedInstitutes.length === 0 ? (
-                <p className="p-4 text-xs text-slate-500">
-                  No validated institutes match your search.
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="font-display text-xl font-semibold text-[#0B1F3A]">
+                  Join an Institute by Code
+                </h2>
+                <p className="mt-1 text-xs text-slate-600">
+                  Enter the exact institute code provided by your institution to
+                  send a joining request.
                 </p>
-              ) : (
-                validatedInstitutes.map((inst) => (
-                  <button
-                    key={inst.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedInst(inst);
-                      setJoinRequestSent(false);
-                    }}
-                    className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm transition-colors ${
-                      selectedInst?.id === inst.id
-                        ? "bg-blue-50 font-semibold text-blue-900"
-                        : "bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
-                  >
-                    <span>{inst.name}</span>
-                    <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600">
-                      {inst.instituteCode}
-                    </span>
-                  </button>
-                ))
-              )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setEntryChoice("CHOOSE")}
+                className="text-xs font-semibold text-blue-700 hover:underline"
+              >
+                ← Back to options
+              </button>
             </div>
 
-            <DataListPagination
-              pagination={instPagination}
-              onPageChange={setInstPage}
-              onPageSizeChange={(size) => {
-                setInstPageSize(size);
-                setInstPage(1);
-              }}
-              loading={instFetching}
-              className="border-t-0 pt-1"
-            />
+            <form onSubmit={handleSendJoinRequest} className="mt-5 space-y-4">
+              {joinError && (
+                <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+                  {joinError}
+                </p>
+              )}
 
-            {joinRequestSent && selectedInst && (
-              <p className="rounded-lg bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
-                Joining request sent for {selectedInst.name} (
-                {selectedInst.instituteCode}).
-              </p>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                  Institute Code
+                </label>
+                <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <input
+                    type="text"
+                    required
+                    value={joinCodeInput}
+                    onChange={(e) => {
+                      setJoinCodeInput(e.target.value.toUpperCase());
+                      if (joinError) setJoinError(null);
+                    }}
+                    placeholder="Enter Institute Code (e.g. PC-USCASA-26)"
+                    className="flex-1 rounded-lg border border-blue-300/90 bg-blue-50/40 px-3.5 py-2.5 font-mono text-sm font-semibold uppercase tracking-wide text-slate-900 shadow-2xs transition-colors placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-500 hover:border-blue-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-blue-500/45 dark:bg-blue-950/35 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400 dark:focus:bg-slate-900"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submittingJoinRequest || !joinCodeInput.trim()}
+                    className="shrink-0 rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                  >
+                    {submittingJoinRequest
+                      ? "Sending Request..."
+                      : "Send Joining Request"}
+                  </button>
+                </div>
+
+                {/* Temporary subtext showing valid institute codes */}
+                <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                  <span className="font-semibold text-slate-700">
+                    Available institute codes:{" "}
+                  </span>
+                  {loadingCodes ? (
+                    <span className="text-slate-400">Loading codes...</span>
+                  ) : availableInstituteCodes.length === 0 ? (
+                    <span className="text-slate-400">
+                      No validated active institutes available right now.
+                    </span>
+                  ) : (
+                    <span className="inline-flex flex-wrap items-center gap-1.5 align-middle">
+                      {availableInstituteCodes.map((inst) => (
+                        <button
+                          key={inst.id}
+                          type="button"
+                          onClick={() => {
+                            setJoinCodeInput(inst.instituteCode);
+                            if (joinError) setJoinError(null);
+                          }}
+                          title={inst.name}
+                          className="rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0B1F3A] transition-colors hover:border-blue-400 hover:bg-blue-50"
+                        >
+                          {inst.instituteCode}
+                        </button>
+                      ))}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </form>
+
+            {myJoinRequests.length > 0 && (
+              <div className="mt-6 border-t border-slate-100 pt-5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Your Joining Requests ({myJoinRequests.length})
+                </h3>
+                <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                  {myJoinRequests.map((reqRow) => (
+                    <div
+                      key={reqRow.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                    >
+                      <div>
+                        <p className="font-semibold text-[#0B1F3A]">
+                          {reqRow.instituteName}{" "}
+                          <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
+                            {reqRow.instituteCode}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          Submitted{" "}
+                          {new Date(reqRow.createdAt).toLocaleDateString()}
+                          {reqRow.assignedDepartmentName && reqRow.assignedRoleName
+                            ? ` · Assigned: ${reqRow.assignedDepartmentName} (${reqRow.assignedRoleName})`
+                            : ""}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <DataListStatusBadge
+                          tone={
+                            reqRow.status === "ACCEPTED"
+                              ? "success"
+                              : reqRow.status === "REJECTED" ||
+                                  reqRow.status === "WITHDRAWN"
+                                ? "danger"
+                                : "warning"
+                          }
+                          label={reqRow.status}
+                        />
+                        {reqRow.status === "PENDING" && (
+                          <button
+                            type="button"
+                            disabled={withdrawingRequestId === reqRow.id}
+                            onClick={() =>
+                              void handleWithdrawJoinRequest(reqRow.id)
+                            }
+                            className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            {withdrawingRequestId === reqRow.id
+                              ? "Pulling back..."
+                              : "Pull Back Request"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
-
-            <button
-              type="button"
-              disabled={!selectedInst}
-              onClick={() => setJoinRequestSent(true)}
-              className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
-            >
-              Send Joining Request
-            </button>
           </div>
-        </div>
         </div>
       );
     }
@@ -1013,7 +1178,9 @@ export function InstituteWorkspace() {
       id: "MEMBERS",
       label: "Members & Invites",
       allowed: rbac.permissions.members.view,
-      badge: members.length,
+      badge:
+        members.length +
+        joinRequests.filter((r) => r.status === "PENDING").length,
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -1582,6 +1749,7 @@ export function InstituteWorkspace() {
             <InstituteMembersSection
               members={members}
               invitations={invitations}
+              joinRequests={joinRequests}
               roles={roles}
               allDepartments={allDepartments}
               canManageMembers={rbac.permissions.members.manage}

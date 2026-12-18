@@ -35,9 +35,25 @@ import {
   type RoleRecord,
 } from "./InstituteRolesSection";
 
+export interface JoinRequestRecord {
+  id: number;
+  instituteId: number;
+  applicantEmail: string;
+  applicantName: string;
+  status: string;
+  assignedDepartmentId: number | null;
+  assignedDepartmentName?: string | null;
+  assignedRoleId: number | null;
+  assignedRoleName: string | null;
+  respondedByEmail?: string | null;
+  respondedAt?: string | null;
+  createdAt: string;
+}
+
 export function InstituteMembersSection({
   members,
   invitations,
+  joinRequests,
   roles,
   allDepartments,
   canManageMembers,
@@ -48,6 +64,7 @@ export function InstituteMembersSection({
 }: {
   members: MemberRecord[];
   invitations: InvitationRecord[];
+  joinRequests: JoinRequestRecord[];
   roles: RoleRecord[];
   allDepartments: DeptScopeItem[];
   canManageMembers: boolean;
@@ -56,9 +73,9 @@ export function InstituteMembersSection({
   onError: (msg: string | null) => void;
   onNavigateToRoles: () => void;
 }) {
-  const [division, setDivision] = useState<"VIEW_MEMBERS" | "SEND_INVITES">(
-    "VIEW_MEMBERS",
-  );
+  const [division, setDivision] = useState<
+    "VIEW_MEMBERS" | "SEND_INVITES" | "REQUESTS"
+  >("VIEW_MEMBERS");
 
   // Members Search & Filter state (Division 1)
   const [memberSearch, setMemberSearch] = useState("");
@@ -124,6 +141,25 @@ export function InstituteMembersSection({
   const [removingMemberId, setRemovingMemberId] = useState<number | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
+  // Joining Requests state (Division 3)
+  const [requestSearch, setRequestSearch] = useState("");
+  const debouncedRequestSearch = useDebouncedValue(requestSearch, 250);
+  const [requestPage, setRequestPage] = useState(1);
+  const [requestPageSize, setRequestPageSize] = useState(10);
+  const [pagedRequests, setPagedRequests] =
+    useState<JoinRequestRecord[]>(joinRequests);
+  const [requestPagination, setRequestPagination] = useState<PaginationMeta>(() =>
+    buildPaginationMeta(1, 10, joinRequests.length),
+  );
+  const [acceptModalReq, setAcceptModalReq] =
+    useState<JoinRequestRecord | null>(null);
+  const [acceptDeptId, setAcceptDeptId] = useState<number>(0);
+  const [acceptRoleId, setAcceptRoleId] = useState<number>(0);
+  const [acceptDesignation, setAcceptDesignation] = useState<string>("");
+  const [processingRequestId, setProcessingRequestId] = useState<number | null>(
+    null,
+  );
+
   const effectiveInviteRoleId =
     selectedRoleId && roles.some((r) => r.id === selectedRoleId)
       ? selectedRoleId
@@ -132,6 +168,9 @@ export function InstituteMembersSection({
     roles.find((r) => r.id === effectiveInviteRoleId) ?? null;
 
   const pendingInvites = invitations.filter((inv) => inv.status === "PENDING");
+  const pendingJoinRequests = joinRequests.filter(
+    (req) => req.status === "PENDING",
+  );
 
   const parentDepartments = useMemo(
     () => allDepartments.filter((d) => !d.parentDepartmentId),
@@ -206,6 +245,30 @@ export function InstituteMembersSection({
     }
   }, [invitePage, invitePageSize, debouncedInviteSearch]);
 
+  const fetchJoinRequests = useCallback(async () => {
+    setFetchingPage(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(requestPage),
+        pageSize: String(requestPageSize),
+      });
+      if (debouncedRequestSearch.trim()) {
+        params.set("q", debouncedRequestSearch.trim());
+      }
+      const res = await fetch(
+        `/api/institute/join-requests?${params.toString()}`,
+        { cache: "no-store" },
+      );
+      const data = await res.json();
+      if (res.ok) {
+        setPagedRequests(data.requests || []);
+        if (data.pagination) setRequestPagination(data.pagination);
+      }
+    } finally {
+      setFetchingPage(false);
+    }
+  }, [requestPage, requestPageSize, debouncedRequestSearch]);
+
   useEffect(() => {
     const id = setTimeout(() => {
       void fetchMembers();
@@ -220,9 +283,21 @@ export function InstituteMembersSection({
     return () => clearTimeout(id);
   }, [fetchInvitations]);
 
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchJoinRequests();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchJoinRequests]);
+
   const refreshAllMembersAndInvites = useCallback(async () => {
-    await Promise.all([fetchMembers(), fetchInvitations(), onReload()]);
-  }, [fetchMembers, fetchInvitations, onReload]);
+    await Promise.all([
+      fetchMembers(),
+      fetchInvitations(),
+      fetchJoinRequests(),
+      onReload(),
+    ]);
+  }, [fetchMembers, fetchInvitations, fetchJoinRequests, onReload]);
 
   const hasActiveMemberFilters =
     memberSearch.trim().length > 0 ||
@@ -482,6 +557,86 @@ export function InstituteMembersSection({
     }
   }
 
+  function openAcceptRequestModal(reqRow: JoinRequestRecord) {
+    onError(null);
+    setActionSuccess(null);
+    setAcceptModalReq(reqRow);
+    const defaultDeptId = allDepartments[0]?.id ?? 0;
+    const defaultRole = roles[0] ?? null;
+    setAcceptDeptId(defaultDeptId);
+    setAcceptRoleId(defaultRole?.id ?? 0);
+    setAcceptDesignation(defaultRole?.name ?? "Institute Staff");
+  }
+
+  async function handleAcceptJoinRequest(e: React.FormEvent) {
+    e.preventDefault();
+    if (!acceptModalReq) return;
+    onError(null);
+    setActionSuccess(null);
+    if (!acceptDeptId || !acceptRoleId) {
+      onError("Please select both a department and a role before accepting.");
+      return;
+    }
+
+    setProcessingRequestId(acceptModalReq.id);
+    try {
+      const res = await fetch("/api/institute/join-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId: acceptModalReq.id,
+          action: "ACCEPT",
+          departmentId: acceptDeptId,
+          roleId: acceptRoleId,
+          designation: acceptDesignation.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to accept joining request.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = `Accepted ${acceptModalReq.applicantName} (${data.memberCode || "Member added"}).`;
+      setAcceptModalReq(null);
+      setActionSuccess(msg);
+      showSnackbar(msg);
+      await refreshAllMembersAndInvites();
+    } finally {
+      setProcessingRequestId(null);
+    }
+  }
+
+  async function handleRejectJoinRequest(reqRow: JoinRequestRecord) {
+    onError(null);
+    setActionSuccess(null);
+    setProcessingRequestId(reqRow.id);
+    try {
+      const res = await fetch("/api/institute/join-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId: reqRow.id,
+          action: "REJECT",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to reject joining request.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = `Rejected joining request from ${reqRow.applicantName}.`;
+      setActionSuccess(msg);
+      showSnackbar(msg, "info");
+      await refreshAllMembersAndInvites();
+    } finally {
+      setProcessingRequestId(null);
+    }
+  }
+
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
@@ -495,11 +650,11 @@ export function InstituteMembersSection({
           </p>
         </div>
 
-        {/* 2 Clear Divisions */}
+        {/* 3 Clear Divisions */}
         <div
           role="tablist"
           aria-label="Members and Invites Divisions"
-          className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1"
+          className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-1"
         >
           <button
             type="button"
@@ -526,6 +681,19 @@ export function InstituteMembersSection({
             }`}
           >
             Send Invites ({pendingInvites.length} pending)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={division === "REQUESTS"}
+            onClick={() => setDivision("REQUESTS")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              division === "REQUESTS"
+                ? "bg-[#0B1F3A] text-white shadow-2xs"
+                : "text-slate-600 hover:text-[#0B1F3A]"
+            }`}
+          >
+            Requests ({pendingJoinRequests.length} pending)
           </button>
         </div>
       </div>
@@ -1079,6 +1247,263 @@ export function InstituteMembersSection({
             />
         </div>
       )}
+
+      {/* DIVISION 3: JOINING REQUESTS */}
+      {division === "REQUESTS" && (
+        <div className="mt-5 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Joining Requests ({requestPagination.total})
+            </p>
+            <DataListSearchInput
+              value={requestSearch}
+              onChange={(next) => {
+                setRequestSearch(next);
+                setRequestPage(1);
+              }}
+              placeholder="Search requests by name, email, or status..."
+            />
+          </div>
+
+          <DataListContainer minWidthClass="min-w-[760px]">
+            <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(130px,1.1fr)_minmax(170px,1.5fr)_120px_190px]">
+              <DataListHeaderCell label="Applicant" sortable />
+              <DataListHeaderCell label="Submitted" sortable />
+              <DataListHeaderCell label="Dept & Role Assignment" sortable />
+              <DataListHeaderCell label="Status" sortable />
+              <DataListHeaderCell label="Actions" alignRight />
+            </DataListHeader>
+
+            {pagedRequests.length === 0 ? (
+              <DataListEmpty
+                message={
+                  !debouncedRequestSearch.trim()
+                    ? "No joining requests received yet."
+                    : "No joining requests match your search."
+                }
+              />
+            ) : (
+              <DataListBody>
+                {pagedRequests.map((reqRow) => (
+                  <DataListRow
+                    key={reqRow.id}
+                    columnsClass="grid-cols-[minmax(190px,2fr)_minmax(130px,1.1fr)_minmax(170px,1.5fr)_120px_190px]"
+                  >
+                    <DataListCell
+                      primary={reqRow.applicantName}
+                      secondary={reqRow.applicantEmail}
+                    />
+                    <DataListCell
+                      primary={new Date(reqRow.createdAt).toLocaleDateString()}
+                      secondary={new Date(reqRow.createdAt).toLocaleTimeString(
+                        [],
+                        { hour: "2-digit", minute: "2-digit" },
+                      )}
+                    />
+                    <DataListCell
+                      primary={
+                        reqRow.assignedDepartmentName ||
+                        (reqRow.status === "PENDING"
+                          ? "Awaiting selection"
+                          : "—")
+                      }
+                      secondary={
+                        reqRow.assignedRoleName ||
+                        (reqRow.status === "PENDING"
+                          ? "Department & Role required"
+                          : undefined)
+                      }
+                    />
+                    <div>
+                      <DataListStatusBadge
+                        tone={
+                          reqRow.status === "ACCEPTED"
+                            ? "success"
+                            : reqRow.status === "REJECTED" ||
+                                reqRow.status === "WITHDRAWN"
+                              ? "danger"
+                              : "warning"
+                        }
+                        label={reqRow.status}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {reqRow.status === "PENDING" && canManageMembers ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={processingRequestId === reqRow.id}
+                            onClick={() => openAcceptRequestModal(reqRow)}
+                            className="rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            disabled={processingRequestId === reqRow.id}
+                            onClick={() => void handleRejectJoinRequest(reqRow)}
+                            className="rounded-xl border border-red-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                          >
+                            Reject
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </div>
+                  </DataListRow>
+                ))}
+              </DataListBody>
+            )}
+          </DataListContainer>
+
+          <DataListPagination
+            pagination={requestPagination}
+            onPageChange={setRequestPage}
+            onPageSizeChange={(size) => {
+              setRequestPageSize(size);
+              setRequestPage(1);
+            }}
+            loading={fetchingPage}
+          />
+        </div>
+      )}
+
+      {/* Accept Joining Request Modal (Mandatory Department & Role Selection) */}
+      <ActionModal
+        open={acceptModalReq !== null && canManageMembers}
+        title="Accept Joining Request"
+        subtitle={
+          acceptModalReq
+            ? `Assign a department and role to ${acceptModalReq.applicantName} (${acceptModalReq.applicantEmail}) before adding them.`
+            : undefined
+        }
+        maxWidthClass="max-w-lg"
+        onClose={() => setAcceptModalReq(null)}
+      >
+        {allDepartments.length === 0 || roles.length === 0 ? (
+          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+            <p className="font-bold">Department &amp; Role required</p>
+            <p>
+              {allDepartments.length === 0
+                ? "Please create at least one department under Departments before accepting a joining request."
+                : "Please create at least one role under Roles & Access before accepting a joining request."}
+            </p>
+            {roles.length === 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAcceptModalReq(null);
+                  onNavigateToRoles();
+                }}
+                className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+              >
+                Go to Roles &amp; Access →
+              </button>
+            )}
+          </div>
+        ) : (
+          <form onSubmit={handleAcceptJoinRequest} className="space-y-4">
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Select Department (Required)
+              </label>
+              <select
+                required
+                value={acceptDeptId}
+                onChange={(e) => setAcceptDeptId(Number(e.target.value))}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value={0} disabled>
+                  Select a department...
+                </option>
+                {parentDepartments.map((parent) => {
+                  const children = subDeptsByParent.get(parent.id) ?? [];
+                  return [
+                    <option key={`accept-dept-${parent.id}`} value={parent.id}>
+                      {parent.name} ({parent.code})
+                    </option>,
+                    ...children.map((sub) => (
+                      <option key={`accept-dept-${sub.id}`} value={sub.id}>
+                        ↳ {sub.name} ({sub.code})
+                      </option>
+                    )),
+                  ];
+                })}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Select Role (Required)
+              </label>
+              <select
+                required
+                value={acceptRoleId}
+                onChange={(e) => {
+                  const nextId = Number(e.target.value);
+                  setAcceptRoleId(nextId);
+                  const nextRole = roles.find((r) => r.id === nextId);
+                  if (nextRole) {
+                    setAcceptDesignation(nextRole.name);
+                  }
+                }}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value={0} disabled>
+                  Select a role...
+                </option>
+                {roles.map((r) => (
+                  <option key={`accept-role-${r.id}`} value={r.id}>
+                    {r.name} (
+                    {r.accessLevel === "VC_REGISTRAR"
+                      ? "Full Access"
+                      : "Configured Role"}
+                    )
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Designation
+              </label>
+              <input
+                type="text"
+                required
+                value={acceptDesignation}
+                onChange={(e) => setAcceptDesignation(e.target.value)}
+                placeholder="e.g. Assistant Professor, Admissions Officer"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setAcceptModalReq(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  !acceptDeptId ||
+                  !acceptRoleId ||
+                  processingRequestId !== null
+                }
+                className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                {processingRequestId !== null
+                  ? "Accepting..."
+                  : "Accept & Add Member"}
+              </button>
+            </div>
+          </form>
+        )}
+      </ActionModal>
 
       {/* Send Member Invite Modal */}
       <ActionModal
