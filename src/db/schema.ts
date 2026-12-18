@@ -550,6 +550,39 @@ export const instituteInvitations = pgTable(
   ],
 );
 
+export const instituteJoinRequests = pgTable(
+  "institute_join_requests",
+  {
+    id: serial("id").primaryKey(),
+    instituteId: integer("institute_id")
+      .notNull()
+      .references(() => institutes.id, { onDelete: "cascade" }),
+    applicantEmail: text("applicant_email").notNull(),
+    applicantName: text("applicant_name").notNull(),
+    status: text("status").notNull().default("PENDING"), // PENDING | ACCEPTED | REJECTED | WITHDRAWN
+    assignedDepartmentId: integer("assigned_department_id").references(
+      () => instituteDepartments.id,
+      { onDelete: "set null" },
+    ),
+    assignedRoleId: integer("assigned_role_id").references(
+      () => instituteRoles.id,
+      { onDelete: "set null" },
+    ),
+    assignedRoleName: text("assigned_role_name"),
+    respondedByEmail: text("responded_by_email"),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("inst_join_requests_inst_created_idx").on(
+      t.instituteId,
+      t.createdAt,
+      t.id,
+    ),
+    index("inst_join_requests_applicant_idx").on(t.applicantEmail, t.status),
+  ],
+);
+
 export const instituteMembers = pgTable(
   "institute_members",
   {

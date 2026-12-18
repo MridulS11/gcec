@@ -8,6 +8,7 @@ import {
   instituteActivities,
   instituteDepartments,
   instituteInvitations,
+  instituteJoinRequests,
   instituteMembers,
   instituteRoles,
   institutes,
@@ -81,12 +82,43 @@ export async function GET() {
 
   const ctx = await resolveInstituteContext(session.email);
   if (!ctx) {
+    const email = session.email.trim().toLowerCase();
+    const myJoinRequests = await db
+      .select({
+        id: instituteJoinRequests.id,
+        instituteId: instituteJoinRequests.instituteId,
+        instituteName: institutes.name,
+        instituteCode: institutes.instituteCode,
+        applicantEmail: instituteJoinRequests.applicantEmail,
+        applicantName: instituteJoinRequests.applicantName,
+        status: instituteJoinRequests.status,
+        assignedDepartmentId: instituteJoinRequests.assignedDepartmentId,
+        assignedDepartmentName: instituteDepartments.name,
+        assignedRoleId: instituteJoinRequests.assignedRoleId,
+        assignedRoleName: instituteJoinRequests.assignedRoleName,
+        respondedAt: instituteJoinRequests.respondedAt,
+        createdAt: instituteJoinRequests.createdAt,
+      })
+      .from(instituteJoinRequests)
+      .innerJoin(
+        institutes,
+        eq(instituteJoinRequests.instituteId, institutes.id),
+      )
+      .leftJoin(
+        instituteDepartments,
+        eq(instituteJoinRequests.assignedDepartmentId, instituteDepartments.id),
+      )
+      .where(eq(instituteJoinRequests.applicantEmail, email))
+      .orderBy(desc(instituteJoinRequests.createdAt), desc(instituteJoinRequests.id));
+
     return NextResponse.json({
       institute: null,
       departments: [],
       courses: [],
       courseSubjects: [],
       invitations: [],
+      joinRequests: [],
+      myJoinRequests,
       members: [],
       roles: [],
       activities: [],
@@ -281,6 +313,39 @@ export async function GET() {
     );
   }
 
+  const joinRequests =
+    ctx.institute.validationStatus === "VALIDATED" &&
+    (ctx.permissions.members.view || ctx.permissions.rolesAccess.view)
+      ? await db
+          .select({
+            id: instituteJoinRequests.id,
+            instituteId: instituteJoinRequests.instituteId,
+            applicantEmail: instituteJoinRequests.applicantEmail,
+            applicantName: instituteJoinRequests.applicantName,
+            status: instituteJoinRequests.status,
+            assignedDepartmentId: instituteJoinRequests.assignedDepartmentId,
+            assignedDepartmentName: instituteDepartments.name,
+            assignedRoleId: instituteJoinRequests.assignedRoleId,
+            assignedRoleName: instituteJoinRequests.assignedRoleName,
+            respondedByEmail: instituteJoinRequests.respondedByEmail,
+            respondedAt: instituteJoinRequests.respondedAt,
+            createdAt: instituteJoinRequests.createdAt,
+          })
+          .from(instituteJoinRequests)
+          .leftJoin(
+            instituteDepartments,
+            eq(
+              instituteJoinRequests.assignedDepartmentId,
+              instituteDepartments.id,
+            ),
+          )
+          .where(eq(instituteJoinRequests.instituteId, ctx.institute.id))
+          .orderBy(
+            desc(instituteJoinRequests.createdAt),
+            desc(instituteJoinRequests.id),
+          )
+      : [];
+
   const allMasterCourses = await ensureMasterCourses();
 
   return NextResponse.json({
@@ -291,6 +356,8 @@ export async function GET() {
     courseSubjects: visibleSubjects,
     masterCourses: allMasterCourses,
     invitations: invites,
+    joinRequests,
+    myJoinRequests: [],
     members,
     roles,
     activities: visibleActivities,
