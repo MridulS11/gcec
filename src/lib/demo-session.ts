@@ -62,3 +62,58 @@ export async function getServerSession(): Promise<SessionPayload | null> {
 }
 
 export const SESSION_COOKIE_NAME = COOKIE_NAME;
+
+export const PASSWORD_RESET_COOKIE_NAME = "gcec_pw_reset";
+
+export interface PasswordResetPayload {
+  purpose: "RESET_PASSWORD";
+  email: string;
+  portal: "STUDENT" | "INSTITUTE" | "A2A";
+  userCategory: "APPLICANT" | "INSTITUTE_STAFF" | "A2A_STAFF";
+  exp: number;
+}
+
+export function signPasswordResetToken(
+  payload: Omit<PasswordResetPayload, "purpose" | "exp">,
+): string {
+  const fullPayload: PasswordResetPayload = {
+    purpose: "RESET_PASSWORD",
+    ...payload,
+    exp: Date.now() + 1000 * 60 * 10, // 10 minutes
+  };
+  const data = Buffer.from(JSON.stringify(fullPayload)).toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getSecret())
+    .update(`pwreset:${data}`)
+    .digest("base64url");
+  return `${data}.${sig}`;
+}
+
+export function verifyPasswordResetToken(
+  token: string | undefined,
+): PasswordResetPayload | null {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [data, sig] = parts;
+  const expectedSig = crypto
+    .createHmac("sha256", getSecret())
+    .update(`pwreset:${data}`)
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sig);
+  const expectedBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(data, "base64url").toString("utf8"),
+    ) as PasswordResetPayload;
+    if (parsed.purpose !== "RESET_PASSWORD") return null;
+    if (Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}

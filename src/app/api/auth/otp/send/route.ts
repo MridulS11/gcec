@@ -77,8 +77,8 @@ export async function POST(req: NextRequest) {
   const userCategory = PORTAL_TO_CATEGORY[portal];
   const portalLabel = PORTAL_LABEL[portal];
 
-  // Cloudflare Turnstile bot protection applies strictly to new signups
-  if (purpose === "SIGNUP" && !isResend) {
+  // Cloudflare Turnstile bot protection applies to new signups and forgot-password requests
+  if ((purpose === "SIGNUP" || purpose === "RESET_PASSWORD") && !isResend) {
     const remoteIp =
       req.headers.get("cf-connecting-ip") ??
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
     const captchaCheck = await verifyTurnstileToken({
       token: turnstileToken,
       remoteIp,
-      expectedAction: "signup",
+      expectedAction: purpose === "SIGNUP" ? "signup" : "reset_password",
     });
     if (!captchaCheck.ok) {
       return NextResponse.json(
@@ -155,16 +155,6 @@ export async function POST(req: NextRequest) {
         { error: "This account is deactivated." },
         { status: 403 },
       );
-    }
-    if (!isResend) {
-      const strength = validatePasswordStrength(password ?? "");
-      if (!strength.valid) {
-        return NextResponse.json(
-          { error: strength.error || "Password does not meet complexity requirements." },
-          { status: 400 },
-        );
-      }
-      passwordHashForPending = hashPassword(password!);
     }
   } else {
     if (existingUser) {

@@ -47,7 +47,7 @@ export async function verifyTurnstileToken(params: {
   if (typeof token !== "string" || token.length === 0 || token.length > 2048) {
     return {
       ok: false,
-      error: "Please complete the CAPTCHA verification before signing up.",
+      error: "Please complete the CAPTCHA verification to continue.",
     };
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
@@ -13,6 +13,11 @@ import { showSnackbar } from "@/lib/snackbar";
 
 type PortalRole = "STUDENT" | "INSTITUTE";
 type AuthMode = "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
+type ResetStep = "CAPTCHA" | "OTP" | "NEW_PASSWORD";
+
+function isValidEmail(val: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+}
 
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   google_not_configured: "Google login is not configured on the server.",
@@ -29,6 +34,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [role, setRole] = useState<PortalRole>("STUDENT");
   const [mode, setMode] = useState<AuthMode>("LOGIN");
+  const [resetStep, setResetStep] = useState<ResetStep>("CAPTCHA");
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -36,7 +42,9 @@ export default function LoginPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [sendingOtp, setSendingOtp] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
   const [quickLoading, setQuickLoading] = useState<string | null>(null);
+  const sendingOtpRef = useRef(false);
 
   const [otpState, setOtpState] = useState<{
     cooldownSec: number;
@@ -100,11 +108,119 @@ export default function LoginPage() {
     }
   }
 
+  async function triggerResetOtpSend(token: string) {
+    const trimmedEmail = email.trim();
+    if (!isValidEmail(trimmedEmail)) {
+      const msg = "Please enter a valid email address first.";
+      setFormError(msg);
+      showSnackbar(msg, "error");
+      return;
+    }
+    if (sendingOtpRef.current) return;
+    sendingOtpRef.current = true;
+    setFormError(null);
+    setSendingOtp(true);
+    try {
+      const res = await fetch("/api/auth/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          purpose: "RESET_PASSWORD",
+          portal: role,
+          turnstileToken: token || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to send OTP.";
+        setFormError(msg);
+        showSnackbar(msg, "error");
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
+        return;
+      }
+      showSnackbar(`Verification code sent to ${trimmedEmail}.`, "info");
+      setOtpState({
+        cooldownSec: data.cooldownSec,
+        triesUsed: data.triesUsed,
+        maxTries: data.maxTries,
+      });
+      setResetStep("OTP");
+    } finally {
+      sendingOtpRef.current = false;
+      setSendingOtp(false);
+    }
+  }
+
+  function handleStartForgotPassword() {
+    const trimmedEmail = email.trim();
+    if (!isValidEmail(trimmedEmail)) {
+      const msg = "Please enter a valid email address first.";
+      setFormError(msg);
+      showSnackbar(msg, "error");
+      return;
+    }
+    setFormError(null);
+    setPassword("");
+    setConfirmPassword("");
+    setTurnstileToken("");
+    setTurnstileResetKey((k) => k + 1);
+    setMode("RESET_PASSWORD");
+    setResetStep("CAPTCHA");
+    if (!turnstileSiteKey) {
+      void triggerResetOtpSend("");
+    }
+  }
+
+  async function handleCompletePasswordReset(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+
+    const strength = validatePasswordStrength(password);
+    if (!strength.valid) {
+      setFormError(
+        strength.error || "Password does not meet complexity requirements.",
+      );
+      return;
+    }
+    if (password !== confirmPassword) {
+      setFormError("Passwords do not match.");
+      return;
+    }
+
+    setResettingPassword(true);
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword: password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to update password.";
+        setFormError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      showSnackbar(
+        "Password updated successfully. Please log in with your new password.",
+      );
+      setMode("LOGIN");
+      setResetStep("CAPTCHA");
+      setPassword("");
+      setConfirmPassword("");
+      setFormError(null);
+    } finally {
+      setResettingPassword(false);
+    }
+  }
+
   async function handleSubmitCredentials(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
 
-    if (mode === "SIGNUP" || mode === "RESET_PASSWORD") {
+    if (mode === "SIGNUP") {
       const strength = validatePasswordStrength(password);
       if (!strength.valid) {
         setFormError(
@@ -130,7 +246,7 @@ export default function LoginPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email,
+          email: email.trim(),
           password,
           purpose: mode,
           portal: role,
@@ -145,7 +261,7 @@ export default function LoginPage() {
         showSnackbar(msg, "error");
         return;
       }
-      showSnackbar(`Verification code sent to ${email}.`, "info");
+      showSnackbar(`Verification code sent to ${email.trim()}.`, "info");
       setOtpState({
         cooldownSec: data.cooldownSec,
         triesUsed: data.triesUsed,
@@ -193,7 +309,11 @@ export default function LoginPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             {mode === "RESET_PASSWORD"
-              ? "Enter your account email and a new password. We will verify via OTP."
+              ? resetStep === "CAPTCHA"
+                ? "Complete security verification to receive your password reset OTP."
+                : resetStep === "OTP"
+                  ? "Verify the 6-digit OTP sent to your email."
+                  : "Create a new password for your verified account."
               : "Select your portal type to continue."}
           </p>
 
@@ -201,7 +321,7 @@ export default function LoginPage() {
           <div className="mt-5 grid grid-cols-2 gap-2 rounded-md bg-slate-100 p-1">
             <button
               type="button"
-              disabled={otpState !== null}
+              disabled={otpState !== null || mode === "RESET_PASSWORD"}
               onClick={() => {
                 setFormError(null);
                 setPassword("");
@@ -218,7 +338,7 @@ export default function LoginPage() {
             </button>
             <button
               type="button"
-              disabled={otpState !== null}
+              disabled={otpState !== null || mode === "RESET_PASSWORD"}
               onClick={() => {
                 setFormError(null);
                 setPassword("");
@@ -237,23 +357,144 @@ export default function LoginPage() {
 
           {otpState ? (
             <OtpVerificationStep
-              email={email}
+              email={email.trim()}
               purpose={mode}
               portal={role}
               name={mode === "SIGNUP" ? fullName : undefined}
               initialCooldownSec={otpState.cooldownSec}
               initialTriesUsed={otpState.triesUsed}
               maxTries={otpState.maxTries}
-              onBack={() => setOtpState(null)}
+              onBack={() => {
+                setOtpState(null);
+                if (mode === "RESET_PASSWORD") {
+                  setResetStep("CAPTCHA");
+                  setTurnstileToken("");
+                  setTurnstileResetKey((k) => k + 1);
+                }
+              }}
               onVerified={() => {
                 setOtpState(null);
                 setPassword("");
                 setConfirmPassword("");
+                setFormError(null);
                 if (mode === "RESET_PASSWORD") {
-                  setMode("LOGIN");
+                  setResetStep("NEW_PASSWORD");
                 }
               }}
             />
+          ) : mode === "RESET_PASSWORD" && resetStep === "CAPTCHA" ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void triggerResetOtpSend(turnstileToken);
+              }}
+              className="mt-6 space-y-4"
+            >
+              {formError && (
+                <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                  {formError}
+                </p>
+              )}
+
+              <div className="rounded-md border border-blue-100 bg-blue-50 px-3 py-2.5 text-xs text-slate-700">
+                <div className="flex items-center justify-between gap-2">
+                  <span>
+                    Resetting password for <strong>{email.trim()}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormError(null);
+                      setTurnstileToken("");
+                      setMode("LOGIN");
+                      setResetStep("CAPTCHA");
+                    }}
+                    className="shrink-0 font-semibold text-blue-700 hover:underline"
+                  >
+                    Change
+                  </button>
+                </div>
+              </div>
+
+              {turnstileSiteKey && (
+                <TurnstileWidget
+                  siteKey={turnstileSiteKey}
+                  action="reset_password"
+                  resetKey={turnstileResetKey}
+                  onTokenChange={(token) => {
+                    setTurnstileToken(token);
+                    if (token) {
+                      void triggerResetOtpSend(token);
+                    }
+                  }}
+                />
+              )}
+
+              {sendingOtp && (
+                <p className="text-xs font-medium text-blue-700">
+                  CAPTCHA verified. Sending password reset OTP...
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={
+                  sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)
+                }
+                className="w-full rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 transition-colors"
+              >
+                {sendingOtp ? "Sending OTP..." : "Send Password Reset OTP"}
+              </button>
+            </form>
+          ) : mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD" ? (
+            <form onSubmit={handleCompletePasswordReset} className="mt-6 space-y-4">
+              {formError && (
+                <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                  {formError}
+                </p>
+              )}
+
+              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800">
+                OTP verified for <strong>{email.trim()}</strong>. Set your new password below.
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700">
+                  New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                />
+                <PasswordStrengthChecklist password={password} />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Confirm New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={resettingPassword}
+                className="w-full rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 transition-colors"
+              >
+                {resettingPassword ? "Updating Password..." : "Update Password"}
+              </button>
+            </form>
           ) : (
             <form onSubmit={handleSubmitCredentials} className="mt-6 space-y-4">
               {formError && (
@@ -303,17 +544,12 @@ export default function LoginPage() {
               <div>
                 <div className="flex items-center justify-between">
                   <label className="block text-sm font-medium text-slate-700">
-                    {mode === "RESET_PASSWORD" ? "New Password" : "Password"}
+                    Password
                   </label>
                   {mode === "LOGIN" && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setFormError(null);
-                        setPassword("");
-                        setConfirmPassword("");
-                        setMode("RESET_PASSWORD");
-                      }}
+                      onClick={handleStartForgotPassword}
                       className="text-xs font-semibold text-blue-700 hover:underline"
                     >
                       Forgot password?
@@ -328,17 +564,15 @@ export default function LoginPage() {
                   placeholder="••••••••"
                   className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
-                {(mode === "SIGNUP" || mode === "RESET_PASSWORD") && (
+                {mode === "SIGNUP" && (
                   <PasswordStrengthChecklist password={password} />
                 )}
               </div>
 
-              {(mode === "SIGNUP" || mode === "RESET_PASSWORD") && (
+              {mode === "SIGNUP" && (
                 <div>
                   <label className="block text-sm font-medium text-slate-700">
-                    {mode === "RESET_PASSWORD"
-                      ? "Confirm New Password"
-                      : "Confirm Password"}
+                    Confirm Password
                   </label>
                   <input
                     type="password"
@@ -372,9 +606,7 @@ export default function LoginPage() {
                   ? "Sending OTP..."
                   : mode === "LOGIN"
                     ? `Login as ${role === "STUDENT" ? "Student" : "Institute"}`
-                    : mode === "SIGNUP"
-                      ? `Sign Up as ${role === "STUDENT" ? "Student" : "Institute"}`
-                      : "Send Password Reset OTP"}
+                    : `Sign Up as ${role === "STUDENT" ? "Student" : "Institute"}`}
               </button>
             </form>
           )}
@@ -444,6 +676,7 @@ export default function LoginPage() {
                       setPassword("");
                       setConfirmPassword("");
                       setTurnstileToken("");
+                      setResetStep("CAPTCHA");
                       setMode("LOGIN");
                     }}
                     className="font-semibold text-blue-700 hover:underline"
