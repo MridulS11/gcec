@@ -236,3 +236,112 @@ html.dark .text-indigo-700,
 html.dark .text-indigo-800 {
   color: oklch(80% 0.11 270) !important;
 }
+
+/* Subtle GPU-composited ambient motion for authentication background */
+@keyframes auth-wave-tr {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-14px, 10px, 0) scale(1.02);
+  }
+}
+
+@keyframes auth-wave-bl {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(14px, -10px, 0) scale(1.02);
+  }
+}
+
+@keyframes auth-wave-inner {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(8px, -6px, 0) scale(1.015);
+  }
+}
+
+@keyframes auth-contour-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  33% {
+    transform: translate3d(8px, 6px, 0);
+  }
+  66% {
+    transform: translate3d(-6px, 10px, 0);
+  }
+}
+
+@keyframes auth-pebble-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(6px, -10px, 0);
+  }
+}
+
+@keyframes auth-glow-breathe {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(16px, -12px, 0) scale(1.08);
+  }
+}
+
+.auth-anim-wave-tr {
+  transform-origin: 100% 0%;
+  animation: auth-wave-tr 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.auth-anim-wave-bl {
+  transform-origin: 0% 100%;
+  animation: auth-wave-bl 25s ease-in-out infinite;
+  will-change: transform;
+}
+
+.auth-anim-wave-inner {
+  transform-origin: center;
+  animation: auth-wave-inner 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.auth-anim-contour {
+  animation: auth-contour-drift 28s ease-in-out infinite;
+  will-change: transform;
+}
+
+.auth-anim-pebble {
+  animation: auth-pebble-float 19s ease-in-out infinite;
+  will-change: transform;
+}
+
+.auth-anim-glow {
+  animation: auth-glow-breathe 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+.auth-anim-glow-alt {
+  animation: auth-glow-breathe 30s ease-in-out infinite reverse;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-anim-wave-tr,
+  .auth-anim-wave-bl,
+  .auth-anim-wave-inner,
+  .auth-anim-contour,
+  .auth-anim-pebble,
+  .auth-anim-glow,
+  .auth-anim-glow-alt {
+    animation: none !important;
+    will-change: auto;
+  }
+}
