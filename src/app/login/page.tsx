@@ -8,6 +8,7 @@ import { AuthenticatorLoginStep } from "@/components/AuthenticatorLoginStep";
 import { AuthenticatorOnboardingModal } from "@/components/AuthenticatorOnboardingModal";
 import { PasswordStrengthChecklist } from "@/components/PasswordStrengthChecklist";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { AuthBackground } from "@/components/AuthBackground";
 import { GcecLogo } from "@/components/GcecLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { validatePasswordStrength } from "@/lib/password-policy";
@@ -303,8 +304,9 @@ export default function LoginPage() {
         </div>
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12">
+        <AuthBackground />
+        <div className="relative z-10 w-full max-w-md rounded-2xl border border-slate-200/90 bg-white/95 p-6 shadow-lg shadow-slate-900/5 backdrop-blur-xs sm:p-8">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-700">
             Official Applicant &amp; Partner Access
           </p>
