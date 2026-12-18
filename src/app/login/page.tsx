@@ -253,11 +253,6 @@ export default function LoginPage() {
       }
     }
 
-    if (mode === "SIGNUP" && turnstileSiteKey && !turnstileToken) {
-      setFormError("Please complete the CAPTCHA verification before signing up.");
-      return;
-    }
-
     setSendingOtp(true);
     try {
       const res = await fetch("/api/auth/otp/send", {
@@ -269,7 +264,6 @@ export default function LoginPage() {
           purpose: mode,
           portal: role,
           name: mode === "SIGNUP" ? fullName : undefined,
-          turnstileToken: mode === "SIGNUP" ? turnstileToken : undefined,
         }),
       });
       const data = await res.json();
@@ -287,10 +281,6 @@ export default function LoginPage() {
       });
     } finally {
       setSendingOtp(false);
-      if (mode === "SIGNUP") {
-        setTurnstileResetKey((k) => k + 1);
-        setTurnstileToken("");
-      }
     }
   }
 
@@ -390,6 +380,7 @@ export default function LoginPage() {
               initialCooldownSec={otpState.cooldownSec}
               initialTriesUsed={otpState.triesUsed}
               maxTries={otpState.maxTries}
+              turnstileSiteKey={turnstileSiteKey}
               onBack={() => {
                 setOtpState(null);
                 if (mode === "RESET_PASSWORD") {
@@ -619,21 +610,9 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {mode === "SIGNUP" && turnstileSiteKey && (
-                <TurnstileWidget
-                  siteKey={turnstileSiteKey}
-                  action="signup"
-                  resetKey={turnstileResetKey}
-                  onTokenChange={setTurnstileToken}
-                />
-              )}
-
               <button
                 type="submit"
-                disabled={
-                  sendingOtp ||
-                  (mode === "SIGNUP" && Boolean(turnstileSiteKey) && !turnstileToken)
-                }
+                disabled={sendingOtp}
                 className="w-full rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 transition-colors"
               >
                 {sendingOtp

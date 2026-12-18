@@ -77,8 +77,8 @@ export async function POST(req: NextRequest) {
   const userCategory = PORTAL_TO_CATEGORY[portal];
   const portalLabel = PORTAL_LABEL[portal];
 
-  // Cloudflare Turnstile bot protection applies to new signups and forgot-password requests
-  if ((purpose === "SIGNUP" || purpose === "RESET_PASSWORD") && !isResend) {
+  // Cloudflare Turnstile bot protection applies to forgot-password OTP requests
+  if (purpose === "RESET_PASSWORD" && !isResend) {
     const remoteIp =
       req.headers.get("cf-connecting-ip") ??
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
     const captchaCheck = await verifyTurnstileToken({
       token: turnstileToken,
       remoteIp,
-      expectedAction: purpose === "SIGNUP" ? "signup" : "reset_password",
+      expectedAction: "reset_password",
     });
     if (!captchaCheck.ok) {
       return NextResponse.json(

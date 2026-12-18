@@ -206,11 +206,6 @@ export default function A2AAdminLoginPage() {
       }
     }
 
-    if (mode === "SIGNUP" && turnstileSiteKey && !turnstileToken) {
-      setFormError("Please complete the CAPTCHA verification before signing up.");
-      return;
-    }
-
     setSendingOtp(true);
     try {
       const res = await fetch("/api/auth/otp/send", {
@@ -223,7 +218,6 @@ export default function A2AAdminLoginPage() {
           portal: "A2A",
           name: mode === "SIGNUP" ? fullName : undefined,
           department: mode === "SIGNUP" ? department : undefined,
-          turnstileToken: mode === "SIGNUP" ? turnstileToken : undefined,
         }),
       });
       const data = await res.json();
@@ -241,10 +235,6 @@ export default function A2AAdminLoginPage() {
       });
     } finally {
       setSendingOtp(false);
-      if (mode === "SIGNUP") {
-        setTurnstileResetKey((k) => k + 1);
-        setTurnstileToken("");
-      }
     }
   }
 
@@ -350,6 +340,7 @@ export default function A2AAdminLoginPage() {
               initialCooldownSec={otpState.cooldownSec}
               initialTriesUsed={otpState.triesUsed}
               maxTries={otpState.maxTries}
+              turnstileSiteKey={turnstileSiteKey}
               dark
               onBack={() => {
                 setOtpState(null);
@@ -606,22 +597,9 @@ export default function A2AAdminLoginPage() {
                 </div>
               )}
 
-              {mode === "SIGNUP" && turnstileSiteKey && (
-                <TurnstileWidget
-                  siteKey={turnstileSiteKey}
-                  action="signup"
-                  dark
-                  resetKey={turnstileResetKey}
-                  onTokenChange={setTurnstileToken}
-                />
-              )}
-
               <button
                 type="submit"
-                disabled={
-                  sendingOtp ||
-                  (mode === "SIGNUP" && Boolean(turnstileSiteKey) && !turnstileToken)
-                }
+                disabled={sendingOtp}
                 className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
               >
                 {sendingOtp

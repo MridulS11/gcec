@@ -8,6 +8,7 @@ import {
   users,
 } from "@/db/schema";
 import { verifyOtp } from "@/lib/otp";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 import {
   PASSWORD_RESET_COOKIE_NAME,
   SESSION_COOKIE_NAME,
@@ -22,6 +23,7 @@ const VerifyOtpSchema = z.object({
   purpose: z.enum(["LOGIN", "SIGNUP", "RESET_PASSWORD"]),
   portal: z.enum(["STUDENT", "INSTITUTE", "A2A"]),
   otp: z.string().min(6).max(6),
+  turnstileToken: z.string().optional(),
 });
 
 const PORTAL_TO_CATEGORY: Record<
@@ -64,6 +66,24 @@ export async function POST(req: NextRequest) {
       { error: "Please enter a valid 6-digit OTP." },
       { status: 400 },
     );
+  }
+
+  if (parsed.data.purpose === "LOGIN") {
+    const remoteIp =
+      req.headers.get("cf-connecting-ip") ??
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+      null;
+    const captchaCheck = await verifyTurnstileToken({
+      token: parsed.data.turnstileToken,
+      remoteIp,
+      expectedAction: "login_otp",
+    });
+    if (!captchaCheck.ok) {
+      return NextResponse.json(
+        { error: captchaCheck.error },
+        { status: 403 },
+      );
+    }
   }
 
   const email = parsed.data.email.trim().toLowerCase();
