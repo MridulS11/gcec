@@ -156,6 +156,31 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const [alreadyPending] = await db
+    .select({
+      id: instituteJoinRequests.id,
+      instituteName: institutes.name,
+      instituteCode: institutes.instituteCode,
+    })
+    .from(instituteJoinRequests)
+    .innerJoin(institutes, eq(instituteJoinRequests.instituteId, institutes.id))
+    .where(
+      and(
+        eq(instituteJoinRequests.applicantEmail, email),
+        eq(instituteJoinRequests.status, "PENDING"),
+      ),
+    )
+    .limit(1);
+
+  if (alreadyPending) {
+    return NextResponse.json(
+      {
+        error: `You already have a pending joining request for ${alreadyPending.instituteName} (${alreadyPending.instituteCode}). Please pull it back before requesting to join another institute.`,
+      },
+      { status: 409 },
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = CreateJoinRequestSchema.safeParse(body);
   if (!parsed.success) {
@@ -189,27 +214,6 @@ export async function POST(req: NextRequest) {
         error: `No active validated institute found with code "${normalizedCode}".`,
       },
       { status: 404 },
-    );
-  }
-
-  const [alreadyPending] = await db
-    .select({ id: instituteJoinRequests.id })
-    .from(instituteJoinRequests)
-    .where(
-      and(
-        eq(instituteJoinRequests.instituteId, inst.id),
-        eq(instituteJoinRequests.applicantEmail, email),
-        eq(instituteJoinRequests.status, "PENDING"),
-      ),
-    )
-    .limit(1);
-
-  if (alreadyPending) {
-    return NextResponse.json(
-      {
-        error: `You already have a pending joining request for ${inst.name} (${inst.instituteCode}).`,
-      },
-      { status: 409 },
     );
   }
 

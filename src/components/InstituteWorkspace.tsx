@@ -752,6 +752,8 @@ export function InstituteWorkspace() {
     }
 
     if (entryChoice === "WORK_IN_INSTITUTE") {
+      const activePendingRequest = myPendingRequests[0] ?? null;
+
       return (
         <div className="mx-auto w-full max-w-3xl px-6 py-10">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
@@ -774,6 +776,21 @@ export function InstituteWorkspace() {
               </button>
             </div>
 
+            {activePendingRequest && (
+              <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+                <p className="font-bold">Active Joining Request Pending</p>
+                <p className="mt-0.5 text-amber-900">
+                  You already have an active joining request for{" "}
+                  <strong>
+                    {activePendingRequest.instituteName} (
+                    {activePendingRequest.instituteCode})
+                  </strong>
+                  . You can only have one active joining request at a time—pull
+                  it back below if you wish to apply to another institute.
+                </p>
+              </div>
+            )}
+
             <form onSubmit={handleSendJoinRequest} className="mt-5 space-y-4">
               {joinError && (
                 <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
@@ -789,17 +806,22 @@ export function InstituteWorkspace() {
                   <input
                     type="text"
                     required
+                    disabled={activePendingRequest !== null}
                     value={joinCodeInput}
                     onChange={(e) => {
                       setJoinCodeInput(e.target.value.toUpperCase());
                       if (joinError) setJoinError(null);
                     }}
                     placeholder="Enter Institute Code (e.g. PC-USCASA-26)"
-                    className="flex-1 rounded-lg border border-blue-300/90 bg-blue-50/40 px-3.5 py-2.5 font-mono text-sm font-semibold uppercase tracking-wide text-slate-900 shadow-2xs transition-colors placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-500 hover:border-blue-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-blue-500/45 dark:bg-blue-950/35 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400 dark:focus:bg-slate-900"
+                    className="flex-1 rounded-lg border border-blue-300/90 bg-blue-50/40 px-3.5 py-2.5 font-mono text-sm font-semibold uppercase tracking-wide text-slate-900 shadow-2xs transition-colors placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-500 hover:border-blue-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-blue-500/45 dark:bg-blue-950/35 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400 dark:focus:bg-slate-900"
                   />
                   <button
                     type="submit"
-                    disabled={submittingJoinRequest || !joinCodeInput.trim()}
+                    disabled={
+                      activePendingRequest !== null ||
+                      submittingJoinRequest ||
+                      !joinCodeInput.trim()
+                    }
                     className="shrink-0 rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
                   >
                     {submittingJoinRequest
@@ -825,12 +847,13 @@ export function InstituteWorkspace() {
                         <button
                           key={inst.id}
                           type="button"
+                          disabled={activePendingRequest !== null}
                           onClick={() => {
                             setJoinCodeInput(inst.instituteCode);
                             if (joinError) setJoinError(null);
                           }}
                           title={inst.name}
-                          className="rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0B1F3A] transition-colors hover:border-blue-400 hover:bg-blue-50"
+                          className="rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0B1F3A] transition-colors hover:border-blue-400 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {inst.instituteCode}
                         </button>
