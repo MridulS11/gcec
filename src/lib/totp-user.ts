@@ -1,0 +1,70 @@
+import crypto from "crypto";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { users } from "@/db/schema";
+import type { SessionPayload } from "@/lib/demo-session";
+import { hashPassword } from "@/lib/password";
+
+const PORTAL_TO_CATEGORY: Record<
+  SessionPayload["portal"],
+  "APPLICANT" | "INSTITUTE_STAFF" | "A2A_STAFF"
+> = {
+  STUDENT: "APPLICANT",
+  INSTITUTE: "INSTITUTE_STAFF",
+  A2A: "A2A_STAFF",
+};
+
+export async function resolveSessionDbUser(
+  session: SessionPayload,
+  opts?: { createIfDemoMissing?: boolean },
+): Promise<typeof users.$inferSelect | null> {
+  const userCategory = PORTAL_TO_CATEGORY[session.portal];
+  const email = session.email.trim().toLowerCase();
+
+  const idMatch = /^user-(\d+)$/.exec(session.userId);
+  if (idMatch) {
+    const numericId = Number(idMatch[1]);
+    if (Number.isInteger(numericId) && numericId > 0) {
+      const [byId] = await db
+        .select()
+        .from(users)
+        .where(eq(users.id, numericId))
+        .limit(1);
+      if (byId) return byId;
+    }
+  }
+
+  const [byEmail] = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.email, email), eq(users.userCategory, userCategory)))
+    .limit(1);
+
+  if (byEmail) return byEmail;
+
+  if (!opts?.createIfDemoMissing) return null;
+
+  const randomPassword = crypto.randomBytes(24).toString("hex");
+  const [inserted] = await db
+    .insert(users)
+    .values({
+      email,
+      passwordHash: hashPassword(randomPassword),
+      fullName: session.name || email.split("@")[0] || "User",
+      userCategory,
+      isEmailVerified: true,
+      isActive: true,
+    })
+    .onConflictDoNothing()
+    .returning();
+
+  if (inserted) return inserted;
+
+  const [refetched] = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.email, email), eq(users.userCategory, userCategory)))
+    .limit(1);
+
+  return refetched ?? null;
+}

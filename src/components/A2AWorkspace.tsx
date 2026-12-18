@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AdminStudentsClient } from "./AdminStudentsClient";
 import { AdminInstitutesClient } from "./AdminInstitutesClient";
+import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
 import {
   A2AScholarshipsSection,
   type A2AMasterCourseOption,
@@ -248,6 +249,7 @@ export function A2AWorkspace({
                 : "Granular A2A Staff Access"}
             </span>
           </div>
+          <AuthenticatorStatusBadge />
         </div>
 
         <div className="flex-1 overflow-y-auto p-3">

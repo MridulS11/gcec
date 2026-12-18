@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
 import {
   DataListBody,
   DataListCell,
@@ -1010,6 +1011,7 @@ export function StudentOnboardingForm() {
             <p className="mt-0.5 truncate text-xs text-slate-500">
               {profile.email}
             </p>
+            <AuthenticatorStatusBadge />
           </div>
 
           <div className="flex-1 overflow-y-auto p-3">
@@ -2411,6 +2413,9 @@ export function StudentOnboardingForm() {
           subjects (plus graduation details if applicable), and your report
           card/transcript (max 5 MB each).
         </p>
+        <div className="max-w-xs">
+          <AuthenticatorStatusBadge />
+        </div>
       </div>
 
       {error && (

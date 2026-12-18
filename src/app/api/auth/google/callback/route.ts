@@ -123,6 +123,7 @@ export async function GET(req: NextRequest) {
   }
 
   let dbUser: typeof users.$inferSelect | undefined;
+  let isNewUser = false;
   const [existing] = await db
     .select()
     .from(users)
@@ -157,6 +158,7 @@ export async function GET(req: NextRequest) {
       })
       .returning();
     dbUser = created;
+    isNewUser = true;
   }
 
   if (!dbUser) {
@@ -172,7 +174,8 @@ export async function GET(req: NextRequest) {
     organizationLabel: "Student Portal",
   });
 
-  const res = NextResponse.redirect(new URL("/student", origin));
+  const destination = isNewUser ? "/student?onboardAuth=1" : "/student";
+  const res = NextResponse.redirect(new URL(destination, origin));
   res.cookies.set(OAUTH_STATE_COOKIE, "", {
     httpOnly: true,
     sameSite: "lax",

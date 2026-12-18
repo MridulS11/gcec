@@ -14,7 +14,10 @@ interface OtpVerificationStepProps {
   maxTries: number;
   dark?: boolean;
   onBack: () => void;
-  onVerified?: () => void;
+  onVerified?: (result?: {
+    redirectTo?: string;
+    promptAuthenticator?: boolean;
+  }) => void;
 }
 
 export function OtpVerificationStep({
@@ -77,8 +80,18 @@ export function OtpVerificationStep({
         onVerified?.();
         return;
       }
+      if (data.promptAuthenticator) {
+        showSnackbar(
+          "Account verified! Set up your authenticator app or skip to continue.",
+        );
+        onVerified?.({
+          redirectTo: data.redirectTo,
+          promptAuthenticator: true,
+        });
+        return;
+      }
       showSnackbar("Verification successful.");
-      onVerified?.();
+      onVerified?.({ redirectTo: data.redirectTo });
       window.location.replace(data.redirectTo);
     } finally {
       setSubmitting(false);
