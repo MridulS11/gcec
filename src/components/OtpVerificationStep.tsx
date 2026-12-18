@@ -5,7 +5,7 @@ import { showSnackbar } from "@/lib/snackbar";
 
 interface OtpVerificationStepProps {
   email: string;
-  purpose: "LOGIN" | "SIGNUP";
+  purpose: "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
   portal: "STUDENT" | "INSTITUTE" | "A2A";
   name?: string;
   department?: string;
@@ -65,6 +65,13 @@ export function OtpVerificationStep({
         return;
       }
       setOtp("");
+      if (data.passwordReset) {
+        showSnackbar(
+          "Password updated successfully. Please log in with your new password.",
+        );
+        onVerified?.();
+        return;
+      }
       showSnackbar("Verification successful.");
       onVerified?.();
       window.location.replace(data.redirectTo);

@@ -9,15 +9,18 @@ import {
 } from "@/db/schema";
 import { requestOtp } from "@/lib/otp";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { validatePasswordStrength } from "@/lib/password-policy";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 
 const SendOtpSchema = z.object({
   email: z.string().email(),
-  purpose: z.enum(["LOGIN", "SIGNUP"]),
+  purpose: z.enum(["LOGIN", "SIGNUP", "RESET_PASSWORD"]),
   portal: z.enum(["STUDENT", "INSTITUTE", "A2A"]),
-  password: z.string().min(6).optional(),
+  password: z.string().min(1).optional(),
   name: z.string().optional(),
   department: z.string().optional(),
   isResend: z.boolean().optional(),
+  turnstileToken: z.string().optional(),
 });
 
 const PORTAL_TO_CATEGORY: Record<
@@ -68,10 +71,30 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { purpose, portal, password, name, department, isResend } = parsed.data;
+  const { purpose, portal, password, name, department, isResend, turnstileToken } =
+    parsed.data;
   const email = parsed.data.email.trim().toLowerCase();
   const userCategory = PORTAL_TO_CATEGORY[portal];
   const portalLabel = PORTAL_LABEL[portal];
+
+  // Cloudflare Turnstile bot protection applies strictly to new signups
+  if (purpose === "SIGNUP" && !isResend) {
+    const remoteIp =
+      req.headers.get("cf-connecting-ip") ??
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+      null;
+    const captchaCheck = await verifyTurnstileToken({
+      token: turnstileToken,
+      remoteIp,
+      expectedAction: "signup",
+    });
+    if (!captchaCheck.ok) {
+      return NextResponse.json(
+        { error: captchaCheck.error },
+        { status: 403 },
+      );
+    }
+  }
 
   // A2A portal is strictly invite-only for every login and signup
   if (portal === "A2A") {
@@ -118,6 +141,31 @@ export async function POST(req: NextRequest) {
         );
       }
     }
+  } else if (purpose === "RESET_PASSWORD") {
+    if (!existingUser) {
+      return NextResponse.json(
+        {
+          error: `No ${portalLabel} account found for this email. Please sign up for the ${portalLabel} portal first.`,
+        },
+        { status: 404 },
+      );
+    }
+    if (!existingUser.isActive) {
+      return NextResponse.json(
+        { error: "This account is deactivated." },
+        { status: 403 },
+      );
+    }
+    if (!isResend) {
+      const strength = validatePasswordStrength(password ?? "");
+      if (!strength.valid) {
+        return NextResponse.json(
+          { error: strength.error || "Password does not meet complexity requirements." },
+          { status: 400 },
+        );
+      }
+      passwordHashForPending = hashPassword(password!);
+    }
   } else {
     if (existingUser) {
       return NextResponse.json(
@@ -128,13 +176,14 @@ export async function POST(req: NextRequest) {
       );
     }
     if (!isResend) {
-      if (!password || password.length < 6) {
+      const strength = validatePasswordStrength(password ?? "");
+      if (!strength.valid) {
         return NextResponse.json(
-          { error: "Password must be at least 6 characters." },
+          { error: strength.error || "Password does not meet complexity requirements." },
           { status: 400 },
         );
       }
-      passwordHashForPending = hashPassword(password);
+      passwordHashForPending = hashPassword(password!);
     }
   }
 

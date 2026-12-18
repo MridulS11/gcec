@@ -3,9 +3,11 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { otpTokens } from "@/db/schema";
 
+export type OtpPurpose = "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
+
 export interface OtpRecord {
   email: string;
-  purpose: "LOGIN" | "SIGNUP";
+  purpose: OtpPurpose;
   otpHash: string;
   expiresAt: number;
   verifyAttempts: number;
@@ -35,7 +37,7 @@ const MAX_VERIFY_ATTEMPTS = 5;
 
 function getScopedPurpose(
   portal: "STUDENT" | "INSTITUTE" | "A2A",
-  purpose: "LOGIN" | "SIGNUP",
+  purpose: OtpPurpose,
 ): string {
   return `${portal}:${purpose}`;
 }
@@ -60,7 +62,7 @@ export function getCooldownSeconds(resendCount: number): number {
 export async function sendBrevoOtpEmail(
   email: string,
   otp: string,
-  purpose: string,
+  purpose: OtpPurpose | string,
 ) {
   const apiKey = process.env.BREVO_KEY || process.env.BREVO_API_KEY;
   const senderEmail = process.env.EMAIL_FROM || "mridulsharma119@gmail.com";
@@ -68,6 +70,13 @@ export async function sendBrevoOtpEmail(
   if (!apiKey) {
     return { sent: false, reason: "BREVO_KEY not configured" };
   }
+
+  const subjectLabel =
+    purpose === "SIGNUP"
+      ? "Sign Up"
+      : purpose === "RESET_PASSWORD"
+        ? "Password Reset"
+        : "Login";
 
   try {
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -80,8 +89,8 @@ export async function sendBrevoOtpEmail(
       body: JSON.stringify({
         sender: { name: "GCEC A2A Portal", email: senderEmail },
         to: [{ email }],
-        subject: `Your A2A Portal ${purpose === "SIGNUP" ? "Sign Up" : "Login"} OTP`,
-        htmlContent: `<p>Your one-time verification code is <strong>${otp}</strong>.</p><p>This code expires in 5 minutes. Do not share it with anyone.</p>`,
+        subject: `Your A2A Portal ${subjectLabel} OTP`,
+        htmlContent: `<p>Your one-time verification code for <strong>${subjectLabel}</strong> is <strong>${otp}</strong>.</p><p>This code expires in 5 minutes. Do not share it with anyone.</p>`,
       }),
     });
 
@@ -100,7 +109,7 @@ export async function sendBrevoOtpEmail(
 
 export async function requestOtp(params: {
   email: string;
-  purpose: "LOGIN" | "SIGNUP";
+  purpose: OtpPurpose;
   isResend?: boolean;
   pendingSession: OtpRecord["pendingSession"];
 }) {
@@ -267,7 +276,7 @@ export async function requestOtp(params: {
 
 export async function verifyOtp(params: {
   email: string;
-  purpose: "LOGIN" | "SIGNUP";
+  purpose: OtpPurpose;
   portal: "STUDENT" | "INSTITUTE" | "A2A";
   otp: string;
 }) {

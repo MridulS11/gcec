@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
+import { PasswordStrengthChecklist } from "@/components/PasswordStrengthChecklist";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { GcecLogo } from "@/components/GcecLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { validatePasswordStrength } from "@/lib/password-policy";
 import { showSnackbar } from "@/lib/snackbar";
 
-type AuthMode = "LOGIN" | "SIGNUP";
+type AuthMode = "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
 
 export default function A2AAdminLoginPage() {
   const router = useRouter();
@@ -27,6 +30,24 @@ export default function A2AAdminLoginPage() {
     triesUsed: number;
     maxTries: number;
   } | null>(null);
+
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string>("");
+  const [turnstileToken, setTurnstileToken] = useState<string>("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState<number>(0);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/public-config", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data: { turnstileSiteKey?: string | null }) => {
+        if (!active) return;
+        if (data.turnstileSiteKey) setTurnstileSiteKey(data.turnstileSiteKey);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleQuickLogin() {
     setQuickLoading(true);
@@ -50,8 +71,23 @@ export default function A2AAdminLoginPage() {
     e.preventDefault();
     setFormError(null);
 
-    if (mode === "SIGNUP" && password !== confirmPassword) {
-      setFormError("Passwords do not match.");
+    if (mode === "SIGNUP" || mode === "RESET_PASSWORD") {
+      const strength = validatePasswordStrength(password);
+      if (!strength.valid) {
+        setFormError(
+          strength.error ||
+            "Password does not meet complexity requirements.",
+        );
+        return;
+      }
+      if (password !== confirmPassword) {
+        setFormError("Passwords do not match.");
+        return;
+      }
+    }
+
+    if (mode === "SIGNUP" && turnstileSiteKey && !turnstileToken) {
+      setFormError("Please complete the CAPTCHA verification before signing up.");
       return;
     }
 
@@ -67,6 +103,7 @@ export default function A2AAdminLoginPage() {
           portal: "A2A",
           name: mode === "SIGNUP" ? fullName : undefined,
           department: mode === "SIGNUP" ? department : undefined,
+          turnstileToken: mode === "SIGNUP" ? turnstileToken : undefined,
         }),
       });
       const data = await res.json();
@@ -84,6 +121,10 @@ export default function A2AAdminLoginPage() {
       });
     } finally {
       setSendingOtp(false);
+      if (mode === "SIGNUP") {
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
+      }
     }
   }
 
@@ -112,10 +153,16 @@ export default function A2AAdminLoginPage() {
             Restricted Diplomatic &amp; HQ Access
           </p>
           <h1 className="font-display mt-1 text-2xl font-semibold text-white">
-            {mode === "LOGIN" ? "A2A Admin Login" : "A2A Admin Sign Up"}
+            {mode === "LOGIN"
+              ? "A2A Admin Login"
+              : mode === "SIGNUP"
+                ? "A2A Admin Sign Up"
+                : "Reset Admin Password"}
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            For authorized GCEC HQ, Mission, Zonal, and Department officials.
+            {mode === "RESET_PASSWORD"
+              ? "Enter your official email and a new password. Verification via OTP is required."
+              : "For authorized GCEC HQ, Mission, Zonal, and Department officials."}
           </p>
 
           {/* Login / Sign Up Switcher */}
@@ -172,6 +219,9 @@ export default function A2AAdminLoginPage() {
                 setOtpState(null);
                 setPassword("");
                 setConfirmPassword("");
+                if (mode === "RESET_PASSWORD") {
+                  setMode("LOGIN");
+                }
               }}
             />
           ) : (
@@ -246,9 +296,25 @@ export default function A2AAdminLoginPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-300">
-                  Password
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-medium text-slate-300">
+                    {mode === "RESET_PASSWORD" ? "New Password" : "Password"}
+                  </label>
+                  {mode === "LOGIN" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormError(null);
+                        setPassword("");
+                        setConfirmPassword("");
+                        setMode("RESET_PASSWORD");
+                      }}
+                      className="text-xs font-semibold text-blue-400 hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
                 <input
                   type="password"
                   required
@@ -257,12 +323,17 @@ export default function A2AAdminLoginPage() {
                   placeholder="••••••••"
                   className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
                 />
+                {(mode === "SIGNUP" || mode === "RESET_PASSWORD") && (
+                  <PasswordStrengthChecklist password={password} dark />
+                )}
               </div>
 
-              {mode === "SIGNUP" && (
+              {(mode === "SIGNUP" || mode === "RESET_PASSWORD") && (
                 <div>
                   <label className="block text-sm font-medium text-slate-300">
-                    Confirm Password
+                    {mode === "RESET_PASSWORD"
+                      ? "Confirm New Password"
+                      : "Confirm Password"}
                   </label>
                   <input
                     type="password"
@@ -275,16 +346,31 @@ export default function A2AAdminLoginPage() {
                 </div>
               )}
 
+              {mode === "SIGNUP" && turnstileSiteKey && (
+                <TurnstileWidget
+                  siteKey={turnstileSiteKey}
+                  action="signup"
+                  dark
+                  resetKey={turnstileResetKey}
+                  onTokenChange={setTurnstileToken}
+                />
+              )}
+
               <button
                 type="submit"
-                disabled={sendingOtp}
+                disabled={
+                  sendingOtp ||
+                  (mode === "SIGNUP" && Boolean(turnstileSiteKey) && !turnstileToken)
+                }
                 className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
               >
                 {sendingOtp
                   ? "Sending OTP..."
                   : mode === "LOGIN"
                     ? "Login to A2A Admin"
-                    : "Sign Up for A2A Admin"}
+                    : mode === "SIGNUP"
+                      ? "Sign Up for A2A Admin"
+                      : "Send Password Reset OTP"}
               </button>
             </form>
           )}
@@ -300,6 +386,7 @@ export default function A2AAdminLoginPage() {
                       setFormError(null);
                       setPassword("");
                       setConfirmPassword("");
+                      setTurnstileToken("");
                       setMode("SIGNUP");
                     }}
                     className="font-semibold text-blue-400 hover:underline"
@@ -309,13 +396,14 @@ export default function A2AAdminLoginPage() {
                 </>
               ) : (
                 <>
-                  Already registered?{" "}
+                  {mode === "RESET_PASSWORD" ? "Remembered your password? " : "Already registered? "}
                   <button
                     type="button"
                     onClick={() => {
                       setFormError(null);
                       setPassword("");
                       setConfirmPassword("");
+                      setTurnstileToken("");
                       setMode("LOGIN");
                     }}
                     className="font-semibold text-blue-400 hover:underline"
