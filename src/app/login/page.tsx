@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
+import { AuthenticatorLoginStep } from "@/components/AuthenticatorLoginStep";
 import { AuthenticatorOnboardingModal } from "@/components/AuthenticatorOnboardingModal";
 import { PasswordStrengthChecklist } from "@/components/PasswordStrengthChecklist";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
@@ -58,6 +59,7 @@ export default function LoginPage() {
   const [turnstileResetKey, setTurnstileResetKey] = useState<number>(0);
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState<boolean>(false);
   const [pendingPortalRedirect, setPendingPortalRedirect] = useState<string | null>(null);
+  const [totpChallengeActive, setTotpChallengeActive] = useState<boolean>(false);
 
   useEffect(() => {
     let active = true;
@@ -70,15 +72,29 @@ export default function LoginPage() {
       })
       .catch(() => {});
 
-    const errCode = new URLSearchParams(window.location.search).get("error");
+    const url = new URL(window.location.href);
+    const errCode = url.searchParams.get("error");
+    const mfaMode = url.searchParams.get("mfa");
+    const mfaEmail = url.searchParams.get("email");
     let errTimer: ReturnType<typeof setTimeout> | undefined;
-    if (errCode) {
-      const msg =
-        OAUTH_ERROR_MESSAGES[errCode] || "Authentication failed. Please try again.";
+    if (errCode || mfaMode === "totp") {
+      if (mfaMode === "totp") {
+        url.searchParams.delete("mfa");
+        url.searchParams.delete("email");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      }
       errTimer = setTimeout(() => {
         if (!active) return;
-        setFormError(msg);
-        showSnackbar(msg, "error");
+        if (mfaMode === "totp") {
+          if (mfaEmail) setEmail(mfaEmail);
+          setTotpChallengeActive(true);
+        }
+        if (errCode) {
+          const msg =
+            OAUTH_ERROR_MESSAGES[errCode] || "Authentication failed. Please try again.";
+          setFormError(msg);
+          showSnackbar(msg, "error");
+        }
       }, 0);
     }
 
@@ -323,7 +339,7 @@ export default function LoginPage() {
           <div className="mt-5 grid grid-cols-2 gap-2 rounded-md bg-slate-100 p-1">
             <button
               type="button"
-              disabled={otpState !== null || mode === "RESET_PASSWORD"}
+              disabled={otpState !== null || totpChallengeActive || mode === "RESET_PASSWORD"}
               onClick={() => {
                 setFormError(null);
                 setPassword("");
@@ -340,7 +356,7 @@ export default function LoginPage() {
             </button>
             <button
               type="button"
-              disabled={otpState !== null || mode === "RESET_PASSWORD"}
+              disabled={otpState !== null || totpChallengeActive || mode === "RESET_PASSWORD"}
               onClick={() => {
                 setFormError(null);
                 setPassword("");
@@ -357,7 +373,15 @@ export default function LoginPage() {
             </button>
           </div>
 
-          {otpState ? (
+          {totpChallengeActive ? (
+            <AuthenticatorLoginStep
+              email={email.trim() || undefined}
+              onBack={() => {
+                setTotpChallengeActive(false);
+                setFormError(null);
+              }}
+            />
+          ) : otpState ? (
             <OtpVerificationStep
               email={email.trim()}
               purpose={mode}
@@ -381,6 +405,10 @@ export default function LoginPage() {
                 setFormError(null);
                 if (mode === "RESET_PASSWORD") {
                   setResetStep("NEW_PASSWORD");
+                  return;
+                }
+                if (result?.requiresAuthenticator) {
+                  setTotpChallengeActive(true);
                   return;
                 }
                 if (result?.promptAuthenticator && result.redirectTo) {
@@ -617,7 +645,7 @@ export default function LoginPage() {
             </form>
           )}
 
-          {!otpState && role === "STUDENT" && mode !== "RESET_PASSWORD" && googleOAuthEnabled && (
+          {!otpState && !totpChallengeActive && role === "STUDENT" && mode !== "RESET_PASSWORD" && googleOAuthEnabled && (
             <div className="mt-4">
               <div className="relative flex items-center py-2">
                 <div className="flex-grow border-t border-slate-200" />
@@ -653,7 +681,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          {!otpState && (
+          {!otpState && !totpChallengeActive && (
             <div className="mt-5 border-t border-slate-200 pt-4 text-center text-sm text-slate-600">
               {mode === "LOGIN" ? (
                 <>
