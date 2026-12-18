@@ -243,7 +243,7 @@ html.dark .text-indigo-800 {
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(-14px, 10px, 0) scale(1.02);
+    transform: translate3d(-16px, 11px, 0) scale(1.023);
   }
 }
 
@@ -252,7 +252,7 @@ html.dark .text-indigo-800 {
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(14px, -10px, 0) scale(1.02);
+    transform: translate3d(16px, -11px, 0) scale(1.023);
   }
 }
 
@@ -261,7 +261,7 @@ html.dark .text-indigo-800 {
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(8px, -6px, 0) scale(1.015);
+    transform: translate3d(9px, -7px, 0) scale(1.018);
   }
 }
 
@@ -270,10 +270,10 @@ html.dark .text-indigo-800 {
     transform: translate3d(0, 0, 0);
   }
   33% {
-    transform: translate3d(8px, 6px, 0);
+    transform: translate3d(9px, 7px, 0);
   }
   66% {
-    transform: translate3d(-6px, 10px, 0);
+    transform: translate3d(-7px, 11px, 0);
   }
 }
 
@@ -282,7 +282,7 @@ html.dark .text-indigo-800 {
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(6px, -10px, 0);
+    transform: translate3d(7px, -11px, 0);
   }
 }
 
@@ -291,45 +291,45 @@ html.dark .text-indigo-800 {
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(16px, -12px, 0) scale(1.08);
+    transform: translate3d(18px, -13px, 0) scale(1.09);
   }
 }
 
 .auth-anim-wave-tr {
   transform-origin: 100% 0%;
-  animation: auth-wave-tr 22s ease-in-out infinite;
+  animation: auth-wave-tr 20s ease-in-out infinite;
   will-change: transform;
 }
 
 .auth-anim-wave-bl {
   transform-origin: 0% 100%;
-  animation: auth-wave-bl 25s ease-in-out infinite;
+  animation: auth-wave-bl 22.5s ease-in-out infinite;
   will-change: transform;
 }
 
 .auth-anim-wave-inner {
   transform-origin: center;
-  animation: auth-wave-inner 18s ease-in-out infinite;
+  animation: auth-wave-inner 16s ease-in-out infinite;
   will-change: transform;
 }
 
 .auth-anim-contour {
-  animation: auth-contour-drift 28s ease-in-out infinite;
+  animation: auth-contour-drift 25s ease-in-out infinite;
   will-change: transform;
 }
 
 .auth-anim-pebble {
-  animation: auth-pebble-float 19s ease-in-out infinite;
+  animation: auth-pebble-float 17s ease-in-out infinite;
   will-change: transform;
 }
 
 .auth-anim-glow {
-  animation: auth-glow-breathe 24s ease-in-out infinite;
+  animation: auth-glow-breathe 21.5s ease-in-out infinite;
   will-change: transform;
 }
 
 .auth-anim-glow-alt {
-  animation: auth-glow-breathe 30s ease-in-out infinite reverse;
+  animation: auth-glow-breathe 27s ease-in-out infinite reverse;
   will-change: transform;
 }
 
