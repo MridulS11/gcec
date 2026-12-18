@@ -1245,7 +1245,7 @@ export function A2AStaffSection({
                         setStaffPage(1);
                       }}
                       placeholder="Search by name, email, contact number, or Staff ID..."
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                      className="w-full rounded-lg border border-blue-300/90 bg-blue-50/40 px-3 py-2 text-xs font-medium text-slate-900 shadow-2xs transition-colors placeholder:text-slate-500 hover:border-blue-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-blue-500/45 dark:bg-blue-950/35 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400 dark:focus:bg-slate-900"
                     />
                   </div>
                   <div>

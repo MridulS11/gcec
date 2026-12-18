@@ -259,7 +259,7 @@ export function DataListSearchInput({
         aria-hidden="true"
         viewBox="0 0 20 20"
         fill="none"
-        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600 dark:text-blue-400"
       >
         <circle
           cx="9"
@@ -280,7 +280,7 @@ export function DataListSearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-full border border-slate-200 bg-slate-50/90 py-2 pl-9 pr-4 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900"
+        className="w-full rounded-full border border-blue-300/90 bg-blue-50/45 py-2 pl-9 pr-4 text-xs font-medium text-slate-900 shadow-xs transition-colors placeholder:text-slate-500 hover:border-blue-400 hover:bg-blue-50/70 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-blue-500/45 dark:bg-blue-950/35 dark:text-slate-100 dark:placeholder:text-slate-400 dark:hover:border-blue-400/70 dark:focus:border-blue-400 dark:focus:bg-slate-900 dark:focus:ring-blue-500/25"
       />
     </div>
   );
