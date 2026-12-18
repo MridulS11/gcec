@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { OtpVerificationStep } from "@/components/OtpVerificationStep";
@@ -12,10 +12,16 @@ import { validatePasswordStrength } from "@/lib/password-policy";
 import { showSnackbar } from "@/lib/snackbar";
 
 type AuthMode = "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
+type ResetStep = "CAPTCHA" | "OTP" | "NEW_PASSWORD";
+
+function isValidEmail(val: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+}
 
 export default function A2AAdminLoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("LOGIN");
+  const [resetStep, setResetStep] = useState<ResetStep>("CAPTCHA");
   const [fullName, setFullName] = useState("");
   const [department, setDepartment] = useState("HQ_SCRUTINY");
   const [email, setEmail] = useState("");
@@ -23,7 +29,9 @@ export default function A2AAdminLoginPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [sendingOtp, setSendingOtp] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
   const [quickLoading, setQuickLoading] = useState(false);
+  const sendingOtpRef = useRef(false);
 
   const [otpState, setOtpState] = useState<{
     cooldownSec: number;
@@ -67,11 +75,119 @@ export default function A2AAdminLoginPage() {
     }
   }
 
+  async function triggerResetOtpSend(token: string) {
+    const trimmedEmail = email.trim();
+    if (!isValidEmail(trimmedEmail)) {
+      const msg = "Please enter a valid email address first.";
+      setFormError(msg);
+      showSnackbar(msg, "error");
+      return;
+    }
+    if (sendingOtpRef.current) return;
+    sendingOtpRef.current = true;
+    setFormError(null);
+    setSendingOtp(true);
+    try {
+      const res = await fetch("/api/auth/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          purpose: "RESET_PASSWORD",
+          portal: "A2A",
+          turnstileToken: token || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to send OTP.";
+        setFormError(msg);
+        showSnackbar(msg, "error");
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
+        return;
+      }
+      showSnackbar(`Verification code sent to ${trimmedEmail}.`, "info");
+      setOtpState({
+        cooldownSec: data.cooldownSec,
+        triesUsed: data.triesUsed,
+        maxTries: data.maxTries,
+      });
+      setResetStep("OTP");
+    } finally {
+      sendingOtpRef.current = false;
+      setSendingOtp(false);
+    }
+  }
+
+  function handleStartForgotPassword() {
+    const trimmedEmail = email.trim();
+    if (!isValidEmail(trimmedEmail)) {
+      const msg = "Please enter a valid email address first.";
+      setFormError(msg);
+      showSnackbar(msg, "error");
+      return;
+    }
+    setFormError(null);
+    setPassword("");
+    setConfirmPassword("");
+    setTurnstileToken("");
+    setTurnstileResetKey((k) => k + 1);
+    setMode("RESET_PASSWORD");
+    setResetStep("CAPTCHA");
+    if (!turnstileSiteKey) {
+      void triggerResetOtpSend("");
+    }
+  }
+
+  async function handleCompletePasswordReset(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+
+    const strength = validatePasswordStrength(password);
+    if (!strength.valid) {
+      setFormError(
+        strength.error || "Password does not meet complexity requirements.",
+      );
+      return;
+    }
+    if (password !== confirmPassword) {
+      setFormError("Passwords do not match.");
+      return;
+    }
+
+    setResettingPassword(true);
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword: password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to update password.";
+        setFormError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      showSnackbar(
+        "Password updated successfully. Please log in with your new password.",
+      );
+      setMode("LOGIN");
+      setResetStep("CAPTCHA");
+      setPassword("");
+      setConfirmPassword("");
+      setFormError(null);
+    } finally {
+      setResettingPassword(false);
+    }
+  }
+
   async function handleSubmitCredentials(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
 
-    if (mode === "SIGNUP" || mode === "RESET_PASSWORD") {
+    if (mode === "SIGNUP") {
       const strength = validatePasswordStrength(password);
       if (!strength.valid) {
         setFormError(
@@ -97,7 +213,7 @@ export default function A2AAdminLoginPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email,
+          email: email.trim(),
           password,
           purpose: mode,
           portal: "A2A",
@@ -113,7 +229,7 @@ export default function A2AAdminLoginPage() {
         showSnackbar(msg, "error");
         return;
       }
-      showSnackbar(`Verification code sent to ${email}.`, "info");
+      showSnackbar(`Verification code sent to ${email.trim()}.`, "info");
       setOtpState({
         cooldownSec: data.cooldownSec,
         triesUsed: data.triesUsed,
@@ -161,7 +277,11 @@ export default function A2AAdminLoginPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-400">
             {mode === "RESET_PASSWORD"
-              ? "Enter your official email and a new password. Verification via OTP is required."
+              ? resetStep === "CAPTCHA"
+                ? "Complete security verification to receive your password reset OTP."
+                : resetStep === "OTP"
+                  ? "Verify the 6-digit OTP sent to your official email."
+                  : "Create a new password for your verified official account."
               : "For authorized GCEC HQ, Mission, Zonal, and Department officials."}
           </p>
 
@@ -169,11 +289,13 @@ export default function A2AAdminLoginPage() {
           <div className="mt-5 grid grid-cols-2 gap-2 rounded-md bg-slate-950 p-1">
             <button
               type="button"
-              disabled={otpState !== null}
+              disabled={otpState !== null || (mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD")}
               onClick={() => {
                 setFormError(null);
                 setPassword("");
                 setConfirmPassword("");
+                setTurnstileToken("");
+                setResetStep("CAPTCHA");
                 setMode("LOGIN");
               }}
               className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
@@ -186,11 +308,13 @@ export default function A2AAdminLoginPage() {
             </button>
             <button
               type="button"
-              disabled={otpState !== null}
+              disabled={otpState !== null || mode === "RESET_PASSWORD"}
               onClick={() => {
                 setFormError(null);
                 setPassword("");
                 setConfirmPassword("");
+                setTurnstileToken("");
+                setResetStep("CAPTCHA");
                 setMode("SIGNUP");
               }}
               className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
@@ -205,7 +329,7 @@ export default function A2AAdminLoginPage() {
 
           {otpState ? (
             <OtpVerificationStep
-              email={email}
+              email={email.trim()}
               purpose={mode}
               portal="A2A"
               name={mode === "SIGNUP" ? fullName : undefined}
@@ -214,16 +338,138 @@ export default function A2AAdminLoginPage() {
               initialTriesUsed={otpState.triesUsed}
               maxTries={otpState.maxTries}
               dark
-              onBack={() => setOtpState(null)}
+              onBack={() => {
+                setOtpState(null);
+                if (mode === "RESET_PASSWORD") {
+                  setResetStep("CAPTCHA");
+                  setTurnstileToken("");
+                  setTurnstileResetKey((k) => k + 1);
+                }
+              }}
               onVerified={() => {
                 setOtpState(null);
                 setPassword("");
                 setConfirmPassword("");
+                setFormError(null);
                 if (mode === "RESET_PASSWORD") {
-                  setMode("LOGIN");
+                  setResetStep("NEW_PASSWORD");
                 }
               }}
             />
+          ) : mode === "RESET_PASSWORD" && resetStep === "CAPTCHA" ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void triggerResetOtpSend(turnstileToken);
+              }}
+              className="mt-6 space-y-4"
+            >
+              {formError && (
+                <p className="rounded-md bg-red-950/60 px-3 py-2 text-xs font-medium text-red-300">
+                  {formError}
+                </p>
+              )}
+
+              <div className="rounded-md border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-slate-300">
+                <div className="flex items-center justify-between gap-2">
+                  <span>
+                    Resetting password for <strong className="text-white">{email.trim()}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormError(null);
+                      setTurnstileToken("");
+                      setMode("LOGIN");
+                      setResetStep("CAPTCHA");
+                    }}
+                    className="shrink-0 font-semibold text-blue-400 hover:underline"
+                  >
+                    Change
+                  </button>
+                </div>
+              </div>
+
+              {turnstileSiteKey && (
+                <TurnstileWidget
+                  siteKey={turnstileSiteKey}
+                  action="reset_password"
+                  dark
+                  resetKey={turnstileResetKey}
+                  onTokenChange={(token) => {
+                    setTurnstileToken(token);
+                    if (token) {
+                      void triggerResetOtpSend(token);
+                    }
+                  }}
+                />
+              )}
+
+              {sendingOtp && (
+                <p className="text-xs font-medium text-amber-300">
+                  CAPTCHA verified. Sending password reset OTP...
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={
+                  sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)
+                }
+                className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
+              >
+                {sendingOtp ? "Sending OTP..." : "Send Password Reset OTP"}
+              </button>
+            </form>
+          ) : mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD" ? (
+            <form onSubmit={handleCompletePasswordReset} className="mt-6 space-y-4">
+              {formError && (
+                <p className="rounded-md bg-red-950/60 px-3 py-2 text-xs font-medium text-red-300">
+                  {formError}
+                </p>
+              )}
+
+              <div className="rounded-md border border-emerald-700/50 bg-emerald-950/40 px-3 py-2.5 text-xs text-emerald-300">
+                OTP verified for <strong>{email.trim()}</strong>. Set your new password below.
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-300">
+                  New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+                />
+                <PasswordStrengthChecklist password={password} dark />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-300">
+                  Confirm New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={resettingPassword}
+                className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
+              >
+                {resettingPassword ? "Updating Password..." : "Update Password"}
+              </button>
+            </form>
           ) : (
             <form onSubmit={handleSubmitCredentials} className="mt-6 space-y-4">
               {formError && (
@@ -298,17 +544,12 @@ export default function A2AAdminLoginPage() {
               <div>
                 <div className="flex items-center justify-between">
                   <label className="block text-sm font-medium text-slate-300">
-                    {mode === "RESET_PASSWORD" ? "New Password" : "Password"}
+                    Password
                   </label>
                   {mode === "LOGIN" && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setFormError(null);
-                        setPassword("");
-                        setConfirmPassword("");
-                        setMode("RESET_PASSWORD");
-                      }}
+                      onClick={handleStartForgotPassword}
                       className="text-xs font-semibold text-blue-400 hover:underline"
                     >
                       Forgot password?
@@ -323,17 +564,15 @@ export default function A2AAdminLoginPage() {
                   placeholder="••••••••"
                   className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
                 />
-                {(mode === "SIGNUP" || mode === "RESET_PASSWORD") && (
+                {mode === "SIGNUP" && (
                   <PasswordStrengthChecklist password={password} dark />
                 )}
               </div>
 
-              {(mode === "SIGNUP" || mode === "RESET_PASSWORD") && (
+              {mode === "SIGNUP" && (
                 <div>
                   <label className="block text-sm font-medium text-slate-300">
-                    {mode === "RESET_PASSWORD"
-                      ? "Confirm New Password"
-                      : "Confirm Password"}
+                    Confirm Password
                   </label>
                   <input
                     type="password"
@@ -368,9 +607,7 @@ export default function A2AAdminLoginPage() {
                   ? "Sending OTP..."
                   : mode === "LOGIN"
                     ? "Login to A2A Admin"
-                    : mode === "SIGNUP"
-                      ? "Sign Up for A2A Admin"
-                      : "Send Password Reset OTP"}
+                    : "Sign Up for A2A Admin"}
               </button>
             </form>
           )}
@@ -404,6 +641,7 @@ export default function A2AAdminLoginPage() {
                       setPassword("");
                       setConfirmPassword("");
                       setTurnstileToken("");
+                      setResetStep("CAPTCHA");
                       setMode("LOGIN");
                     }}
                     className="font-semibold text-blue-400 hover:underline"

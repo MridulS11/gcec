@@ -65,6 +65,11 @@ export function OtpVerificationStep({
         return;
       }
       setOtp("");
+      if (data.resetVerified) {
+        showSnackbar("OTP verified. Please set your new password.", "info");
+        onVerified?.();
+        return;
+      }
       if (data.passwordReset) {
         showSnackbar(
           "Password updated successfully. Please log in with your new password.",

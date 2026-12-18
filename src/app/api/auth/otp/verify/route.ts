@@ -8,7 +8,12 @@ import {
   users,
 } from "@/db/schema";
 import { verifyOtp } from "@/lib/otp";
-import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/demo-session";
+import {
+  PASSWORD_RESET_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+  signPasswordResetToken,
+  signSessionToken,
+} from "@/lib/demo-session";
 
 const VerifyOtpSchema = z.object({
   email: z.string().email(),
@@ -95,20 +100,9 @@ export async function POST(req: NextRequest) {
         : "/a2a";
 
   if (parsed.data.purpose === "RESET_PASSWORD") {
-    if (!pendingSession.passwordHash) {
-      return NextResponse.json(
-        { error: "Password reset session expired. Please request a new OTP." },
-        { status: 400 },
-      );
-    }
-
-    const [updatedUser] = await db
-      .update(users)
-      .set({
-        passwordHash: pendingSession.passwordHash,
-        isEmailVerified: true,
-        updatedAt: new Date(),
-      })
+    const [existingUser] = await db
+      .select({ id: users.id })
+      .from(users)
       .where(
         and(
           eq(users.email, email),
@@ -116,24 +110,33 @@ export async function POST(req: NextRequest) {
           eq(users.isActive, true),
         ),
       )
-      .returning({ id: users.id });
+      .limit(1);
 
-    if (!updatedUser) {
+    if (!existingUser) {
       return NextResponse.json(
         { error: "Account not found or inactive for this portal." },
         { status: 403 },
       );
     }
 
-    return NextResponse.json(
-      {
-        ok: true,
-        passwordReset: true,
-        redirectTo:
-          pendingSession.portal === "A2A" ? "/a2a-admin/login" : "/login",
-      },
+    const resetToken = signPasswordResetToken({
+      email,
+      portal: pendingSession.portal,
+      userCategory,
+    });
+
+    const res = NextResponse.json(
+      { ok: true, resetVerified: true },
       { headers: { "Cache-Control": "no-store" } },
     );
+    res.cookies.set(PASSWORD_RESET_COOKIE_NAME, resetToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 10,
+    });
+    return res;
   }
 
   let dbUser: typeof users.$inferSelect | undefined;
