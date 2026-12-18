@@ -8,6 +8,7 @@ import { AuthenticatorLoginStep } from "@/components/AuthenticatorLoginStep";
 import { AuthenticatorOnboardingModal } from "@/components/AuthenticatorOnboardingModal";
 import { PasswordStrengthChecklist } from "@/components/PasswordStrengthChecklist";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { AuthBackground } from "@/components/AuthBackground";
 import { GcecLogo } from "@/components/GcecLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { validatePasswordStrength } from "@/lib/password-policy";
@@ -257,8 +258,9 @@ export default function A2AAdminLoginPage() {
         </div>
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-lg sm:p-8">
+      <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12">
+        <AuthBackground dark />
+        <div className="relative z-10 w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/95 p-6 shadow-2xl backdrop-blur-xs sm:p-8">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-400">
             Restricted Diplomatic &amp; HQ Access
           </p>
