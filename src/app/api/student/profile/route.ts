@@ -248,7 +248,10 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json({
-    profile,
+    profile: {
+      ...profile,
+      reviewComment: profile.reviewRequired ? profile.reviewComment : null,
+    },
     referrals,
     applicationStatus,
   });
@@ -266,7 +269,10 @@ export async function POST(req: NextRequest) {
     .where(eq(studentSubmissions.email, session.email))
     .limit(1);
 
-  if (existing.length > 0) {
+  const resubmittingRecord =
+    existing.length > 0 && existing[0].reviewRequired ? existing[0] : null;
+
+  if (existing.length > 0 && !resubmittingRecord) {
     return NextResponse.json(
       { error: "Student profile already submitted." },
       { status: 409 },
@@ -348,6 +354,36 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  if (resubmittingRecord) {
+    const [updated] = await db
+      .update(studentSubmissions)
+      .set({
+        fullName: personal.fullName.trim(),
+        photoUrl: personal.photoUrl.trim(),
+        isValidated: false,
+        validatedAt: null,
+        reviewRequired: false,
+        reviewComment: null,
+        reviewMarkedAt: null,
+        personalInfo: {
+          nationality: personal.nationality.trim(),
+          passportNo: personal.passportNo.trim(),
+          dateOfBirth: personal.dateOfBirth,
+          phone: personal.phone.trim(),
+          photoUrl: personal.photoUrl.trim(),
+        },
+        meritCredentials,
+        educationalInfo,
+      })
+      .where(eq(studentSubmissions.id, resubmittingRecord.id))
+      .returning();
+
+    return NextResponse.json({
+      ok: true,
+      profile: { ...updated, reviewComment: null },
+    });
+  }
+
   const [created] = await db
     .insert(studentSubmissions)
     .values({
@@ -356,6 +392,9 @@ export async function POST(req: NextRequest) {
       email: session.email,
       photoUrl: personal.photoUrl.trim(),
       isValidated: false,
+      reviewRequired: false,
+      reviewComment: null,
+      reviewMarkedAt: null,
       personalInfo: {
         nationality: personal.nationality.trim(),
         passportNo: personal.passportNo.trim(),

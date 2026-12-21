@@ -110,6 +110,9 @@ interface StudentRecord {
   fullName: string;
   email: string;
   isValidated: boolean;
+  reviewRequired?: boolean;
+  reviewComment?: string | null;
+  reviewMarkedAt?: string | null;
   personalInfo: Record<string, string>;
   meritCredentials: Record<string, unknown>;
   educationalInfo: Record<string, string>;
@@ -205,6 +208,9 @@ export function AdminStudentsClient({
   const [selectedScholarshipByStudent, setSelectedScholarshipByStudent] =
     useState<Record<number, number>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<StudentRecord | null>(null);
+  const [reviewComment, setReviewComment] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [expandedSubjects, setExpandedSubjects] = useState<
@@ -748,6 +754,48 @@ export function AdminStudentsClient({
     }
   }
 
+  async function handleMarkReview(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reviewTarget) return;
+    const trimmed = reviewComment.trim();
+    if (trimmed.length < 3) {
+      setError("Please enter a comment explaining what needs to be re-submitted.");
+      return;
+    }
+
+    setError(null);
+    setSuccessMsg(null);
+    setSubmittingReview(true);
+    try {
+      const res = await fetch("/api/a2a/students", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "MARK_REVIEW",
+          studentId: reviewTarget.id,
+          comment: trimmed,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data.error || "Failed to mark student for review.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setReviewTarget(null);
+      setReviewComment("");
+      setSuccessMsg(
+        "Student marked for review. They will be asked to re-submit with your comment.",
+      );
+      showSnackbar("Student marked as review for re-application.");
+      await loadStudents();
+      if (onActivity) await onActivity();
+    } finally {
+      setSubmittingReview(false);
+    }
+  }
+
   function toggleInstSelection(studentId: number, instituteId: number) {
     setSelectedInstIdsByStudent((prev) => {
       const current = prev[studentId] ?? [];
@@ -881,8 +929,8 @@ export function AdminStudentsClient({
             </div>
           </div>
 
-          <DataListContainer minWidthClass="min-w-[760px]">
-            <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(160px,1.5fr)_minmax(130px,1fr)_130px_210px]">
+          <DataListContainer minWidthClass="min-w-[860px]">
+            <DataListHeader columnsClass="grid-cols-[minmax(180px,1.8fr)_minmax(150px,1.3fr)_minmax(120px,1fr)_135px_300px]">
               <DataListHeaderCell label="Applicant" sortable />
               <DataListHeaderCell label="Academic Record" sortable />
               <DataListHeaderCell label="Merit & Nationality" sortable />
@@ -925,13 +973,25 @@ export function AdminStudentsClient({
                   return (
                     <DataListRow
                       key={s.id}
-                      columnsClass="grid-cols-[minmax(190px,2fr)_minmax(160px,1.5fr)_minmax(130px,1fr)_130px_210px]"
+                      columnsClass="grid-cols-[minmax(180px,1.8fr)_minmax(150px,1.3fr)_minmax(120px,1fr)_135px_300px]"
                       expandedContent={
                         isOpen ? (
-                          <div className="grid gap-4 md:grid-cols-2">
-                            {renderPersonalCard(s)}
-                            {renderMeritCard(s)}
-                            {renderEducationCards(s)}
+                          <div className="space-y-4">
+                            {s.reviewRequired && s.reviewComment && (
+                              <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+                                <p className="font-bold uppercase tracking-wider text-amber-800">
+                                  Active Review Comment (Re-application requested)
+                                </p>
+                                <p className="mt-1 whitespace-pre-line">
+                                  {s.reviewComment}
+                                </p>
+                              </div>
+                            )}
+                            <div className="grid gap-4 md:grid-cols-2">
+                              {renderPersonalCard(s)}
+                              {renderMeritCard(s)}
+                              {renderEducationCards(s)}
+                            </div>
                           </div>
                         ) : undefined
                       }
@@ -961,15 +1021,18 @@ export function AdminStudentsClient({
                         }
                       />
                       <div>
-                        <DataListStatusBadge tone="warning" label="Pending" />
+                        <DataListStatusBadge
+                          tone={s.reviewRequired ? "danger" : "warning"}
+                          label={s.reviewRequired ? "Under Review" : "Pending"}
+                        />
                       </div>
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
                             setExpandedPendingId(isOpen ? null : s.id)
                           }
-                          className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                         >
                           {isOpen ? "Hide" : "Inspect"}
                         </button>
@@ -977,8 +1040,22 @@ export function AdminStudentsClient({
                           <button
                             type="button"
                             disabled={busyId === s.id}
+                            onClick={() => {
+                              setError(null);
+                              setReviewTarget(s);
+                              setReviewComment(s.reviewComment || "");
+                            }}
+                            className="rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                          >
+                            Mark as Review
+                          </button>
+                        )}
+                        {canManage && (
+                          <button
+                            type="button"
+                            disabled={busyId === s.id}
                             onClick={() => handleValidate(s.id)}
-                            className="rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                            className="rounded-xl bg-[#0B1F3A] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                           >
                             {busyId === s.id ? "Approving..." : "Approve"}
                           </button>
@@ -1428,6 +1505,69 @@ export function AdminStudentsClient({
           />
         </DataListShell>
       )}
+      {/* Mark Application for Review Modal */}
+      {reviewTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mark Student Application for Review"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={handleMarkReview}
+            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#0b1629]"
+          >
+            <div>
+              <h3 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
+                Mark Application for Review
+              </h3>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {reviewTarget.fullName} ({reviewTarget.applicantId}) will be
+                required to re-submit their application form. Your comment below
+                will only be visible to them during re-application.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Review Comment (Required)
+              </label>
+              <textarea
+                rows={4}
+                required
+                minLength={3}
+                maxLength={2000}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Explain what needs to be corrected or re-uploaded..."
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={submittingReview}
+                onClick={() => {
+                  setReviewTarget(null);
+                  setReviewComment("");
+                }}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingReview}
+                className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                {submittingReview ? "Submitting..." : "Confirm Mark as Review"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* In-Portal Document Viewer Modal */}
       <PortalDocumentModal
         doc={viewingDoc}

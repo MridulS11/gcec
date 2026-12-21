@@ -211,6 +211,8 @@ interface StudentProfile {
   email: string;
   photoUrl?: string | null;
   isValidated: boolean;
+  reviewRequired?: boolean;
+  reviewComment?: string | null;
   coursePreference: string;
   meritCredentials?: Record<string, unknown>;
   appliedPreferences?: AppliedPreferencesData;
@@ -1112,7 +1114,11 @@ export function StudentOnboardingForm() {
         return;
       }
       setProfile(data.profile);
-      showSnackbar("Student profile submitted for A2A verification.");
+      showSnackbar(
+        profile?.reviewRequired
+          ? "Application re-submitted for A2A verification."
+          : "Student profile submitted for A2A verification.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -1128,7 +1134,7 @@ export function StudentOnboardingForm() {
     );
   }
 
-  if (profile) {
+  if (profile && !profile.reviewRequired) {
     const statusLabel =
       applicationStatus === "ACCEPTED"
         ? "Offer Accepted"
@@ -2743,21 +2749,42 @@ export function StudentOnboardingForm() {
         className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8"
       >
       <div className="border-b border-slate-100 pb-4">
-        <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-800">
-          Student Sign-Up Registration Form
+        <span
+          className={`rounded-md px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ${
+            profile?.reviewRequired
+              ? "bg-amber-100 text-amber-900"
+              : "bg-blue-50 text-blue-800"
+          }`}
+        >
+          {profile?.reviewRequired
+            ? "Re-Application Required"
+            : "Student Sign-Up Registration Form"}
         </span>
         <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
-          Complete Personal &amp; Academic Details
+          {profile?.reviewRequired
+            ? "Re-Submit Personal & Academic Details"
+            : "Complete Personal & Academic Details"}
         </h2>
         <p className="mt-1 text-xs text-slate-600">
-          Submit your personal details, secondary school scores with opted
-          subjects (plus graduation details if applicable), and your report
-          card/transcript (max 5 MB each).
+          {profile?.reviewRequired
+            ? "Your previous submission was marked for review. Please address the reviewer comment below and re-submit the form."
+            : "Submit your personal details, secondary school scores with opted subjects (plus graduation details if applicable), and your report card/transcript (max 5 MB each)."}
         </p>
         <div className="max-w-xs">
           <AuthenticatorStatusBadge />
         </div>
       </div>
+
+      {profile?.reviewRequired && profile.reviewComment && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-xs text-amber-950">
+          <p className="font-bold uppercase tracking-wider text-amber-800">
+            Reviewer Comment for Re-Application
+          </p>
+          <p className="mt-1.5 whitespace-pre-line leading-relaxed">
+            {profile.reviewComment}
+          </p>
+        </div>
+      )}
 
       {error && (
         <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
@@ -3549,7 +3576,13 @@ export function StudentOnboardingForm() {
         disabled={submitting || uploadingSec || uploadingGrad}
         className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
       >
-        {submitting ? "Submitting Profile..." : "Submit Registration Form"}
+        {submitting
+          ? profile?.reviewRequired
+            ? "Re-Submitting Application..."
+            : "Submitting Profile..."
+          : profile?.reviewRequired
+            ? "Re-Submit Application"
+            : "Submit Registration Form"}
       </button>
       </form>
 

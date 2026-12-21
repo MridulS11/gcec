@@ -297,6 +297,15 @@ const ActionSchema = z.discriminatedUnion("action", [
     studentId: z.number().int().positive(),
   }),
   z.object({
+    action: z.literal("MARK_REVIEW"),
+    studentId: z.number().int().positive(),
+    comment: z
+      .string()
+      .trim()
+      .min(3, "Please provide a review comment for re-application.")
+      .max(2000),
+  }),
+  z.object({
     action: z.literal("REFER"),
     studentId: z.number().int().positive(),
     instituteIds: z.array(z.number().int().positive()).min(1).optional(),
@@ -335,7 +344,13 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.action === "VALIDATE") {
     const [updated] = await db
       .update(studentSubmissions)
-      .set({ isValidated: true, validatedAt: new Date() })
+      .set({
+        isValidated: true,
+        validatedAt: new Date(),
+        reviewRequired: false,
+        reviewComment: null,
+        reviewMarkedAt: null,
+      })
       .where(eq(studentSubmissions.id, parsed.data.studentId))
       .returning();
 
@@ -352,6 +367,37 @@ export async function PATCH(req: NextRequest) {
       entityLabel: `${updated.fullName} (${updated.applicantId})`,
       departmentId: null,
       details: "Approved student application and credentials",
+    });
+
+    return NextResponse.json({ ok: true, student: updated });
+  }
+
+  if (parsed.data.action === "MARK_REVIEW") {
+    const [updated] = await db
+      .update(studentSubmissions)
+      .set({
+        isValidated: false,
+        validatedAt: null,
+        reviewRequired: true,
+        reviewComment: parsed.data.comment,
+        reviewMarkedAt: new Date(),
+      })
+      .where(eq(studentSubmissions.id, parsed.data.studentId))
+      .returning();
+
+    if (!updated) {
+      return NextResponse.json({ error: "Student not found" }, { status: 404 });
+    }
+
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: "STUDENT_MARKED_FOR_REVIEW",
+      entityType: "STUDENT",
+      entityLabel: `${updated.fullName} (${updated.applicantId})`,
+      departmentId: null,
+      details: `Marked for review / re-application: ${parsed.data.comment}`,
     });
 
     return NextResponse.json({ ok: true, student: updated });
