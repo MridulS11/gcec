@@ -105,7 +105,9 @@ export default function LoginPage() {
     };
   }, []);
 
-  async function handleQuickLogin(preset: "STUDENT" | "VICE_CHANCELLOR") {
+  async function handleQuickLogin(
+    preset: "STUDENT" | "APPROVED_STUDENT" | "VICE_CHANCELLOR",
+  ) {
     setQuickLoading(preset);
     try {
       const trimmedEmail = email.trim();
@@ -707,7 +709,7 @@ export default function LoginPage() {
             <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-400">
               Quick Demo Login
             </p>
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <button
                 type="button"
                 disabled={quickLoading !== null}
@@ -715,6 +717,16 @@ export default function LoginPage() {
                 className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
               >
                 {quickLoading === "STUDENT" ? "Signing in..." : "Student"}
+              </button>
+              <button
+                type="button"
+                disabled={quickLoading !== null}
+                onClick={() => handleQuickLogin("APPROVED_STUDENT")}
+                className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                {quickLoading === "APPROVED_STUDENT"
+                  ? "Signing in..."
+                  : "Approved Student"}
               </button>
               <button
                 type="button"
