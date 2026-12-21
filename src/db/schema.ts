@@ -3,6 +3,7 @@ import {
   serial,
   text,
   integer,
+  doublePrecision,
   boolean,
   timestamp,
   jsonb,
@@ -123,6 +124,8 @@ export const institutes = pgTable(
     validationStatus: text("validation_status").notNull().default("PENDING_VALIDATION"), // PENDING_VALIDATION | VALIDATED | REJECTED
     documents: jsonb("documents").notNull().default([]), // [{ name, sizeBytes, mimeType, url }]
     photoUrl: text("photo_url"),
+    description: text("description"),
+    customSections: jsonb("custom_sections").notNull().default([]),
     validatedAt: timestamp("validated_at", { withTimezone: true }),
     isActive: boolean("is_active").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -220,6 +223,8 @@ export const courses = pgTable(
     startYear: integer("start_year").notNull().default(2026),
     durationYears: integer("duration_years").notNull().default(4),
     termType: text("term_type").notNull().default("SEMESTER"), // SEMESTER | TRIMESTER
+    feeAmount: doublePrecision("fee_amount"),
+    feeCurrency: text("fee_currency").notNull().default("USD"),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

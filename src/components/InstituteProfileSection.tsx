@@ -1,0 +1,364 @@
+"use client";
+
+import { useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
+
+export interface InstituteCustomSection {
+  id: string;
+  title: string;
+  content: string;
+}
+
+interface InstituteProfileSectionProps {
+  institute: {
+    id: number;
+    name: string;
+    instituteCode: string;
+    photoUrl?: string | null;
+    description?: string | null;
+    customSections?: InstituteCustomSection[];
+  };
+  canEdit: boolean;
+  onReload: () => Promise<void>;
+  onError: (msg: string | null) => void;
+}
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+export function InstituteProfileSection({
+  institute,
+  canEdit,
+  onReload,
+  onError,
+}: InstituteProfileSectionProps) {
+  const [photoUrl, setPhotoUrl] = useState(institute.photoUrl ?? "");
+  const [description, setDescription] = useState(institute.description ?? "");
+  const [sections, setSections] = useState<InstituteCustomSection[]>(
+    Array.isArray(institute.customSections) ? institute.customSections : [],
+  );
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    onError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      onError("Institute image must be a JPG, PNG, or WEBP file.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      onError(`Image "${file.name}" exceeds the 5 MB limit.`);
+      e.target.value = "";
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/institute/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.document?.url) {
+        const msg = data.error || "Failed to upload institute image.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setPhotoUrl(data.document.url);
+      showSnackbar("Institute image uploaded. Click Save to publish.");
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
+  }
+
+  function handleAddSection() {
+    setSections((prev) => [
+      ...prev,
+      {
+        id: `sec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        title: "",
+        content: "",
+      },
+    ]);
+  }
+
+  function handleUpdateSection(
+    id: string,
+    field: "title" | "content",
+    value: string,
+  ) {
+    setSections((prev) =>
+      prev.map((sec) => (sec.id === id ? { ...sec, [field]: value } : sec)),
+    );
+  }
+
+  function handleRemoveSection(id: string) {
+    setSections((prev) => prev.filter((sec) => sec.id !== id));
+  }
+
+  function handleMoveSection(index: number, direction: -1 | 1) {
+    setSections((prev) => {
+      const nextIndex = index + direction;
+      if (nextIndex < 0 || nextIndex >= prev.length) return prev;
+      const copy = [...prev];
+      const temp = copy[index];
+      copy[index] = copy[nextIndex];
+      copy[nextIndex] = temp;
+      return copy;
+    });
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    onError(null);
+    setSuccessMsg(null);
+
+    const cleanedSections = sections
+      .map((s) => ({
+        id: s.id,
+        title: s.title.trim(),
+        content: s.content.trim(),
+      }))
+      .filter((s) => s.title || s.content);
+
+    const incomplete = cleanedSections.find((s) => !s.title || !s.content);
+    if (incomplete) {
+      onError("Each custom section must include both a title and content.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/institute/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          description: description.trim() || null,
+          photoUrl: photoUrl.trim() || null,
+          customSections: cleanedSections,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to save institute page.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setSections(cleanedSections);
+      setSuccessMsg("Institute page updated successfully.");
+      showSnackbar("Institute page updated successfully.");
+      await onReload();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+        <div>
+          <h3 className="text-base font-bold text-[#0B1F3A]">
+            Institute Page Information
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Customize the image, description, and custom sections students see
+            when exploring {institute.name} ({institute.instituteCode}).
+          </p>
+        </div>
+      </div>
+
+      {successMsg && (
+        <p className="mt-4 rounded-lg bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
+          {successMsg}
+        </p>
+      )}
+
+      <form onSubmit={handleSave} className="mt-5 space-y-6">
+        {/* Institute Image */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            Institute Image / Banner
+          </label>
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            {photoUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={photoUrl}
+                alt={institute.name}
+                className="h-24 w-36 shrink-0 rounded-xl border border-slate-300 bg-white object-cover shadow-2xs"
+              />
+            ) : (
+              <div className="flex h-24 w-36 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-xs font-semibold text-slate-400">
+                No Image
+              </div>
+            )}
+            {canEdit && (
+              <div className="min-w-0 flex-1 space-y-2">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePhotoUpload}
+                  disabled={uploadingPhoto}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3.5 file:py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                />
+                {uploadingPhoto && (
+                  <p className="text-[11px] font-medium text-blue-700">
+                    Uploading image...
+                  </p>
+                )}
+                {photoUrl && !uploadingPhoto && (
+                  <button
+                    type="button"
+                    onClick={() => setPhotoUrl("")}
+                    className="text-xs font-semibold text-red-600 hover:underline"
+                  >
+                    Remove image
+                  </button>
+                )}
+                <p className="text-[11px] text-slate-500">
+                  JPG, PNG, or WEBP up to 5 MB.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Institute Description */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            Description
+          </label>
+          <textarea
+            rows={4}
+            maxLength={4000}
+            disabled={!canEdit}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Write a clear overview of your institute, accreditation, research strengths, campus facilities, and mission..."
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+        </div>
+
+        {/* Custom Sections */}
+        <div className="space-y-3 border-t border-slate-100 pt-5 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A]">
+                Custom Page Sections ({sections.length})
+              </h4>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Add sections like Campus Life, Research Centers, Scholarships,
+                Hostels, or Placement Highlights.
+              </p>
+            </div>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={handleAddSection}
+                className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+              >
+                + Add Section
+              </button>
+            )}
+          </div>
+
+          {sections.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900/40">
+              No custom sections added yet. Click &ldquo;+ Add Section&rdquo; to
+              create one for your institute page.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {sections.map((sec, idx) => (
+                <div
+                  key={sec.id}
+                  className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-700 dark:bg-slate-900/40"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Section {idx + 1}
+                    </span>
+                    {canEdit && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveSection(idx, -1)}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === sections.length - 1}
+                          onClick={() => handleMoveSection(idx, 1)}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSection(sec.id)}
+                          className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <input
+                    type="text"
+                    required
+                    disabled={!canEdit}
+                    maxLength={120}
+                    value={sec.title}
+                    onChange={(e) =>
+                      handleUpdateSection(sec.id, "title", e.target.value)
+                    }
+                    placeholder="Section Title (e.g. Campus Facilities & Hostels)"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+
+                  <textarea
+                    rows={3}
+                    required
+                    disabled={!canEdit}
+                    maxLength={5000}
+                    value={sec.content}
+                    onChange={(e) =>
+                      handleUpdateSection(sec.id, "content", e.target.value)
+                    }
+                    placeholder="Write the details for this section..."
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {canEdit && (
+          <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="submit"
+              disabled={saving || uploadingPhoto}
+              className="rounded-xl bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+            >
+              {saving ? "Saving Changes..." : "Save Institute Page"}
+            </button>
+          </div>
+        )}
+      </form>
+    </div>
+  );
+}

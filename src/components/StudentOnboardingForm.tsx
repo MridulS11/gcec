@@ -5,6 +5,7 @@ import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
+import { StudentExploreInstitutes } from "./StudentExploreInstitutes";
 import {
   DataListBody,
   DataListCell,
@@ -156,6 +157,9 @@ export function StudentOnboardingForm() {
     null,
   );
   const [activeTab, setActiveTab] = useState<StudentTab>("EXPLORE");
+  const [exploreSubTab, setExploreSubTab] = useState<"EXPLORE" | "APPLY">(
+    "EXPLORE",
+  );
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -1175,8 +1179,59 @@ export function StudentOnboardingForm() {
             {/* TAB 1: EXPLORE & APPLY */}
             {activeTab === "EXPLORE" && (
               <>
-                {/* Approved Student: Search, Shortlist & Apply OR Pending Approval Banner */}
-                {!profile.isValidated ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#0B1F3A] dark:text-slate-100">
+                      {exploreSubTab === "EXPLORE"
+                        ? "Explore Validated Institutes"
+                        : "Build & Apply Preferences"}
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      {exploreSubTab === "EXPLORE"
+                        ? "Browse institutes by course and location in grid or list view."
+                        : "Shortlist institute, course, and scholarship mappings and submit your preferences."}
+                    </p>
+                  </div>
+                  <div
+                    role="tablist"
+                    aria-label="Explore and Apply Subsections"
+                    className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={exploreSubTab === "EXPLORE"}
+                      onClick={() => setExploreSubTab("EXPLORE")}
+                      className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
+                        exploreSubTab === "EXPLORE"
+                          ? "bg-[#0B1F3A] text-white shadow-2xs dark:bg-blue-600"
+                          : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300"
+                      }`}
+                    >
+                      Explore
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={exploreSubTab === "APPLY"}
+                      onClick={() => setExploreSubTab("APPLY")}
+                      className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
+                        exploreSubTab === "APPLY"
+                          ? "bg-[#0B1F3A] text-white shadow-2xs dark:bg-blue-600"
+                          : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300"
+                      }`}
+                    >
+                      Apply
+                      {draftMappings.length > 0
+                        ? ` (${draftMappings.length})`
+                        : ""}
+                    </button>
+                  </div>
+                </div>
+
+                {exploreSubTab === "EXPLORE" ? (
+                  <StudentExploreInstitutes />
+                ) : !profile.isValidated ? (
                   <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 shadow-2xs">
                     <h3 className="text-sm font-bold text-[#0B1F3A]">
                       Profile Validation In Progress

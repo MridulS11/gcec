@@ -36,6 +36,10 @@ import {
   type JoinRequestRecord,
 } from "./InstituteMembersSection";
 import {
+  InstituteProfileSection,
+  type InstituteCustomSection,
+} from "./InstituteProfileSection";
+import {
   FULL_PERMS_MATRIX,
   InstituteRolesSection,
   type InvitationRecord,
@@ -85,6 +89,8 @@ interface InstituteRecord {
   cityCode: string;
   validationStatus: string;
   photoUrl?: string | null;
+  description?: string | null;
+  customSections?: InstituteCustomSection[];
   documents: DocItem[];
 }
 
@@ -112,6 +118,7 @@ type SidebarTab =
   | "MEMBERS"
   | "REFERRED_STUDENTS"
   | "ROLES_ACCESS"
+  | "INSTITUTE_PROFILE"
   | "ACTIVITY";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -1356,6 +1363,19 @@ export function InstituteWorkspace() {
       ),
     },
     {
+      id: "INSTITUTE_PROFILE",
+      label: "Institute Page",
+      allowed:
+        rbac.isSuperAdmin ||
+        rbac.accessLevel === "VC_REGISTRAR" ||
+        rbac.permissions.departments.view,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+          <path d="M4 20h16M5 20V6l7-3 7 3v14M9 11h6M9 15h4" />
+        </svg>
+      ),
+    },
+    {
       id: "ACTIVITY",
       label: "Activity Log",
       allowed: rbac.permissions.activity?.view ?? false,
@@ -1942,6 +1962,19 @@ export function InstituteWorkspace() {
                 onError={setError}
               />
             )}
+
+          {currentTab === "INSTITUTE_PROFILE" && (
+            <InstituteProfileSection
+              institute={institute}
+              canEdit={
+                rbac.isSuperAdmin ||
+                rbac.accessLevel === "VC_REGISTRAR" ||
+                rbac.permissions.departments.manage
+              }
+              onReload={loadData}
+              onError={setError}
+            />
+          )}
 
           {currentTab === "ACTIVITY" &&
             (rbac.permissions.activity?.view ?? false) && (

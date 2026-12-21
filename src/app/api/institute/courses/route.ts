@@ -164,6 +164,8 @@ const UpdateCourseSchema = z.union([
     termType: z.enum(["SEMESTER", "TRIMESTER"]),
     startYear: z.number().int().min(2000).max(2100).optional(),
     departmentId: z.number().int().positive().optional(),
+    feeAmount: z.number().min(0).max(100000000).nullable().optional(),
+    feeCurrency: z.string().trim().min(3).max(8).optional(),
   }),
 ]);
 
@@ -412,6 +414,14 @@ export async function PATCH(req: NextRequest) {
       "startYear" in parsed.data && typeof parsed.data.startYear === "number"
         ? parsed.data.startYear
         : target.startYear,
+    feeAmount:
+      "feeAmount" in parsed.data && parsed.data.feeAmount !== undefined
+        ? parsed.data.feeAmount
+        : target.feeAmount,
+    feeCurrency:
+      "feeCurrency" in parsed.data && parsed.data.feeCurrency
+        ? parsed.data.feeCurrency.toUpperCase()
+        : target.feeCurrency,
     instituteDepartmentId: nextDeptId,
   };
 
@@ -430,7 +440,7 @@ export async function PATCH(req: NextRequest) {
     entityType: "COURSE",
     entityLabel: `${updated.title} (${updated.courseId})`,
     departmentId: nextDeptId,
-    details: `Updated course (Starts ${updated.startYear} · ${updated.durationYears} yr(s) · ${updated.termType})`,
+    details: `Updated course (Starts ${updated.startYear} · ${updated.durationYears} yr(s) · ${updated.termType}${updated.feeAmount !== null && updated.feeAmount !== undefined ? ` · Fee: ${updated.feeCurrency} ${updated.feeAmount}/${updated.termType === "TRIMESTER" ? "tri" : "sem"}` : ""})`,
   });
 
   return NextResponse.json({ ok: true, course: updated });

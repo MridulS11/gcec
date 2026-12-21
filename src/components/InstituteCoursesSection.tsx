@@ -45,6 +45,8 @@ export interface CourseRecord {
   startYear?: number;
   durationYears: number;
   termType: "SEMESTER" | "TRIMESTER";
+  feeAmount?: number | null;
+  feeCurrency?: string | null;
   isActive?: boolean;
 }
 
@@ -123,6 +125,11 @@ export function InstituteCoursesSection({
   const [modalTermType, setModalTermType] = useState<"SEMESTER" | "TRIMESTER">(
     "SEMESTER",
   );
+  const [configSubTab, setConfigSubTab] = useState<"DURATION" | "FEES">(
+    "DURATION",
+  );
+  const [modalFeeAmount, setModalFeeAmount] = useState<string>("");
+  const [modalFeeCurrency, setModalFeeCurrency] = useState<string>("USD");
   const [savingCourseModal, setSavingCourseModal] = useState(false);
   const [busyCourseId, setBusyCourseId] = useState<number | null>(null);
   const [confirmDeleteCourse, setConfirmDeleteCourse] =
@@ -391,9 +398,16 @@ export function InstituteCoursesSection({
     onError(null);
     setSuccessMsg(null);
     setEditingCourseModal(c);
+    setConfigSubTab("DURATION");
     setModalStartYear(c.startYear ?? 2026);
     setModalDuration(c.durationYears || 4);
     setModalTermType(c.termType === "TRIMESTER" ? "TRIMESTER" : "SEMESTER");
+    setModalFeeAmount(
+      c.feeAmount !== null && c.feeAmount !== undefined
+        ? String(c.feeAmount)
+        : "",
+    );
+    setModalFeeCurrency(c.feeCurrency || "USD");
   }
 
   async function handleSaveCourseModal(e: React.FormEvent) {
@@ -401,6 +415,12 @@ export function InstituteCoursesSection({
     if (!editingCourseModal) return;
     onError(null);
     setSuccessMsg(null);
+    const trimmedFee = modalFeeAmount.trim();
+    const parsedFee = trimmedFee === "" ? null : Number(trimmedFee);
+    if (parsedFee !== null && (Number.isNaN(parsedFee) || parsedFee < 0)) {
+      onError("Please enter a valid non-negative fee amount.");
+      return;
+    }
     setSavingCourseModal(true);
     try {
       const res = await fetch("/api/institute/courses", {
@@ -412,6 +432,8 @@ export function InstituteCoursesSection({
           startYear: Number(modalStartYear),
           durationYears: Number(modalDuration),
           termType: modalTermType,
+          feeAmount: parsedFee,
+          feeCurrency: modalFeeCurrency,
         }),
       });
       const data = await res.json();
@@ -1111,7 +1133,7 @@ export function InstituteCoursesSection({
                     />
                     <DataListCell
                       primary={`Starts ${c.startYear ?? 2026}`}
-                      secondary={`${courseDuration} ${courseDuration === 1 ? "Yr" : "Yrs"} · ${termLabel}`}
+                      secondary={`${courseDuration} ${courseDuration === 1 ? "Yr" : "Yrs"} · ${termLabel}${c.feeAmount !== null && c.feeAmount !== undefined ? ` · ${c.feeCurrency || "USD"} ${Number(c.feeAmount).toLocaleString()}/${c.termType === "TRIMESTER" ? "tri" : "sem"}` : ""}`}
                     />
                     <div>
                       <DataListStatusBadge
@@ -1388,7 +1410,7 @@ export function InstituteCoursesSection({
         </form>
       </ActionModal>
 
-      {/* Configure Course Modal */}
+      {/* Configure Course Modal (Duration & Fees subsections) */}
       <ActionModal
         open={editingCourseModal !== null && canManageCourses}
         title="Configure Course"
@@ -1397,57 +1419,164 @@ export function InstituteCoursesSection({
             ? `${editingCourseModal.title} (${editingCourseModal.courseId})`
             : undefined
         }
-        maxWidthClass="max-w-md"
+        maxWidthClass="max-w-lg"
         onClose={() => setEditingCourseModal(null)}
       >
         <form onSubmit={handleSaveCourseModal} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                Start Year
-              </label>
-              <input
-                type="number"
-                required
-                min={2000}
-                max={2100}
-                value={modalStartYear}
-                onChange={(e) => setModalStartYear(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                Duration
-              </label>
-              <select
-                value={modalDuration}
-                onChange={(e) => setModalDuration(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-              >
-                {[1, 2, 3, 4, 5, 6].map((y) => (
-                  <option key={y} value={y}>
-                    {y} {y === 1 ? "Year" : "Years"}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                Term Type
-              </label>
-              <select
-                value={modalTermType}
-                onChange={(e) =>
-                  setModalTermType(e.target.value as "SEMESTER" | "TRIMESTER")
-                }
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-              >
-                <option value="SEMESTER">Semester</option>
-                <option value="TRIMESTER">Trimester</option>
-              </select>
-            </div>
+          <div
+            role="tablist"
+            aria-label="Configure Course Subsections"
+            className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={configSubTab === "DURATION"}
+              onClick={() => setConfigSubTab("DURATION")}
+              className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                configSubTab === "DURATION"
+                  ? "bg-[#0B1F3A] text-white shadow-2xs dark:bg-blue-600"
+                  : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300"
+              }`}
+            >
+              Duration
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={configSubTab === "FEES"}
+              onClick={() => setConfigSubTab("FEES")}
+              className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                configSubTab === "FEES"
+                  ? "bg-[#0B1F3A] text-white shadow-2xs dark:bg-blue-600"
+                  : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300"
+              }`}
+            >
+              Fees (per {modalTermType === "TRIMESTER" ? "Tri" : "Sem"})
+            </button>
           </div>
+
+          {configSubTab === "DURATION" ? (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Start Year
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={2000}
+                  max={2100}
+                  value={modalStartYear}
+                  onChange={(e) => setModalStartYear(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Duration
+                </label>
+                <select
+                  value={modalDuration}
+                  onChange={(e) => setModalDuration(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                >
+                  {[1, 2, 3, 4, 5, 6].map((y) => (
+                    <option key={y} value={y}>
+                      {y} {y === 1 ? "Year" : "Years"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Term Type
+                </label>
+                <select
+                  value={modalTermType}
+                  onChange={(e) =>
+                    setModalTermType(e.target.value as "SEMESTER" | "TRIMESTER")
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <option value="SEMESTER">Semester</option>
+                  <option value="TRIMESTER">Trimester</option>
+                </select>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Currency
+                  </label>
+                  <select
+                    value={modalFeeCurrency}
+                    onChange={(e) => setModalFeeCurrency(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    {[
+                      "USD",
+                      "INR",
+                      "EUR",
+                      "GBP",
+                      "CAD",
+                      "AUD",
+                      "SGD",
+                      "AED",
+                      "JPY",
+                      "NPR",
+                      "BDT",
+                    ].map((cur) => (
+                      <option key={cur} value={cur}>
+                        {cur}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Fee per{" "}
+                    {modalTermType === "TRIMESTER" ? "Trimester" : "Semester"}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={modalFeeAmount}
+                    onChange={(e) => setModalFeeAmount(e.target.value)}
+                    placeholder={`e.g. 4500 (${modalFeeCurrency})`}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </div>
+              </div>
+
+              {modalFeeAmount.trim() !== "" &&
+                Number.isFinite(Number(modalFeeAmount)) &&
+                Number(modalFeeAmount) >= 0 && (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-blue-900 dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-200">
+                    <span className="font-semibold">
+                      Estimated Total Program Tuition:
+                    </span>{" "}
+                    {modalFeeCurrency}{" "}
+                    {(
+                      Number(modalFeeAmount) *
+                      modalDuration *
+                      (modalTermType === "TRIMESTER" ? 3 : 2)
+                    ).toLocaleString()}{" "}
+                    <span className="text-[11px] opacity-80">
+                      ({modalDuration * (modalTermType === "TRIMESTER" ? 3 : 2)}{" "}
+                      {modalTermType === "TRIMESTER"
+                        ? "trimesters"
+                        : "semesters"}
+                      )
+                    </span>
+                  </div>
+                )}
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
             <button
               type="button"
