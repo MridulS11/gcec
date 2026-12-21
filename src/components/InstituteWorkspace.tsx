@@ -6,6 +6,7 @@ import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
+import { LocationHierarchyPicker } from "./LocationHierarchyPicker";
 import {
   DataListBody,
   DataListCell,
@@ -979,60 +980,17 @@ export function InstituteWorkspace() {
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Country
-              </label>
-              <input
-                type="text"
-                required
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                placeholder="e.g. United States"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                State
-              </label>
-              <input
-                type="text"
-                required
-                value={stateName}
-                onChange={(e) => setStateName(e.target.value)}
-                placeholder="e.g. California"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                City
-              </label>
-              <input
-                type="text"
-                required
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g. Sacramento"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Pincode / Postal Code
-              </label>
-              <input
-                type="text"
-                required
-                value={pincode}
-                onChange={(e) => setPincode(e.target.value)}
-                placeholder="e.g. 95814"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-          </div>
+          <LocationHierarchyPicker
+            country={country}
+            state={stateName}
+            city={city}
+            pincode={pincode}
+            onCountryChange={setCountry}
+            onStateChange={setStateName}
+            onCityChange={setCity}
+            onPincodeChange={setPincode}
+            required
+          />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
