@@ -45,6 +45,7 @@ export interface MemberRecord {
   fullName: string | null;
   phone?: string | null;
   address?: string | null;
+  photoUrl?: string | null;
   designation: string;
   accessLevel: "SUPER_ADMIN" | "VC_REGISTRAR" | "CUSTOM";
   permissions: PermissionsMatrixState;

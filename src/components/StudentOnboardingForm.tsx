@@ -136,6 +136,7 @@ interface StudentProfile {
   applicantId: string;
   fullName: string;
   email: string;
+  photoUrl?: string | null;
   isValidated: boolean;
   coursePreference: string;
   meritCredentials?: Record<string, unknown>;
@@ -241,6 +242,8 @@ export function StudentOnboardingForm() {
   const [nationality, setNationality] = useState("");
   const [passportNo, setPassportNo] = useState("");
   const [phone, setPhone] = useState("");
+  const [studentPhotoUrl, setStudentPhotoUrl] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   // Section 2: Secondary School Academic Information (shown by default)
   const [secInstitutionName, setSecInstitutionName] = useState("");
@@ -745,9 +748,55 @@ export function StudentOnboardingForm() {
     );
   }
 
+  async function handleStudentPhotoSelect(
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    setError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Student photo must be a JPG, PNG, or WEBP image.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setError(`Photo "${file.name}" exceeds the 5 MB limit.`);
+      e.target.value = "";
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/student/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.transcript?.url) {
+        const msg = data.error || "Photo upload failed.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setStudentPhotoUrl(data.transcript.url);
+      showSnackbar("Student photo uploaded.");
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (!studentPhotoUrl) {
+      setError("Please upload your profile photo (JPG / PNG / WEBP, max 5 MB).");
+      return;
+    }
 
     if (!secTranscript) {
       setError(
@@ -815,6 +864,7 @@ export function StudentOnboardingForm() {
             nationality,
             passportNo,
             phone,
+            photoUrl: studentPhotoUrl,
           },
           secondarySchool: {
             institutionName: secInstitutionName,
@@ -1005,12 +1055,24 @@ export function StudentOnboardingForm() {
             >
               {statusLabel}
             </span>
-            <h2 className="font-display mt-2.5 truncate text-lg font-semibold leading-snug text-[#0B1F3A]">
-              {profile.fullName}
-            </h2>
-            <p className="mt-0.5 truncate text-xs text-slate-500">
-              {profile.email}
-            </p>
+            <div className="mt-2.5 flex items-center gap-3">
+              {profile.photoUrl && (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={profile.photoUrl}
+                  alt={profile.fullName}
+                  className="h-11 w-11 shrink-0 rounded-full border border-slate-200 object-cover"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display truncate text-lg font-semibold leading-snug text-[#0B1F3A]">
+                  {profile.fullName}
+                </h2>
+                <p className="mt-0.5 truncate text-xs text-slate-500">
+                  {profile.email}
+                </p>
+              </div>
+            </div>
             <AuthenticatorStatusBadge />
           </div>
 
@@ -2493,6 +2555,53 @@ export function StudentOnboardingForm() {
               placeholder="+977-9801234567"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
             />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">
+              Student Photograph (Required · JPG / PNG / WEBP, max 5 MB)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+              {studentPhotoUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={studentPhotoUrl}
+                  alt="Student preview"
+                  className="h-16 w-16 shrink-0 rounded-full border border-slate-300 object-cover shadow-2xs"
+                />
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[10px] font-semibold text-slate-400">
+                  No Photo
+                </div>
+              )}
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleStudentPhotoSelect}
+                  disabled={uploadingPhoto}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3.5 file:py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                />
+                {uploadingPhoto && (
+                  <p className="text-[11px] font-medium text-blue-700">
+                    Uploading photo...
+                  </p>
+                )}
+                {studentPhotoUrl && !uploadingPhoto && (
+                  <div className="flex items-center gap-3 text-[11px]">
+                    <span className="font-semibold text-emerald-700">
+                      Photo uploaded
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setStudentPhotoUrl("")}
+                      className="font-semibold text-red-600 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>

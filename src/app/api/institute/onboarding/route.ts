@@ -41,6 +41,8 @@ const OnboardingSchema = z.object({
   website: z.string().optional(),
   registrarPhone: z.string().min(6, "Registrar office contact number is required"),
   address: z.string().min(4),
+  institutePhotoUrl: z.string().min(1, "Institute photo is required"),
+  staffPhotoUrl: z.string().min(1, "Onboarding staff photo is required"),
   documents: z
     .array(
       z.object({
@@ -434,6 +436,7 @@ export async function POST(req: NextRequest) {
         cityCode,
         academicYear,
         validationStatus: "PENDING_VALIDATION",
+        photoUrl: parsed.data.institutePhotoUrl.trim(),
         documents: parsed.data.documents,
         isActive: false,
       })
@@ -447,6 +450,7 @@ export async function POST(req: NextRequest) {
         memberCode: formatMemberId({ instituteTag: shortTag, sequence: 1 }),
         email,
         fullName: session.name,
+        photoUrl: parsed.data.staffPhotoUrl.trim(),
         designation: "Institute Super-Admin (Creator)",
         accessLevel: "SUPER_ADMIN",
         permissions: FULL_PERMISSIONS,

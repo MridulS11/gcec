@@ -944,10 +944,20 @@ export function InstituteMembersSection({
                         ) : undefined
                       }
                     >
-                      <DataListCell
-                        primary={m.fullName || m.email}
-                        secondary={`${m.memberCode ? `${m.memberCode} · ` : ""}${m.email}`}
-                      />
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {m.photoUrl ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={m.photoUrl}
+                            alt={m.fullName || m.email}
+                            className="h-8 w-8 shrink-0 rounded-full border border-slate-200 object-cover"
+                          />
+                        ) : null}
+                        <DataListCell
+                          primary={m.fullName || m.email}
+                          secondary={`${m.memberCode ? `${m.memberCode} · ` : ""}${m.email}`}
+                        />
+                      </div>
                       <DataListCell
                         primary={m.designation}
                         secondary={m.phone || m.address || "Institute Member"}

@@ -122,6 +122,7 @@ export const institutes = pgTable(
     academicYear: integer("academic_year").notNull(), // 26
     validationStatus: text("validation_status").notNull().default("PENDING_VALIDATION"), // PENDING_VALIDATION | VALIDATED | REJECTED
     documents: jsonb("documents").notNull().default([]), // [{ name, sizeBytes, mimeType, url }]
+    photoUrl: text("photo_url"),
     validatedAt: timestamp("validated_at", { withTimezone: true }),
     isActive: boolean("is_active").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -463,6 +464,7 @@ export const studentSubmissions = pgTable(
     applicantId: text("applicant_id").notNull(), // e.g., 26-BEAI-000001
     fullName: text("full_name").notNull(),
     email: text("email").notNull(),
+    photoUrl: text("photo_url"),
     isValidated: boolean("is_validated").notNull().default(false),
     validatedAt: timestamp("validated_at", { withTimezone: true }),
     personalInfo: jsonb("personal_info").notNull().default({}),
@@ -600,6 +602,7 @@ export const instituteMembers = pgTable(
     fullName: text("full_name"),
     phone: text("phone"),
     address: text("address"),
+    photoUrl: text("photo_url"),
     designation: text("designation").notNull(),
     accessLevel: text("access_level").notNull().default("CUSTOM"), // SUPER_ADMIN | VC_REGISTRAR | CUSTOM
     permissions: jsonb("permissions").notNull().default({}),
@@ -731,6 +734,7 @@ export const a2aStaffMembers = pgTable(
     fullName: text("full_name"),
     phone: text("phone"),
     address: text("address"),
+    photoUrl: text("photo_url"),
     designation: text("designation").notNull(),
     accessLevel: text("access_level").notNull().default("CUSTOM"), // SUPER_ADMIN | CUSTOM
     permissions: jsonb("permissions").notNull().default({}),

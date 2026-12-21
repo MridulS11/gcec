@@ -134,6 +134,7 @@ const RespondSchema = z.discriminatedUnion("action", [
     fullName: z.string().trim().min(2, "Full name is required").max(120),
     address: z.string().trim().min(4, "Address is required").max(300),
     phone: z.string().trim().min(6, "Contact number is required").max(40),
+    photoUrl: z.string().trim().min(1).optional(),
   }),
 ]);
 
@@ -286,7 +287,13 @@ export async function PATCH(req: NextRequest) {
   }
 
   if (parsed.data.action === "ACCEPT") {
-    const { fullName, address, phone } = parsed.data;
+    const { fullName, address, phone, photoUrl } = parsed.data;
+    if (!photoUrl) {
+      return NextResponse.json(
+        { error: "Please upload your profile photo before joining." },
+        { status: 400 },
+      );
+    }
     const level =
       updated.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM";
     const perms = normalizePermissions(level, updated.permissions);
@@ -337,6 +344,7 @@ export async function PATCH(req: NextRequest) {
         fullName,
         phone,
         address,
+        photoUrl,
         designation: updated.designation,
         accessLevel: level,
         permissions: perms,
@@ -353,6 +361,7 @@ export async function PATCH(req: NextRequest) {
           fullName,
           phone,
           address,
+          photoUrl,
           designation: updated.designation,
           accessLevel: level,
           permissions: perms,

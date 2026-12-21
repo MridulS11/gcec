@@ -32,6 +32,7 @@ const StudentProfileSchema = z.object({
     nationality: z.string().min(2),
     passportNo: z.string().min(4),
     phone: z.string().min(6),
+    photoUrl: z.string().min(1, "Please upload your profile photo."),
   }),
   secondarySchool: z.object({
     institutionName: z.string().min(2),
@@ -322,12 +323,14 @@ export async function POST(req: NextRequest) {
       applicantId,
       fullName: personal.fullName.trim(),
       email: session.email,
+      photoUrl: personal.photoUrl.trim(),
       isValidated: false,
       personalInfo: {
         nationality: personal.nationality.trim(),
         passportNo: personal.passportNo.trim(),
         dateOfBirth: personal.dateOfBirth,
         phone: personal.phone.trim(),
+        photoUrl: personal.photoUrl.trim(),
       },
       meritCredentials,
       educationalInfo,

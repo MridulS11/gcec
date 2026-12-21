@@ -84,6 +84,7 @@ interface InstituteRecord {
   stateCode: string;
   cityCode: string;
   validationStatus: string;
+  photoUrl?: string | null;
   documents: DocItem[];
 }
 
@@ -167,6 +168,10 @@ export function InstituteWorkspace() {
   const [website, setWebsite] = useState("");
   const [registrarPhone, setRegistrarPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [institutePhotoUrl, setInstitutePhotoUrl] = useState("");
+  const [uploadingInstPhoto, setUploadingInstPhoto] = useState(false);
+  const [staffPhotoUrl, setStaffPhotoUrl] = useState("");
+  const [uploadingStaffPhoto, setUploadingStaffPhoto] = useState(false);
   const [documents, setDocuments] = useState<DocItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -396,9 +401,70 @@ export function InstituteWorkspace() {
     }
   }
 
+  async function handlePhotoUpload(
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: "INSTITUTE" | "STAFF",
+  ) {
+    setError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Only JPG, PNG, or WEBP images are allowed for photos.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setError(`Photo "${file.name}" exceeds the 5 MB limit.`);
+      e.target.value = "";
+      return;
+    }
+
+    const setBusy =
+      target === "INSTITUTE" ? setUploadingInstPhoto : setUploadingStaffPhoto;
+    const setUrl =
+      target === "INSTITUTE" ? setInstitutePhotoUrl : setStaffPhotoUrl;
+
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/institute/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.document?.url) {
+        const msg = data.error || "Photo upload failed.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setUrl(data.document.url);
+      showSnackbar(
+        target === "INSTITUTE"
+          ? "Institute photo uploaded."
+          : "Onboarding staff photo uploaded.",
+      );
+    } finally {
+      setBusy(false);
+      e.target.value = "";
+    }
+  }
+
   async function handleOnboardingSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!institutePhotoUrl) {
+      setError("Please upload the institute photo / logo (max 5 MB).");
+      return;
+    }
+    if (!staffPhotoUrl) {
+      setError(
+        "Please upload the photo of the staff member onboarding the institute (max 5 MB).",
+      );
+      return;
+    }
     if (documents.length === 0) {
       setError("Please upload at least one valid document (up to 5 MB each).");
       return;
@@ -418,6 +484,8 @@ export function InstituteWorkspace() {
           website,
           registrarPhone,
           address,
+          institutePhotoUrl,
+          staffPhotoUrl,
           documents,
         }),
       });
@@ -1034,6 +1102,100 @@ export function InstituteWorkspace() {
             />
           </div>
 
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                Institute Photo / Logo (Required)
+              </label>
+              <div className="mt-2 flex items-center gap-3">
+                {institutePhotoUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={institutePhotoUrl}
+                    alt="Institute preview"
+                    className="h-14 w-14 shrink-0 rounded-xl border border-slate-300 object-cover bg-white"
+                  />
+                ) : (
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-[10px] font-semibold text-slate-400">
+                    Institute
+                  </div>
+                )}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => void handlePhotoUpload(e, "INSTITUTE")}
+                    disabled={uploadingInstPhoto}
+                    className="block w-full text-[11px] text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                  {uploadingInstPhoto && (
+                    <p className="text-[11px] text-blue-700">Uploading...</p>
+                  )}
+                  {institutePhotoUrl && !uploadingInstPhoto && (
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <span className="font-semibold text-emerald-700">
+                        Uploaded
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setInstitutePhotoUrl("")}
+                        className="font-semibold text-red-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                Onboarding Staff Photo (Required)
+              </label>
+              <div className="mt-2 flex items-center gap-3">
+                {staffPhotoUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={staffPhotoUrl}
+                    alt="Staff preview"
+                    className="h-14 w-14 shrink-0 rounded-full border border-slate-300 object-cover bg-white"
+                  />
+                ) : (
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[10px] font-semibold text-slate-400">
+                    Staff
+                  </div>
+                )}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => void handlePhotoUpload(e, "STAFF")}
+                    disabled={uploadingStaffPhoto}
+                    className="block w-full text-[11px] text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                  {uploadingStaffPhoto && (
+                    <p className="text-[11px] text-blue-700">Uploading...</p>
+                  )}
+                  {staffPhotoUrl && !uploadingStaffPhoto && (
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <span className="font-semibold text-emerald-700">
+                        Uploaded
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setStaffPhotoUrl("")}
+                        className="font-semibold text-red-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
               Verification Documents (PDF / JPG / PNG, max 5 MB each)
@@ -1238,9 +1400,19 @@ export function InstituteWorkspace() {
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             Approved &amp; Listed
           </span>
-          <h2 className="font-display mt-2.5 text-lg font-semibold leading-snug text-[#0B1F3A]">
-            {institute.name}
-          </h2>
+          <div className="mt-2.5 flex items-center gap-2.5">
+            {institute.photoUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={institute.photoUrl}
+                alt={institute.name}
+                className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
+              />
+            )}
+            <h2 className="font-display text-lg font-semibold leading-snug text-[#0B1F3A]">
+              {institute.name}
+            </h2>
+          </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">

@@ -35,6 +35,8 @@ export function InviteNotifications() {
   const [fullName, setFullName] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -82,6 +84,8 @@ export function InviteNotifications() {
     setFullName("");
     setAddress("");
     setPhone("");
+    setPhotoUrl("");
+    setUploadingPhoto(false);
     setFormError(null);
     setListOpen(false);
   }
@@ -126,8 +130,54 @@ export function InviteNotifications() {
     }
   }
 
+  async function handleStaffPhotoSelect(
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    setFormError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setFormError("Profile photo must be a JPG, PNG, or WEBP image.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFormError(`Photo "${file.name}" exceeds the 5 MB limit.`);
+      e.target.value = "";
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/institute/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.document?.url) {
+        const msg = data.error || "Photo upload failed.";
+        setFormError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setPhotoUrl(data.document.url);
+      showSnackbar("Profile photo uploaded.");
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
+  }
+
   async function handleRespond(action: "ACCEPT" | "REJECT") {
     if (!activeInvite) return;
+    const isA2AInvite = activeInvite.instituteCode === "A2A-HQ";
+    if (action === "ACCEPT" && !isA2AInvite && !photoUrl) {
+      setFormError("Please upload your profile photo before joining.");
+      return;
+    }
     setFormError(null);
     setSubmitting(true);
     try {
@@ -139,6 +189,7 @@ export function InviteNotifications() {
               fullName,
               address,
               phone,
+              photoUrl: !isA2AInvite ? photoUrl : undefined,
             }
           : {
               invitationId: activeInvite.id,
@@ -416,6 +467,51 @@ export function InviteNotifications() {
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
                   />
                 </div>
+
+                {activeInvite.instituteCode !== "A2A-HQ" && (
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      Profile Photo (Required · JPG / PNG / WEBP, max 5 MB)
+                    </label>
+                    <div className="mt-1.5 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                      {photoUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={photoUrl}
+                          alt="Profile preview"
+                          className="h-12 w-12 shrink-0 rounded-full border border-slate-300 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[9px] font-semibold text-slate-400">
+                          Photo
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleStaffPhotoSelect}
+                          disabled={uploadingPhoto}
+                          className="block w-full text-[11px] text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                        />
+                        {uploadingPhoto && (
+                          <p className="text-[11px] text-blue-700">
+                            Uploading photo...
+                          </p>
+                        )}
+                        {photoUrl && !uploadingPhoto && (
+                          <button
+                            type="button"
+                            onClick={() => setPhotoUrl("")}
+                            className="text-[11px] font-semibold text-red-600 hover:underline"
+                          >
+                            Remove photo
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-end gap-2.5 pt-2">
                   <button
