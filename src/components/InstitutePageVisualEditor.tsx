@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import {
   MAX_CUSTOM_SECTIONS,
@@ -50,7 +50,7 @@ interface InstitutePageVisualEditorProps {
   onChangePhotoUrl: (url: string) => void;
   onChangeDescription: (desc: string) => void;
   onChangeSections: (sections: InstituteCustomSection[]) => void;
-  onSave: () => Promise<boolean>;
+  onSave: () => Promise<{ ok: boolean; error?: string }>;
   saving: boolean;
   onClose: () => void;
 }
@@ -79,6 +79,7 @@ export function InstitutePageVisualEditor({
   const [expandedPreviewIds, setExpandedPreviewIds] = useState<string[]>([]);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
   const [pendingUpload, setPendingUpload] = useState<{
     file: File;
     target: "BANNER" | { sectionId: string };
@@ -109,7 +110,7 @@ export function InstitutePageVisualEditor({
         {
           id,
           type: "TABLE",
-          title: "",
+          title: "Table Section",
           content: "",
           table: {
             headers: ["Column 1", "Column 2"],
@@ -123,7 +124,7 @@ export function InstitutePageVisualEditor({
         {
           id,
           type: "IMAGES",
-          title: "",
+          title: "Image Gallery",
           content: "",
           images: {
             columns: 2,
@@ -139,7 +140,7 @@ export function InstitutePageVisualEditor({
         {
           id,
           type: "PARAGRAPH",
-          title: "",
+          title: "Information Section",
           content: "",
           bulletPoints: [],
         },
@@ -250,6 +251,15 @@ export function InstitutePageVisualEditor({
     }
   }
 
+  async function handleSaveClick() {
+    setEditorError(null);
+    const result = await onSave();
+    if (!result.ok) {
+      setEditorError(result.error || "Failed to save institute page.");
+      canvasRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
   return (
     <div
       role="dialog"
@@ -300,7 +310,7 @@ export function InstitutePageVisualEditor({
           <button
             type="button"
             disabled={saving || uploadingKey !== null}
-            onClick={() => void onSave()}
+            onClick={() => void handleSaveClick()}
             className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
           >
             {saving ? "Saving..." : "Save & Publish"}
@@ -318,7 +328,10 @@ export function InstitutePageVisualEditor({
       </div>
 
       {/* Scrollable Landing Page Canvas */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+      <div
+        ref={canvasRef}
+        className="flex-1 overflow-y-auto px-4 py-6 sm:px-6"
+      >
         <div className="mx-auto w-full max-w-5xl space-y-6">
           {editorError && (
             <p className="rounded-xl bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">

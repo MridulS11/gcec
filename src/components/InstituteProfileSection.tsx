@@ -181,7 +181,7 @@ export function InstituteProfileSection({
     });
   }
 
-  async function saveProfile(): Promise<boolean> {
+  async function saveProfile(): Promise<{ ok: boolean; error?: string }> {
     onError(null);
     setLocalError(null);
     setSuccessMsg(null);
@@ -217,7 +217,8 @@ export function InstituteProfileSection({
       const msg = "Every custom section must have a title.";
       setLocalError(msg);
       onError(msg);
-      return false;
+      showSnackbar(msg, "error");
+      return { ok: false, error: msg };
     }
 
     const emptyParagraph = cleanedSections.find(
@@ -233,7 +234,8 @@ export function InstituteProfileSection({
       const msg = `Section "${emptyParagraph.title}" needs paragraph text or at least one bullet point.`;
       setLocalError(msg);
       onError(msg);
-      return false;
+      showSnackbar(msg, "error");
+      return { ok: false, error: msg };
     }
 
     setSaving(true);
@@ -254,19 +256,19 @@ export function InstituteProfileSection({
         setLocalError(msg);
         onError(msg);
         showSnackbar(msg, "error");
-        return false;
+        return { ok: false, error: msg };
       }
       setSections(cleanedSections);
       setSuccessMsg("Institute page updated successfully.");
       showSnackbar("Institute page updated successfully.");
       await onReload();
-      return true;
+      return { ok: true };
     } catch {
       const msg = "Network error while saving institute page. Please try again.";
       setLocalError(msg);
       onError(msg);
       showSnackbar(msg, "error");
-      return false;
+      return { ok: false, error: msg };
     } finally {
       setSaving(false);
     }
