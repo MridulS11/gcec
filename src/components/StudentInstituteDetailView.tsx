@@ -70,7 +70,6 @@ export function StudentInstituteDetailView({
   const [courses, setCourses] = useState<CourseDetail[]>([]);
   const [subjects, setSubjects] = useState<SubjectDetail[]>([]);
   const [scholarships, setScholarships] = useState<ScholarshipDetail[]>([]);
-  const [expandedSectionIds, setExpandedSectionIds] = useState<string[]>([]);
   const [expandedCourseIds, setExpandedCourseIds] = useState<number[]>([]);
   const [expandedYearKeys, setExpandedYearKeys] = useState<string[]>([]);
   const [expandedTermKeys, setExpandedTermKeys] = useState<string[]>([]);
@@ -330,45 +329,20 @@ export function StudentInstituteDetailView({
         )}
       </div>
 
-      {/* Custom Institute Sections — cascading collapsible accordions */}
+      {/* Custom Institute Sections — natural webpage content */}
       {customSections.length > 0 && (
-        <div className="space-y-3">
-          {customSections.map((sec) => {
-            const isOpen = expandedSectionIds.includes(sec.id);
-            return (
-              <div
-                key={sec.id}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]"
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleStringKey(setExpandedSectionIds, sec.id)}
-                  aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/60"
-                >
-                  <h2 className="font-display text-lg font-semibold text-[#0B1F3A] dark:text-slate-100">
-                    {sec.title}
-                  </h2>
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
-                      isOpen ? "rotate-180" : ""
-                    }`}
-                  >
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                </button>
-                {isOpen && (
-                  <div className="border-t border-slate-100 px-6 py-4 dark:border-slate-800">
-                    <InstituteSectionContent section={sec} />
-                  </div>
-                )}
-              </div>
-            );
-          })}
+        <div className="space-y-10 py-2">
+          {customSections.map((sec) => (
+            <section
+              key={sec.id}
+              className="space-y-3 border-t border-slate-200/80 pt-8 first:border-t-0 first:pt-0 dark:border-slate-800"
+            >
+              <h2 className="font-display text-2xl font-semibold tracking-tight text-[#0B1F3A] dark:text-slate-100">
+                {sec.title}
+              </h2>
+              <InstituteSectionContent section={sec} />
+            </section>
+          ))}
         </div>
       )}
 

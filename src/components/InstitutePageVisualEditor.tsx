@@ -76,7 +76,7 @@ export function InstitutePageVisualEditor({
   onClose,
 }: InstitutePageVisualEditorProps) {
   const [previewMode, setPreviewMode] = useState(false);
-  const [expandedPreviewIds, setExpandedPreviewIds] = useState<string[]>([]);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -90,12 +90,6 @@ export function InstitutePageVisualEditor({
   const locationStr = [institute.city, institute.state, institute.country]
     .filter(Boolean)
     .join(", ");
-
-  function togglePreviewSection(id: string) {
-    setExpandedPreviewIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  }
 
   function addSection(type: SectionBlockType) {
     if (sections.length >= MAX_CUSTOM_SECTIONS) {
@@ -167,7 +161,6 @@ export function InstitutePageVisualEditor({
 
   function removeSection(id: string) {
     onChangeSections(sections.filter((s) => s.id !== id));
-    setExpandedPreviewIds((prev) => prev.filter((item) => item !== id));
   }
 
   function handleSelectImageFile(
@@ -319,7 +312,7 @@ export function InstitutePageVisualEditor({
           <button
             type="button"
             disabled={saving || uploadingKey !== null}
-            onClick={onClose}
+            onClick={() => setConfirmDiscardOpen(true)}
             className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             Close
@@ -455,7 +448,7 @@ export function InstitutePageVisualEditor({
           </div>
 
           {/* Custom Page Sections */}
-          <div className="space-y-4">
+          <div className={previewMode ? "space-y-10 py-2" : "space-y-4"}>
             {sections.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-[#0b1629]">
                 No custom sections added yet. Use the component toolbar below to
@@ -465,41 +458,18 @@ export function InstitutePageVisualEditor({
             ) : (
               sections.map((sec, idx) => {
                 const secType = sec.type ?? "PARAGRAPH";
-                const isPreviewOpen = expandedPreviewIds.includes(sec.id);
 
                 if (previewMode) {
                   return (
-                    <div
+                    <section
                       key={sec.id}
-                      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]"
+                      className="space-y-3 border-t border-slate-200/80 pt-8 first:border-t-0 first:pt-0 dark:border-slate-800"
                     >
-                      <button
-                        type="button"
-                        onClick={() => togglePreviewSection(sec.id)}
-                        aria-expanded={isPreviewOpen}
-                        className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/60"
-                      >
-                        <h3 className="font-display text-lg font-semibold text-[#0B1F3A] dark:text-slate-100">
-                          {sec.title.trim() || `Untitled Section ${idx + 1}`}
-                        </h3>
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
-                            isPreviewOpen ? "rotate-180" : ""
-                          }`}
-                        >
-                          <polyline points="6 9 12 15 18 9" />
-                        </svg>
-                      </button>
-                      {isPreviewOpen && (
-                        <div className="border-t border-slate-100 px-6 py-4 dark:border-slate-800">
-                          <InstituteSectionContent section={sec} />
-                        </div>
-                      )}
-                    </div>
+                      <h3 className="font-display text-2xl font-semibold tracking-tight text-[#0B1F3A] dark:text-slate-100">
+                        {sec.title.trim() || `Untitled Section ${idx + 1}`}
+                      </h3>
+                      <InstituteSectionContent section={sec} />
+                    </section>
                   );
                 }
 
@@ -1175,6 +1145,39 @@ export function InstitutePageVisualEditor({
           </div>
         </div>
       </div>
+
+      {/* Confirm Discard Changes Modal */}
+      {confirmDiscardOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-[#0b1629]">
+            <h3 className="text-sm font-bold text-[#0B1F3A] dark:text-slate-100">
+              Do you want to discard the changes?
+            </h3>
+            <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
+              Any unsaved edits in the Page Editor will be lost.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDiscardOpen(false)}
+                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+              >
+                Keep Editing
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDiscardOpen(false);
+                  onClose();
+                }}
+                className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+              >
+                Discard &amp; Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ImageEditorModal
         file={pendingUpload?.file ?? null}

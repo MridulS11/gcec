@@ -882,7 +882,7 @@ export function CourseMapperModal({
   }
 
   function requestClose() {
-    if (diffStats.hasChanges && canManage) {
+    if (canManage) {
       setConfirmDiscardOpen(true);
       return;
     }
@@ -1411,12 +1411,12 @@ export function CourseMapperModal({
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-[#0b1629]">
             <h3 className="text-sm font-bold text-[#0B1F3A] dark:text-slate-100">
-              Discard Unsaved Curriculum Changes?
+              Do you want to discard the changes?
             </h3>
             <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
-              You have {diffStats.added} new, {diffStats.edited} edited, and{" "}
-              {diffStats.removed} removed subject(s) that have not been
-              ingested yet.
+              {diffStats.hasChanges
+                ? `You have ${diffStats.added} new, ${diffStats.edited} edited, and ${diffStats.removed} removed subject(s) that have not been ingested yet.`
+                : "Any unsaved changes in the Curriculum Editor will be lost."}
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <button

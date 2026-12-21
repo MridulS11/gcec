@@ -582,7 +582,13 @@ export function InstituteProfileSection({
         onChangeSections={setSections}
         onSave={saveProfile}
         saving={saving}
-        onClose={() => setVisualEditorOpen(false)}
+        onClose={() => {
+          setPhotoUrl(institute.photoUrl ?? "");
+          setDescription(institute.description ?? "");
+          setSections(normalizeCustomSections(institute.customSections));
+          setLocalError(null);
+          setVisualEditorOpen(false);
+        }}
       />
     </div>
   );
