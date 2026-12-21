@@ -249,12 +249,13 @@ export function StudentExploreInstitutes() {
             : "No validated institutes are listed yet."}
         </div>
       ) : viewMode === "GRID" ? (
-        /* GRID VIEW: Image, Name, Location, Read More ONLY */
+        /* GRID VIEW: Image, Name, Location, Read More ONLY — entire card clickable */
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {institutes.map((inst) => (
-            <div
+            <Link
               key={inst.id}
-              className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-[#0b1629]"
+              href={`/student/institutes/${inst.id}`}
+              className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs transition-all hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-[#0b1629] dark:hover:border-blue-700"
             >
               <div className="aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-900">
                 {inst.photoUrl ? (
@@ -262,7 +263,7 @@ export function StudentExploreInstitutes() {
                   <img
                     src={inst.photoUrl}
                     alt={inst.name}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-xs font-bold uppercase tracking-wider text-slate-400">
@@ -273,7 +274,7 @@ export function StudentExploreInstitutes() {
 
               <div className="flex flex-1 flex-col justify-between p-4">
                 <div>
-                  <h4 className="font-display text-base font-semibold leading-snug text-[#0B1F3A] dark:text-slate-100">
+                  <h4 className="font-display text-base font-semibold leading-snug text-[#0B1F3A] group-hover:text-blue-700 dark:text-slate-100 dark:group-hover:text-blue-400">
                     {inst.name}
                   </h4>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -281,23 +282,21 @@ export function StudentExploreInstitutes() {
                   </p>
                 </div>
 
-                <Link
-                  href={`/student/institutes/${inst.id}`}
-                  className="mt-4 inline-flex w-fit items-center gap-1 rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
-                >
+                <span className="mt-4 inline-flex w-fit items-center gap-1 rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-[#14325c] dark:bg-blue-600 dark:group-hover:bg-blue-500">
                   Read More →
-                </Link>
+                </span>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       ) : (
-        /* LIST VIEW: Image, Name, Location, Description, Read More */
+        /* LIST VIEW: Image, Name, Location, Description, Read More — entire card clickable */
         <div className="space-y-3">
           {institutes.map((inst) => (
-            <div
+            <Link
               key={inst.id}
-              className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-shadow hover:shadow-md sm:flex-row sm:items-center dark:border-slate-800 dark:bg-[#0b1629]"
+              href={`/student/institutes/${inst.id}`}
+              className="group flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-all hover:border-blue-300 hover:shadow-md sm:flex-row sm:items-center dark:border-slate-800 dark:bg-[#0b1629] dark:hover:border-blue-700"
             >
               <div className="h-32 w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-28 sm:w-44 dark:bg-slate-900">
                 {inst.photoUrl ? (
@@ -305,7 +304,7 @@ export function StudentExploreInstitutes() {
                   <img
                     src={inst.photoUrl}
                     alt={inst.name}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-xs font-bold uppercase tracking-wider text-slate-400">
@@ -317,27 +316,24 @@ export function StudentExploreInstitutes() {
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h4 className="font-display text-lg font-semibold leading-snug text-[#0B1F3A] dark:text-slate-100">
+                    <h4 className="font-display text-lg font-semibold leading-snug text-[#0B1F3A] group-hover:text-blue-700 dark:text-slate-100 dark:group-hover:text-blue-400">
                       {inst.name}
                     </h4>
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       {formatLocation(inst)}
                     </p>
                   </div>
-                  <Link
-                    href={`/student/institutes/${inst.id}`}
-                    className="shrink-0 rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
-                  >
+                  <span className="shrink-0 rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-[#14325c] dark:bg-blue-600 dark:group-hover:bg-blue-500">
                     Read More →
-                  </Link>
+                  </span>
                 </div>
 
                 <p className="line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                   {inst.description ||
-                    "No description provided yet. Click Read More to view institute details and available courses."}
+                    "No description provided yet. Click to view institute details and available courses."}
                 </p>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}
