@@ -24,6 +24,7 @@ async function main() {
       "ALTER TABLE institutes ADD COLUMN IF NOT EXISTS photo_url TEXT;",
       "ALTER TABLE student_submissions ADD COLUMN IF NOT EXISTS photo_url TEXT;",
       "ALTER TABLE institute_members ADD COLUMN IF NOT EXISTS photo_url TEXT;",
+      "ALTER TABLE a2a_staff_members ADD COLUMN IF NOT EXISTS photo_url TEXT;",
     ];
 
     for (const stmt of statements) {

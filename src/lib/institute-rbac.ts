@@ -260,7 +260,7 @@ export async function resolveInstituteContext(
 
     if (inst) {
       const level = (
-        memberRow.isCreator
+        memberRow.isCreator || memberRow.accessLevel === "SUPER_ADMIN"
           ? "SUPER_ADMIN"
           : memberRow.accessLevel === "VC_REGISTRAR"
             ? "VC_REGISTRAR"

@@ -36,22 +36,45 @@ export function InstituteProfileSection({
   const [sections, setSections] = useState<InstituteCustomSection[]>(
     Array.isArray(institute.customSections) ? institute.customSections : [],
   );
+  const propSignature = JSON.stringify({
+    id: institute.id,
+    photoUrl: institute.photoUrl ?? "",
+    description: institute.description ?? "",
+    customSections: Array.isArray(institute.customSections)
+      ? institute.customSections
+      : [],
+  });
+  const [lastPropSignature, setLastPropSignature] = useState(propSignature);
+  if (propSignature !== lastPropSignature) {
+    setLastPropSignature(propSignature);
+    setPhotoUrl(institute.photoUrl ?? "");
+    setDescription(institute.description ?? "");
+    setSections(
+      Array.isArray(institute.customSections) ? institute.customSections : [],
+    );
+  }
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     onError(null);
+    setLocalError(null);
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      onError("Institute image must be a JPG, PNG, or WEBP file.");
+      const msg = "Institute image must be a JPG, PNG, or WEBP file.";
+      setLocalError(msg);
+      onError(msg);
       e.target.value = "";
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      onError(`Image "${file.name}" exceeds the 5 MB limit.`);
+      const msg = `Image "${file.name}" exceeds the 5 MB limit.`;
+      setLocalError(msg);
+      onError(msg);
       e.target.value = "";
       return;
     }
@@ -64,15 +87,23 @@ export function InstituteProfileSection({
         method: "POST",
         body: fd,
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.document?.url) {
-        const msg = data.error || "Failed to upload institute image.";
+        const msg =
+          data.error ||
+          `Failed to upload institute image (HTTP ${res.status}).`;
+        setLocalError(msg);
         onError(msg);
         showSnackbar(msg, "error");
         return;
       }
       setPhotoUrl(data.document.url);
       showSnackbar("Institute image uploaded. Click Save to publish.");
+    } catch {
+      const msg = "Network error while uploading institute image. Please try again.";
+      setLocalError(msg);
+      onError(msg);
+      showSnackbar(msg, "error");
     } finally {
       setUploadingPhoto(false);
       e.target.value = "";
@@ -119,6 +150,7 @@ export function InstituteProfileSection({
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     onError(null);
+    setLocalError(null);
     setSuccessMsg(null);
 
     const cleanedSections = sections
@@ -131,7 +163,9 @@ export function InstituteProfileSection({
 
     const incomplete = cleanedSections.find((s) => !s.title || !s.content);
     if (incomplete) {
-      onError("Each custom section must include both a title and content.");
+      const msg = "Each custom section must include both a title and content.";
+      setLocalError(msg);
+      onError(msg);
       return;
     }
 
@@ -146,9 +180,11 @@ export function InstituteProfileSection({
           customSections: cleanedSections,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = data.error || "Failed to save institute page.";
+        const msg =
+          data.error || `Failed to save institute page (HTTP ${res.status}).`;
+        setLocalError(msg);
         onError(msg);
         showSnackbar(msg, "error");
         return;
@@ -157,6 +193,11 @@ export function InstituteProfileSection({
       setSuccessMsg("Institute page updated successfully.");
       showSnackbar("Institute page updated successfully.");
       await onReload();
+    } catch {
+      const msg = "Network error while saving institute page. Please try again.";
+      setLocalError(msg);
+      onError(msg);
+      showSnackbar(msg, "error");
     } finally {
       setSaving(false);
     }
@@ -175,6 +216,12 @@ export function InstituteProfileSection({
           </p>
         </div>
       </div>
+
+      {localError && (
+        <p className="mt-4 rounded-lg bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
+          {localError}
+        </p>
+      )}
 
       {successMsg && (
         <p className="mt-4 rounded-lg bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
