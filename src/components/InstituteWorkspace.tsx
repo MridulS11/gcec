@@ -88,7 +88,12 @@ interface InstituteRecord {
   shortTag: string;
   name: string;
   website: string | null;
+  registrarPhone?: string | null;
   address: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  pincode?: string | null;
   countryCode: string;
   stateCode: string;
   cityCode: string;
@@ -1995,6 +2000,7 @@ export function InstituteWorkspace() {
           {currentTab === "INSTITUTE_PROFILE" && (
             <InstituteProfileSection
               institute={institute}
+              courses={courses}
               canEdit={
                 rbac.isSuperAdmin ||
                 rbac.accessLevel === "VC_REGISTRAR" ||

@@ -1,0 +1,1180 @@
+"use client";
+
+import { useState } from "react";
+import { showSnackbar } from "@/lib/snackbar";
+import {
+  MAX_CUSTOM_SECTIONS,
+  MAX_GRID_IMAGES,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
+  getSectionTypeLabel,
+  type ImageCaptionMode,
+  type InstituteCustomSection,
+  type SectionBlockType,
+} from "@/lib/institute-sections";
+import {
+  ImageEditorModal,
+  uploadEditedImage,
+  type EditedImagePayload,
+} from "./ImageEditorModal";
+import { InstituteSectionContent } from "./InstituteSectionRenderer";
+
+interface CoursePreviewItem {
+  id: number;
+  courseId?: string;
+  title: string;
+  durationYears?: number;
+  termType?: string;
+  feeAmount?: number | null;
+  feeCurrency?: string | null;
+}
+
+interface InstitutePageVisualEditorProps {
+  open: boolean;
+  institute: {
+    id: number;
+    name: string;
+    instituteCode: string;
+    website?: string | null;
+    registrarPhone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    country?: string | null;
+    pincode?: string | null;
+  };
+  courses?: CoursePreviewItem[];
+  photoUrl: string;
+  description: string;
+  sections: InstituteCustomSection[];
+  onChangePhotoUrl: (url: string) => void;
+  onChangeDescription: (desc: string) => void;
+  onChangeSections: (sections: InstituteCustomSection[]) => void;
+  onSave: () => Promise<boolean>;
+  saving: boolean;
+  onClose: () => void;
+}
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+function makeId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function InstitutePageVisualEditor({
+  open,
+  institute,
+  courses = [],
+  photoUrl,
+  description,
+  sections,
+  onChangePhotoUrl,
+  onChangeDescription,
+  onChangeSections,
+  onSave,
+  saving,
+  onClose,
+}: InstitutePageVisualEditorProps) {
+  const [previewMode, setPreviewMode] = useState(false);
+  const [expandedPreviewIds, setExpandedPreviewIds] = useState<string[]>([]);
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [editorError, setEditorError] = useState<string | null>(null);
+  const [pendingUpload, setPendingUpload] = useState<{
+    file: File;
+    target: "BANNER" | { sectionId: string };
+  } | null>(null);
+
+  if (!open) return null;
+
+  const locationStr = [institute.city, institute.state, institute.country]
+    .filter(Boolean)
+    .join(", ");
+
+  function togglePreviewSection(id: string) {
+    setExpandedPreviewIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
+
+  function addSection(type: SectionBlockType) {
+    if (sections.length >= MAX_CUSTOM_SECTIONS) {
+      setEditorError(`You can add up to ${MAX_CUSTOM_SECTIONS} sections.`);
+      return;
+    }
+    setEditorError(null);
+    const id = makeId("sec");
+    if (type === "TABLE") {
+      onChangeSections([
+        ...sections,
+        {
+          id,
+          type: "TABLE",
+          title: "",
+          content: "",
+          table: {
+            headers: ["Column 1", "Column 2"],
+            rows: [["", ""]],
+          },
+        },
+      ]);
+    } else if (type === "IMAGES") {
+      onChangeSections([
+        ...sections,
+        {
+          id,
+          type: "IMAGES",
+          title: "",
+          content: "",
+          images: {
+            columns: 2,
+            captionMode: "PER_IMAGE",
+            gridCaption: "",
+            items: [],
+          },
+        },
+      ]);
+    } else {
+      onChangeSections([
+        ...sections,
+        {
+          id,
+          type: "PARAGRAPH",
+          title: "",
+          content: "",
+          bulletPoints: [],
+        },
+      ]);
+    }
+  }
+
+  function updateSection(
+    id: string,
+    updater: (sec: InstituteCustomSection) => InstituteCustomSection,
+  ) {
+    onChangeSections(sections.map((s) => (s.id === id ? updater(s) : s)));
+  }
+
+  function moveSection(index: number, direction: -1 | 1) {
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= sections.length) return;
+    const copy = [...sections];
+    const temp = copy[index];
+    copy[index] = copy[nextIndex];
+    copy[nextIndex] = temp;
+    onChangeSections(copy);
+  }
+
+  function removeSection(id: string) {
+    onChangeSections(sections.filter((s) => s.id !== id));
+    setExpandedPreviewIds((prev) => prev.filter((item) => item !== id));
+  }
+
+  function handleSelectImageFile(
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: "BANNER" | { sectionId: string },
+  ) {
+    setEditorError(null);
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setEditorError("Images must be JPG, PNG, or WEBP files.");
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setEditorError(`"${file.name}" exceeds the 5 MB limit.`);
+      return;
+    }
+    if (target !== "BANNER") {
+      const sec = sections.find((s) => s.id === target.sectionId);
+      if ((sec?.images?.items.length ?? 0) >= MAX_GRID_IMAGES) {
+        setEditorError(
+          `Maximum ${MAX_GRID_IMAGES} images allowed per image grid.`,
+        );
+        return;
+      }
+    }
+    setPendingUpload({ file, target });
+  }
+
+  async function handleConfirmImageEdit(payload: EditedImagePayload) {
+    if (!pendingUpload) return;
+    const { target } = pendingUpload;
+    const key = target === "BANNER" ? "BANNER" : target.sectionId;
+    setUploadingKey(key);
+    setEditorError(null);
+
+    try {
+      const slot =
+        target === "BANNER" ? "institute_banner" : "institute_section_image";
+      const result = await uploadEditedImage({
+        originalFile: payload.originalFile,
+        processedBlob: payload.processedBlob,
+        slot,
+      });
+
+      if (target === "BANNER") {
+        onChangePhotoUrl(result.url);
+        showSnackbar("Banner image processed & updated.");
+      } else {
+        updateSection(target.sectionId, (sec) => {
+          const current = sec.images ?? {
+            columns: 2 as const,
+            captionMode: "PER_IMAGE" as ImageCaptionMode,
+            gridCaption: "",
+            items: [],
+          };
+          if (current.items.length >= MAX_GRID_IMAGES) return sec;
+          return {
+            ...sec,
+            type: "IMAGES",
+            images: {
+              ...current,
+              items: [
+                ...current.items,
+                { id: makeId("img"), url: result.url, caption: "" },
+              ],
+            },
+          };
+        });
+        showSnackbar("Section image processed & added to grid.");
+      }
+      setPendingUpload(null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Image upload failed.";
+      setEditorError(msg);
+      showSnackbar(msg, "error");
+    } finally {
+      setUploadingKey(null);
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Institute Landing Page Visual Editor"
+      className="fixed inset-0 z-40 flex flex-col bg-slate-100 dark:bg-[#07111f]"
+    >
+      {/* Sticky Top Editor Toolbar */}
+      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3 shadow-xs dark:border-slate-800 dark:bg-[#0b1629]">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-800 border border-blue-200 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300">
+            Visual Page Editor
+          </span>
+          <h2 className="text-sm font-bold text-[#0B1F3A] dark:text-slate-100">
+            {institute.name}{" "}
+            <span className="font-mono text-xs font-medium text-slate-500">
+              ({institute.instituteCode})
+            </span>
+          </h2>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => setPreviewMode(false)}
+              className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                !previewMode
+                  ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                  : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300"
+              }`}
+            >
+              Edit Mode
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewMode(true)}
+              className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                previewMode
+                  ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                  : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300"
+              }`}
+            >
+              Student Preview
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={saving || uploadingKey !== null}
+            onClick={() => void onSave()}
+            className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {saving ? "Saving..." : "Save & Publish"}
+          </button>
+
+          <button
+            type="button"
+            disabled={saving || uploadingKey !== null}
+            onClick={onClose}
+            className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+
+      {/* Scrollable Landing Page Canvas */}
+      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+        <div className="mx-auto w-full max-w-5xl space-y-6">
+          {editorError && (
+            <p className="rounded-xl bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
+              {editorError}
+            </p>
+          )}
+
+          {/* Hero / General Info Card (Exact Student View Layout) */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+            <div className="grid gap-0 md:grid-cols-[320px_1fr]">
+              <div className="relative aspect-[16/10] w-full bg-slate-100 md:aspect-auto md:min-h-[240px] dark:bg-slate-900">
+                {photoUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={photoUrl}
+                    alt={institute.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center font-mono text-lg font-bold text-slate-400">
+                    {institute.instituteCode}
+                  </div>
+                )}
+
+                {!previewMode && (
+                  <label className="absolute bottom-3 left-3 cursor-pointer rounded-lg bg-[#0B1F3A]/90 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#0B1F3A]">
+                    {uploadingKey === "BANNER"
+                      ? "Uploading..."
+                      : photoUrl
+                        ? "Change Banner"
+                        : "Upload Banner"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={uploadingKey !== null}
+                      onChange={(e) => handleSelectImageFile(e, "BANNER")}
+                    />
+                  </label>
+                )}
+              </div>
+
+              <div className="flex flex-col justify-between p-6">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-blue-800">
+                      {institute.instituteCode}
+                    </span>
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                      Validated Partner
+                    </span>
+                  </div>
+
+                  <h1 className="font-display mt-3 text-2xl font-semibold text-[#0B1F3A] sm:text-3xl dark:text-slate-100">
+                    {institute.name}
+                  </h1>
+
+                  {locationStr && (
+                    <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-400">
+                      {locationStr}
+                      {institute.pincode ? ` · ${institute.pincode}` : ""}
+                    </p>
+                  )}
+
+                  {previewMode ? (
+                    <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                      {description ||
+                        "No detailed description has been added by this institute yet."}
+                    </p>
+                  ) : (
+                    <textarea
+                      rows={4}
+                      maxLength={4000}
+                      value={description}
+                      onChange={(e) => onChangeDescription(e.target.value)}
+                      placeholder="Write your institute overview, accreditation, strengths, and mission..."
+                      className="mt-4 w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2.5 text-sm leading-relaxed text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  )}
+                </div>
+
+                <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                  {institute.address && (
+                    <span>
+                      <strong className="text-[#0B1F3A] dark:text-slate-200">
+                        Address:
+                      </strong>{" "}
+                      {institute.address}
+                    </span>
+                  )}
+                  {institute.registrarPhone && (
+                    <span>
+                      <strong className="text-[#0B1F3A] dark:text-slate-200">
+                        Registrar:
+                      </strong>{" "}
+                      {institute.registrarPhone}
+                    </span>
+                  )}
+                  {institute.website && (
+                    <span>
+                      <strong className="text-[#0B1F3A] dark:text-slate-200">
+                        Website:
+                      </strong>{" "}
+                      {institute.website}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Eligible Scholarships Preview Band */}
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-2xs dark:border-amber-900/50 dark:bg-amber-950/20">
+            <h3 className="font-display text-base font-semibold text-[#0B1F3A] dark:text-amber-200">
+              Eligible Scholarships
+            </h3>
+            <p className="mt-1 text-xs text-slate-600 dark:text-amber-100/70">
+              Scholarships linked to your institute by A2A appear automatically
+              in this top slot beneath General Information.
+            </p>
+          </div>
+
+          {/* Custom Page Sections */}
+          <div className="space-y-4">
+            {sections.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-[#0b1629]">
+                No custom sections added yet. Use the component toolbar below to
+                add a Paragraph / Points block, a customizable Table, or an
+                Image Grid (up to 8 images).
+              </div>
+            ) : (
+              sections.map((sec, idx) => {
+                const secType = sec.type ?? "PARAGRAPH";
+                const isPreviewOpen = expandedPreviewIds.includes(sec.id);
+
+                if (previewMode) {
+                  return (
+                    <div
+                      key={sec.id}
+                      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => togglePreviewSection(sec.id)}
+                        aria-expanded={isPreviewOpen}
+                        className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/60"
+                      >
+                        <h3 className="font-display text-lg font-semibold text-[#0B1F3A] dark:text-slate-100">
+                          {sec.title.trim() || `Untitled Section ${idx + 1}`}
+                        </h3>
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                            isPreviewOpen ? "rotate-180" : ""
+                          }`}
+                        >
+                          <polyline points="6 9 12 15 18 9" />
+                        </svg>
+                      </button>
+                      {isPreviewOpen && (
+                        <div className="border-t border-slate-100 px-6 py-4 dark:border-slate-800">
+                          <InstituteSectionContent section={sec} />
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={sec.id}
+                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-700 dark:bg-[#0b1629]"
+                  >
+                    {/* Section Controls Header */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/60">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          Section {idx + 1}
+                        </span>
+                        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                          {getSectionTypeLabel(sec)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveSection(idx, -1)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          ↑ Up
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === sections.length - 1}
+                          onClick={() => moveSection(idx, 1)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          ↓ Down
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeSection(sec.id)}
+                          className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4 p-5">
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={sec.title}
+                        onChange={(e) =>
+                          updateSection(sec.id, (s) => ({
+                            ...s,
+                            title: e.target.value,
+                          }))
+                        }
+                        placeholder="Section Title (e.g. Campus Facilities, Fee Breakdown, Photo Gallery)"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-[#0B1F3A] focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+
+                      {/* PARAGRAPH + OPTIONAL BULLET POINTS EDITOR */}
+                      {secType === "PARAGRAPH" && (
+                        <div className="space-y-3">
+                          <textarea
+                            rows={3}
+                            maxLength={5000}
+                            value={sec.content}
+                            onChange={(e) =>
+                              updateSection(sec.id, (s) => ({
+                                ...s,
+                                content: e.target.value,
+                              }))
+                            }
+                            placeholder="Write paragraph text (optional if using bullet points)..."
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          />
+
+                          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/40">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                Bullet Points ({sec.bulletPoints?.length ?? 0})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateSection(sec.id, (s) => ({
+                                    ...s,
+                                    bulletPoints: [...(s.bulletPoints ?? []), ""],
+                                  }))
+                                }
+                                className="text-xs font-bold text-blue-700 hover:underline dark:text-blue-400"
+                              >
+                                + Add Point
+                              </button>
+                            </div>
+
+                            {(sec.bulletPoints ?? []).length === 0 ? (
+                              <p className="text-[11px] text-slate-500">
+                                No bullet points added yet. Click &ldquo;+ Add
+                                Point&rdquo; to include list items under this
+                                section.
+                              </p>
+                            ) : (
+                              <div className="space-y-2">
+                                {(sec.bulletPoints ?? []).map((pt, ptIdx) => (
+                                  <div key={ptIdx} className="flex items-center gap-2">
+                                    <span className="text-sm font-bold text-slate-400">
+                                      •
+                                    </span>
+                                    <input
+                                      type="text"
+                                      maxLength={500}
+                                      value={pt}
+                                      onChange={(e) =>
+                                        updateSection(sec.id, (s) => {
+                                          const next = [...(s.bulletPoints ?? [])];
+                                          next[ptIdx] = e.target.value;
+                                          return { ...s, bulletPoints: next };
+                                        })
+                                      }
+                                      placeholder={`Point ${ptIdx + 1}`}
+                                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateSection(sec.id, (s) => ({
+                                          ...s,
+                                          bulletPoints: (
+                                            s.bulletPoints ?? []
+                                          ).filter((_, i) => i !== ptIdx),
+                                        }))
+                                      }
+                                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-500 hover:bg-red-50 hover:text-red-600 dark:border-slate-700 dark:bg-slate-800"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* TABLE EDITOR */}
+                      {secType === "TABLE" && (() => {
+                        const headers = sec.table?.headers ?? [
+                          "Column 1",
+                          "Column 2",
+                        ];
+                        const rows = sec.table?.rows ?? [["" , ""]];
+
+                        return (
+                          <div className="space-y-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={headers.length >= MAX_TABLE_COLUMNS}
+                                onClick={() =>
+                                  updateSection(sec.id, (s) => {
+                                    const cur = s.table ?? {
+                                      headers: ["Column 1"],
+                                      rows: [[""]],
+                                    };
+                                    return {
+                                      ...s,
+                                      table: {
+                                        headers: [
+                                          ...cur.headers,
+                                          `Column ${cur.headers.length + 1}`,
+                                        ],
+                                        rows: cur.rows.map((r) => [...r, ""]),
+                                      },
+                                    };
+                                  })
+                                }
+                                className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-40"
+                              >
+                                + Add Column ({headers.length}/{MAX_TABLE_COLUMNS})
+                              </button>
+                              <button
+                                type="button"
+                                disabled={rows.length >= MAX_TABLE_ROWS}
+                                onClick={() =>
+                                  updateSection(sec.id, (s) => {
+                                    const cur = s.table ?? {
+                                      headers: ["Column 1", "Column 2"],
+                                      rows: [],
+                                    };
+                                    return {
+                                      ...s,
+                                      table: {
+                                        headers: cur.headers,
+                                        rows: [
+                                          ...cur.rows,
+                                          cur.headers.map(() => ""),
+                                        ],
+                                      },
+                                    };
+                                  })
+                                }
+                                className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-40"
+                              >
+                                + Add Row ({rows.length}/{MAX_TABLE_ROWS})
+                              </button>
+                            </div>
+
+                            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                              <table className="w-full border-collapse text-xs">
+                                <thead>
+                                  <tr className="bg-slate-100 dark:bg-slate-800">
+                                    {headers.map((h, colIdx) => (
+                                      <th
+                                        key={colIdx}
+                                        className="min-w-[140px] border-b border-r border-slate-200 p-2 last:border-r-0 dark:border-slate-700"
+                                      >
+                                        <div className="flex items-center gap-1">
+                                          <input
+                                            type="text"
+                                            maxLength={120}
+                                            value={h}
+                                            onChange={(e) =>
+                                              updateSection(sec.id, (s) => {
+                                                const cur = s.table ?? {
+                                                  headers,
+                                                  rows,
+                                                };
+                                                const nextHeaders = [...cur.headers];
+                                                nextHeaders[colIdx] =
+                                                  e.target.value;
+                                                return {
+                                                  ...s,
+                                                  table: {
+                                                    headers: nextHeaders,
+                                                    rows: cur.rows,
+                                                  },
+                                                };
+                                              })
+                                            }
+                                            placeholder={`Header ${colIdx + 1}`}
+                                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1 font-bold text-[#0B1F3A] focus:border-blue-600 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                                          />
+                                          {headers.length > 1 && (
+                                            <button
+                                              type="button"
+                                              title="Remove column"
+                                              onClick={() =>
+                                                updateSection(sec.id, (s) => {
+                                                  const cur = s.table ?? {
+                                                    headers,
+                                                    rows,
+                                                  };
+                                                  return {
+                                                    ...s,
+                                                    table: {
+                                                      headers: cur.headers.filter(
+                                                        (_, i) => i !== colIdx,
+                                                      ),
+                                                      rows: cur.rows.map((r) =>
+                                                        r.filter(
+                                                          (_, i) => i !== colIdx,
+                                                        ),
+                                                      ),
+                                                    },
+                                                  };
+                                                })
+                                              }
+                                              className="shrink-0 rounded px-1.5 py-1 text-[10px] text-red-600 hover:bg-red-50"
+                                            >
+                                              ✕
+                                            </button>
+                                          )}
+                                        </div>
+                                      </th>
+                                    ))}
+                                    <th className="w-10 border-b border-slate-200 p-2 dark:border-slate-700" />
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {rows.map((row, rowIdx) => (
+                                    <tr key={rowIdx}>
+                                      {headers.map((_, colIdx) => (
+                                        <td
+                                          key={colIdx}
+                                          className="border-b border-r border-slate-200 p-1.5 dark:border-slate-700"
+                                        >
+                                          <input
+                                            type="text"
+                                            maxLength={500}
+                                            value={row[colIdx] ?? ""}
+                                            onChange={(e) =>
+                                              updateSection(sec.id, (s) => {
+                                                const cur = s.table ?? {
+                                                  headers,
+                                                  rows,
+                                                };
+                                                const nextRows = cur.rows.map(
+                                                  (r, ri) =>
+                                                    ri === rowIdx
+                                                      ? headers.map((__, ci) =>
+                                                          ci === colIdx
+                                                            ? e.target.value
+                                                            : (r[ci] ?? ""),
+                                                        )
+                                                      : r,
+                                                );
+                                                return {
+                                                  ...s,
+                                                  table: {
+                                                    headers: cur.headers,
+                                                    rows: nextRows,
+                                                  },
+                                                };
+                                              })
+                                            }
+                                            placeholder="Value"
+                                            className="w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-800 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                          />
+                                        </td>
+                                      ))}
+                                      <td className="border-b border-slate-200 p-1.5 text-center dark:border-slate-700">
+                                        {rows.length > 1 && (
+                                          <button
+                                            type="button"
+                                            title="Remove row"
+                                            onClick={() =>
+                                              updateSection(sec.id, (s) => {
+                                                const cur = s.table ?? {
+                                                  headers,
+                                                  rows,
+                                                };
+                                                return {
+                                                  ...s,
+                                                  table: {
+                                                    headers: cur.headers,
+                                                    rows: cur.rows.filter(
+                                                      (_, ri) => ri !== rowIdx,
+                                                    ),
+                                                  },
+                                                };
+                                              })
+                                            }
+                                            className="rounded px-1.5 py-1 text-[10px] text-red-600 hover:bg-red-50"
+                                          >
+                                            ✕
+                                          </button>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {/* IMAGES & IMAGE GRID EDITOR (UP TO 8 IMAGES) */}
+                      {secType === "IMAGES" && (() => {
+                        const imgBlock = sec.images ?? {
+                          columns: 2 as const,
+                          captionMode: "PER_IMAGE" as ImageCaptionMode,
+                          gridCaption: "",
+                          items: [],
+                        };
+                        const showPerImage =
+                          imgBlock.captionMode === "PER_IMAGE" ||
+                          imgBlock.captionMode === "BOTH";
+                        const showPerGrid =
+                          imgBlock.captionMode === "PER_GRID" ||
+                          imgBlock.captionMode === "BOTH";
+
+                        return (
+                          <div className="space-y-4">
+                            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/40">
+                              <div className="flex items-center gap-2">
+                                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                  Grid Columns
+                                </label>
+                                <select
+                                  value={imgBlock.columns}
+                                  onChange={(e) =>
+                                    updateSection(sec.id, (s) => ({
+                                      ...s,
+                                      images: {
+                                        ...imgBlock,
+                                        columns: Number(e.target.value) as
+                                          | 1
+                                          | 2
+                                          | 3
+                                          | 4,
+                                      },
+                                    }))
+                                  }
+                                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                >
+                                  <option value={1}>1 Column</option>
+                                  <option value={2}>2 Columns</option>
+                                  <option value={3}>3 Columns</option>
+                                  <option value={4}>4 Columns</option>
+                                </select>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                  Captions
+                                </label>
+                                <select
+                                  value={imgBlock.captionMode}
+                                  onChange={(e) =>
+                                    updateSection(sec.id, (s) => ({
+                                      ...s,
+                                      images: {
+                                        ...imgBlock,
+                                        captionMode: e.target
+                                          .value as ImageCaptionMode,
+                                      },
+                                    }))
+                                  }
+                                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                >
+                                  <option value="PER_IMAGE">Per Image</option>
+                                  <option value="PER_GRID">Per Grid</option>
+                                  <option value="BOTH">Both</option>
+                                </select>
+                              </div>
+
+                              <label
+                                className={`ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white ${
+                                  imgBlock.items.length >= MAX_GRID_IMAGES ||
+                                  uploadingKey !== null
+                                    ? "cursor-not-allowed bg-slate-400"
+                                    : "bg-[#0B1F3A] hover:bg-[#14325c] dark:bg-blue-600"
+                                }`}
+                              >
+                                {uploadingKey === sec.id
+                                  ? "Uploading..."
+                                  : `+ Upload Image (${imgBlock.items.length}/${MAX_GRID_IMAGES})`}
+                                <input
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp"
+                                  className="hidden"
+                                  disabled={
+                                    imgBlock.items.length >= MAX_GRID_IMAGES ||
+                                    uploadingKey !== null
+                                  }
+                                  onChange={(e) =>
+                                    handleSelectImageFile(e, {
+                                      sectionId: sec.id,
+                                    })
+                                  }
+                                />
+                              </label>
+                            </div>
+
+                            {imgBlock.items.length === 0 ? (
+                              <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-xs text-slate-500 dark:border-slate-700">
+                                No images uploaded yet. Click &ldquo;+ Upload
+                                Image&rdquo; to add up to {MAX_GRID_IMAGES}{" "}
+                                images.
+                              </p>
+                            ) : (
+                              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                {imgBlock.items.map((img, imgIdx) => (
+                                  <div
+                                    key={img.id}
+                                    className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
+                                  >
+                                    <div className="relative aspect-[16/10] bg-slate-200 dark:bg-slate-800">
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={img.url}
+                                        alt={
+                                          img.caption || `Image ${imgIdx + 1}`
+                                        }
+                                        className="h-full w-full object-cover"
+                                      />
+                                      <div className="absolute right-2 top-2 flex items-center gap-1">
+                                        <button
+                                          type="button"
+                                          disabled={imgIdx === 0}
+                                          onClick={() =>
+                                            updateSection(sec.id, (s) => {
+                                              const items = [
+                                                ...(s.images?.items ?? []),
+                                              ];
+                                              if (imgIdx === 0) return s;
+                                              const t = items[imgIdx];
+                                              items[imgIdx] = items[imgIdx - 1];
+                                              items[imgIdx - 1] = t;
+                                              return {
+                                                ...s,
+                                                images: { ...imgBlock, items },
+                                              };
+                                            })
+                                          }
+                                          className="rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 disabled:opacity-40"
+                                        >
+                                          ←
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={
+                                            imgIdx === imgBlock.items.length - 1
+                                          }
+                                          onClick={() =>
+                                            updateSection(sec.id, (s) => {
+                                              const items = [
+                                                ...(s.images?.items ?? []),
+                                              ];
+                                              if (imgIdx >= items.length - 1)
+                                                return s;
+                                              const t = items[imgIdx];
+                                              items[imgIdx] = items[imgIdx + 1];
+                                              items[imgIdx + 1] = t;
+                                              return {
+                                                ...s,
+                                                images: { ...imgBlock, items },
+                                              };
+                                            })
+                                          }
+                                          className="rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 disabled:opacity-40"
+                                        >
+                                          →
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            updateSection(sec.id, (s) => ({
+                                              ...s,
+                                              images: {
+                                                ...imgBlock,
+                                                items: imgBlock.items.filter(
+                                                  (it) => it.id !== img.id,
+                                                ),
+                                              },
+                                            }))
+                                          }
+                                          className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-red-700"
+                                        >
+                                          ✕
+                                        </button>
+                                      </div>
+                                    </div>
+                                    {showPerImage && (
+                                      <div className="p-2">
+                                        <input
+                                          type="text"
+                                          maxLength={300}
+                                          value={img.caption ?? ""}
+                                          onChange={(e) =>
+                                            updateSection(sec.id, (s) => ({
+                                              ...s,
+                                              images: {
+                                                ...imgBlock,
+                                                items: imgBlock.items.map((it) =>
+                                                  it.id === img.id
+                                                    ? {
+                                                        ...it,
+                                                        caption: e.target.value,
+                                                      }
+                                                    : it,
+                                                ),
+                                              },
+                                            }))
+                                          }
+                                          placeholder={`Caption for image ${imgIdx + 1}`}
+                                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                        />
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {showPerGrid && (
+                              <div>
+                                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                  Grid Caption
+                                </label>
+                                <input
+                                  type="text"
+                                  maxLength={500}
+                                  value={imgBlock.gridCaption ?? ""}
+                                  onChange={(e) =>
+                                    updateSection(sec.id, (s) => ({
+                                      ...s,
+                                      images: {
+                                        ...imgBlock,
+                                        gridCaption: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  placeholder="Optional caption shown below the entire image grid..."
+                                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Add Component Bar */}
+          {!previewMode && (
+            <div className="rounded-2xl border border-dashed border-blue-300 bg-blue-50/60 p-4 dark:border-blue-800 dark:bg-blue-950/20">
+              <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-blue-900 dark:text-blue-300">
+                Add Component Section ({sections.length}/{MAX_CUSTOM_SECTIONS})
+              </p>
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  disabled={sections.length >= MAX_CUSTOM_SECTIONS}
+                  onClick={() => addSection("PARAGRAPH")}
+                  className="rounded-xl border border-blue-200 bg-white px-4 py-2 text-xs font-semibold text-[#0B1F3A] shadow-2xs hover:bg-blue-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                >
+                  + Paragraph / Points
+                </button>
+                <button
+                  type="button"
+                  disabled={sections.length >= MAX_CUSTOM_SECTIONS}
+                  onClick={() => addSection("TABLE")}
+                  className="rounded-xl border border-blue-200 bg-white px-4 py-2 text-xs font-semibold text-[#0B1F3A] shadow-2xs hover:bg-blue-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                >
+                  + Table
+                </button>
+                <button
+                  type="button"
+                  disabled={sections.length >= MAX_CUSTOM_SECTIONS}
+                  onClick={() => addSection("IMAGES")}
+                  className="rounded-xl border border-blue-200 bg-white px-4 py-2 text-xs font-semibold text-[#0B1F3A] shadow-2xs hover:bg-blue-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                >
+                  + Image / Grid (max {MAX_GRID_IMAGES})
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Courses Offered Preview Card */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+            <h3 className="font-display text-lg font-semibold text-[#0B1F3A] dark:text-slate-100">
+              Courses Offered ({courses.length})
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Automatically synced from your Add Courses tab with Year →
+              Semester/Trimester cascading subjects.
+            </p>
+            {courses.length > 0 && (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {courses.slice(0, 6).map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    <span className="truncate font-semibold text-[#0B1F3A] dark:text-slate-100">
+                      {c.title}
+                    </span>
+                    <span className="ml-2 shrink-0 font-mono text-[10px] text-slate-500">
+                      {c.durationYears ? `${c.durationYears}y` : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <ImageEditorModal
+        file={pendingUpload?.file ?? null}
+        preset="BANNER_16_10"
+        title={
+          pendingUpload?.target === "BANNER"
+            ? "Adjust Institute Banner Image"
+            : "Adjust Section Image"
+        }
+        uploading={uploadingKey !== null}
+        onCancel={() => setPendingUpload(null)}
+        onConfirm={handleConfirmImageEdit}
+      />
+    </div>
+  );
+}

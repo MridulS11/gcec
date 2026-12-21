@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-
-interface InstituteCustomSection {
-  id: string;
-  title: string;
-  content: string;
-}
+import {
+  normalizeCustomSections,
+  type InstituteCustomSection,
+} from "@/lib/institute-sections";
+import { InstituteSectionContent } from "./InstituteSectionRenderer";
 
 interface InstituteDetail {
   id: number;
@@ -203,9 +202,7 @@ export function StudentInstituteDetailView({
   ]
     .filter(Boolean)
     .join(", ");
-  const customSections = Array.isArray(institute.customSections)
-    ? institute.customSections
-    : [];
+  const customSections = normalizeCustomSections(institute.customSections);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-6 py-8">
@@ -366,9 +363,7 @@ export function StudentInstituteDetailView({
                 </button>
                 {isOpen && (
                   <div className="border-t border-slate-100 px-6 py-4 dark:border-slate-800">
-                    <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                      {sec.content}
-                    </p>
+                    <InstituteSectionContent section={sec} />
                   </div>
                 )}
               </div>

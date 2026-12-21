@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
 import { db } from "@/db";
 import { institutes } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
@@ -8,18 +7,7 @@ import {
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
-
-const CustomSectionSchema = z.object({
-  id: z.string().trim().min(1).max(80),
-  title: z.string().trim().min(1, "Section title is required").max(120),
-  content: z.string().trim().min(1, "Section content is required").max(5000),
-});
-
-const UpdateInstituteProfileSchema = z.object({
-  description: z.string().trim().max(4000).nullable().optional(),
-  photoUrl: z.string().trim().max(1000).nullable().optional(),
-  customSections: z.array(CustomSectionSchema).max(20).optional(),
-});
+import { UpdateInstituteProfileSchema } from "@/lib/institute-sections";
 
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession();

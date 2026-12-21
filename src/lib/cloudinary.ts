@@ -150,7 +150,11 @@ export async function uploadProcessedImageSet(params: {
   processedDataUri: string;
   scope: "student" | "institute" | "staff";
   uploaderId: string;
-  slot: "student_photo" | "institute_banner" | "staff_photo";
+  slot:
+    | "student_photo"
+    | "institute_banner"
+    | "staff_photo"
+    | "institute_section_image";
 }): Promise<ProcessedImageSetResult> {
   const safeId =
     params.uploaderId
@@ -161,13 +165,19 @@ export async function uploadProcessedImageSet(params: {
 
   const subFolder = `${params.scope}/${safeId}`;
   const fullFolder = resolveGcecFolder(subFolder);
-  const isBanner = params.slot === "institute_banner";
+  const isBanner =
+    params.slot === "institute_banner" ||
+    params.slot === "institute_section_image";
   const thumbWidth = isBanner ? 400 : 160;
   const thumbHeight = isBanner ? 250 : 160;
+  const assetPrefix =
+    params.slot === "institute_section_image"
+      ? `section-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+      : params.slot;
 
   const original = await uploadToGcecCloudinary(params.originalDataUri, {
     subFolder,
-    publicId: `${params.slot}-original`,
+    publicId: `${assetPrefix}-original`,
     resourceType: "image",
     overwrite: true,
     useFilename: false,
@@ -176,7 +186,7 @@ export async function uploadProcessedImageSet(params: {
 
   const processed = await uploadToGcecCloudinary(params.processedDataUri, {
     subFolder,
-    publicId: `${params.slot}-processed`,
+    publicId: `${assetPrefix}-processed`,
     resourceType: "image",
     overwrite: true,
     useFilename: false,
@@ -185,7 +195,7 @@ export async function uploadProcessedImageSet(params: {
 
   const webp = await uploadToGcecCloudinary(params.processedDataUri, {
     subFolder,
-    publicId: `${params.slot}-webp`,
+    publicId: `${assetPrefix}-webp`,
     resourceType: "image",
     format: "webp",
     overwrite: true,
@@ -196,7 +206,7 @@ export async function uploadProcessedImageSet(params: {
 
   const thumbnail = await uploadToGcecCloudinary(params.processedDataUri, {
     subFolder,
-    publicId: `${params.slot}-thumbnail`,
+    publicId: `${assetPrefix}-thumbnail`,
     resourceType: "image",
     format: "webp",
     overwrite: true,

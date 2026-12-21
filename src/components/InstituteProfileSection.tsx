@@ -3,15 +3,28 @@
 import { useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import {
+  getSectionTypeLabel,
+  normalizeCustomSections,
+  type InstituteCustomSection,
+} from "@/lib/institute-sections";
+import {
   ImageEditorModal,
   uploadEditedImage,
   type EditedImagePayload,
 } from "./ImageEditorModal";
+import { InstitutePageVisualEditor } from "./InstitutePageVisualEditor";
+import { InstituteSectionContent } from "./InstituteSectionRenderer";
 
-export interface InstituteCustomSection {
-  id: string;
+export type { InstituteCustomSection };
+
+interface CoursePreviewItem {
+  id: number;
+  courseId?: string;
   title: string;
-  content: string;
+  durationYears?: number;
+  termType?: string;
+  feeAmount?: number | null;
+  feeCurrency?: string | null;
 }
 
 interface InstituteProfileSectionProps {
@@ -21,8 +34,16 @@ interface InstituteProfileSectionProps {
     instituteCode: string;
     photoUrl?: string | null;
     description?: string | null;
+    website?: string | null;
+    registrarPhone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    country?: string | null;
+    pincode?: string | null;
     customSections?: InstituteCustomSection[];
   };
+  courses?: CoursePreviewItem[];
   canEdit: boolean;
   onReload: () => Promise<void>;
   onError: (msg: string | null) => void;
@@ -32,6 +53,7 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 export function InstituteProfileSection({
   institute,
+  courses = [],
   canEdit,
   onReload,
   onError,
@@ -39,24 +61,20 @@ export function InstituteProfileSection({
   const [photoUrl, setPhotoUrl] = useState(institute.photoUrl ?? "");
   const [description, setDescription] = useState(institute.description ?? "");
   const [sections, setSections] = useState<InstituteCustomSection[]>(
-    Array.isArray(institute.customSections) ? institute.customSections : [],
+    normalizeCustomSections(institute.customSections),
   );
   const propSignature = JSON.stringify({
     id: institute.id,
     photoUrl: institute.photoUrl ?? "",
     description: institute.description ?? "",
-    customSections: Array.isArray(institute.customSections)
-      ? institute.customSections
-      : [],
+    customSections: normalizeCustomSections(institute.customSections),
   });
   const [lastPropSignature, setLastPropSignature] = useState(propSignature);
   if (propSignature !== lastPropSignature) {
     setLastPropSignature(propSignature);
     setPhotoUrl(institute.photoUrl ?? "");
     setDescription(institute.description ?? "");
-    setSections(
-      Array.isArray(institute.customSections) ? institute.customSections : [],
-    );
+    setSections(normalizeCustomSections(institute.customSections));
   }
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
@@ -64,6 +82,7 @@ export function InstituteProfileSection({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [expandedSectionIds, setExpandedSectionIds] = useState<string[]>([]);
+  const [visualEditorOpen, setVisualEditorOpen] = useState(false);
 
   function toggleSection(id: string) {
     setExpandedSectionIds((prev) =>
@@ -162,29 +181,59 @@ export function InstituteProfileSection({
     });
   }
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
+  async function saveProfile(): Promise<boolean> {
     onError(null);
     setLocalError(null);
     setSuccessMsg(null);
 
-    const cleanedSections = sections
-      .map((s) => ({
-        id: s.id,
-        title: s.title.trim(),
-        content: s.content.trim(),
-      }))
-      .filter((s) => s.title || s.content);
+    const cleanedSections: InstituteCustomSection[] = sections
+      .map((s) => {
+        const type = s.type ?? "PARAGRAPH";
+        return {
+          id: s.id,
+          title: s.title.trim(),
+          type,
+          content: (s.content ?? "").trim(),
+          bulletPoints:
+            type === "PARAGRAPH" && Array.isArray(s.bulletPoints)
+              ? s.bulletPoints.map((p) => p.trim()).filter(Boolean)
+              : undefined,
+          table: type === "TABLE" ? s.table : undefined,
+          images: type === "IMAGES" ? s.images : undefined,
+        };
+      })
+      .filter((s) => {
+        if (s.title) return true;
+        if (s.type === "TABLE") return Boolean(s.table?.headers.length);
+        if (s.type === "IMAGES") return Boolean(s.images?.items.length);
+        return Boolean(s.content || (s.bulletPoints && s.bulletPoints.length > 0));
+      });
 
-    const incomplete = cleanedSections.find((s) => !s.title || !s.content);
-    if (incomplete) {
+    const missingTitle = cleanedSections.find((s) => !s.title);
+    if (missingTitle) {
       setExpandedSectionIds((prev) =>
-        prev.includes(incomplete.id) ? prev : [...prev, incomplete.id],
+        prev.includes(missingTitle.id) ? prev : [...prev, missingTitle.id],
       );
-      const msg = "Each custom section must include both a title and content.";
+      const msg = "Every custom section must have a title.";
       setLocalError(msg);
       onError(msg);
-      return;
+      return false;
+    }
+
+    const emptyParagraph = cleanedSections.find(
+      (s) =>
+        s.type === "PARAGRAPH" &&
+        !s.content &&
+        (!s.bulletPoints || s.bulletPoints.length === 0),
+    );
+    if (emptyParagraph) {
+      setExpandedSectionIds((prev) =>
+        prev.includes(emptyParagraph.id) ? prev : [...prev, emptyParagraph.id],
+      );
+      const msg = `Section "${emptyParagraph.title}" needs paragraph text or at least one bullet point.`;
+      setLocalError(msg);
+      onError(msg);
+      return false;
     }
 
     setSaving(true);
@@ -205,20 +254,27 @@ export function InstituteProfileSection({
         setLocalError(msg);
         onError(msg);
         showSnackbar(msg, "error");
-        return;
+        return false;
       }
       setSections(cleanedSections);
       setSuccessMsg("Institute page updated successfully.");
       showSnackbar("Institute page updated successfully.");
       await onReload();
+      return true;
     } catch {
       const msg = "Network error while saving institute page. Please try again.";
       setLocalError(msg);
       onError(msg);
       showSnackbar(msg, "error");
+      return false;
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    await saveProfile();
   }
 
   return (
@@ -233,6 +289,15 @@ export function InstituteProfileSection({
             when exploring {institute.name} ({institute.instituteCode}).
           </p>
         </div>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => setVisualEditorOpen(true)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+          >
+            Open in Editor →
+          </button>
+        )}
       </div>
 
       {localError && (
@@ -358,8 +423,11 @@ export function InstituteProfileSection({
                         className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="shrink-0 rounded-md bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          <span className="shrink-0 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                             Section {idx + 1}
+                          </span>
+                          <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                            {getSectionTypeLabel(sec)}
                           </span>
                           <span className="truncate text-xs font-bold text-[#0B1F3A] dark:text-slate-100">
                             {sec.title.trim() || "Untitled Section"}
@@ -409,33 +477,66 @@ export function InstituteProfileSection({
 
                     {isOpen && (
                       <div className="space-y-3 border-t border-slate-200 p-4 dark:border-slate-700">
-                        <input
-                          type="text"
-                          disabled={!canEdit}
-                          maxLength={120}
-                          value={sec.title}
-                          onChange={(e) =>
-                            handleUpdateSection(sec.id, "title", e.target.value)
-                          }
-                          placeholder="Section Title (e.g. Campus Facilities & Hostels)"
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                        />
+                        {(sec.type ?? "PARAGRAPH") === "PARAGRAPH" ? (
+                          <>
+                            <input
+                              type="text"
+                              disabled={!canEdit}
+                              maxLength={120}
+                              value={sec.title}
+                              onChange={(e) =>
+                                handleUpdateSection(
+                                  sec.id,
+                                  "title",
+                                  e.target.value,
+                                )
+                              }
+                              placeholder="Section Title (e.g. Campus Facilities & Hostels)"
+                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                            />
 
-                        <textarea
-                          rows={3}
-                          disabled={!canEdit}
-                          maxLength={5000}
-                          value={sec.content}
-                          onChange={(e) =>
-                            handleUpdateSection(
-                              sec.id,
-                              "content",
-                              e.target.value,
-                            )
-                          }
-                          placeholder="Write the details for this section..."
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                        />
+                            <textarea
+                              rows={3}
+                              disabled={!canEdit}
+                              maxLength={5000}
+                              value={sec.content}
+                              onChange={(e) =>
+                                handleUpdateSection(
+                                  sec.id,
+                                  "content",
+                                  e.target.value,
+                                )
+                              }
+                              placeholder="Write the details for this section..."
+                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                            />
+
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={() => setVisualEditorOpen(true)}
+                                className="text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                              >
+                                Add bullet points, tables, or images in Visual
+                                Editor →
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <div className="space-y-3">
+                            <InstituteSectionContent section={sec} />
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={() => setVisualEditorOpen(true)}
+                                className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
+                              >
+                                Edit this {getSectionTypeLabel(sec)} in Visual
+                                Editor →
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -465,6 +566,21 @@ export function InstituteProfileSection({
         uploading={uploadingPhoto}
         onCancel={() => setPendingPhotoFile(null)}
         onConfirm={handleConfirmPhotoEdit}
+      />
+
+      <InstitutePageVisualEditor
+        open={visualEditorOpen}
+        institute={institute}
+        courses={courses}
+        photoUrl={photoUrl}
+        description={description}
+        sections={sections}
+        onChangePhotoUrl={setPhotoUrl}
+        onChangeDescription={setDescription}
+        onChangeSections={setSections}
+        onSave={saveProfile}
+        saving={saving}
+        onClose={() => setVisualEditorOpen(false)}
       />
     </div>
   );

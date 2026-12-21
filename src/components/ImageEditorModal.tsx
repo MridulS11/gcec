@@ -6,7 +6,8 @@ export type ImageFramePreset = "AVATAR_1_1" | "BANNER_16_10";
 export type ImageUploadSlot =
   | "student_photo"
   | "institute_banner"
-  | "staff_photo";
+  | "staff_photo"
+  | "institute_section_image";
 
 export interface EditedImagePayload {
   originalFile: File;

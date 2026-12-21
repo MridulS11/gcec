@@ -19,9 +19,14 @@ const ALLOWED_SLOTS = new Set([
   "student_photo",
   "institute_banner",
   "staff_photo",
+  "institute_section_image",
 ]);
 
-type UploadSlot = "student_photo" | "institute_banner" | "staff_photo";
+type UploadSlot =
+  | "student_photo"
+  | "institute_banner"
+  | "staff_photo"
+  | "institute_section_image";
 
 function sanitizeFolderId(raw: string): string {
   return (
@@ -56,7 +61,7 @@ async function resolveUploaderIdentity(
         };
       }
 
-      if (slot === "institute_banner") {
+      if (slot === "institute_banner" || slot === "institute_section_image") {
         const [owned] = await db
           .select({ instituteCode: institutes.instituteCode })
           .from(institutes)
@@ -146,7 +151,7 @@ export async function POST(req: NextRequest) {
 
   const allowedByPortal: Record<string, UploadSlot[]> = {
     STUDENT: ["student_photo"],
-    INSTITUTE: ["institute_banner", "staff_photo"],
+    INSTITUTE: ["institute_banner", "staff_photo", "institute_section_image"],
     A2A: ["staff_photo"],
   };
   if (!allowedByPortal[session.portal]?.includes(slot)) {
