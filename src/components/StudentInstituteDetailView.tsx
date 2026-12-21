@@ -78,6 +78,7 @@ export function StudentInstituteDetailView({
   const [expandedTopicSubjectIds, setExpandedTopicSubjectIds] = useState<
     number[]
   >([]);
+  const [reloadTick, setReloadTick] = useState(0);
 
   function toggleStringKey(
     setter: React.Dispatch<React.SetStateAction<string[]>>,
@@ -99,34 +100,68 @@ export function StudentInstituteDetailView({
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/student/institutes/${encodeURIComponent(instituteId)}`, {
-      cache: "no-store",
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        return { ok: res.ok, data };
-      })
-      .then(({ ok, data }) => {
-        if (!active) return;
-        if (!ok || !data.institute) {
-          setError(data.error || "Institute not found.");
+
+    async function loadDetail() {
+      setLoading(true);
+      setError(null);
+
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const res = await fetch(
+            `/api/student/institutes/${encodeURIComponent(instituteId)}`,
+            { cache: "no-store" },
+          );
+          const data = (await res.json().catch(() => ({}))) as {
+            error?: string;
+            institute?: InstituteDetail;
+            courses?: CourseDetail[];
+            subjects?: SubjectDetail[];
+            scholarships?: ScholarshipDetail[];
+          };
+
+          if (res.status >= 500 && attempt < 3) {
+            await new Promise((r) => setTimeout(r, 350 * attempt));
+            if (!active) return;
+            continue;
+          }
+
+          if (!active) return;
+          if (!res.ok || !data.institute) {
+            setError(
+              data.error ||
+                (res.status >= 500
+                  ? "Unable to load institute details right now. Please try again."
+                  : "Institute not found."),
+            );
+            setLoading(false);
+            return;
+          }
+
+          setInstitute(data.institute);
+          setCourses(data.courses || []);
+          setSubjects(data.subjects || []);
+          setScholarships(data.scholarships || []);
+          setLoading(false);
           return;
+        } catch {
+          if (attempt < 3) {
+            await new Promise((r) => setTimeout(r, 350 * attempt));
+            if (!active) return;
+            continue;
+          }
+          if (active) {
+            setError("Network error while loading institute page.");
+            setLoading(false);
+          }
         }
-        setInstitute(data.institute);
-        setCourses(data.courses || []);
-        setSubjects(data.subjects || []);
-        setScholarships(data.scholarships || []);
-      })
-      .catch(() => {
-        if (active) setError("Network error while loading institute page.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      }
+    }
+
+    void loadDetail();
     return () => {
       active = false;
     };
-  }, [instituteId]);
+  }, [instituteId, reloadTick]);
 
   if (loading) {
     return (
@@ -147,8 +182,15 @@ export function StudentInstituteDetailView({
         >
           ← Back to Student Portal
         </Link>
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-semibold text-red-700">
-          {error || "Institute not found."}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-semibold text-red-700">
+          <span>{error || "Institute not found."}</span>
+          <button
+            type="button"
+            onClick={() => setReloadTick((t) => t + 1)}
+            className="shrink-0 rounded-lg border border-red-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+          >
+            Try Again
+          </button>
         </div>
       </div>
     );

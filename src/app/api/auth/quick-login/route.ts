@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { db, withDbRetry } from "@/db";
 import { studentSubmissions } from "@/db/schema";
 import {
   SESSION_COOKIE_NAME,
@@ -129,7 +129,15 @@ export async function POST(req: NextRequest) {
   }
 
   if (parsed.data.preset === "APPROVED_STUDENT") {
-    await ensureApprovedDemoStudent();
+    try {
+      await withDbRetry(() => ensureApprovedDemoStudent());
+    } catch (err) {
+      console.error("Approved demo student provisioning failed:", err);
+      return NextResponse.json(
+        { error: "Database is temporarily busy. Please try again." },
+        { status: 503 },
+      );
+    }
   }
 
   const preset = PRESETS[parsed.data.preset];

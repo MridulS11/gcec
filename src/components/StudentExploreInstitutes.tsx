@@ -46,35 +46,60 @@ export function StudentExploreInstitutes() {
   const loadInstitutes = useCallback(async () => {
     setLoading(true);
     setError(null);
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        pageSize: String(pageSize),
-      });
-      if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
-      if (courseFilter) params.set("course", courseFilter);
-      if (locationFilter) params.set("location", locationFilter);
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
+    if (courseFilter) params.set("course", courseFilter);
+    if (locationFilter) params.set("location", locationFilter);
 
-      const res = await fetch(`/api/student/institutes?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Unable to load institutes.");
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const res = await fetch(`/api/student/institutes?${params.toString()}`, {
+          cache: "no-store",
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          institutes?: ExplorableInstitute[];
+          pagination?: PaginationMeta;
+          filterOptions?: { courses?: string[]; locations?: string[] };
+        };
+
+        if (res.status >= 500 && attempt < 3) {
+          await new Promise((r) => setTimeout(r, 350 * attempt));
+          continue;
+        }
+
+        if (!res.ok) {
+          setError(
+            data.error ||
+              (res.status >= 500
+                ? "Unable to load institutes right now. Please try again."
+                : "Unable to load institutes."),
+          );
+          setLoading(false);
+          return;
+        }
+
+        setInstitutes(data.institutes || []);
+        if (data.pagination) setPagination(data.pagination);
+        if (data.filterOptions?.courses) {
+          setCourseOptions(data.filterOptions.courses);
+        }
+        if (data.filterOptions?.locations) {
+          setLocationOptions(data.filterOptions.locations);
+        }
+        setLoading(false);
         return;
+      } catch {
+        if (attempt < 3) {
+          await new Promise((r) => setTimeout(r, 350 * attempt));
+          continue;
+        }
+        setError("Network error while loading institutes.");
+        setLoading(false);
       }
-      setInstitutes(data.institutes || []);
-      if (data.pagination) setPagination(data.pagination);
-      if (data.filterOptions?.courses) {
-        setCourseOptions(data.filterOptions.courses);
-      }
-      if (data.filterOptions?.locations) {
-        setLocationOptions(data.filterOptions.locations);
-      }
-    } catch {
-      setError("Network error while loading institutes.");
-    } finally {
-      setLoading(false);
     }
   }, [page, pageSize, debouncedSearch, courseFilter, locationFilter]);
 
@@ -233,9 +258,16 @@ export function StudentExploreInstitutes() {
       </div>
 
       {error && (
-        <p className="rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
-          {error}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void loadInstitutes()}
+            className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+          >
+            Try Again
+          </button>
+        </div>
       )}
 
       {loading && institutes.length === 0 ? (

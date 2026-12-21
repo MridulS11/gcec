@@ -578,28 +578,34 @@ export function StudentOnboardingForm() {
   }, [loadProfile]);
 
   useEffect(() => {
-    if (!isValidatedProfile) return;
+    if (
+      !isValidatedProfile ||
+      activeTab !== "EXPLORE" ||
+      exploreSubTab !== "APPLY"
+    ) {
+      return;
+    }
     const id = setTimeout(() => {
       void loadDiscovery();
     }, 0);
     return () => clearTimeout(id);
-  }, [isValidatedProfile, loadDiscovery]);
+  }, [isValidatedProfile, activeTab, exploreSubTab, loadDiscovery]);
 
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || activeTab !== "HISTORY") return;
     const id = setTimeout(() => {
       void fetchHistoryPage();
     }, 0);
     return () => clearTimeout(id);
-  }, [profile, fetchHistoryPage]);
+  }, [profile, activeTab, fetchHistoryPage]);
 
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || activeTab !== "REFERRALS") return;
     const id = setTimeout(() => {
       void fetchReferralsPage();
     }, 0);
     return () => clearTimeout(id);
-  }, [profile, fetchReferralsPage]);
+  }, [profile, activeTab, fetchReferralsPage]);
 
   function switchSearchMode(nextMode: SearchMode) {
     setSearchMode(nextMode);
