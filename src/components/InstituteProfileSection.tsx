@@ -57,6 +57,13 @@ export function InstituteProfileSection({
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [expandedSectionIds, setExpandedSectionIds] = useState<string[]>([]);
+
+  function toggleSection(id: string) {
+    setExpandedSectionIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     onError(null);
@@ -111,14 +118,16 @@ export function InstituteProfileSection({
   }
 
   function handleAddSection() {
+    const newId = `sec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setSections((prev) => [
       ...prev,
       {
-        id: `sec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        id: newId,
         title: "",
         content: "",
       },
     ]);
+    setExpandedSectionIds((prev) => [...prev, newId]);
   }
 
   function handleUpdateSection(
@@ -133,6 +142,7 @@ export function InstituteProfileSection({
 
   function handleRemoveSection(id: string) {
     setSections((prev) => prev.filter((sec) => sec.id !== id));
+    setExpandedSectionIds((prev) => prev.filter((item) => item !== id));
   }
 
   function handleMoveSection(index: number, direction: -1 | 1) {
@@ -163,6 +173,9 @@ export function InstituteProfileSection({
 
     const incomplete = cleanedSections.find((s) => !s.title || !s.content);
     if (incomplete) {
+      setExpandedSectionIds((prev) =>
+        prev.includes(incomplete.id) ? prev : [...prev, incomplete.id],
+      );
       const msg = "Each custom section must include both a title and content.";
       setLocalError(msg);
       onError(msg);
@@ -325,71 +338,104 @@ export function InstituteProfileSection({
             </p>
           ) : (
             <div className="space-y-3">
-              {sections.map((sec, idx) => (
-                <div
-                  key={sec.id}
-                  className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-700 dark:bg-slate-900/40"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      Section {idx + 1}
-                    </span>
-                    {canEdit && (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() => handleMoveSection(idx, -1)}
-                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              {sections.map((sec, idx) => {
+                const isOpen = expandedSectionIds.includes(sec.id);
+                return (
+                  <div
+                    key={sec.id}
+                    className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50/60 dark:border-slate-700 dark:bg-slate-900/40"
+                  >
+                    <div className="flex items-center justify-between gap-2 px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleSection(sec.id)}
+                        aria-expanded={isOpen}
+                        className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="shrink-0 rounded-md bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            Section {idx + 1}
+                          </span>
+                          <span className="truncate text-xs font-bold text-[#0B1F3A] dark:text-slate-100">
+                            {sec.title.trim() || "Untitled Section"}
+                          </span>
+                        </div>
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                            isOpen ? "rotate-180" : ""
+                          }`}
                         >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === sections.length - 1}
-                          onClick={() => handleMoveSection(idx, 1)}
-                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                        >
-                          ↓
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSection(sec.id)}
-                          className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                        >
-                          Remove
-                        </button>
+                          <polyline points="6 9 12 15 18 9" />
+                        </svg>
+                      </button>
+
+                      {canEdit && (
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveSection(idx, -1)}
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === sections.length - 1}
+                            onClick={() => handleMoveSection(idx, 1)}
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSection(sec.id)}
+                            className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {isOpen && (
+                      <div className="space-y-3 border-t border-slate-200 p-4 dark:border-slate-700">
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          maxLength={120}
+                          value={sec.title}
+                          onChange={(e) =>
+                            handleUpdateSection(sec.id, "title", e.target.value)
+                          }
+                          placeholder="Section Title (e.g. Campus Facilities & Hostels)"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        />
+
+                        <textarea
+                          rows={3}
+                          disabled={!canEdit}
+                          maxLength={5000}
+                          value={sec.content}
+                          onChange={(e) =>
+                            handleUpdateSection(
+                              sec.id,
+                              "content",
+                              e.target.value,
+                            )
+                          }
+                          placeholder="Write the details for this section..."
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        />
                       </div>
                     )}
                   </div>
-
-                  <input
-                    type="text"
-                    required
-                    disabled={!canEdit}
-                    maxLength={120}
-                    value={sec.title}
-                    onChange={(e) =>
-                      handleUpdateSection(sec.id, "title", e.target.value)
-                    }
-                    placeholder="Section Title (e.g. Campus Facilities & Hostels)"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-
-                  <textarea
-                    rows={3}
-                    required
-                    disabled={!canEdit}
-                    maxLength={5000}
-                    value={sec.content}
-                    onChange={(e) =>
-                      handleUpdateSection(sec.id, "content", e.target.value)
-                    }
-                    placeholder="Write the details for this section..."
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
