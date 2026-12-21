@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { showSnackbar } from "@/lib/snackbar";
+import {
+  ImageEditorModal,
+  uploadEditedImage,
+  type EditedImagePayload,
+} from "./ImageEditorModal";
 
 interface PendingInvite {
   id: number;
@@ -37,6 +42,7 @@ export function InviteNotifications() {
   const [phone, setPhone] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -130,44 +136,43 @@ export function InviteNotifications() {
     }
   }
 
-  async function handleStaffPhotoSelect(
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) {
+  function handleStaffPhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
     setFormError(null);
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setFormError("Profile photo must be a JPG, PNG, or WEBP image.");
-      e.target.value = "";
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
       setFormError(`Photo "${file.name}" exceeds the 5 MB limit.`);
-      e.target.value = "";
       return;
     }
 
+    setPendingPhotoFile(file);
+  }
+
+  async function handleConfirmStaffPhotoEdit(payload: EditedImagePayload) {
     setUploadingPhoto(true);
+    setFormError(null);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/institute/upload", {
-        method: "POST",
-        body: fd,
+      const result = await uploadEditedImage({
+        originalFile: payload.originalFile,
+        processedBlob: payload.processedBlob,
+        slot: "staff_photo",
       });
-      const data = await res.json();
-      if (!res.ok || !data.document?.url) {
-        const msg = data.error || "Photo upload failed.";
-        setFormError(msg);
-        showSnackbar(msg, "error");
-        return;
-      }
-      setPhotoUrl(data.document.url);
-      showSnackbar("Profile photo uploaded.");
+      setPhotoUrl(result.url);
+      setPendingPhotoFile(null);
+      showSnackbar("Profile photo processed & saved in WebP.");
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Photo upload failed.";
+      setFormError(msg);
+      showSnackbar(msg, "error");
     } finally {
       setUploadingPhoto(false);
-      e.target.value = "";
     }
   }
 
@@ -605,6 +610,15 @@ export function InviteNotifications() {
           </div>
         </div>
       )}
+
+      <ImageEditorModal
+        file={pendingPhotoFile}
+        preset="AVATAR_1_1"
+        title="Adjust Your Profile Photo"
+        uploading={uploadingPhoto}
+        onCancel={() => setPendingPhotoFile(null)}
+        onConfirm={handleConfirmStaffPhotoEdit}
+      />
     </div>
   );
 }

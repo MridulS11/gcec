@@ -6,6 +6,11 @@ import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
+import {
+  ImageEditorModal,
+  uploadEditedImage,
+  type EditedImagePayload,
+} from "./ImageEditorModal";
 import { LocationHierarchyPicker } from "./LocationHierarchyPicker";
 import {
   DataListBody,
@@ -179,6 +184,10 @@ export function InstituteWorkspace() {
   const [uploadingInstPhoto, setUploadingInstPhoto] = useState(false);
   const [staffPhotoUrl, setStaffPhotoUrl] = useState("");
   const [uploadingStaffPhoto, setUploadingStaffPhoto] = useState(false);
+  const [pendingImageEdit, setPendingImageEdit] = useState<{
+    file: File;
+    target: "INSTITUTE" | "STAFF";
+  } | null>(null);
   const [documents, setDocuments] = useState<DocItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -408,54 +417,57 @@ export function InstituteWorkspace() {
     }
   }
 
-  async function handlePhotoUpload(
+  function handlePhotoUpload(
     e: React.ChangeEvent<HTMLInputElement>,
     target: "INSTITUTE" | "STAFF",
   ) {
     setError(null);
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setError("Only JPG, PNG, or WEBP images are allowed for photos.");
-      e.target.value = "";
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
       setError(`Photo "${file.name}" exceeds the 5 MB limit.`);
-      e.target.value = "";
       return;
     }
 
+    setPendingImageEdit({ file, target });
+  }
+
+  async function handleConfirmImageEdit(payload: EditedImagePayload) {
+    if (!pendingImageEdit) return;
+    const { target } = pendingImageEdit;
     const setBusy =
       target === "INSTITUTE" ? setUploadingInstPhoto : setUploadingStaffPhoto;
     const setUrl =
       target === "INSTITUTE" ? setInstitutePhotoUrl : setStaffPhotoUrl;
 
     setBusy(true);
+    setError(null);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/institute/upload", {
-        method: "POST",
-        body: fd,
+      const result = await uploadEditedImage({
+        originalFile: payload.originalFile,
+        processedBlob: payload.processedBlob,
+        slot: target === "INSTITUTE" ? "institute_banner" : "staff_photo",
       });
-      const data = await res.json();
-      if (!res.ok || !data.document?.url) {
-        const msg = data.error || "Photo upload failed.";
-        setError(msg);
-        showSnackbar(msg, "error");
-        return;
-      }
-      setUrl(data.document.url);
+      setUrl(result.url);
+      setPendingImageEdit(null);
       showSnackbar(
         target === "INSTITUTE"
-          ? "Institute photo uploaded."
-          : "Onboarding staff photo uploaded.",
+          ? "Institute photo processed & saved in WebP."
+          : "Onboarding staff photo processed & saved in WebP.",
       );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Photo upload failed.";
+      setError(msg);
+      showSnackbar(msg, "error");
     } finally {
       setBusy(false);
-      e.target.value = "";
     }
   }
 
@@ -1252,6 +1264,23 @@ export function InstituteWorkspace() {
           </button>
         </form>
         </div>
+
+        <ImageEditorModal
+          file={pendingImageEdit?.file ?? null}
+          preset={
+            pendingImageEdit?.target === "INSTITUTE"
+              ? "BANNER_16_10"
+              : "AVATAR_1_1"
+          }
+          title={
+            pendingImageEdit?.target === "INSTITUTE"
+              ? "Adjust Institute Photo / Banner"
+              : "Adjust Onboarding Staff Photo"
+          }
+          uploading={uploadingInstPhoto || uploadingStaffPhoto}
+          onCancel={() => setPendingImageEdit(null)}
+          onConfirm={handleConfirmImageEdit}
+        />
       </div>
     );
   }

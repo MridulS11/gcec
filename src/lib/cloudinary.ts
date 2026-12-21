@@ -93,6 +93,11 @@ export async function uploadToGcecCloudinary(
     subFolder?: string;
     publicId?: string;
     resourceType?: "auto" | "image" | "video" | "raw";
+    format?: string;
+    overwrite?: boolean;
+    uniqueFilename?: boolean;
+    useFilename?: boolean;
+    transformation?: Record<string, unknown>[];
   },
 ) {
   const missing = getMissingCloudinaryVars();
@@ -115,10 +120,106 @@ export async function uploadToGcecCloudinary(
     folder,
     asset_folder: folder,
     public_id: options?.publicId,
-    use_filename: true,
-    unique_filename: true,
+    use_filename: options?.useFilename ?? true,
+    unique_filename: options?.uniqueFilename ?? true,
+    overwrite: options?.overwrite,
+    format: options?.format,
+    transformation: options?.transformation,
     resource_type: options?.resourceType ?? "auto",
   });
+}
+
+export interface ProcessedImageSetResult {
+  folder: string;
+  uploaderId: string;
+  originalUrl: string;
+  processedUrl: string;
+  webpUrl: string;
+  thumbnailUrl: string;
+}
+
+/**
+ * Stores 4 assets inside `gcec/<scope>/<uploaderId>/`:
+ *   1. `<slot>-original`  — untouched original upload for future re-editing
+ *   2. `<slot>-processed` — cropped/positioned/rotated image from the editor
+ *   3. `<slot>-webp`      — converted WebP delivery asset
+ *   4. `<slot>-thumbnail` — resized WebP thumbnail for compact UI areas
+ */
+export async function uploadProcessedImageSet(params: {
+  originalDataUri: string;
+  processedDataUri: string;
+  scope: "student" | "institute" | "staff";
+  uploaderId: string;
+  slot: "student_photo" | "institute_banner" | "staff_photo";
+}): Promise<ProcessedImageSetResult> {
+  const safeId =
+    params.uploaderId
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64) || "unknown";
+
+  const subFolder = `${params.scope}/${safeId}`;
+  const fullFolder = resolveGcecFolder(subFolder);
+  const isBanner = params.slot === "institute_banner";
+  const thumbWidth = isBanner ? 400 : 160;
+  const thumbHeight = isBanner ? 250 : 160;
+
+  const original = await uploadToGcecCloudinary(params.originalDataUri, {
+    subFolder,
+    publicId: `${params.slot}-original`,
+    resourceType: "image",
+    overwrite: true,
+    useFilename: false,
+    uniqueFilename: false,
+  });
+
+  const processed = await uploadToGcecCloudinary(params.processedDataUri, {
+    subFolder,
+    publicId: `${params.slot}-processed`,
+    resourceType: "image",
+    overwrite: true,
+    useFilename: false,
+    uniqueFilename: false,
+  });
+
+  const webp = await uploadToGcecCloudinary(params.processedDataUri, {
+    subFolder,
+    publicId: `${params.slot}-webp`,
+    resourceType: "image",
+    format: "webp",
+    overwrite: true,
+    useFilename: false,
+    uniqueFilename: false,
+    transformation: [{ quality: "auto:good" }],
+  });
+
+  const thumbnail = await uploadToGcecCloudinary(params.processedDataUri, {
+    subFolder,
+    publicId: `${params.slot}-thumbnail`,
+    resourceType: "image",
+    format: "webp",
+    overwrite: true,
+    useFilename: false,
+    uniqueFilename: false,
+    transformation: [
+      {
+        width: thumbWidth,
+        height: thumbHeight,
+        crop: "fill",
+        quality: "auto:good",
+      },
+    ],
+  });
+
+  return {
+    folder: fullFolder,
+    uploaderId: safeId,
+    originalUrl: original.secure_url,
+    processedUrl: processed.secure_url,
+    webpUrl: webp.secure_url,
+    thumbnailUrl: thumbnail.secure_url,
+  };
 }
 
 /**

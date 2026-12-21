@@ -6,6 +6,11 @@ import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
+import {
+  ImageEditorModal,
+  uploadEditedImage,
+  type EditedImagePayload,
+} from "./ImageEditorModal";
 import { StudentExploreInstitutes } from "./StudentExploreInstitutes";
 import {
   DataListBody,
@@ -315,6 +320,7 @@ export function StudentOnboardingForm() {
   const [phone, setPhone] = useState("");
   const [studentPhotoUrl, setStudentPhotoUrl] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
 
   // Section 2: Secondary School Academic Information (shown by default)
   const [secInstitutionName, setSecInstitutionName] = useState("");
@@ -847,44 +853,45 @@ export function StudentOnboardingForm() {
     );
   }
 
-  async function handleStudentPhotoSelect(
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) {
+  function handleStudentPhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
     setError(null);
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setError("Student photo must be a JPG, PNG, or WEBP image.");
-      e.target.value = "";
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
       setError(`Photo "${file.name}" exceeds the 5 MB limit.`);
-      e.target.value = "";
       return;
     }
 
+    setPendingPhotoFile(file);
+  }
+
+  async function handleConfirmStudentPhotoEdit(payload: EditedImagePayload) {
     setUploadingPhoto(true);
+    setError(null);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/student/upload", {
-        method: "POST",
-        body: fd,
+      const result = await uploadEditedImage({
+        originalFile: payload.originalFile,
+        processedBlob: payload.processedBlob,
+        slot: "student_photo",
       });
-      const data = await res.json();
-      if (!res.ok || !data.transcript?.url) {
-        const msg = data.error || "Photo upload failed.";
-        setError(msg);
-        showSnackbar(msg, "error");
-        return;
-      }
-      setStudentPhotoUrl(data.transcript.url);
-      showSnackbar("Student photo uploaded.");
+      setStudentPhotoUrl(result.url);
+      setPendingPhotoFile(null);
+      showSnackbar(
+        "Student photo processed & saved in WebP (Original, Processed, WebP & Thumbnail).",
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Photo upload failed.";
+      setError(msg);
+      showSnackbar(msg, "error");
     } finally {
       setUploadingPhoto(false);
-      e.target.value = "";
     }
   }
 
@@ -3545,6 +3552,15 @@ export function StudentOnboardingForm() {
         {submitting ? "Submitting Profile..." : "Submit Registration Form"}
       </button>
       </form>
+
+      <ImageEditorModal
+        file={pendingPhotoFile}
+        preset="AVATAR_1_1"
+        title="Adjust Student Profile Photo"
+        uploading={uploadingPhoto}
+        onCancel={() => setPendingPhotoFile(null)}
+        onConfirm={handleConfirmStudentPhotoEdit}
+      />
     </div>
   );
 }

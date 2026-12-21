@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import {
+  ImageEditorModal,
+  uploadEditedImage,
+  type EditedImagePayload,
+} from "./ImageEditorModal";
 
 export interface InstituteCustomSection {
   id: string;
@@ -54,6 +59,7 @@ export function InstituteProfileSection({
     );
   }
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -65,55 +71,54 @@ export function InstituteProfileSection({
     );
   }
 
-  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     onError(null);
     setLocalError(null);
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       const msg = "Institute image must be a JPG, PNG, or WEBP file.";
       setLocalError(msg);
       onError(msg);
-      e.target.value = "";
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
       const msg = `Image "${file.name}" exceeds the 5 MB limit.`;
       setLocalError(msg);
       onError(msg);
-      e.target.value = "";
       return;
     }
 
+    setPendingPhotoFile(file);
+  }
+
+  async function handleConfirmPhotoEdit(payload: EditedImagePayload) {
     setUploadingPhoto(true);
+    setLocalError(null);
+    onError(null);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/institute/upload", {
-        method: "POST",
-        body: fd,
+      const result = await uploadEditedImage({
+        originalFile: payload.originalFile,
+        processedBlob: payload.processedBlob,
+        slot: "institute_banner",
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.document?.url) {
-        const msg =
-          data.error ||
-          `Failed to upload institute image (HTTP ${res.status}).`;
-        setLocalError(msg);
-        onError(msg);
-        showSnackbar(msg, "error");
-        return;
-      }
-      setPhotoUrl(data.document.url);
-      showSnackbar("Institute image uploaded. Click Save to publish.");
-    } catch {
-      const msg = "Network error while uploading institute image. Please try again.";
+      setPhotoUrl(result.url);
+      setPendingPhotoFile(null);
+      showSnackbar(
+        "Image converted to WebP (Original, Processed, WebP & Thumbnail saved). Click Save to publish.",
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to upload institute image.";
       setLocalError(msg);
       onError(msg);
       showSnackbar(msg, "error");
     } finally {
       setUploadingPhoto(false);
-      e.target.value = "";
     }
   }
 
@@ -452,6 +457,15 @@ export function InstituteProfileSection({
           </div>
         )}
       </form>
+
+      <ImageEditorModal
+        file={pendingPhotoFile}
+        preset="BANNER_16_10"
+        title="Adjust Institute Banner Image"
+        uploading={uploadingPhoto}
+        onCancel={() => setPendingPhotoFile(null)}
+        onConfirm={handleConfirmPhotoEdit}
+      />
     </div>
   );
 }
