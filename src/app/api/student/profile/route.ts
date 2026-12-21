@@ -25,6 +25,13 @@ const TranscriptSchema = z.object({
   url: z.string().min(1),
 });
 
+const SubjectScoringSchema = z.object({
+  useScore: z.boolean(),
+  maxScore: z.string().optional(),
+  useGrade: z.boolean(),
+  maxGrade: z.string().optional(),
+});
+
 const StudentProfileSchema = z.object({
   personal: z.object({
     fullName: z.string().min(2),
@@ -37,7 +44,9 @@ const StudentProfileSchema = z.object({
   secondarySchool: z.object({
     institutionName: z.string().min(2),
     passingYear: z.string().min(4),
+    overallCriteria: z.string().optional(),
     overallScore: z.string().min(1),
+    subjectScoring: SubjectScoringSchema.optional(),
     subjects: z
       .array(SubjectRowSchema)
       .min(1, "Please add at least one secondary school subject and score"),
@@ -48,7 +57,9 @@ const StudentProfileSchema = z.object({
       degreeName: z.string().min(2),
       institutionName: z.string().min(2),
       graduationYear: z.string().min(4),
+      overallCriteria: z.string().optional(),
       overallScore: z.string().min(1),
+      subjectScoring: SubjectScoringSchema.optional(),
       subjects: z
         .array(SubjectRowSchema)
         .min(1, "Please add at least one graduation subject and score"),
@@ -300,6 +311,16 @@ export async function POST(req: NextRequest) {
     secondaryTranscriptMime: secondarySchool.transcript.mimeType,
   };
 
+  if (secondarySchool.overallCriteria?.trim()) {
+    educationalInfo.secondaryOverallCriteria =
+      secondarySchool.overallCriteria.trim();
+  }
+  if (secondarySchool.subjectScoring) {
+    educationalInfo.secondarySubjectScoring = JSON.stringify(
+      secondarySchool.subjectScoring,
+    );
+  }
+
   if (graduation) {
     const gradSubjectNames = graduation.subjects.map(
       (s) => `${s.subject.trim()} (${s.score.trim()})`,
@@ -315,6 +336,16 @@ export async function POST(req: NextRequest) {
     educationalInfo.graduationTranscriptUrl = graduation.transcript.url;
     educationalInfo.graduationTranscriptName = graduation.transcript.name;
     educationalInfo.graduationTranscriptMime = graduation.transcript.mimeType;
+
+    if (graduation.overallCriteria?.trim()) {
+      educationalInfo.graduationOverallCriteria =
+        graduation.overallCriteria.trim();
+    }
+    if (graduation.subjectScoring) {
+      educationalInfo.graduationSubjectScoring = JSON.stringify(
+        graduation.subjectScoring,
+      );
+    }
   }
 
   const [created] = await db

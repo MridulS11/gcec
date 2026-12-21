@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { SEEDED_LOCATIONS, getDialCodeForCountry } from "@/lib/locations";
 import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -27,9 +28,75 @@ interface TranscriptDoc {
   url: string;
 }
 
+type OverallCriteria =
+  | ""
+  | "PERCENTAGE"
+  | "GPA_4"
+  | "CGPA_10"
+  | "GRADE"
+  | "MARKS";
+
+const OVERALL_CRITERIA_OPTIONS: {
+  value: Exclude<OverallCriteria, "">;
+  label: string;
+  placeholder: string;
+}[] = [
+  { value: "PERCENTAGE", label: "Percentage (%)", placeholder: "e.g. 94.5%" },
+  { value: "GPA_4", label: "GPA (4.0 Scale)", placeholder: "e.g. 3.85 / 4.00" },
+  {
+    value: "CGPA_10",
+    label: "CGPA (10.0 Scale)",
+    placeholder: "e.g. 9.1 / 10.0",
+  },
+  { value: "GRADE", label: "Letter / Overall Grade", placeholder: "e.g. A+" },
+  {
+    value: "MARKS",
+    label: "Total Marks",
+    placeholder: "e.g. 465 / 500",
+  },
+];
+
+const HIGHEST_GRADE_OPTIONS = [
+  "A+",
+  "A*",
+  "A",
+  "O (Outstanding)",
+  "A1",
+  "7 (IB)",
+  "1.0 (German)",
+];
+
+const MAX_SCORE_PRESETS = ["100", "10", "4.0", "50"];
+
+function getOverallPlaceholder(criteria: OverallCriteria): string {
+  const match = OVERALL_CRITERIA_OPTIONS.find((o) => o.value === criteria);
+  return match ? match.placeholder : "Select scoring criteria first";
+}
+
+function formatOverallScoreValue(
+  criteria: OverallCriteria,
+  rawScore: string,
+): string {
+  const trimmed = rawScore.trim();
+  if (!trimmed) return "";
+  switch (criteria) {
+    case "PERCENTAGE":
+      return trimmed.includes("%") ? trimmed : `${trimmed}%`;
+    case "GPA_4":
+      return trimmed.includes("/") ? trimmed : `${trimmed} / 4.00`;
+    case "CGPA_10":
+      return trimmed.includes("/") ? trimmed : `${trimmed} / 10.0`;
+    case "GRADE":
+      return `Grade ${trimmed}`;
+    default:
+      return trimmed;
+  }
+}
+
 interface SubjectRow {
   subject: string;
   score: string;
+  grade: string;
 }
 
 interface StudentReferralItem {
@@ -252,9 +319,15 @@ export function StudentOnboardingForm() {
   // Section 2: Secondary School Academic Information (shown by default)
   const [secInstitutionName, setSecInstitutionName] = useState("");
   const [secPassingYear, setSecPassingYear] = useState("");
+  const [secOverallCriteria, setSecOverallCriteria] =
+    useState<OverallCriteria>("");
   const [secOverallScore, setSecOverallScore] = useState("");
+  const [secUseSubjectScore, setSecUseSubjectScore] = useState(false);
+  const [secMaxSubjectScore, setSecMaxSubjectScore] = useState("");
+  const [secUseSubjectGrade, setSecUseSubjectGrade] = useState(false);
+  const [secMaxSubjectGrade, setSecMaxSubjectGrade] = useState("");
   const [secSubjects, setSecSubjects] = useState<SubjectRow[]>([
-    { subject: "", score: "" },
+    { subject: "", score: "", grade: "" },
   ]);
   const [secTranscript, setSecTranscript] = useState<TranscriptDoc | null>(
     null,
@@ -266,14 +339,30 @@ export function StudentOnboardingForm() {
   const [gradDegreeName, setGradDegreeName] = useState("");
   const [gradInstitutionName, setGradInstitutionName] = useState("");
   const [gradYear, setGradYear] = useState("");
+  const [gradOverallCriteria, setGradOverallCriteria] =
+    useState<OverallCriteria>("");
   const [gradOverallScore, setGradOverallScore] = useState("");
+  const [gradUseSubjectScore, setGradUseSubjectScore] = useState(false);
+  const [gradMaxSubjectScore, setGradMaxSubjectScore] = useState("");
+  const [gradUseSubjectGrade, setGradUseSubjectGrade] = useState(false);
+  const [gradMaxSubjectGrade, setGradMaxSubjectGrade] = useState("");
   const [gradSubjects, setGradSubjects] = useState<SubjectRow[]>([
-    { subject: "", score: "" },
+    { subject: "", score: "", grade: "" },
   ]);
   const [gradTranscript, setGradTranscript] = useState<TranscriptDoc | null>(
     null,
   );
   const [uploadingGrad, setUploadingGrad] = useState(false);
+
+  const phoneDialCode = getDialCodeForCountry(nationality);
+  const secSubjectsReady =
+    (secUseSubjectScore || secUseSubjectGrade) &&
+    (!secUseSubjectScore || Number(secMaxSubjectScore) > 0) &&
+    (!secUseSubjectGrade || secMaxSubjectGrade.trim() !== "");
+  const gradSubjectsReady =
+    (gradUseSubjectScore || gradUseSubjectGrade) &&
+    (!gradUseSubjectScore || Number(gradMaxSubjectScore) > 0) &&
+    (!gradUseSubjectGrade || gradMaxSubjectGrade.trim() !== "");
 
   const loadProfile = useCallback(async () => {
     try {
@@ -797,8 +886,32 @@ export function StudentOnboardingForm() {
     e.preventDefault();
     setError(null);
 
+    if (!nationality || !phoneDialCode) {
+      setError("Please select your country / nationality.");
+      return;
+    }
+
+    if (!phone.trim()) {
+      setError("Please enter your contact phone number.");
+      return;
+    }
+
     if (!studentPhotoUrl) {
       setError("Please upload your profile photo (JPG / PNG / WEBP, max 5 MB).");
+      return;
+    }
+
+    if (!secOverallCriteria) {
+      setError(
+        "Please choose the overall scoring criteria for your secondary school record.",
+      );
+      return;
+    }
+
+    if (!secSubjectsReady) {
+      setError(
+        "Please select Score and/or Grade for secondary school subjects and specify the highest value possible.",
+      );
       return;
     }
 
@@ -809,13 +922,62 @@ export function StudentOnboardingForm() {
       return;
     }
 
-    const validSecSubjects = secSubjects.filter(
-      (s) => s.subject.trim() && s.score.trim(),
-    );
-    if (validSecSubjects.length === 0) {
-      setError(
-        "Please enter at least one opted secondary school subject and its score.",
-      );
+    const formatAndValidateSubjects = (
+      rows: SubjectRow[],
+      opts: {
+        useScore: boolean;
+        maxScore: string;
+        useGrade: boolean;
+        maxGrade: string;
+        label: string;
+      },
+    ): { subjects?: { subject: string; score: string }[]; error?: string } => {
+      const nonEmpty = rows.filter((r) => r.subject.trim());
+      if (nonEmpty.length === 0) {
+        return {
+          error: `Please enter at least one opted ${opts.label} subject.`,
+        };
+      }
+      const maxNum = Number(opts.maxScore);
+      const formatted: { subject: string; score: string }[] = [];
+      for (const r of nonEmpty) {
+        const parts: string[] = [];
+        if (opts.useScore) {
+          const valStr = r.score.trim();
+          const valNum = Number(valStr);
+          if (!valStr || Number.isNaN(valNum) || valNum < 0 || valNum > maxNum) {
+            return {
+              error: `Score for "${r.subject.trim()}" (${opts.label}) must be between 0 and ${opts.maxScore}.`,
+            };
+          }
+          parts.push(`${valStr}/${opts.maxScore}`);
+        }
+        if (opts.useGrade) {
+          const gradeStr = r.grade.trim();
+          if (!gradeStr) {
+            return {
+              error: `Please enter a grade for "${r.subject.trim()}" (${opts.label}).`,
+            };
+          }
+          parts.push(`Grade ${gradeStr} (Top: ${opts.maxGrade})`);
+        }
+        formatted.push({
+          subject: r.subject.trim(),
+          score: parts.join(" · "),
+        });
+      }
+      return { subjects: formatted };
+    };
+
+    const secResult = formatAndValidateSubjects(secSubjects, {
+      useScore: secUseSubjectScore,
+      maxScore: secMaxSubjectScore.trim(),
+      useGrade: secUseSubjectGrade,
+      maxGrade: secMaxSubjectGrade.trim(),
+      label: "secondary school",
+    });
+    if (secResult.error || !secResult.subjects) {
+      setError(secResult.error || "Invalid secondary school subjects.");
       return;
     }
 
@@ -824,34 +986,69 @@ export function StudentOnboardingForm() {
           degreeName: string;
           institutionName: string;
           graduationYear: string;
+          overallCriteria: string;
           overallScore: string;
-          subjects: SubjectRow[];
+          subjectScoring: {
+            useScore: boolean;
+            maxScore?: string;
+            useGrade: boolean;
+            maxGrade?: string;
+          };
+          subjects: { subject: string; score: string }[];
           transcript: TranscriptDoc;
         }
       | undefined;
 
     if (includeGraduation) {
+      if (!gradOverallCriteria) {
+        setError(
+          "Please choose the overall scoring criteria for your graduation record.",
+        );
+        return;
+      }
+      if (!gradSubjectsReady) {
+        setError(
+          "Please select Score and/or Grade for graduation subjects and specify the highest value possible.",
+        );
+        return;
+      }
       if (!gradTranscript) {
         setError(
           "Please upload your graduation transcript / marksheet (max 5 MB).",
         );
         return;
       }
-      const validGradSubjects = gradSubjects.filter(
-        (s) => s.subject.trim() && s.score.trim(),
-      );
-      if (validGradSubjects.length === 0) {
-        setError(
-          "Please enter at least one opted graduation subject and its score.",
-        );
+      const gradResult = formatAndValidateSubjects(gradSubjects, {
+        useScore: gradUseSubjectScore,
+        maxScore: gradMaxSubjectScore.trim(),
+        useGrade: gradUseSubjectGrade,
+        maxGrade: gradMaxSubjectGrade.trim(),
+        label: "graduation",
+      });
+      if (gradResult.error || !gradResult.subjects) {
+        setError(gradResult.error || "Invalid graduation subjects.");
         return;
       }
       graduationPayload = {
         degreeName: gradDegreeName,
         institutionName: gradInstitutionName,
         graduationYear: gradYear,
-        overallScore: gradOverallScore,
-        subjects: validGradSubjects,
+        overallCriteria: gradOverallCriteria,
+        overallScore: formatOverallScoreValue(
+          gradOverallCriteria,
+          gradOverallScore,
+        ),
+        subjectScoring: {
+          useScore: gradUseSubjectScore,
+          maxScore: gradUseSubjectScore
+            ? gradMaxSubjectScore.trim()
+            : undefined,
+          useGrade: gradUseSubjectGrade,
+          maxGrade: gradUseSubjectGrade
+            ? gradMaxSubjectGrade.trim()
+            : undefined,
+        },
+        subjects: gradResult.subjects,
         transcript: gradTranscript,
       };
     }
@@ -867,14 +1064,28 @@ export function StudentOnboardingForm() {
             dateOfBirth,
             nationality,
             passportNo,
-            phone,
+            phone: `${phoneDialCode} ${phone.trim()}`,
             photoUrl: studentPhotoUrl,
           },
           secondarySchool: {
             institutionName: secInstitutionName,
             passingYear: secPassingYear,
-            overallScore: secOverallScore,
-            subjects: validSecSubjects,
+            overallCriteria: secOverallCriteria,
+            overallScore: formatOverallScoreValue(
+              secOverallCriteria,
+              secOverallScore,
+            ),
+            subjectScoring: {
+              useScore: secUseSubjectScore,
+              maxScore: secUseSubjectScore
+                ? secMaxSubjectScore.trim()
+                : undefined,
+              useGrade: secUseSubjectGrade,
+              maxGrade: secUseSubjectGrade
+                ? secMaxSubjectGrade.trim()
+                : undefined,
+            },
+            subjects: secResult.subjects,
             transcript: secTranscript,
           },
           graduation: graduationPayload,
@@ -2574,16 +2785,21 @@ export function StudentOnboardingForm() {
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Nationality
+              Country / Nationality
             </label>
-            <input
-              type="text"
+            <select
               required
               value={nationality}
               onChange={(e) => setNationality(e.target.value)}
-              placeholder="e.g. Nepal"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-            />
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+            >
+              <option value="">Select country</option>
+              {SEEDED_LOCATIONS.map((country) => (
+                <option key={country.code} value={country.name}>
+                  {country.name} ({country.dialCode})
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700">
@@ -2602,14 +2818,30 @@ export function StudentOnboardingForm() {
             <label className="block text-xs font-semibold text-slate-700">
               Contact Phone Number
             </label>
-            <input
-              type="tel"
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+977-9801234567"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-            />
+            <div className="mt-1 flex overflow-hidden rounded-lg border border-slate-300 focus-within:border-blue-600">
+              <span className="flex min-w-[74px] shrink-0 items-center justify-center border-r border-slate-200 bg-slate-100 px-3 text-sm font-semibold text-slate-700">
+                {phoneDialCode || "Code"}
+              </span>
+              <input
+                type="tel"
+                required
+                disabled={!nationality}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder={
+                  nationality
+                    ? "Enter phone number"
+                    : "Select country first to auto-fill code"
+                }
+                className="w-full px-3 py-2 text-sm focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+              />
+            </div>
+            {nationality && phoneDialCode && (
+              <p className="mt-1 text-[11px] text-slate-500">
+                Country code <strong className="text-slate-700">{phoneDialCode}</strong>{" "}
+                selected automatically for {nationality}.
+              </p>
+            )}
           </div>
           <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-slate-700">
@@ -2677,7 +2909,7 @@ export function StudentOnboardingForm() {
           </span>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-semibold text-slate-700">
               Secondary School Name
@@ -2706,17 +2938,133 @@ export function StudentOnboardingForm() {
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Overall Score / GPA / Percentage
+              Overall Scoring Criteria
+            </label>
+            <select
+              required
+              value={secOverallCriteria}
+              onChange={(e) =>
+                setSecOverallCriteria(e.target.value as OverallCriteria)
+              }
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+            >
+              <option value="">Choose scoring criteria first</option>
+              {OVERALL_CRITERIA_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Overall Score
             </label>
             <input
               type="text"
               required
+              disabled={!secOverallCriteria}
               value={secOverallScore}
               onChange={(e) => setSecOverallScore(e.target.value)}
-              placeholder="e.g. 94.5% or 3.85 / 4.00"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              placeholder={getOverallPlaceholder(secOverallCriteria)}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
             />
           </div>
+        </div>
+
+        {/* Secondary School Subject Scoring Config (applies once to all subjects) */}
+        <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-4">
+          <div>
+            <p className="text-xs font-bold text-[#0B1F3A]">
+              Subject Scoring Format (applies to all secondary subjects)
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-600">
+              Choose whether your subjects use a numeric Score, a Grade, or both,
+              and set the highest value possible once.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-5">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800">
+              <input
+                type="checkbox"
+                checked={secUseSubjectScore}
+                onChange={(e) => setSecUseSubjectScore(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-blue-700"
+              />
+              Score
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800">
+              <input
+                type="checkbox"
+                checked={secUseSubjectGrade}
+                onChange={(e) => setSecUseSubjectGrade(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-blue-700"
+              />
+              Grade
+            </label>
+          </div>
+
+          {(secUseSubjectScore || secUseSubjectGrade) && (
+            <div className="grid gap-3 pt-1 sm:grid-cols-2">
+              {secUseSubjectScore && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700">
+                    Highest Score Possible
+                  </label>
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="1"
+                      step="any"
+                      required
+                      value={secMaxSubjectScore}
+                      onChange={(e) => setSecMaxSubjectScore(e.target.value)}
+                      placeholder="e.g. 100"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-600 focus:outline-none"
+                    />
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {MAX_SCORE_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setSecMaxSubjectScore(preset)}
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                          secMaxSubjectScore === preset
+                            ? "border-blue-600 bg-blue-600 text-white"
+                            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {secUseSubjectGrade && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700">
+                    Highest Grade Possible
+                  </label>
+                  <select
+                    required
+                    value={secMaxSubjectGrade}
+                    onChange={(e) => setSecMaxSubjectGrade(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-600 focus:outline-none"
+                  >
+                    <option value="">Select highest grade</option>
+                    {HIGHEST_GRADE_OPTIONS.map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Secondary School Opted Subjects & Scores */}
@@ -2727,38 +3075,79 @@ export function StudentOnboardingForm() {
             </label>
             <button
               type="button"
+              disabled={!secSubjectsReady}
               onClick={() =>
-                setSecSubjects((prev) => [...prev, { subject: "", score: "" }])
+                setSecSubjects((prev) => [
+                  ...prev,
+                  { subject: "", score: "", grade: "" },
+                ])
               }
-              className="text-xs font-bold text-blue-700 hover:underline"
+              className="text-xs font-bold text-blue-700 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
             >
               + Add Subject
             </button>
           </div>
 
+          {!secSubjectsReady && (
+            <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+              Select Score and/or Grade above and set the highest value possible
+              to unlock subject entry.
+            </p>
+          )}
+
           <div className="space-y-2">
             {secSubjects.map((row, idx) => (
-              <div key={idx} className="flex gap-2">
+              <div key={idx} className="flex flex-wrap gap-2 sm:flex-nowrap">
                 <input
                   type="text"
                   required
+                  disabled={!secSubjectsReady}
                   value={row.subject}
                   onChange={(e) =>
                     updateSubjectRow("SECONDARY", idx, "subject", e.target.value)
                   }
                   placeholder="Subject (e.g. Mathematics)"
-                  className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                  className="min-w-[160px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs disabled:bg-slate-50 disabled:text-slate-400"
                 />
-                <input
-                  type="text"
-                  required
-                  value={row.score}
-                  onChange={(e) =>
-                    updateSubjectRow("SECONDARY", idx, "score", e.target.value)
-                  }
-                  placeholder="Score / Grade (e.g. 98/100)"
-                  className="w-36 rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                />
+                {secUseSubjectScore && (
+                  <div className="flex items-center overflow-hidden rounded-lg border border-slate-300 bg-white">
+                    <input
+                      type="number"
+                      min="0"
+                      max={secMaxSubjectScore || undefined}
+                      step="any"
+                      required
+                      disabled={!secSubjectsReady}
+                      value={row.score}
+                      onChange={(e) =>
+                        updateSubjectRow(
+                          "SECONDARY",
+                          idx,
+                          "score",
+                          e.target.value,
+                        )
+                      }
+                      placeholder="Score"
+                      className="w-24 px-2.5 py-2 text-xs focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+                    />
+                    <span className="border-l border-slate-200 bg-slate-100 px-2 py-2 text-[11px] font-semibold text-slate-600">
+                      / {secMaxSubjectScore || "?"}
+                    </span>
+                  </div>
+                )}
+                {secUseSubjectGrade && (
+                  <input
+                    type="text"
+                    required
+                    disabled={!secSubjectsReady}
+                    value={row.grade}
+                    onChange={(e) =>
+                      updateSubjectRow("SECONDARY", idx, "grade", e.target.value)
+                    }
+                    placeholder={`Grade (top: ${secMaxSubjectGrade || "?"})`}
+                    className="w-32 rounded-lg border border-slate-300 px-3 py-2 text-xs disabled:bg-slate-50 disabled:text-slate-400"
+                  />
+                )}
                 {secSubjects.length > 1 && (
                   <button
                     type="button"
@@ -2875,17 +3264,131 @@ export function StudentOnboardingForm() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Overall Score / CGPA / Percentage
+                  Overall Scoring Criteria
+                </label>
+                <select
+                  required
+                  value={gradOverallCriteria}
+                  onChange={(e) =>
+                    setGradOverallCriteria(e.target.value as OverallCriteria)
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                >
+                  <option value="">Choose scoring criteria first</option>
+                  {OVERALL_CRITERIA_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Overall Score
                 </label>
                 <input
                   type="text"
                   required
+                  disabled={!gradOverallCriteria}
                   value={gradOverallScore}
                   onChange={(e) => setGradOverallScore(e.target.value)}
-                  placeholder="e.g. 8.9 CGPA or 86%"
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                  placeholder={getOverallPlaceholder(gradOverallCriteria)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
                 />
               </div>
+            </div>
+
+            {/* Graduation Subject Scoring Config (applies once to all subjects) */}
+            <div className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
+              <div>
+                <p className="text-xs font-bold text-[#0B1F3A]">
+                  Subject Scoring Format (applies to all graduation subjects)
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-600">
+                  Choose whether your subjects use a numeric Score, a Grade, or
+                  both, and set the highest value possible once.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-5">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={gradUseSubjectScore}
+                    onChange={(e) => setGradUseSubjectScore(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-blue-700"
+                  />
+                  Score
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={gradUseSubjectGrade}
+                    onChange={(e) => setGradUseSubjectGrade(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-blue-700"
+                  />
+                  Grade
+                </label>
+              </div>
+
+              {(gradUseSubjectScore || gradUseSubjectGrade) && (
+                <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                  {gradUseSubjectScore && (
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700">
+                        Highest Score Possible
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="any"
+                        required
+                        value={gradMaxSubjectScore}
+                        onChange={(e) => setGradMaxSubjectScore(e.target.value)}
+                        placeholder="e.g. 100"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-600 focus:outline-none"
+                      />
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {MAX_SCORE_PRESETS.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setGradMaxSubjectScore(preset)}
+                            className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                              gradMaxSubjectScore === preset
+                                ? "border-blue-600 bg-blue-600 text-white"
+                                : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {gradUseSubjectGrade && (
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700">
+                        Highest Grade Possible
+                      </label>
+                      <select
+                        required
+                        value={gradMaxSubjectGrade}
+                        onChange={(e) => setGradMaxSubjectGrade(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-600 focus:outline-none"
+                      >
+                        <option value="">Select highest grade</option>
+                        {HIGHEST_GRADE_OPTIONS.map((g) => (
+                          <option key={g} value={g}>
+                            {g}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Graduation Opted Subjects & Scores */}
@@ -2896,24 +3399,36 @@ export function StudentOnboardingForm() {
                 </label>
                 <button
                   type="button"
+                  disabled={!gradSubjectsReady}
                   onClick={() =>
                     setGradSubjects((prev) => [
                       ...prev,
-                      { subject: "", score: "" },
+                      { subject: "", score: "", grade: "" },
                     ])
                   }
-                  className="text-xs font-bold text-blue-700 hover:underline"
+                  className="text-xs font-bold text-blue-700 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   + Add Subject
                 </button>
               </div>
 
+              {!gradSubjectsReady && (
+                <p className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-500">
+                  Select Score and/or Grade above and set the highest value
+                  possible to unlock subject entry.
+                </p>
+              )}
+
               <div className="space-y-2">
                 {gradSubjects.map((row, idx) => (
-                  <div key={idx} className="flex gap-2">
+                  <div
+                    key={idx}
+                    className="flex flex-wrap gap-2 sm:flex-nowrap"
+                  >
                     <input
                       type="text"
                       required
+                      disabled={!gradSubjectsReady}
                       value={row.subject}
                       onChange={(e) =>
                         updateSubjectRow(
@@ -2924,23 +3439,52 @@ export function StudentOnboardingForm() {
                         )
                       }
                       placeholder="Subject (e.g. Machine Learning)"
-                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                      className="min-w-[160px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                     />
-                    <input
-                      type="text"
-                      required
-                      value={row.score}
-                      onChange={(e) =>
-                        updateSubjectRow(
-                          "GRADUATION",
-                          idx,
-                          "score",
-                          e.target.value,
-                        )
-                      }
-                      placeholder="Score / Grade (e.g. A+ / 9.2)"
-                      className="w-36 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                    />
+                    {gradUseSubjectScore && (
+                      <div className="flex items-center overflow-hidden rounded-lg border border-slate-300 bg-white">
+                        <input
+                          type="number"
+                          min="0"
+                          max={gradMaxSubjectScore || undefined}
+                          step="any"
+                          required
+                          disabled={!gradSubjectsReady}
+                          value={row.score}
+                          onChange={(e) =>
+                            updateSubjectRow(
+                              "GRADUATION",
+                              idx,
+                              "score",
+                              e.target.value,
+                            )
+                          }
+                          placeholder="Score"
+                          className="w-24 px-2.5 py-2 text-xs focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                        />
+                        <span className="border-l border-slate-200 bg-slate-100 px-2 py-2 text-[11px] font-semibold text-slate-600">
+                          / {gradMaxSubjectScore || "?"}
+                        </span>
+                      </div>
+                    )}
+                    {gradUseSubjectGrade && (
+                      <input
+                        type="text"
+                        required
+                        disabled={!gradSubjectsReady}
+                        value={row.grade}
+                        onChange={(e) =>
+                          updateSubjectRow(
+                            "GRADUATION",
+                            idx,
+                            "grade",
+                            e.target.value,
+                          )
+                        }
+                        placeholder={`Grade (top: ${gradMaxSubjectGrade || "?"})`}
+                        className="w-32 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
+                      />
+                    )}
                     {gradSubjects.length > 1 && (
                       <button
                         type="button"

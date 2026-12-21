@@ -5,6 +5,7 @@ export interface LocationState {
 
 export interface LocationCountry {
   code: string;
+  dialCode: string;
   name: string;
   states: LocationState[];
 }
@@ -19,6 +20,7 @@ export interface PincodeMatch {
 export const SEEDED_LOCATIONS: LocationCountry[] = [
   {
     code: "IN",
+    dialCode: "+91",
     name: "India",
     states: [
       {
@@ -89,6 +91,7 @@ export const SEEDED_LOCATIONS: LocationCountry[] = [
   },
   {
     code: "US",
+    dialCode: "+1",
     name: "United States",
     states: [
       {
@@ -139,6 +142,7 @@ export const SEEDED_LOCATIONS: LocationCountry[] = [
   },
   {
     code: "GB",
+    dialCode: "+44",
     name: "United Kingdom",
     states: [
       {
@@ -161,6 +165,7 @@ export const SEEDED_LOCATIONS: LocationCountry[] = [
   },
   {
     code: "CA",
+    dialCode: "+1",
     name: "Canada",
     states: [
       {
@@ -183,6 +188,7 @@ export const SEEDED_LOCATIONS: LocationCountry[] = [
   },
   {
     code: "AU",
+    dialCode: "+61",
     name: "Australia",
     states: [
       {
@@ -213,6 +219,7 @@ export const SEEDED_LOCATIONS: LocationCountry[] = [
   },
   {
     code: "DE",
+    dialCode: "+49",
     name: "Germany",
     states: [
       {
@@ -235,6 +242,7 @@ export const SEEDED_LOCATIONS: LocationCountry[] = [
   },
   {
     code: "SG",
+    dialCode: "+65",
     name: "Singapore",
     states: [
       {
@@ -249,6 +257,7 @@ export const SEEDED_LOCATIONS: LocationCountry[] = [
   },
   {
     code: "NP",
+    dialCode: "+977",
     name: "Nepal",
     states: [
       {
@@ -263,6 +272,7 @@ export const SEEDED_LOCATIONS: LocationCountry[] = [
   },
   {
     code: "AE",
+    dialCode: "+971",
     name: "United Arab Emirates",
     states: [
       {
@@ -281,6 +291,7 @@ export const SEEDED_LOCATIONS: LocationCountry[] = [
   },
   {
     code: "JP",
+    dialCode: "+81",
     name: "Japan",
     states: [
       {
@@ -299,6 +310,7 @@ export const SEEDED_LOCATIONS: LocationCountry[] = [
   },
   {
     code: "FR",
+    dialCode: "+33",
     name: "France",
     states: [
       {
@@ -313,6 +325,7 @@ export const SEEDED_LOCATIONS: LocationCountry[] = [
   },
   {
     code: "BD",
+    dialCode: "+880",
     name: "Bangladesh",
     states: [
       {
@@ -435,6 +448,13 @@ export function getCountryCodeByName(countryName: string): string | null {
   const lower = countryName.trim().toLowerCase();
   const match = SEEDED_LOCATIONS.find((c) => c.name.toLowerCase() === lower);
   return match ? match.code.toLowerCase() : null;
+}
+
+export function getDialCodeForCountry(countryName: string): string {
+  if (!countryName) return "";
+  const lower = countryName.trim().toLowerCase();
+  const match = SEEDED_LOCATIONS.find((c) => c.name.toLowerCase() === lower);
+  return match ? match.dialCode : "";
 }
 
 function normalizePin(val: string): string {
