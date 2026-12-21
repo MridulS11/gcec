@@ -7,9 +7,11 @@ import {
   MAX_GRID_IMAGES,
   MAX_TABLE_COLUMNS,
   MAX_TABLE_ROWS,
+  getParagraphBlocks,
   getSectionTypeLabel,
   type ImageCaptionMode,
   type InstituteCustomSection,
+  type ParagraphSubBlock,
   type SectionBlockType,
 } from "@/lib/institute-sections";
 import {
@@ -137,6 +139,7 @@ export function InstitutePageVisualEditor({
           title: "Information Section",
           content: "",
           bulletPoints: [],
+          blocks: [{ id: makeId("blk"), kind: "PARAGRAPH", text: "" }],
         },
       ]);
     }
@@ -531,90 +534,244 @@ export function InstitutePageVisualEditor({
                         className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-[#0B1F3A] focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                       />
 
-                      {/* PARAGRAPH + OPTIONAL BULLET POINTS EDITOR */}
-                      {secType === "PARAGRAPH" && (
-                        <div className="space-y-3">
-                          <textarea
-                            rows={3}
-                            maxLength={5000}
-                            value={sec.content}
-                            onChange={(e) =>
-                              updateSection(sec.id, (s) => ({
-                                ...s,
-                                content: e.target.value,
-                              }))
-                            }
-                            placeholder="Write paragraph text (optional if using bullet points)..."
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                          />
+                      {/* INTERLEAVED PARAGRAPH & BULLET POINTS EDITOR */}
+                      {secType === "PARAGRAPH" && (() => {
+                        const rawBlocks = getParagraphBlocks(sec);
+                        const blocks: ParagraphSubBlock[] =
+                          rawBlocks.length > 0
+                            ? rawBlocks
+                            : [
+                                {
+                                  id: `${sec.id}-para-0`,
+                                  kind: "PARAGRAPH",
+                                  text: "",
+                                },
+                              ];
 
-                          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/40">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                                Bullet Points ({sec.bulletPoints?.length ?? 0})
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateSection(sec.id, (s) => ({
-                                    ...s,
-                                    bulletPoints: [...(s.bulletPoints ?? []), ""],
-                                  }))
-                                }
-                                className="text-xs font-bold text-blue-700 hover:underline dark:text-blue-400"
+                        const applyBlocks = (nextBlocks: ParagraphSubBlock[]) => {
+                          const firstPara = nextBlocks.find(
+                            (b) => b.kind === "PARAGRAPH",
+                          );
+                          const allPoints = nextBlocks.flatMap((b) =>
+                            b.kind === "POINTS" ? b.items : [],
+                          );
+                          updateSection(sec.id, (s) => ({
+                            ...s,
+                            blocks: nextBlocks,
+                            content:
+                              firstPara && firstPara.kind === "PARAGRAPH"
+                                ? firstPara.text
+                                : "",
+                            bulletPoints: allPoints,
+                          }));
+                        };
+
+                        return (
+                          <div className="space-y-3">
+                            {blocks.map((block, bIdx) => (
+                              <div
+                                key={block.id}
+                                className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/40"
                               >
-                                + Add Point
-                              </button>
-                            </div>
-
-                            {(sec.bulletPoints ?? []).length === 0 ? (
-                              <p className="text-[11px] text-slate-500">
-                                No bullet points added yet. Click &ldquo;+ Add
-                                Point&rdquo; to include list items under this
-                                section.
-                              </p>
-                            ) : (
-                              <div className="space-y-2">
-                                {(sec.bulletPoints ?? []).map((pt, ptIdx) => (
-                                  <div key={ptIdx} className="flex items-center gap-2">
-                                    <span className="text-sm font-bold text-slate-400">
-                                      •
-                                    </span>
-                                    <input
-                                      type="text"
-                                      maxLength={500}
-                                      value={pt}
-                                      onChange={(e) =>
-                                        updateSection(sec.id, (s) => {
-                                          const next = [...(s.bulletPoints ?? [])];
-                                          next[ptIdx] = e.target.value;
-                                          return { ...s, bulletPoints: next };
-                                        })
-                                      }
-                                      placeholder={`Point ${ptIdx + 1}`}
-                                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                                    />
+                                <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-2 dark:border-slate-800">
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                    {block.kind === "POINTS"
+                                      ? `Bullet Points (${block.items.length})`
+                                      : "Paragraph"}
+                                  </span>
+                                  <div className="flex items-center gap-1">
                                     <button
                                       type="button"
-                                      onClick={() =>
-                                        updateSection(sec.id, (s) => ({
-                                          ...s,
-                                          bulletPoints: (
-                                            s.bulletPoints ?? []
-                                          ).filter((_, i) => i !== ptIdx),
-                                        }))
-                                      }
-                                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-500 hover:bg-red-50 hover:text-red-600 dark:border-slate-700 dark:bg-slate-800"
+                                      disabled={bIdx === 0}
+                                      onClick={() => {
+                                        const copy = [...blocks];
+                                        const tmp = copy[bIdx];
+                                        copy[bIdx] = copy[bIdx - 1];
+                                        copy[bIdx - 1] = tmp;
+                                        applyBlocks(copy);
+                                      }}
+                                      title="Move up"
+                                      className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                                     >
-                                      ✕
+                                      ↑
                                     </button>
+                                    <button
+                                      type="button"
+                                      disabled={bIdx === blocks.length - 1}
+                                      onClick={() => {
+                                        const copy = [...blocks];
+                                        const tmp = copy[bIdx];
+                                        copy[bIdx] = copy[bIdx + 1];
+                                        copy[bIdx + 1] = tmp;
+                                        applyBlocks(copy);
+                                      }}
+                                      title="Move down"
+                                      className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                    >
+                                      ↓
+                                    </button>
+                                    {blocks.length > 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          applyBlocks(
+                                            blocks.filter((_, i) => i !== bIdx),
+                                          )
+                                        }
+                                        className="rounded border border-red-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                                      >
+                                        Remove
+                                      </button>
+                                    )}
                                   </div>
-                                ))}
+                                </div>
+
+                                <div className="p-3">
+                                  {block.kind === "PARAGRAPH" ? (
+                                    <textarea
+                                      rows={3}
+                                      maxLength={5000}
+                                      value={block.text}
+                                      onChange={(e) =>
+                                        applyBlocks(
+                                          blocks.map((b, i) =>
+                                            i === bIdx &&
+                                            b.kind === "PARAGRAPH"
+                                              ? { ...b, text: e.target.value }
+                                              : b,
+                                          ),
+                                        )
+                                      }
+                                      placeholder="Write paragraph text..."
+                                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                    />
+                                  ) : (
+                                    <div className="space-y-2">
+                                      {block.items.map((pt, ptIdx) => (
+                                        <div
+                                          key={ptIdx}
+                                          className="flex items-center gap-2"
+                                        >
+                                          <span className="text-sm font-bold text-slate-400">
+                                            •
+                                          </span>
+                                          <input
+                                            type="text"
+                                            maxLength={500}
+                                            value={pt}
+                                            onChange={(e) =>
+                                              applyBlocks(
+                                                blocks.map((b, i) => {
+                                                  if (
+                                                    i !== bIdx ||
+                                                    b.kind !== "POINTS"
+                                                  ) {
+                                                    return b;
+                                                  }
+                                                  const nextItems = [
+                                                    ...b.items,
+                                                  ];
+                                                  nextItems[ptIdx] =
+                                                    e.target.value;
+                                                  return {
+                                                    ...b,
+                                                    items: nextItems,
+                                                  };
+                                                }),
+                                              )
+                                            }
+                                            placeholder={`Point ${ptIdx + 1}`}
+                                            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                          />
+                                          {block.items.length > 1 && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                applyBlocks(
+                                                  blocks.map((b, i) =>
+                                                    i === bIdx &&
+                                                    b.kind === "POINTS"
+                                                      ? {
+                                                          ...b,
+                                                          items: b.items.filter(
+                                                            (_, pi) =>
+                                                              pi !== ptIdx,
+                                                          ),
+                                                        }
+                                                      : b,
+                                                  ),
+                                                )
+                                              }
+                                              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-500 hover:bg-red-50 hover:text-red-600 dark:border-slate-700 dark:bg-slate-800"
+                                            >
+                                              ✕
+                                            </button>
+                                          )}
+                                        </div>
+                                      ))}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          applyBlocks(
+                                            blocks.map((b, i) =>
+                                              i === bIdx && b.kind === "POINTS"
+                                                ? {
+                                                    ...b,
+                                                    items: [...b.items, ""],
+                                                  }
+                                                : b,
+                                            ),
+                                          )
+                                        }
+                                        className="text-xs font-bold text-blue-700 hover:underline dark:text-blue-400"
+                                      >
+                                        + Add Point
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                            )}
+                            ))}
+
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                disabled={blocks.length >= 30}
+                                onClick={() =>
+                                  applyBlocks([
+                                    ...blocks,
+                                    {
+                                      id: makeId("blk"),
+                                      kind: "PARAGRAPH",
+                                      text: "",
+                                    },
+                                  ])
+                                }
+                                className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-40 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+                              >
+                                + Add Paragraph
+                              </button>
+                              <button
+                                type="button"
+                                disabled={blocks.length >= 30}
+                                onClick={() =>
+                                  applyBlocks([
+                                    ...blocks,
+                                    {
+                                      id: makeId("blk"),
+                                      kind: "POINTS",
+                                      items: [""],
+                                    },
+                                  ])
+                                }
+                                className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-40 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+                              >
+                                + Add Points
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
 
                       {/* TABLE EDITOR */}
                       {secType === "TABLE" && (() => {

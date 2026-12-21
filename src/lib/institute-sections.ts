@@ -21,12 +21,17 @@ export interface ImagesBlockData {
   items: ImageItemData[];
 }
 
+export type ParagraphSubBlock =
+  | { id: string; kind: "PARAGRAPH"; text: string }
+  | { id: string; kind: "POINTS"; items: string[] };
+
 export interface InstituteCustomSection {
   id: string;
   title: string;
   type?: SectionBlockType;
   content: string;
   bulletPoints?: string[];
+  blocks?: ParagraphSubBlock[];
   table?: TableBlockData;
   images?: ImagesBlockData;
 }
@@ -54,12 +59,26 @@ const ImagesBlockSchema = z.object({
   items: z.array(ImageItemSchema).max(MAX_GRID_IMAGES),
 });
 
+const ParagraphSubBlockSchema = z.discriminatedUnion("kind", [
+  z.object({
+    id: z.string().trim().min(1).max(80),
+    kind: z.literal("PARAGRAPH"),
+    text: z.string().max(5000),
+  }),
+  z.object({
+    id: z.string().trim().min(1).max(80),
+    kind: z.literal("POINTS"),
+    items: z.array(z.string().max(500)).max(30),
+  }),
+]);
+
 export const CustomSectionSchema = z.object({
   id: z.string().trim().min(1).max(80),
   title: z.string().trim().min(1, "Section title is required").max(120),
   type: z.enum(["PARAGRAPH", "TABLE", "IMAGES"]).optional().default("PARAGRAPH"),
   content: z.string().max(5000).optional().default(""),
   bulletPoints: z.array(z.string().max(500)).max(30).optional(),
+  blocks: z.array(ParagraphSubBlockSchema).max(30).optional(),
   table: TableBlockSchema.optional(),
   images: ImagesBlockSchema.optional(),
 });
@@ -85,6 +104,31 @@ export function normalizeCustomSection(raw: unknown): InstituteCustomSection | n
   const bulletPoints = Array.isArray(obj.bulletPoints)
     ? obj.bulletPoints.filter((p): p is string => typeof p === "string")
     : undefined;
+
+  let blocks: ParagraphSubBlock[] | undefined;
+  if (Array.isArray(obj.blocks)) {
+    const parsedBlocks: ParagraphSubBlock[] = [];
+    obj.blocks.forEach((rawBlock, idx) => {
+      if (!rawBlock || typeof rawBlock !== "object") return;
+      const b = rawBlock as Record<string, unknown>;
+      const bid =
+        typeof b.id === "string" && b.id.trim()
+          ? b.id.trim()
+          : `${id}-blk-${idx}`;
+      if (b.kind === "POINTS") {
+        const items = Array.isArray(b.items)
+          ? b.items.filter((it): it is string => typeof it === "string")
+          : [];
+        parsedBlocks.push({ id: bid, kind: "POINTS", items });
+      } else {
+        const text = typeof b.text === "string" ? b.text : "";
+        parsedBlocks.push({ id: bid, kind: "PARAGRAPH", text });
+      }
+    });
+    if (parsedBlocks.length > 0) {
+      blocks = parsedBlocks;
+    }
+  }
 
   let table: TableBlockData | undefined;
   if (obj.table && typeof obj.table === "object") {
@@ -133,9 +177,35 @@ export function normalizeCustomSection(raw: unknown): InstituteCustomSection | n
     type,
     content,
     bulletPoints,
+    blocks,
     table,
     images,
   };
+}
+
+export function getParagraphBlocks(
+  sec: InstituteCustomSection,
+): ParagraphSubBlock[] {
+  if (Array.isArray(sec.blocks) && sec.blocks.length > 0) {
+    return sec.blocks;
+  }
+  const synthesized: ParagraphSubBlock[] = [];
+  if (sec.content?.trim()) {
+    synthesized.push({
+      id: `${sec.id}-para-0`,
+      kind: "PARAGRAPH",
+      text: sec.content,
+    });
+  }
+  const pts = (sec.bulletPoints ?? []).filter((p) => p.trim());
+  if (pts.length > 0) {
+    synthesized.push({
+      id: `${sec.id}-pts-0`,
+      kind: "POINTS",
+      items: pts,
+    });
+  }
+  return synthesized;
 }
 
 export function normalizeCustomSections(raw: unknown): InstituteCustomSection[] {
@@ -152,6 +222,12 @@ export function getSectionTypeLabel(sec: InstituteCustomSection): string {
     const count = sec.images?.items?.length ?? 0;
     return `Images (${count}/${MAX_GRID_IMAGES})`;
   }
-  const hasPoints = Array.isArray(sec.bulletPoints) && sec.bulletPoints.some((p) => p.trim());
-  return hasPoints ? "Paragraph & Points" : "Paragraph";
+  const blocks = getParagraphBlocks(sec);
+  const hasPara = blocks.some((b) => b.kind === "PARAGRAPH" && b.text.trim());
+  const hasPoints = blocks.some(
+    (b) => b.kind === "POINTS" && b.items.some((p) => p.trim()),
+  );
+  if (hasPara && hasPoints) return "Paragraph & Points";
+  if (hasPoints) return "Points";
+  return "Paragraph";
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import {
+  getParagraphBlocks,
   getSectionTypeLabel,
   normalizeCustomSections,
   type InstituteCustomSection,
@@ -189,6 +190,21 @@ export function InstituteProfileSection({
     const cleanedSections: InstituteCustomSection[] = sections
       .map((s) => {
         const type = s.type ?? "PARAGRAPH";
+        const cleanedBlocks =
+          type === "PARAGRAPH" && Array.isArray(s.blocks)
+            ? s.blocks
+                .map((b) =>
+                  b.kind === "POINTS"
+                    ? {
+                        ...b,
+                        items: b.items.map((p) => p.trim()).filter(Boolean),
+                      }
+                    : { ...b, text: b.text.trim() },
+                )
+                .filter((b) =>
+                  b.kind === "POINTS" ? b.items.length > 0 : Boolean(b.text),
+                )
+            : undefined;
         return {
           id: s.id,
           title: s.title.trim(),
@@ -198,6 +214,7 @@ export function InstituteProfileSection({
             type === "PARAGRAPH" && Array.isArray(s.bulletPoints)
               ? s.bulletPoints.map((p) => p.trim()).filter(Boolean)
               : undefined,
+          blocks: cleanedBlocks && cleanedBlocks.length > 0 ? cleanedBlocks : undefined,
           table: type === "TABLE" ? s.table : undefined,
           images: type === "IMAGES" ? s.images : undefined,
         };
@@ -206,7 +223,11 @@ export function InstituteProfileSection({
         if (s.title) return true;
         if (s.type === "TABLE") return Boolean(s.table?.headers.length);
         if (s.type === "IMAGES") return Boolean(s.images?.items.length);
-        return Boolean(s.content || (s.bulletPoints && s.bulletPoints.length > 0));
+        return Boolean(
+          s.content ||
+            (s.bulletPoints && s.bulletPoints.length > 0) ||
+            (s.blocks && s.blocks.length > 0),
+        );
       });
 
     const missingTitle = cleanedSections.find((s) => !s.title);
@@ -225,7 +246,8 @@ export function InstituteProfileSection({
       (s) =>
         s.type === "PARAGRAPH" &&
         !s.content &&
-        (!s.bulletPoints || s.bulletPoints.length === 0),
+        (!s.bulletPoints || s.bulletPoints.length === 0) &&
+        (!s.blocks || s.blocks.length === 0),
     );
     if (emptyParagraph) {
       setExpandedSectionIds((prev) =>
@@ -479,7 +501,11 @@ export function InstituteProfileSection({
 
                     {isOpen && (
                       <div className="space-y-3 border-t border-slate-200 p-4 dark:border-slate-700">
-                        {(sec.type ?? "PARAGRAPH") === "PARAGRAPH" ? (
+                        {(sec.type ?? "PARAGRAPH") === "PARAGRAPH" &&
+                        getParagraphBlocks(sec).length <= 1 &&
+                        getParagraphBlocks(sec).every(
+                          (b) => b.kind === "PARAGRAPH",
+                        ) ? (
                           <>
                             <input
                               type="text"

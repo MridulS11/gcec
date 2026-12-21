@@ -1,6 +1,9 @@
 "use client";
 
-import type { InstituteCustomSection } from "@/lib/institute-sections";
+import {
+  getParagraphBlocks,
+  type InstituteCustomSection,
+} from "@/lib/institute-sections";
 
 export function InstituteSectionContent({
   section,
@@ -140,24 +143,36 @@ export function InstituteSectionContent({
     );
   }
 
-  const points = (section.bulletPoints ?? [])
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const blocks = getParagraphBlocks(section);
 
   return (
     <div className="space-y-3">
-      {section.content?.trim() && (
-        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          {section.content}
-        </p>
-      )}
-      {points.length > 0 && (
-        <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          {points.map((point, idx) => (
-            <li key={idx}>{point}</li>
-          ))}
-        </ul>
-      )}
+      {blocks.map((block) => {
+        if (block.kind === "POINTS") {
+          const points = block.items.map((p) => p.trim()).filter(Boolean);
+          if (points.length === 0) return null;
+          return (
+            <ul
+              key={block.id}
+              className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300"
+            >
+              {points.map((point, idx) => (
+                <li key={idx}>{point}</li>
+              ))}
+            </ul>
+          );
+        }
+
+        if (!block.text.trim()) return null;
+        return (
+          <p
+            key={block.id}
+            className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300"
+          >
+            {block.text}
+          </p>
+        );
+      })}
     </div>
   );
 }
