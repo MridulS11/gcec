@@ -1,8 +1,31 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Children,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import type { PaginationMeta } from "@/lib/pagination";
+
+interface DataListResizeContextValue {
+  columnWidths: number[] | null;
+  resizingIndex: number | null;
+  registerHeaderEl: (el: HTMLDivElement | null) => void;
+  startResize: (colIndex: number, startClientX: number) => void;
+  resetWidths: () => void;
+}
+
+const DataListResizeContext = createContext<DataListResizeContextValue | null>(
+  null,
+);
+
+const MIN_COLUMN_WIDTH = 72;
 
 export function DataListShell({
   children,
@@ -29,10 +52,112 @@ export function DataListContainer({
   minWidthClass?: string;
   className?: string;
 }) {
+  const [columnWidths, setColumnWidths] = useState<number[] | null>(null);
+  const [resizingIndex, setResizingIndex] = useState<number | null>(null);
+  const headerElRef = useRef<HTMLDivElement | null>(null);
+  const cleanupDragRef = useRef<(() => void) | null>(null);
+
+  const registerHeaderEl = useCallback((el: HTMLDivElement | null) => {
+    headerElRef.current = el;
+  }, []);
+
+  const resetWidths = useCallback(() => {
+    setColumnWidths(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (cleanupDragRef.current) {
+        cleanupDragRef.current();
+        cleanupDragRef.current = null;
+      }
+    };
+  }, []);
+
+  const startResize = useCallback(
+    (colIndex: number, startClientX: number) => {
+      const headerEl = headerElRef.current;
+      if (!headerEl) return;
+
+      const measured =
+        columnWidths && columnWidths.length === headerEl.children.length
+          ? [...columnWidths]
+          : Array.from(headerEl.children).map((child) =>
+              Math.max(
+                MIN_COLUMN_WIDTH,
+                Math.round(child.getBoundingClientRect().width),
+              ),
+            );
+
+      if (colIndex < 0 || colIndex >= measured.length) return;
+      const startWidth = measured[colIndex];
+
+      if (cleanupDragRef.current) {
+        cleanupDragRef.current();
+      }
+
+      setColumnWidths(measured);
+      setResizingIndex(colIndex);
+
+      const prevCursor = document.body.style.cursor;
+      const prevUserSelect = document.body.style.userSelect;
+      document.body.style.cursor = "col-resize";
+      document.body.style.userSelect = "none";
+
+      const handleMouseMove = (ev: MouseEvent) => {
+        const nextWidth = Math.max(
+          MIN_COLUMN_WIDTH,
+          Math.round(startWidth + (ev.clientX - startClientX)),
+        );
+        setColumnWidths((prev) => {
+          const base = prev ? [...prev] : [...measured];
+          base[colIndex] = nextWidth;
+          return base;
+        });
+      };
+
+      const cleanup = () => {
+        window.removeEventListener("mousemove", handleMouseMove);
+        window.removeEventListener("mouseup", cleanup);
+        document.body.style.cursor = prevCursor;
+        document.body.style.userSelect = prevUserSelect;
+        setResizingIndex(null);
+        cleanupDragRef.current = null;
+      };
+
+      cleanupDragRef.current = cleanup;
+      window.addEventListener("mousemove", handleMouseMove);
+      window.addEventListener("mouseup", cleanup);
+    },
+    [columnWidths],
+  );
+
+  const innerStyle = columnWidths
+    ? {
+        minWidth: `${
+          columnWidths.reduce((sum, w) => sum + w, 0) +
+          Math.max(0, columnWidths.length - 1) * 16 +
+          32
+        }px`,
+      }
+    : undefined;
+
   return (
-    <div className={`overflow-x-auto touch-pan-x ${className}`}>
-      <div className={minWidthClass}>{children}</div>
-    </div>
+    <DataListResizeContext.Provider
+      value={{
+        columnWidths,
+        resizingIndex,
+        registerHeaderEl,
+        startResize,
+        resetWidths,
+      }}
+    >
+      <div className={`overflow-x-auto touch-pan-x ${className}`}>
+        <div className={minWidthClass} style={innerStyle}>
+          {children}
+        </div>
+      </div>
+    </DataListResizeContext.Provider>
   );
 }
 
@@ -45,11 +170,57 @@ export function DataListHeader({
   children: ReactNode;
   className?: string;
 }) {
+  const resizeCtx = useContext(DataListResizeContext);
+  const items = Children.toArray(children);
+  const gridStyle = resizeCtx?.columnWidths
+    ? {
+        gridTemplateColumns: resizeCtx.columnWidths
+          .map((w) => `${w}px`)
+          .join(" "),
+      }
+    : undefined;
+
   return (
     <div
+      ref={resizeCtx?.registerHeaderEl}
+      style={gridStyle}
       className={`grid items-center gap-4 rounded-xl bg-slate-50/95 px-4 py-3 text-xs font-medium text-slate-500 dark:bg-slate-800/60 dark:text-slate-400 ${columnsClass} ${className}`}
     >
-      {children}
+      {items.map((child, idx) => {
+        const isResizing = resizeCtx?.resizingIndex === idx;
+        return (
+          <div key={idx} className="relative flex min-w-0 items-center">
+            <div className="min-w-0 flex-1">{child}</div>
+            {resizeCtx && idx < items.length - 1 && (
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize column"
+                title="Drag to resize column (double-click to reset)"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  resizeCtx.startResize(idx, e.clientX);
+                }}
+                onDoubleClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  resizeCtx.resetWidths();
+                }}
+                className="group/resize absolute -right-2.5 -top-3 -bottom-3 z-10 flex w-3 cursor-col-resize items-center justify-center select-none"
+              >
+                <span
+                  className={`h-5 w-[2px] rounded-full transition-colors ${
+                    isResizing
+                      ? "bg-blue-600 dark:bg-amber-400"
+                      : "bg-slate-200/80 group-hover/resize:bg-blue-500 dark:bg-slate-700/80 dark:group-hover/resize:bg-amber-400"
+                  }`}
+                />
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -119,9 +290,19 @@ export function DataListRow({
   expandedContent?: ReactNode;
   className?: string;
 }) {
+  const resizeCtx = useContext(DataListResizeContext);
+  const gridStyle = resizeCtx?.columnWidths
+    ? {
+        gridTemplateColumns: resizeCtx.columnWidths
+          .map((w) => `${w}px`)
+          .join(" "),
+      }
+    : undefined;
+
   return (
     <div>
       <div
+        style={gridStyle}
         className={`grid items-center gap-4 px-4 py-4 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/35 ${columnsClass} ${className}`}
       >
         {children}

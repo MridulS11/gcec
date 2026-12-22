@@ -203,11 +203,12 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
   - Per-user read/unread persistence in `localStorage` (`gcec_notif_read_v1:<portal>:<email>`, auto-pruned after 7 days), with **Mark as read / Mark unread** and **Mark all read**.
   - Clicking a notification marks it read and navigates directly to its modal, route, or tab (via `gcec:navigate-tab` event).
   - **Bell Alert Animation (`globals.css`):** On new unread notification, rings smoothly for **2 seconds** with **10% zoom** (`scale(1.1)`) and turns **golden** (`amber-400`/`amber-500`), respecting `prefers-reduced-motion`.
-- **Responsive Viewport-Locked Layout:**
+- **Responsive Viewport-Locked Layout & Animated Accordion Sidebar:**
   - Desktop portals use `lg:h-dvh lg:overflow-hidden` with `lg:h-full` left sidebar and independently scrollable right pane (`lg:overflow-y-auto`) so the sidebar never lifts off the bottom edge when scrolling.
+  - Collapsible sidebar submenus across all 3 portals use smooth CSS Grid accordion transitions (`grid-rows-[0fr]` ↔ `grid-rows-[1fr]`, opacity + subtle vertical slide, `duration-300 ease-out`) and automatically **retract any other expanded menu** when opening a new one.
   - Responsive across mobile, tablet, and desktop (`overflow-x-clip`, `dvh`-safe modals, `touch-pan-x` tables).
 - **Data Lists (`DataList.tsx`):**
-  - Standardized search-highlighted, server-paginated tables.
+  - Standardized search-highlighted, server-paginated tables with **horizontally resizable columns** (drag header edge dividers, live-synced across `DataListHeader` and `DataListRow`, `72px` minimum width, double-click divider to reset).
   - All 19 `Actions` columns across both Institute and A2A portals use portal-rendered **`DataListActionsMenu`** (`createPortal` to `document.body`, auto-flipping upward near viewport bottom, never clipped by horizontal scroll).
 - **Confirmations & Feedback:**
   - Every remove/delete/withdraw action requires `ConfirmDeleteModal` (`ActionModal.tsx`).

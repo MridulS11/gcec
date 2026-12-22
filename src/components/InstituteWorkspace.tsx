@@ -1919,10 +1919,11 @@ export function InstituteWorkspace() {
                     onClick={() => {
                       setActiveTab(item.id);
                       if (hasSubs) {
-                        setExpandedMenus((prev) => ({
-                          ...prev,
-                          [item.id]: !prev[item.id],
-                        }));
+                        setExpandedMenus((prev) =>
+                          prev[item.id] ? {} : { [item.id]: true },
+                        );
+                      } else {
+                        setExpandedMenus({});
                       }
                     }}
                     className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
@@ -1948,7 +1949,7 @@ export function InstituteWorkspace() {
                         <svg
                           viewBox="0 0 20 20"
                           fill="currentColor"
-                          className={`h-3.5 w-3.5 transition-transform ${
+                          className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${
                             isExpanded ? "rotate-90" : ""
                           } ${
                             currentTab === item.id
@@ -1977,26 +1978,42 @@ export function InstituteWorkspace() {
                     </span>
                   </button>
 
-                  {hasSubs && isExpanded && (
-                    <div className="mt-1 ml-4 hidden space-y-0.5 border-l border-slate-200 pl-2.5 lg:block dark:border-slate-700">
-                      {subItems.map((sub) => (
-                        <button
-                          key={sub.id}
-                          type="button"
-                          onClick={() => {
-                            setActiveTab("MEMBERS");
-                            setMembersDivision(sub.id);
-                          }}
-                          className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold transition-colors ${
-                            currentTab === "MEMBERS" &&
-                            membersDivision === sub.id
-                              ? "bg-amber-50 text-[#0B1F3A] dark:bg-slate-800 dark:text-amber-300"
-                              : "text-slate-600 hover:bg-slate-50 hover:text-[#0B1F3A] dark:text-slate-400 dark:hover:bg-slate-800/60"
+                  {hasSubs && (
+                    <div
+                      aria-hidden={!isExpanded}
+                      className={`hidden overflow-hidden transition-[grid-template-rows,opacity] duration-300 ease-out lg:grid ${
+                        isExpanded
+                          ? "grid-rows-[1fr] opacity-100"
+                          : "pointer-events-none grid-rows-[0fr] opacity-0"
+                      }`}
+                    >
+                      <div className="min-h-0 overflow-hidden">
+                        <div
+                          className={`mt-1 ml-4 space-y-0.5 border-l border-slate-200 pl-2.5 transition-transform duration-300 ease-out dark:border-slate-700 ${
+                            isExpanded ? "translate-y-0" : "-translate-y-1"
                           }`}
                         >
-                          {sub.label}
-                        </button>
-                      ))}
+                          {subItems.map((sub) => (
+                            <button
+                              key={sub.id}
+                              type="button"
+                              tabIndex={isExpanded ? 0 : -1}
+                              onClick={() => {
+                                setActiveTab("MEMBERS");
+                                setMembersDivision(sub.id);
+                              }}
+                              className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                                currentTab === "MEMBERS" &&
+                                membersDivision === sub.id
+                                  ? "bg-amber-50 text-[#0B1F3A] dark:bg-slate-800 dark:text-amber-300"
+                                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0B1F3A] dark:text-slate-400 dark:hover:bg-slate-800/60"
+                              }`}
+                            >
+                              {sub.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
