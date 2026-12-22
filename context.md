@@ -213,7 +213,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
   - All 19 `Actions` columns across both Institute and A2A portals use portal-rendered **`DataListActionsMenu`** (`createPortal` to `document.body`, auto-flipping upward near viewport bottom, never clipped by horizontal scroll).
 - **Confirmations & Feedback:**
   - Every remove/delete/withdraw action requires `ConfirmDeleteModal` (`ActionModal.tsx`).
-  - Non-intrusive top-right `SnackbarHost.tsx` notifications (~5s) for all user actions.
+  - Non-intrusive bottom-right `SnackbarHost.tsx` notifications (~5s) for all user actions.
 - **OKLCH Dark Mode (`ThemeToggle.tsx`, `globals.css`, `GcecLogo.tsx`):**
   - Deepened layered OKLCH surface hierarchy (`--background`, `--card`, `--surface-soft`, `--muted`, `--primary`, `--accent-gold`), frosted blur headers, elevated modal/dropdown hairline rings & shadows, styled dark native file-upload buttons (`::file-selector-button`) and disabled inputs, full alpha/shade semantic tint coverage (`blue`/`emerald`/`amber`/`red`/`purple`/`indigo`), custom dark scrollbars, and selection highlights.
 

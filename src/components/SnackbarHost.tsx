@@ -90,7 +90,7 @@ export function SnackbarHost() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed right-4 top-4 z-[100] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 pointer-events-none"
+      className="fixed bottom-4 right-4 z-[100] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 pointer-events-none"
     >
       {toasts.map((toast) => {
         const styleClasses =
