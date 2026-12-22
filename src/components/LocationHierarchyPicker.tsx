@@ -39,16 +39,14 @@ export function LocationHierarchyPicker({
   required = true,
   errors,
 }: LocationHierarchyPickerProps) {
+  const [fillWithPincode, setFillWithPincode] = useState(true);
   const [lookupStatus, setLookupStatus] = useState<
-    "idle" | "loading" | "found" | "not_found" | "manual_preserved"
+    "idle" | "loading" | "found" | "not_found"
   >("idle");
   const [resolvedLabel, setResolvedLabel] = useState<string>("");
   const debouncedPincode = useDebouncedValue(pincode, 350);
   const lastAutoFilledRef = useRef<string>("");
-  const manualLocationRef = useRef<boolean>(false);
   const countryRef = useRef(country);
-  const stateRef = useRef(state);
-  const cityRef = useRef(city);
   const callbacksRef = useRef({
     onCountryChange,
     onStateChange,
@@ -57,9 +55,7 @@ export function LocationHierarchyPicker({
 
   useEffect(() => {
     countryRef.current = country;
-    stateRef.current = state;
-    cityRef.current = city;
-  }, [country, state, city]);
+  }, [country]);
 
   useEffect(() => {
     callbacksRef.current = {
@@ -103,9 +99,7 @@ export function LocationHierarchyPicker({
   }, [country, state, city]);
 
   useEffect(() => {
-    const trimmed = debouncedPincode.trim();
-    if (trimmed.length < 4) {
-      lastAutoFilledRef.current = "";
+    if (!fillWithPincode) {
       const id = setTimeout(() => {
         setLookupStatus("idle");
         setResolvedLabel("");
@@ -113,18 +107,12 @@ export function LocationHierarchyPicker({
       return () => clearTimeout(id);
     }
 
-    // Never overwrite manually chosen Country / State / City with pincode lookup
-    if (
-      manualLocationRef.current ||
-      (countryRef.current.trim() &&
-        stateRef.current.trim() &&
-        cityRef.current.trim() &&
-        lastAutoFilledRef.current !==
-          trimmed.toUpperCase().replace(/\s+/g, ""))
-    ) {
+    const trimmed = debouncedPincode.trim();
+    if (trimmed.length < 4) {
+      lastAutoFilledRef.current = "";
       const id = setTimeout(() => {
+        setLookupStatus("idle");
         setResolvedLabel("");
-        setLookupStatus("manual_preserved");
       }, 0);
       return () => clearTimeout(id);
     }
@@ -142,7 +130,7 @@ export function LocationHierarchyPicker({
       state: string;
       city: string;
     }) => {
-      if (!active || manualLocationRef.current) return;
+      if (!active) return;
       lastAutoFilledRef.current = normalizedKey;
       callbacksRef.current.onCountryChange(match.country);
       callbacksRef.current.onStateChange(match.state);
@@ -178,7 +166,7 @@ export function LocationHierarchyPicker({
           };
         })
         .then((data) => {
-          if (!active || manualLocationRef.current) return;
+          if (!active) return;
           if (data?.found && data.country && data.state && data.city) {
             applyMatch({
               country: data.country,
@@ -202,7 +190,7 @@ export function LocationHierarchyPicker({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [debouncedPincode]);
+  }, [debouncedPincode, fillWithPincode]);
 
   const inputBorder = (err?: string) =>
     err
@@ -210,7 +198,26 @@ export function LocationHierarchyPicker({
       : "border-slate-300 focus:border-blue-600 dark:border-slate-700";
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
+      <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+        <input
+          type="checkbox"
+          checked={fillWithPincode}
+          onChange={(e) => {
+            const next = e.target.checked;
+            setFillWithPincode(next);
+            if (next) {
+              lastAutoFilledRef.current = "";
+            } else {
+              setLookupStatus("idle");
+              setResolvedLabel("");
+            }
+          }}
+          className="h-3.5 w-3.5 rounded accent-[#0B1F3A]"
+        />
+        <span>Fill location automatically with Pincode</span>
+      </label>
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* 1. Pincode / Postal Code FIRST (auto-fills Country, State, City if not manually set) */}
         <div>
@@ -250,15 +257,10 @@ export function LocationHierarchyPicker({
             value={country}
             onChange={(e) => {
               const nextVal = e.target.value;
-              manualLocationRef.current = Boolean(nextVal);
               onCountryChange(nextVal);
               onStateChange("");
               onCityChange("");
-              setLookupStatus(
-                nextVal && pincode.trim().length >= 4
-                  ? "manual_preserved"
-                  : "idle",
-              );
+              setLookupStatus("idle");
               setResolvedLabel("");
             }}
             aria-invalid={Boolean(errors?.country)}
@@ -288,12 +290,9 @@ export function LocationHierarchyPicker({
             disabled={!country}
             value={state}
             onChange={(e) => {
-              manualLocationRef.current = true;
               onStateChange(e.target.value);
               onCityChange("");
-              setLookupStatus(
-                pincode.trim().length >= 4 ? "manual_preserved" : "idle",
-              );
+              setLookupStatus("idle");
               setResolvedLabel("");
             }}
             aria-invalid={Boolean(errors?.state)}
@@ -325,11 +324,8 @@ export function LocationHierarchyPicker({
             disabled={!country || !state}
             value={city}
             onChange={(e) => {
-              manualLocationRef.current = true;
               onCityChange(e.target.value);
-              setLookupStatus(
-                pincode.trim().length >= 4 ? "manual_preserved" : "idle",
-              );
+              setLookupStatus("idle");
               setResolvedLabel("");
             }}
             aria-invalid={Boolean(errors?.city)}
@@ -357,33 +353,30 @@ export function LocationHierarchyPicker({
       </div>
 
       <div className="min-h-[16px] text-[11px]">
-        {lookupStatus === "loading" && (
+        {!fillWithPincode ? (
+          <p className="text-slate-500">
+            Manual location mode — entering or updating the pincode will not
+            change Country, State, or City.
+          </p>
+        ) : lookupStatus === "loading" ? (
           <p className="text-blue-700 dark:text-blue-400">
             Looking up pincode...
           </p>
-        )}
-        {lookupStatus === "found" && resolvedLabel && (
+        ) : lookupStatus === "found" && resolvedLabel ? (
           <p className="font-medium text-emerald-700 dark:text-emerald-400">
             Auto-filled from pincode: {resolvedLabel}
           </p>
-        )}
-        {lookupStatus === "manual_preserved" && (
-          <p className="text-slate-500">
-            Manual location preserved — pincode will not overwrite your
-            Country, State, or City.
-          </p>
-        )}
-        {lookupStatus === "not_found" && (
+        ) : lookupStatus === "not_found" ? (
           <p className="text-slate-500">
             Pincode not recognized automatically. Please select Country, State,
             and City manually.
           </p>
-        )}
-        {lookupStatus === "idle" && !country && (
-          <p className="text-slate-500">
-            Start with Pincode to auto-fill, or manually select Country, State,
-            and City.
-          </p>
+        ) : (
+          !country && (
+            <p className="text-slate-500">
+              Enter a Pincode to automatically update Country, State, and City.
+            </p>
+          )
         )}
       </div>
     </div>
