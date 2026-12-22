@@ -52,18 +52,10 @@ export function buildOtpEmailContent(params: {
   portal?: EmailPortalType;
   recipientName?: string;
   recipientEmail: string;
-  appOrigin?: string;
 }): BuiltEmailContent {
   const portalLabel = getPortalLabel(params.portal);
   const greeting = resolveGreeting(params.recipientName, params.recipientEmail);
   const issuedAt = formatUtcTimestamp(new Date());
-  const baseUrl =
-    params.appOrigin?.replace(/\/+$/, "") ||
-    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") ||
-    (process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}`
-      : "https://gcec-eight.vercel.app");
-  const copyUrl = `${baseUrl}/copy-otp?code=${encodeURIComponent(params.otp)}`;
 
   let eyebrow = "SIGN-IN VERIFICATION";
   let heading = "Verify your portal sign-in";
@@ -179,19 +171,7 @@ export function buildOtpEmailContent(params: {
                     <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,Courier,monospace;font-size:34px;font-weight:800;letter-spacing:10px;color:#0b1f3a;line-height:1.15;padding-left:10px;user-select:all;-webkit-user-select:all;">
                       ${safeOtp}
                     </div>
-                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:18px auto 0 auto;">
-                      <tr>
-                        <td align="center" style="border-radius:8px;background-color:#0b1f3a;border:1px solid #f59e0b;">
-                          <a href="${escapeHtml(copyUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:10px 22px;font-size:12px;font-weight:700;letter-spacing:0.4px;color:#ffffff;text-decoration:none;">
-                            Copy Verification Code
-                          </a>
-                        </td>
-                      </tr>
-                    </table>
-                    <div style="font-size:11px;color:#64748b;margin-top:10px;">
-                      Tip: Tap the code to select it, or click Copy Verification Code.
-                    </div>
-                    <div style="font-size:12px;color:#64748b;margin-top:10px;">
+                    <div style="font-size:12px;color:#64748b;margin-top:12px;">
                       Valid for <strong style="color:#0b1f3a;">5 minutes</strong> &middot; Single-use security code
                     </div>
                   </td>
@@ -273,7 +253,6 @@ export function buildOtpEmailContent(params: {
     intro,
     "",
     `ONE-TIME VERIFICATION CODE: ${params.otp}`,
-    `Copy OTP Link: ${copyUrl}`,
     "Valid for 5 minutes. Single-use security code.",
     "",
     "Verification Details:",

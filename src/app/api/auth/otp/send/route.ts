@@ -201,7 +201,6 @@ export async function POST(req: NextRequest) {
     email,
     purpose,
     isResend,
-    appOrigin: req.nextUrl.origin,
     pendingSession: {
       name:
         existingUser?.fullName || name?.trim() || email.split("@")[0] || "User",

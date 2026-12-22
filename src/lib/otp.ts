@@ -67,7 +67,6 @@ export async function sendBrevoOtpEmail(
   options?: {
     portal?: EmailPortalType;
     recipientName?: string;
-    appOrigin?: string;
   },
 ) {
   const apiKey = process.env.BREVO_KEY || process.env.BREVO_API_KEY;
@@ -83,7 +82,6 @@ export async function sendBrevoOtpEmail(
     portal: options?.portal,
     recipientName: options?.recipientName,
     recipientEmail: email,
-    appOrigin: options?.appOrigin,
   });
 
   try {
@@ -127,7 +125,6 @@ export async function requestOtp(params: {
   email: string;
   purpose: OtpPurpose;
   isResend?: boolean;
-  appOrigin?: string;
   pendingSession: OtpRecord["pendingSession"];
 }) {
   const now = Date.now();
@@ -281,7 +278,6 @@ export async function requestOtp(params: {
   const mailResult = await sendBrevoOtpEmail(email, otp, params.purpose, {
     portal: params.pendingSession.portal,
     recipientName: params.pendingSession.name,
-    appOrigin: params.appOrigin,
   });
 
   return {
