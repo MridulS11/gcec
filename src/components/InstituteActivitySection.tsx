@@ -89,6 +89,12 @@ export function InstituteActivitySection({
   const [fetchingPage, setFetchingPage] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  const hasInstituteWide = useMemo(
+    () =>
+      [...activities, ...pagedActivities].some((a) => a.departmentId === null),
+    [activities, pagedActivities],
+  );
+
   const visibleDeptOptions = useMemo(() => {
     if (departments.length > 0) return departments;
     const seen = new Set<number>();
@@ -205,8 +211,8 @@ export function InstituteActivitySection({
         </button>
       </div>
 
-      {/* Strict Department-Wise Tabs */}
-      {visibleDeptOptions.length > 0 && (
+      {/* Department-Wise Tabs (+ Institute-Wide for Super Admin / VC / Registrar) */}
+      {(visibleDeptOptions.length > 0 || hasInstituteWide) && (
         <div className="mb-4 flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -220,8 +226,24 @@ export function InstituteActivitySection({
                 : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             }`}
           >
-            All Permitted Depts
+            {hasInstituteWide ? "All Activities" : "All Permitted Depts"}
           </button>
+          {hasInstituteWide && (
+            <button
+              type="button"
+              onClick={() => {
+                setDeptFilter("GENERAL");
+                setPage(1);
+              }}
+              className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                deptFilter === "GENERAL"
+                  ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              }`}
+            >
+              Institute-Wide
+            </button>
+          )}
           {visibleDeptOptions.map((d) => (
             <button
               key={`pill-${d.id}`}
@@ -294,7 +316,14 @@ export function InstituteActivitySection({
               }}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
-              <option value="ALL">All Permitted Departments</option>
+              <option value="ALL">
+                {hasInstituteWide
+                  ? "All Activities"
+                  : "All Permitted Departments"}
+              </option>
+              {hasInstituteWide && (
+                <option value="GENERAL">Institute-Wide</option>
+              )}
               {visibleDeptOptions.map((d) => (
                 <option key={d.id} value={String(d.id)}>
                   {d.parentDepartmentId ? `↳ ${d.name}` : d.name} ({d.code})
@@ -378,7 +407,13 @@ export function InstituteActivitySection({
                 >
                   <DataListCell
                     primary={act.entityLabel}
-                    secondary={act.details || deptLabel || act.entityType}
+                    secondary={
+                      act.details ||
+                      deptLabel ||
+                      (act.departmentId === null
+                        ? "Institute-Wide"
+                        : act.entityType)
+                    }
                   />
                   <DataListCell
                     primary={act.actorName || act.actorEmail}

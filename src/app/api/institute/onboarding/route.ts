@@ -312,9 +312,18 @@ export async function GET() {
       .orderBy(desc(instituteActivities.createdAt))
       .limit(200);
 
-    visibleActivities = rawActivities.filter((act) =>
-      canViewActivity(ctx, act.departmentId, allDepts),
-    );
+    const isTopAdmin =
+      ctx.accessLevel === "SUPER_ADMIN" || ctx.accessLevel === "VC_REGISTRAR";
+
+    visibleActivities = isTopAdmin
+      ? rawActivities
+      : ctx.scopedDepartmentIds.length === 0
+        ? []
+        : rawActivities.filter(
+            (act) =>
+              act.departmentId !== null &&
+              canViewActivity(ctx, act.departmentId, allDepts),
+          );
   }
 
   const joinRequests =

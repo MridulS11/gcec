@@ -7,6 +7,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  isNull,
   or,
   type SQL,
 } from "drizzle-orm";
@@ -48,16 +49,17 @@ export async function GET(req: NextRequest) {
   const deptIdParam = sp.get("departmentId");
   const actorEmailParam = sp.get("actorEmail");
 
+  const isTopAdmin =
+    ctx.accessLevel === "SUPER_ADMIN" || ctx.accessLevel === "VC_REGISTRAR";
+
   const conditions: SQL[] = [
     eq(instituteActivities.instituteId, ctx.institute.id),
-    isNotNull(instituteActivities.departmentId),
   ];
 
-  // Enforce strict department-wise RBAC scoping directly in SQL
-  if (
-    ctx.accessLevel !== "SUPER_ADMIN" &&
-    ctx.accessLevel !== "VC_REGISTRAR"
-  ) {
+  // Enforce strict department-wise RBAC scoping for non-admin roles;
+  // SUPER_ADMIN and VC_REGISTRAR see all institute activities (including institute-wide).
+  if (!isTopAdmin) {
+    conditions.push(isNotNull(instituteActivities.departmentId));
     if (ctx.scopedDepartmentIds.length === 0) {
       return NextResponse.json({
         activities: [],
@@ -96,19 +98,23 @@ export async function GET(req: NextRequest) {
   }
 
   if (deptIdParam && deptIdParam !== "ALL") {
-    const parsedDept = Number.parseInt(deptIdParam, 10);
-    if (Number.isFinite(parsedDept) && parsedDept > 0) {
-      const subDepts = await db
-        .select({ id: instituteDepartments.id })
-        .from(instituteDepartments)
-        .where(
-          and(
-            eq(instituteDepartments.instituteId, ctx.institute.id),
-            eq(instituteDepartments.parentDepartmentId, parsedDept),
-          ),
-        );
-      const matchingIds = [parsedDept, ...subDepts.map((s) => s.id)];
-      conditions.push(inArray(instituteActivities.departmentId, matchingIds));
+    if (deptIdParam === "GENERAL" && isTopAdmin) {
+      conditions.push(isNull(instituteActivities.departmentId));
+    } else {
+      const parsedDept = Number.parseInt(deptIdParam, 10);
+      if (Number.isFinite(parsedDept) && parsedDept > 0) {
+        const subDepts = await db
+          .select({ id: instituteDepartments.id })
+          .from(instituteDepartments)
+          .where(
+            and(
+              eq(instituteDepartments.instituteId, ctx.institute.id),
+              eq(instituteDepartments.parentDepartmentId, parsedDept),
+            ),
+          );
+        const matchingIds = [parsedDept, ...subDepts.map((s) => s.id)];
+        conditions.push(inArray(instituteActivities.departmentId, matchingIds));
+      }
     }
   }
 

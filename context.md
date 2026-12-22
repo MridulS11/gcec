@@ -176,7 +176,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
   - **Referred Students** (`InstituteReferredStudentsSection.tsx`) — View full student profiles, extend admission offers.
   - **Roles & Access** (`InstituteRolesSection.tsx`, `PermissionMatrixEditor.tsx`) — Create/configure reusable roles & granular department/sub-department scopes (role updates reflect live on assigned users).
   - **Institute Page** (`InstituteProfileSection.tsx`, `InstitutePageVisualEditor.tsx`) — Cascading section manager + full-screen **Visual Page Editor** (interleaved/reorderable `PARAGRAPH` & `POINTS` sub-blocks, `TABLE` up to 8×20, `IMAGES` grid up to 8 images with Per-Image/Per-Grid/Both captions, Student Preview mode, discard confirmation on close, orphaned upload cleanup).
-  - **Activity Log** (`InstituteActivitySection.tsx`, `/api/institute/activities`) — **Strictly department-wise** (`isNotNull(departmentId)`, empty for non-admin users with no scoped departments, department pill tabs, no institute-wide bucket).
+  - **Activity Log** (`InstituteActivitySection.tsx`, `/api/institute/activities`) — `SUPER_ADMIN` and `VC_REGISTRAR` see **all** institute activities (department-scoped + `Institute-Wide` where `departmentId` is `null`), synced with the sidebar badge count in `/api/institute/onboarding`. Other roles remain strictly department-wise (`isNotNull(departmentId)`, scoped to permitted departments).
 
 ### C. A2A Admin Portal (`/a2a`, `/a2a/students`, `/a2a/institutes`, `/a2a/staff`)
 - **Header:** `A2A Scholarship Portal - Admin End`
