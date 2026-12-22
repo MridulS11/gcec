@@ -11,6 +11,38 @@ interface TurnstileWidgetProps {
   onTokenChange: (token: string) => void;
 }
 
+function bufferToHex(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
+async function solvePowChallenge(
+  nonce: string,
+  difficulty: number,
+  isCancelled: () => boolean,
+): Promise<string | null> {
+  const prefix = "0".repeat(Math.max(1, Math.min(difficulty, 5)));
+  const encoder = new TextEncoder();
+
+  for (let i = 0; i < 200_000; i++) {
+    if (isCancelled()) return null;
+    const candidate = String(i);
+    const data = encoder.encode(`${nonce}:${candidate}`);
+    const digest = await crypto.subtle.digest("SHA-256", data);
+    if (bufferToHex(digest).startsWith(prefix)) {
+      return candidate;
+    }
+    if (i > 0 && i % 200 === 0) {
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  return null;
+}
+
 export function TurnstileWidget({
   siteKey,
   action = "login",
@@ -19,107 +51,112 @@ export function TurnstileWidget({
   error,
   onTokenChange,
 }: TurnstileWidgetProps) {
-  const [challengeToken, setChallengeToken] = useState("");
-  const [svgDataUri, setSvgDataUri] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [verifying, setVerifying] = useState(false);
-  const [verified, setVerified] = useState(false);
+  const [status, setStatus] = useState<"verifying" | "verified" | "error">(
+    "verifying",
+  );
   const [localError, setLocalError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const onTokenChangeRef = useRef(onTokenChange);
 
   useEffect(() => {
     onTokenChangeRef.current = onTokenChange;
   }, [onTokenChange]);
 
-  const loadChallenge = useCallback(async () => {
-    setLoading(true);
-    setVerified(false);
-    setAnswer("");
-    onTokenChangeRef.current("");
-    try {
-      const params = new URLSearchParams({
-        action,
-        dark: dark ? "1" : "0",
-      });
-      const res = await fetch(`/api/auth/captcha?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const data = (await res.json().catch(() => null)) as {
-        challengeToken?: string;
-        svgDataUri?: string;
-        error?: string;
-      } | null;
-      if (res.ok && data?.challengeToken && data?.svgDataUri) {
-        setChallengeToken(data.challengeToken);
-        setSvgDataUri(data.svgDataUri);
-      } else {
-        setLocalError(
-          data?.error || "Unable to load verification challenge. Please retry.",
+  const runVerification = useCallback(
+    async (isCancelled: () => boolean) => {
+      const startedAt = Date.now();
+      setStatus("verifying");
+      setLocalError(null);
+      onTokenChangeRef.current("");
+
+      try {
+        const res = await fetch(
+          `/api/auth/captcha?action=${encodeURIComponent(action)}`,
+          { cache: "no-store" },
         );
+        const challenge = (await res.json().catch(() => null)) as {
+          challengeToken?: string;
+          nonce?: string;
+          difficulty?: number;
+          error?: string;
+        } | null;
+
+        if (isCancelled()) return;
+        if (
+          !res.ok ||
+          !challenge?.challengeToken ||
+          !challenge?.nonce ||
+          typeof challenge.difficulty !== "number"
+        ) {
+          throw new Error(
+            challenge?.error || "Unable to start verification check.",
+          );
+        }
+
+        const solution = await solvePowChallenge(
+          challenge.nonce,
+          challenge.difficulty,
+          isCancelled,
+        );
+        if (isCancelled()) return;
+        if (!solution) {
+          throw new Error("Verification timed out. Please retry.");
+        }
+
+        const verifyRes = await fetch("/api/auth/captcha", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            challengeToken: challenge.challengeToken,
+            solution,
+          }),
+        });
+        const verifyData = (await verifyRes.json().catch(() => null)) as {
+          ok?: boolean;
+          verifiedToken?: string;
+          error?: string;
+        } | null;
+
+        if (isCancelled()) return;
+        if (!verifyRes.ok || !verifyData?.verifiedToken) {
+          throw new Error(verifyData?.error || "Verification failed.");
+        }
+
+        // Keep the checking animation brief and intentional (~650ms min)
+        const elapsed = Date.now() - startedAt;
+        if (elapsed < 650) {
+          await new Promise((r) => setTimeout(r, 650 - elapsed));
+        }
+        if (isCancelled()) return;
+
+        setStatus("verified");
+        setLocalError(null);
+        onTokenChangeRef.current(verifyData.verifiedToken);
+      } catch (err) {
+        if (isCancelled()) return;
+        const msg =
+          err instanceof Error ? err.message : "Human verification failed.";
+        setStatus("error");
+        setLocalError(msg);
+        onTokenChangeRef.current("");
       }
-    } catch {
-      setLocalError("Network error while loading verification challenge.");
-    } finally {
-      setLoading(false);
-    }
-  }, [action, dark]);
+    },
+    [action],
+  );
 
   useEffect(() => {
     if (!siteKey) return;
-    let active = true;
+    let cancelled = false;
     const t = setTimeout(() => {
-      if (active) {
-        setLocalError(null);
-        void loadChallenge();
+      if (!cancelled) {
+        void runVerification(() => cancelled);
       }
     }, 0);
     return () => {
-      active = false;
+      cancelled = true;
       clearTimeout(t);
     };
-  }, [siteKey, resetKey, loadChallenge]);
-
-  async function handleVerify() {
-    const cleaned = answer.trim().toUpperCase();
-    if (cleaned.length < 4) {
-      setLocalError("Please enter the 6-character code shown above.");
-      return;
-    }
-    setLocalError(null);
-    setVerifying(true);
-    try {
-      const res = await fetch("/api/auth/captcha", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          challengeToken,
-          answer: cleaned,
-        }),
-      });
-      const data = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        verifiedToken?: string;
-        error?: string;
-      } | null;
-
-      if (!res.ok || !data?.verifiedToken) {
-        setLocalError(
-          data?.error || "Incorrect verification code. Please try again.",
-        );
-        void loadChallenge();
-        return;
-      }
-
-      setVerified(true);
-      setLocalError(null);
-      onTokenChangeRef.current(data.verifiedToken);
-    } catch {
-      setLocalError("Network error while verifying. Please try again.");
-    } finally {
-      setVerifying(false);
-    }
-  }
+  }, [siteKey, resetKey, retryCount, runVerification]);
 
   if (!siteKey) return null;
 
@@ -128,185 +165,159 @@ export function TurnstileWidget({
   return (
     <div className="pt-1">
       <div
-        className={`rounded-xl border p-3 transition-colors ${
-          displayError
-            ? "border-red-500 bg-red-50/40 dark:border-red-500/80 dark:bg-red-950/20"
-            : verified
-              ? "border-emerald-300 bg-emerald-50/60 dark:border-emerald-700/70 dark:bg-emerald-950/25"
+        className={`relative overflow-hidden rounded-xl border px-3.5 py-2.5 transition-all duration-300 ${
+          status === "error"
+            ? "border-red-500 bg-red-50/50 dark:border-red-500/80 dark:bg-red-950/25"
+            : status === "verified"
+              ? "border-emerald-300 bg-emerald-50/70 dark:border-emerald-700/70 dark:bg-emerald-950/30"
               : dark
                 ? "border-slate-700 bg-slate-950/70"
-                : "border-slate-200 bg-slate-50/80"
+                : "border-slate-200 bg-slate-50/90"
         }`}
       >
-        {/* Header Bar */}
-        <div className="flex items-center justify-between gap-2 pb-2">
-          <div className="flex items-center gap-2">
-            <span
-              className={`inline-flex h-5 w-5 items-center justify-center rounded-md ${
-                verified
-                  ? "bg-emerald-600 text-white"
-                  : dark
-                    ? "bg-amber-500/20 text-amber-300"
-                    : "bg-[#0B1F3A] text-amber-300"
-              }`}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                className="h-3.5 w-3.5"
-              >
-                {verified ? (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M5 13l4 4L19 7"
-                  />
-                ) : (
+        {/* Subtle scanning shimmer while verifying */}
+        {status === "verifying" && (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div
+              className={`animate-captcha-shimmer h-full w-1/2 bg-gradient-to-r from-transparent ${
+                dark ? "via-amber-400/10" : "via-amber-400/15"
+              } to-transparent`}
+            />
+          </div>
+        )}
+
+        <div className="relative flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            {/* Status Icon */}
+            {status === "verifying" ? (
+              <span className="relative flex h-8 w-8 shrink-0 items-center justify-center">
+                <span
+                  className={`absolute inset-0 animate-spin rounded-full border-2 border-transparent ${
+                    dark
+                      ? "border-t-amber-400 border-r-amber-400/40"
+                      : "border-t-[#0B1F3A] border-r-amber-500/70"
+                  }`}
+                />
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className={`h-4 w-4 ${
+                    dark ? "text-amber-300" : "text-[#0B1F3A]"
+                  }`}
+                >
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"
                   />
-                )}
-              </svg>
-            </span>
-            <span
-              className={`text-[11px] font-bold uppercase tracking-wider ${
-                dark ? "text-slate-200" : "text-[#0B1F3A]"
-              }`}
-            >
-              Human Verification
-            </span>
+                </svg>
+              </span>
+            ) : status === "verified" ? (
+              <span className="animate-captcha-pop flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.8"
+                  className="h-4.5 w-4.5"
+                >
+                  <path
+                    className="animate-captcha-draw"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
+              </span>
+            ) : (
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  className="h-4 w-4"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+                  />
+                </svg>
+              </span>
+            )}
+
+            {/* Status Text */}
+            <div className="min-w-0">
+              {status === "verifying" ? (
+                <>
+                  <p
+                    className={`truncate text-xs font-bold ${
+                      dark ? "text-slate-100" : "text-[#0B1F3A]"
+                    }`}
+                  >
+                    Checking you&apos;re human...
+                  </p>
+                  <p
+                    className={`text-[10px] font-medium ${
+                      dark ? "text-slate-400" : "text-slate-500"
+                    }`}
+                  >
+                    Automatic GCEC security check
+                  </p>
+                </>
+              ) : status === "verified" ? (
+                <>
+                  <p className="animate-captcha-pop truncate text-xs font-extrabold tracking-tight text-emerald-800 dark:text-emerald-300">
+                    Geez, You Not A Robot
+                  </p>
+                  <p className="text-[10px] font-medium text-emerald-700/80 dark:text-emerald-400/80">
+                    Verified automatically
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="truncate text-xs font-bold text-red-700 dark:text-red-300">
+                    Verification failed
+                  </p>
+                  <p className="truncate text-[10px] text-red-600/90 dark:text-red-400">
+                    {displayError || "Please retry"}
+                  </p>
+                </>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Right Badge / Retry */}
+          {status === "error" ? (
+            <button
+              type="button"
+              onClick={() => setRetryCount((c) => c + 1)}
+              className="shrink-0 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[10px] font-bold text-red-700 hover:bg-red-50 dark:border-red-800 dark:bg-slate-900 dark:text-red-300"
+            >
+              Retry
+            </button>
+          ) : (
             <span
-              className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
-                verified
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                status === "verified"
                   ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"
                   : dark
                     ? "bg-slate-800 text-slate-400"
-                    : "bg-white text-slate-500 border border-slate-200"
+                    : "border border-slate-200 bg-white text-slate-500"
               }`}
             >
-              {verified ? "Verified" : "GCEC Security"}
+              GCEC Shield
             </span>
-            <button
-              type="button"
-              disabled={loading || verifying}
-              onClick={() => {
-                setLocalError(null);
-                void loadChallenge();
-              }}
-              aria-label="Refresh verification code"
-              title="Refresh code"
-              className={`rounded-md border p-1 transition-colors disabled:opacity-50 ${
-                dark
-                  ? "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                />
-              </svg>
-            </button>
-          </div>
+          )}
         </div>
-
-        {verified ? (
-          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-            Verification complete. You may proceed to submit.
-          </p>
-        ) : (
-          <div className="space-y-2.5">
-            {/* SVG Challenge Image */}
-            <div
-              className={`flex h-[54px] w-full items-center justify-center overflow-hidden rounded-lg border select-none ${
-                dark
-                  ? "border-slate-700 bg-[#0b1629]"
-                  : "border-slate-200 bg-white"
-              }`}
-            >
-              {loading || !svgDataUri ? (
-                <span
-                  className={`text-[11px] font-medium ${
-                    dark ? "text-slate-400" : "text-slate-500"
-                  }`}
-                >
-                  Generating security code...
-                </span>
-              ) : (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={svgDataUri}
-                  alt="Custom verification code"
-                  draggable={false}
-                  className="h-[54px] w-[196px] select-none object-contain"
-                />
-              )}
-            </div>
-
-            {/* Answer Input + Verify Button */}
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={answer}
-                maxLength={6}
-                autoComplete="off"
-                spellCheck={false}
-                disabled={loading || verifying}
-                onChange={(e) => {
-                  setAnswer(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
-                  if (localError) setLocalError(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    void handleVerify();
-                  }
-                }}
-                placeholder="Enter 6-char code"
-                className={`min-w-0 flex-1 rounded-lg border px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-[0.22em] focus:outline-none disabled:opacity-50 ${
-                  displayError
-                    ? "border-red-500 ring-1 ring-red-500/30"
-                    : dark
-                      ? "border-slate-700 bg-slate-900 text-white placeholder:text-slate-500 focus:border-amber-400"
-                      : "border-slate-300 bg-white text-[#0B1F3A] placeholder:text-slate-400 focus:border-[#0B1F3A]"
-                }`}
-              />
-              <button
-                type="button"
-                disabled={loading || verifying || answer.trim().length < 4}
-                onClick={() => void handleVerify()}
-                className={`shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${
-                  dark
-                    ? "bg-amber-500 text-slate-950 hover:bg-amber-400"
-                    : "bg-[#0B1F3A] text-white hover:bg-[#14325c]"
-                }`}
-              >
-                {verifying ? "..." : "Verify"}
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
-      {displayError && (
+      {status !== "error" && error && (
         <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
-          {displayError}
+          {error}
         </p>
       )}
     </div>

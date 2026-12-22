@@ -341,7 +341,10 @@ html.dark .text-indigo-800 {
   .auth-anim-pebble,
   .auth-anim-glow,
   .auth-anim-glow-alt,
-  .animate-bell-alert {
+  .animate-bell-alert,
+  .animate-captcha-pop,
+  .animate-captcha-draw,
+  .animate-captcha-shimmer {
     animation: none !important;
     will-change: auto;
   }
@@ -374,4 +377,51 @@ html.dark .text-indigo-800 {
 .animate-bell-alert {
   transform-origin: top center;
   animation: gcec-bell-alert 0.65s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes gcec-captcha-pop {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.4;
+  }
+  60% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes gcec-captcha-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes gcec-captcha-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-captcha-pop {
+  animation: gcec-captcha-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-captcha-draw {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: gcec-captcha-draw 0.4s ease-out 0.12s forwards;
+}
+
+.animate-captcha-shimmer {
+  animation: gcec-captcha-shimmer 1.2s ease-in-out infinite;
 }

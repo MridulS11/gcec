@@ -2,19 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
   createCustomCaptchaChallenge,
-  verifyCustomCaptchaAnswer,
+  verifyCustomCaptchaSolution,
 } from "@/lib/custom-captcha";
 
-const VerifyBodySchema = z.object({
+const VerifySolutionSchema = z.object({
   challengeToken: z.string().min(1),
-  answer: z.string().trim().min(1, "Please enter the verification code.").max(12),
+  solution: z.string().min(1).max(32),
 });
 
 export async function GET(req: NextRequest) {
   const action = req.nextUrl.searchParams.get("action") || "login";
-  const dark = req.nextUrl.searchParams.get("dark") === "1";
-
-  const challenge = createCustomCaptchaChallenge({ action, dark });
+  const challenge = createCustomCaptchaChallenge({ action });
   return NextResponse.json(challenge, {
     headers: { "Cache-Control": "no-store" },
   });
@@ -22,21 +20,17 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
-  const parsed = VerifyBodySchema.safeParse(body);
+  const parsed = VerifySolutionSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      {
-        error:
-          parsed.error.issues[0]?.message ||
-          "Please enter the verification code.",
-      },
+      { error: "Invalid verification payload." },
       { status: 400 },
     );
   }
 
-  const result = verifyCustomCaptchaAnswer({
+  const result = verifyCustomCaptchaSolution({
     challengeToken: parsed.data.challengeToken,
-    answer: parsed.data.answer,
+    solution: parsed.data.solution,
   });
 
   if (!result.ok) {
