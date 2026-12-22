@@ -29,7 +29,15 @@ export function PortalShell({
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
           <Link href="/" className="focus:outline-none">
-            <GcecLogo />
+            <GcecLogo
+              portalEnd={
+                session.portal === "STUDENT"
+                  ? "Student End"
+                  : session.portal === "INSTITUTE"
+                    ? "Institute End"
+                    : "Admin End"
+              }
+            />
           </Link>
           <PortalHeaderActions
             name={session.name}

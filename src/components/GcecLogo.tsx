@@ -1,7 +1,9 @@
 export function GcecLogo({
   variant = "light",
+  portalEnd,
 }: {
   variant?: "light" | "dark";
+  portalEnd?: "Student End" | "Institute End" | "Admin End";
 }) {
   const isDark = variant === "dark";
 
@@ -46,6 +48,16 @@ export function GcecLogo({
           }`}
         >
           A2A Scholarship Portal
+          {portalEnd ? (
+            <span
+              className={`font-semibold ${
+                isDark ? "text-amber-300" : "text-amber-700"
+              }`}
+            >
+              {" "}
+              - {portalEnd}
+            </span>
+          ) : null}
         </p>
       </div>
     </div>
