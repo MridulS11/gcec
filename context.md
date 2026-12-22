@@ -1,0 +1,244 @@
+# GCEC · A2A Scholarship Portal — Technical Context
+
+> **Living technical reference** for the Global Cultural Exchange Council (GCEC) A2A Scholarship Portal repository. Keep this file updated whenever architecture, database schema, API routes, security mechanisms, or major UI flows change.
+>
+> - **Repository:** `/Users/m/.gemini/antigravity/scratch/gcec`
+> - **Remote:** `https://github.com/MridulS11/gcec.git` (`main`)
+> - **Latest verified HEAD before this doc:** `5939a03`
+
+---
+
+## 1. Project Overview & Tech Stack
+
+A multi-portal scholarship, admissions, institute onboarding, and referral management platform connecting **Students**, **Accredited Institutes**, and the **A2A Central Authority (Admin)**.
+
+| Layer | Technology | Version / Notes |
+| --- | --- | --- |
+| Framework | Next.js (App Router, Turbopack, Cache Components, Partial Prefetching) | `16.5.1` |
+| UI Runtime | React / React DOM | `19.3.1` |
+| Language | TypeScript | `^5` |
+| Styling | Tailwind CSS v4 (`@tailwindcss/turbopack`) + OKLCH Dark Mode | `4.3.3` |
+| Database & ORM | PostgreSQL (Supabase Session Pooler) + Drizzle ORM / `pg` | `drizzle-orm ^0.45.4`, `pg ^8.23.1` |
+| Validation | Zod | `^4.6.7` |
+| Media Storage | Cloudinary SDK (`cloudinary ^2.11.0`) — 4-copy WebP image pipeline + signed doc downloads | `gcec/<scope>/<uploaderId>/` |
+| Legacy/Aux Storage | AWS S3 SDK (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`) | Installed dependency |
+| MFA / QR | Node `crypto` (AES-256-GCM + TOTP RFC 6238) + `qrcode` | `^1.5.4` |
+| Linting | ESLint + `eslint-config-next` | `^10` |
+
+### Scripts (`package.json`)
+- `npm run dev` — Local development server
+- `npm run build` — Production build + TypeScript typecheck (`58/58` static/partial routes)
+- `npm run lint` — ESLint (`0` errors / `0` warnings expected)
+- `npm run db:generate` / `db:migrate` / `db:push` / `db:studio` — Drizzle Kit commands
+
+---
+
+## 2. Database Architecture (`src/db/`)
+
+### Connection & Pooler Tuning (`src/db/index.ts`)
+- Hosted on PostgreSQL via Supabase Session Pooler (`pooler.supabase.com:5432`).
+- Uses `max: 1` for Supabase pooler connections to avoid `MaxClientsInSessionMode` saturation under concurrent server/API requests.
+- Exports `withDbRetry` helper for transient connection/pooler errors.
+
+### Full Schema — 34 PostgreSQL Tables (`src/db/schema.ts`)
+
+| Domain | Tables |
+| --- | --- |
+| **Identity, Auth & Security** | `users` (unique on `(email, user_category)`, stores `password_hash`, `totp_secret_encrypted`, `totp_enabled`, `totp_enrolled_at`), `sessions`, `otp_tokens`, `totp_setup_challenges` (temporary encrypted TOTP secrets purged on use/expiry) |
+| **Core Institutes & Curriculum** | `institutes` (`institute_code`, `short_tag`, `owner_email`, `country`/`state`/`city`/`pincode`, `country_code`/`state_code`/`city_code`, `validation_status`, `documents`, `photo_url`, `description`, `custom_sections`, `is_active`), `institute_departments` (self-referencing `parent_department_id` for sub-departments), `department_memberships`, `master_courses`, `courses` (`course_id`, `course_code`, `master_course_id`, `has_specialization`, `specialization_name`, `start_year`, `duration_years`, `term_type`, `fee_amount`, `fee_currency`, `is_active`), `course_subjects` (`year_number`, `term_number`, `subject_code`, `subject_name`, `credits`, `weekly_theory_count`, `weekly_lab_count`, `topics`), `institute_id_counters` |
+| **Institute RBAC, Staff & Activity** | `institute_roles`, `institute_invitations`, `institute_join_requests`, `institute_members` (`member_code`, `photo_url`, `has_custom_access`, `access_level`, `permissions`, `scoped_department_ids`), `institute_activities` (strictly department-scoped via `department_id`) |
+| **Students, Scholarships & Referrals** | `student_submissions` (`applicant_id`, `photo_url`, `is_validated`, `review_required`, `review_comment`, `review_marked_at`, `personal_info`, `merit_credentials`, `educational_info`, `applied_preferences` including `mappings`, `history`, `interestedCourses`), `scholarships` (`percentage`, `eligible_master_course_ids`, `eligible_institute_ids`, `is_published`), `student_referrals` (`status`: `REFERRED` → `OFFERED` → `ACCEPTED`, `scholarship_id`, `referred_at`, `offered_at`, `accepted_at`) |
+| **A2A Admin RBAC & Activity** | `a2a_departments`, `a2a_roles`, `a2a_staff_members` (`staff_code`, `photo_url`, `has_custom_access`, `access_level`, `permissions`, `scoped_department_ids`, `is_super_admin`), `a2a_staff_invitations`, `a2a_activities` (strictly department-scoped via `department_id`) |
+| **Extended Platform / Legacy Domain** | `scholarship_schemes`, `applications`, `application_documents`, `application_status_history`, `acceptances`, `scholar_onboarding`, `alumni_profiles`, `grievances`, `cms_pages`, `audit_logs` |
+
+### Search & Pagination (`src/lib/pagination.ts`)
+- All list APIs use server-side pagination (`page`, `pageSize`, `offset`, `q` search pattern) and PostgreSQL `pg_trgm` / `ilike` search indexes.
+- Client components debounce search input via `src/lib/use-debounced-value.ts`.
+
+---
+
+## 3. Authentication, Security & Custom CAPTCHA
+
+### Strict Portal Separation
+- Users are uniquely keyed by `(email, user_category)` where `user_category` is:
+  - `APPLICANT` → Student Portal (`/student`)
+  - `INSTITUTE_STAFF` → Institute Portal (`/institute`)
+  - `A2A_STAFF` → A2A Admin Portal (`/a2a`)
+- Registering on one portal does **not** grant login access to any other portal.
+- **A2A Portal is strictly invite-only:** `otp/send` and `otp/verify` verify an active `a2a_staff_members` record or `PENDING`/`ACCEPTED` `a2a_staff_invitations` row before sending/accepting OTPs.
+
+### Passwords, OTP & OAuth
+- **Hashing (`src/lib/password.ts`):** Node `crypto` salted `scrypt` password hashing.
+- **Password Policy (`src/lib/password-policy.ts`):** Minimum 8 characters, at least 1 uppercase letter, 1 digit, and 1 special character; live checklist shown via `PasswordStrengthChecklist.tsx`.
+- **OTP Verification (`src/lib/otp.ts`, `/api/auth/otp/send`, `/api/auth/otp/verify`):**
+  - 6-digit email OTP stored hashed in `otp_tokens` with expiry, resend cooldown, max attempt cap, and temporary lockout.
+  - Verifies account existence before sending login OTPs.
+  - Supports `LOGIN`, `SIGNUP`, and `RESET_PASSWORD` purposes.
+- **Forgot Password (`/api/auth/reset-password`):** Requires valid email input first, passes automatic human verification, verifies OTP, then unlocks new-password form.
+- **Student Google OAuth (`/api/auth/google/start`, `/api/auth/google/callback`):** Enabled for students when Google OAuth env keys are configured.
+- **Quick Demo Logins (`/api/auth/quick-login`):** Includes Student, **A2A-Approved Student** (`approved-student@demo.gcec.org`), and Vice-Chancellor presets.
+- **Session Cookies (`src/lib/demo-session.ts`):** HMAC-SHA256 signed `gcec_session`, plus short-lived signed `totp_login` and `password_reset` cookies.
+
+### TOTP Authenticator App (MFA)
+- **Files:** `src/lib/totp.ts`, `src/lib/totp-user.ts`, `/api/auth/authenticator/{setup,verify,status,login-verify,disconnect}`.
+- **Onboarding (`AuthenticatorOnboardingModal.tsx`):** New users can scan a QR code or skip for now. Temporary setup secrets are stored encrypted (AES-256-GCM) in `totp_setup_challenges` and deleted immediately upon verification or expiry.
+- **Mandatory Login Verification (`AuthenticatorLoginStep.tsx`):** When `totpEnabled === true`, login requires passing the 6-digit TOTP code after email OTP verification.
+- **Verified Disconnect:** Inside the header Profile menu, connected users can disconnect their authenticator **only after verifying a current 6-digit code** via `POST /api/auth/authenticator/disconnect`.
+
+### Automatic Custom GCEC CAPTCHA (`src/lib/custom-captcha.ts`, `/api/auth/captcha`, `src/components/TurnstileWidget.tsx`)
+- Replaced external Cloudflare Turnstile widget with a 100% custom, **automatic SHA-256 Proof-of-Work** check styled in GCEC's navy/amber/emerald design language (light & dark modes).
+- `GET /api/auth/captcha?action=...` issues an HMAC-signed `pow_challenge` (`difficulty: 3`, ~30–100ms in WebCrypto `crypto.subtle.digest`).
+- `POST /api/auth/captcha` verifies the solution and returns a single-use HMAC-signed `verifiedToken` (3-minute TTL, replay-protected via nonce map).
+- Enforced server-side via `verifyTurnstileToken` in both `/api/auth/otp/send` (all non-resend `LOGIN`/`SIGNUP`/`RESET_PASSWORD`) and `/api/auth/otp/verify` (`LOGIN`/`SIGNUP`).
+- Animated UI: dual-ring spinner + amber scanning shimmer (`"Checking you're human..."`), resolving after at least 650ms into a spring-popping emerald shield + drawn checkmark displaying **`Geez, You Not A Robot`** and a **`GCEC Shield`** badge.
+
+### Auth UI Enhancements
+- **`RevealableInput.tsx`:** Used for all password, confirm-password, OTP, and authenticator disconnect inputs. Features an eye-icon toggle; when open, the iris/pupil dynamically tracks the user's cursor via `atan2` from the SVG center.
+- **`AuthBackground.tsx`:** Layered organic wave SVG background with subtle ambient CSS drift animations.
+- **Inline Validation:** Auth and onboarding forms use `noValidate`, red border highlighting, and inline red warning messages directly beneath invalid fields.
+
+---
+
+## 4. Canonical IDs, Locations & Country Phone Rules
+
+### Canonical ID Generator (`src/lib/id-generator.ts`)
+- Generates structured IDs for Institutes (`<TAG>-<CC><SS><CT>-<YY>`), Courses, Students (`<YY>-<COURSE>-<SEQ>`), Institute Members, and A2A Staff.
+
+### Seeded Location Hierarchy & Pincode Toggle (`src/lib/locations.ts`, `src/components/LocationHierarchyPicker.tsx`, `/api/locations/pincode`)
+- 12 seeded countries (`IN`, `US`, `GB`, `CA`, `AU`, `DE`, `SG`, `NP`, `AE`, `JP`, `FR`, `BD`) with cascading Country → State → City options and seeded + API pincode lookup.
+- **Pincode field is placed first.**
+- Includes **"Fill location automatically with Pincode"** checkbox (default checked):
+  - When checked, entering or updating a pincode (≥ 4 chars) automatically updates Country, State, and City.
+  - When unchecked, manual mode keeps Country, State, and City untouched regardless of pincode edits.
+
+### Country-Based Phone Rules (`src/lib/locations.ts`)
+- Every seeded country defines `{ dialCode, minDigits, maxDigits, groups, placeholder }`.
+- Helpers: `getPhoneRuleForCountry`, `stripDialCode`, `formatPhoneDigitsForCountry`, `validatePhoneForCountry`.
+- Auto-applies dial code, formats digits as typed, enforces max length, and validates exact length on client and server (`StudentOnboardingForm.tsx`, `/api/student/profile`, `InstituteWorkspace.tsx`, `InviteNotifications.tsx`).
+
+---
+
+## 5. Media & Document Storage Pipeline (Cloudinary)
+
+### 4-Asset WebP Image Pipeline (`src/lib/cloudinary.ts`, `src/app/api/images/upload/route.ts`, `src/components/ImageEditorModal.tsx`)
+- Framed `<ImageEditorModal />` supports `AVATAR_1_1` (`512×512` circular) and `BANNER_16_10` (`1280×800` landscape) with drag/zoom/rotate and `ResizeObserver`-backed responsive sizing.
+- `uploadProcessedImageSet` stores **4 Cloudinary copies** per upload inside `gcec/<scope>/<uploaderId>/`:
+  1. `<prefix>-original` (untouched original for future re-editing)
+  2. `<prefix>-processed` (cropped/positioned editor output)
+  3. `<prefix>-webp` (optimized delivery WebP — URL persisted in DB)
+  4. `<prefix>-thumbnail` (compact WebP thumbnail)
+- Slots: `student_photo`, `institute_banner`, `staff_photo`, `institute_section_image` (unique `section-<ts>-<rand>` prefix).
+
+### End-to-End 4-Copy Image Deletion
+- `src/lib/cloudinary.ts`: Exports `extractGcecCloudinaryImagePublicId`, `expandImageSetPublicIds`, `deleteProcessedImageSetByUrl`, and `deleteProcessedImageSetsByUrls` (`cloudinary.uploader.destroy(..., { resource_type: "image", invalidate: true })`, handling both 4-copy sets and legacy single uploads).
+- `DELETE /api/images/upload`: Requires valid session and enforces portal folder scopes (`STUDENT` → `gcec/student/`, `INSTITUTE` → `gcec/institute/` & `gcec/staff/`, `A2A` → `gcec/`).
+- `PATCH /api/institute/profile`: Diffs old vs. new `photoUrl` and `customSections` image URLs (`extractSectionImageUrls`) and deletes removed/replaced 4-copy sets only after DB save succeeds.
+- `DELETE /api/a2a/institutes`: Cleans up banner and custom section images when an institute is deleted.
+- Client wiring: `deleteUploadedImages` is called immediately on confirmed removal of unsaved/form photos (`StudentOnboardingForm`, `InstituteWorkspace`, `InviteNotifications`, `InstituteProfileSection`, and `InstitutePageVisualEditor` session uploads on removal or **Discard & Close**).
+
+### Signed Document Viewing
+- `GET /api/a2a/document` generates short-lived signed Cloudinary download URLs (`getSignedCloudinaryDownloadUrl`) to avoid 401 ACL failures on PDFs/transcripts.
+- `PortalDocumentModal.tsx` renders uploaded documents directly inside the portal without exposing raw external URLs.
+
+---
+
+## 6. Portal Breakdown
+
+### A. Student Portal (`/student`, `/student/institutes/[id]`)
+- **Header:** `A2A Scholarship Portal - Student End`
+- **Onboarding & Review Re-Application (`StudentOnboardingForm.tsx`, `/api/student/profile`):**
+  - Pre-fills `fullName` from signup account name on fresh forms.
+  - Photo upload (4-copy pipeline), country selection auto-applying dial code + phone length/formatting validation, passport/ID, DOB.
+  - Secondary school info shown by default; optional Graduation section below.
+  - Scoring criteria selector for overall score + unified Score &/or Grade configuration (with max score / highest grade) applied across all subjects.
+  - **Courses of Interest (Up to 5):** Searchable selector from `/api/master-courses`, saved inside `appliedPreferences.interestedCourses`.
+  - When A2A marks a student as **Review Required**, the form re-opens **pre-filled with all previously entered data** (personal, photo, secondary, graduation, transcripts, interested courses) alongside the reviewer comment shown exclusively during re-application.
+- **Approved Student Sidebar (collapsible submenus, `?tab=&sub=` + `sessionStorage` persistence):**
+  - **Explore & Apply** → *Explore Institutes* (`StudentExploreInstitutes.tsx`, Grid/List views, location/course filters, clickable cards) | *Apply & Preferences* (hierarchical mapping: Institute → Course → Scholarship, Course → Institute → Scholarship, Scholarship → Course+Institute).
+  - **Edit Profile** — Certifications (rendered inside Merit Credentials) & Extracurriculars.
+  - **Application History** — Server-paginated preference submission history.
+  - **Referrals Received** — Institute referrals and extended admission offers with accept action.
+- **Institute Detail Page (`/student/institutes/[id]`, `StudentInstituteDetailView.tsx`):**
+  - Natural inline webpage rendering for custom sections (`InstituteSectionRenderer.tsx`).
+  - **Eligible Scholarships** displayed directly below general info.
+  - 3-level cascading accordions: **Course → Year → Sem/Tri → Subjects & Topics**.
+
+### B. Institute Portal (`/institute`)
+- **Header:** `A2A Scholarship Portal - Institute End`
+- **Pre-Validation Entry (`InstituteWorkspace.tsx`):**
+  - **Onboard Institute** (requires institute photo + onboarding staff photo, pincode-checkbox location picker, country-formatted registrar phone, accreditation docs).
+  - **Join Existing Institute by Code** (`/api/institute/join-requests`) — max 1 active pending request per user, withdrawable with confirmation.
+- **Validated Institute Sidebar (granular RBAC + collapsible submenus + refresh persistence):**
+  - **Departments** — Add parent departments, add multiple sub-departments at once, **Configure** both parent and sub-departments, Delete (with confirmation).
+  - **Courses** (`InstituteCoursesSection.tsx`) — Select from standardized `master_courses` (optional specialization checkbox), start year, duration, semester/trimester, **Fees (currency + amount per sem/tri)** directly inside **Add Course**, Pause/Resume, Configure, Delete, and Excel-style **`CourseMapperModal.tsx`** (with discard confirmation on close).
+  - **Members & Invites** (`InstituteMembersSection.tsx`) → *Members Directory* (search by name/email/phone/ID, filter by dept/role, edit access, remove) | *Send Invites* (role attached + unchecked-by-default custom extra access checkbox showing `(custom)` tag; **institute staff invite acceptance does NOT ask for Full Name** — account name is auto-attached) | *Join Requests* (select department & role before accepting, or reject).
+  - **Referred Students** (`InstituteReferredStudentsSection.tsx`) — View full student profiles, extend admission offers.
+  - **Roles & Access** (`InstituteRolesSection.tsx`, `PermissionMatrixEditor.tsx`) — Create/configure reusable roles & granular department/sub-department scopes (role updates reflect live on assigned users).
+  - **Institute Page** (`InstituteProfileSection.tsx`, `InstitutePageVisualEditor.tsx`) — Cascading section manager + full-screen **Visual Page Editor** (interleaved/reorderable `PARAGRAPH` & `POINTS` sub-blocks, `TABLE` up to 8×20, `IMAGES` grid up to 8 images with Per-Image/Per-Grid/Both captions, Student Preview mode, discard confirmation on close, orphaned upload cleanup).
+  - **Activity Log** (`InstituteActivitySection.tsx`, `/api/institute/activities`) — **Strictly department-wise** (`isNotNull(departmentId)`, empty for non-admin users with no scoped departments, department pill tabs, no institute-wide bucket).
+
+### C. A2A Admin Portal (`/a2a`, `/a2a/students`, `/a2a/institutes`, `/a2a/staff`)
+- **Header:** `A2A Scholarship Portal - Admin End`
+- **Invite-Only Granular RBAC** (`src/lib/a2a-rbac.ts`, `/api/a2a/workspace`).
+- **Sidebar Badges:** **Manage Students** and **Manage Institutes** badges show **Pending Validation** counts.
+- **Collapsible Submenus (chevron left of count badge, refresh persistence):**
+  - **Manage Students** (`AdminStudentsClient.tsx`) → *Applications* (Inspect, **Mark as Review** with comment, Approve) | *Verified Students* (full profile, refined separate Secondary & Graduation sections, collapsed subjects, in-portal doc viewer, **Referrals filtered by student's up-to-5 interested courses & matching scholarships** with `"Show all institutes & courses"` toggle, status tracking `Verified → Referred → Offered → Accepted`).
+  - **Manage Institutes** (`AdminInstitutesClient.tsx`) → *Pending Validation* | *Validated Institutes* (Validate, Pause/Resume, Configure, Delete with Cloudinary cleanup) | *Course Catalog* (Manage standardized master courses).
+  - **Publish Scholarships** (`A2AScholarshipsSection.tsx`) — Percentage, eligible courses, dynamically filtered eligible institutes (only those offering the selected course), publish/unpublish/configure/delete.
+  - **Manage A2A Staff** (`A2AStaffSection.tsx`) → *Staff & Invites* | *Roles & Access* | *Departments*.
+  - **Activity Log** (`A2AActivitySection.tsx`, `/api/a2a/activities`) — **Strictly department-wise** (`isNotNull(departmentId)`, department pill tabs, no HQ-wide bucket).
+
+---
+
+## 7. Shared UI, Navigation & Notification Architecture
+
+- **Portal Header (`GcecLogo.tsx` + `PortalHeaderActions.tsx`):**
+  - Dynamic portal end label: `A2A Scholarship Portal - Student End / Institute End / Admin End`.
+  - **Profile Trigger:** Clean square `h-9 w-9` box showing the user's uploaded profile picture (fetched via `GET /api/auth/authenticator/status`, falling back to initials).
+  - **Hover Profile Menu:** Shows identity, Authenticator status (Connect or verified 6-digit-code Disconnect), and Logout button.
+- **7-Day Notification Center (`InviteNotifications.tsx`, `/api/invitations/my`):**
+  - Hover-expanding dropdown (`pt-2` hover bridge) polling every 30s.
+  - Maintains **last 7 days** of portal-specific notifications (offers, referrals, reviews, verifications, invites, join requests, pending students/institutes).
+  - Per-user read/unread persistence in `localStorage` (`gcec_notif_read_v1:<portal>:<email>`, auto-pruned after 7 days), with **Mark as read / Mark unread** and **Mark all read**.
+  - Clicking a notification marks it read and navigates directly to its modal, route, or tab (via `gcec:navigate-tab` event).
+  - **Bell Alert Animation (`globals.css`):** On new unread notification, rings smoothly for **2 seconds** with **10% zoom** (`scale(1.1)`) and turns **golden** (`amber-400`/`amber-500`), respecting `prefers-reduced-motion`.
+- **Responsive Viewport-Locked Layout:**
+  - Desktop portals use `lg:h-dvh lg:overflow-hidden` with `lg:h-full` left sidebar and independently scrollable right pane (`lg:overflow-y-auto`) so the sidebar never lifts off the bottom edge when scrolling.
+  - Responsive across mobile, tablet, and desktop (`overflow-x-clip`, `dvh`-safe modals, `touch-pan-x` tables).
+- **Data Lists (`DataList.tsx`):**
+  - Standardized search-highlighted, server-paginated tables.
+  - All 19 `Actions` columns across both Institute and A2A portals use portal-rendered **`DataListActionsMenu`** (`createPortal` to `document.body`, auto-flipping upward near viewport bottom, never clipped by horizontal scroll).
+- **Confirmations & Feedback:**
+  - Every remove/delete/withdraw action requires `ConfirmDeleteModal` (`ActionModal.tsx`).
+  - Non-intrusive top-right `SnackbarHost.tsx` notifications (~5s) for all user actions.
+- **OKLCH Dark Mode (`ThemeToggle.tsx`, `globals.css`):**
+  - Layered OKLCH surface hierarchy (`--background`, `--card`, `--surface-soft`, `--muted`, `--primary`).
+
+---
+
+## 8. API Route Index (42 Routes)
+
+- **Auth:** `/api/auth/otp/send`, `/api/auth/otp/verify`, `/api/auth/captcha`, `/api/auth/reset-password`, `/api/auth/quick-login`, `/api/auth/logout`, `/api/auth/public-config`, `/api/auth/google/start`, `/api/auth/google/callback`, `/api/auth/authenticator/setup`, `/api/auth/authenticator/verify`, `/api/auth/authenticator/status`, `/api/auth/authenticator/login-verify`, `/api/auth/authenticator/disconnect`
+- **Shared / Media / Utility:** `/api/health`, `/api/images/upload` (`POST`/`DELETE`), `/api/invitations/my` (`GET`/`PATCH`), `/api/locations/pincode`, `/api/master-courses`, `/api/institutes/validated`
+- **Student:** `/api/student/profile`, `/api/student/upload`, `/api/student/discover`, `/api/student/institutes`, `/api/student/institutes/[id]`
+- **Institute:** `/api/institute/onboarding`, `/api/institute/profile`, `/api/institute/upload`, `/api/institute/departments`, `/api/institute/courses`, `/api/institute/course-subjects`, `/api/institute/members`, `/api/institute/invitations`, `/api/institute/join-requests`, `/api/institute/roles`, `/api/institute/referred-students`, `/api/institute/activities`
+- **A2A Admin:** `/api/a2a/workspace`, `/api/a2a/students`, `/api/a2a/institutes`, `/api/a2a/scholarships`, `/api/a2a/staff`, `/api/a2a/roles`, `/api/a2a/departments`, `/api/a2a/activities`, `/api/a2a/document`
+
+---
+
+## 9. Environment Variables (Names Only — Never Commit Values)
+
+- **Database:** `DATABASE_URL`
+- **Auth & Crypto:** `AUTH_SECRET`
+- **Google OAuth:** `GOOGLE_OAuth_KEY` / `GOOGLE_CLIENT_ID`, `GOOGLE_Oauth_SECRET` / `GOOGLE_CLIENT_SECRET`
+- **Cloudinary:** `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME`, `API_KEY`/`CLOUDINARY_API_KEY`, `API_SECRET`/`CLOUDINARY_API_SECRET`)
+- **Legacy Turnstile (no longer rendered externally):** `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
+
+---
+
+## 10. Development & Git Conventions
+
+1. **Always verify before pushing:** `npm run lint && npm run build` must exit `0` with zero warnings and zero TypeScript errors.
+2. **Never run `git add -A`:** Unrelated local files exist (`.gitignore`, `eslint.config.mjs`, `tsconfig.json`, `performance-testing/`, `security-audit/`). Always stage only the specific files changed for the task.
+3. **Never call `setState` synchronously inside `useEffect`:** ESLint `react-hooks/set-state-in-effect` is active — use lazy `useState(() => ...)` initializers, `useMemo`, or async callbacks.
+4. **Update `context.md`** after architectural, schema, API, or major feature changes so context stays accurate across sessions.
