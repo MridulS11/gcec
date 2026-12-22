@@ -12,8 +12,8 @@ export function GcecLogo({
       <div
         className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border sm:h-10 sm:w-10 ${
           isDark
-            ? "border-amber-400/30 bg-[#102a4c] text-amber-400"
-            : "border-amber-500/30 bg-[#0B1F3A] text-amber-400 shadow-xs"
+            ? "border-amber-400/35 bg-[#11294a] text-amber-400"
+            : "border-amber-500/30 bg-[#0B1F3A] text-amber-400 shadow-xs dark:border-amber-400/35 dark:bg-[#11294a]"
         }`}
       >
         <svg
@@ -32,7 +32,7 @@ export function GcecLogo({
           <path d="M12 3a14.5 14.5 0 0 0 0 18" />
           <path d="M12 3a14.5 14.5 0 0 1 0 18" />
         </svg>
-        <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-white bg-amber-500 sm:h-2.5 sm:w-2.5" />
+        <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-white bg-amber-500 sm:h-2.5 sm:w-2.5 dark:border-[#0B1F3A]" />
       </div>
       <div className="min-w-0">
         <p

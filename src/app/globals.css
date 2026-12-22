@@ -8,18 +8,24 @@
 
 html.dark {
   color-scheme: dark;
-  --background: oklch(16.5% 0.024 248);
-  --card: oklch(21% 0.028 248);
-  --surface-soft: oklch(24% 0.032 248);
-  --muted: oklch(27.5% 0.032 248);
-  --foreground: oklch(96% 0.006 248);
-  --ink-soft: oklch(84% 0.016 248);
-  --muted-foreground: oklch(72% 0.018 248);
-  --primary: oklch(76% 0.115 245);
-  --primary-foreground: oklch(17% 0.035 248);
-  --border: oklch(100% 0 0 / 0.13);
-  --input: oklch(100% 0 0 / 0.17);
-  --accent-gold: oklch(78% 0.115 82);
+  --background: oklch(14.2% 0.022 252);
+  --card: oklch(18.5% 0.026 252);
+  --surface-soft: oklch(21.8% 0.028 252);
+  --muted: oklch(25.5% 0.03 252);
+  --foreground: oklch(96.5% 0.005 250);
+  --ink-soft: oklch(86% 0.014 250);
+  --muted-foreground: oklch(73% 0.016 250);
+  --primary: oklch(76% 0.125 245);
+  --primary-foreground: oklch(15% 0.035 250);
+  --border: oklch(100% 0 0 / 0.11);
+  --input: oklch(100% 0 0 / 0.16);
+  --accent-gold: oklch(80% 0.13 82);
+  scrollbar-color: oklch(34% 0.03 250) transparent;
+}
+
+html.dark ::selection {
+  background-color: oklch(76% 0.125 245 / 0.32);
+  color: var(--foreground);
 }
 
 @theme inline {
@@ -47,11 +53,13 @@ html.dark div.min-h-screen.bg-white {
   color: var(--foreground);
 }
 
-/* Seamless header blending into page background */
+/* Seamless frosted header blending into page background */
 html.dark header.bg-white,
 html.dark header.bg-white\/95 {
-  background-color: var(--background) !important;
-  border-color: oklch(100% 0 0 / 0.1) !important;
+  background-color: color-mix(in oklab, var(--background) 88%, transparent) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: oklch(100% 0 0 / 0.09) !important;
 }
 
 /* Elevated top announcement bar matching .dark .announcement-bar */
@@ -67,23 +75,42 @@ html.dark .bg-white {
 }
 
 html.dark .bg-white\/95 {
-  background-color: color-mix(in oklab, var(--card) 95%, transparent) !important;
+  background-color: color-mix(in oklab, var(--card) 94%, transparent) !important;
 }
 
 html.dark .bg-white\/90 {
-  background-color: color-mix(in oklab, var(--card) 90%, transparent) !important;
+  background-color: color-mix(in oklab, var(--card) 89%, transparent) !important;
 }
 
-/* Nested / soft secondary surfaces */
+/* Nested / soft secondary surfaces (including alpha variants) */
 html.dark .bg-slate-50,
+html.dark .bg-slate-50\/95,
+html.dark .bg-slate-50\/90,
+html.dark .bg-slate-50\/80,
 html.dark .bg-slate-50\/70,
-html.dark .bg-slate-50\/50,
-html.dark .bg-slate-50\/90 {
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/50 {
   background-color: var(--surface-soft) !important;
 }
 
-html.dark .bg-slate-100 {
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/80,
+html.dark .bg-slate-100\/70,
+html.dark .bg-slate-200,
+html.dark .bg-slate-200\/80 {
   background-color: var(--muted) !important;
+}
+
+/* Elevated shadows & hairline rings for depth */
+html.dark .shadow-2xs,
+html.dark .shadow-xs {
+  box-shadow: 0 1px 2px oklch(0% 0 0 / 0.35), 0 0 0 1px oklch(100% 0 0 / 0.04) !important;
+}
+
+html.dark .shadow-lg,
+html.dark .shadow-xl,
+html.dark .shadow-2xl {
+  box-shadow: 0 18px 44px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08) !important;
 }
 
 /* Luminous primary CTA buttons & active nav pills with deep dark text */
@@ -93,11 +120,22 @@ html.dark :is(button, a).bg-\[\#0B1F3A\] {
 }
 
 html.dark :is(button, a).bg-\[\#0B1F3A\]:hover {
-  background-color: oklch(80% 0.11 245) !important;
+  background-color: oklch(81% 0.12 245) !important;
 }
 
 html.dark :is(button, a).bg-\[\#0B1F3A\] svg {
   color: var(--primary-foreground) !important;
+}
+
+html.dark aside :is(button, a).bg-\[\#0B1F3A\] {
+  color: var(--primary-foreground) !important;
+}
+
+/* Selected dark-navy chips/pills */
+html.dark span.bg-\[\#0B1F3A\] {
+  background-color: oklch(30% 0.075 248) !important;
+  border: 1px solid oklch(76% 0.125 245 / 0.45);
+  color: var(--foreground) !important;
 }
 
 /* Theme toggle subtle hover */
@@ -110,11 +148,13 @@ html.dark .theme-toggle:hover {
 /* Translucent white borders matching ScholarBridge's --border & --input */
 html.dark .border-slate-100,
 html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
 html.dark .border-slate-200\/90 {
   border-color: var(--border) !important;
 }
 
-html.dark .border-slate-300 {
+html.dark .border-slate-300,
+html.dark .border-slate-300\/90 {
   border-color: var(--input) !important;
 }
 
@@ -140,13 +180,46 @@ html.dark .text-slate-400 {
   color: var(--muted-foreground) !important;
 }
 
-/* Form controls */
-html.dark input:not([type="checkbox"]):not([type="radio"]),
+/* Form controls, focus rings, native file buttons, & disabled states */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 html.dark select,
 html.dark textarea {
   background-color: var(--background) !important;
   border-color: var(--input) !important;
   color: var(--foreground) !important;
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+html.dark select:focus,
+html.dark textarea:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 2px oklch(76% 0.125 245 / 0.25);
+}
+
+html.dark select option {
+  background-color: var(--card);
+  color: var(--foreground);
+}
+
+html.dark input[type="file"] {
+  color: var(--muted-foreground) !important;
+}
+
+html.dark input[type="file"]::file-selector-button {
+  background-color: oklch(29% 0.065 248) !important;
+  color: oklch(84% 0.1 245) !important;
+  border: 1px solid oklch(74% 0.11 245 / 0.3) !important;
+  cursor: pointer;
+}
+
+html.dark input[type="file"]::file-selector-button:hover {
+  background-color: oklch(34% 0.075 248) !important;
+}
+
+html.dark :is(input, select, textarea):disabled {
+  background-color: oklch(19% 0.02 252 / 0.7) !important;
+  color: oklch(58% 0.014 250) !important;
+  border-color: oklch(100% 0 0 / 0.08) !important;
 }
 
 html.dark input::placeholder,
@@ -164,77 +237,108 @@ html.dark .hover\:text-\[\#0B1F3A\]:hover {
   color: var(--foreground) !important;
 }
 
-/* Soft semantic tints & status badges */
-html.dark .bg-blue-50 {
-  background-color: oklch(29% 0.06 248 / 0.55) !important;
+/* Soft semantic tints & status badges (full alpha/shade coverage) */
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/80,
+html.dark .bg-blue-50\/70,
+html.dark .bg-blue-50\/60,
+html.dark .bg-blue-50\/50,
+html.dark .bg-blue-100 {
+  background-color: oklch(29% 0.062 248 / 0.55) !important;
 }
-html.dark .border-blue-200 {
-  border-color: oklch(72% 0.11 245 / 0.32) !important;
+html.dark .border-blue-100,
+html.dark .border-blue-200,
+html.dark .border-blue-300 {
+  border-color: oklch(72% 0.115 245 / 0.32) !important;
 }
+html.dark .text-blue-600,
 html.dark .text-blue-700,
 html.dark .text-blue-800,
 html.dark .text-blue-900 {
-  color: oklch(80% 0.11 245) !important;
+  color: oklch(81% 0.115 245) !important;
+}
+html.dark .hover\:bg-blue-100:hover {
+  background-color: oklch(34% 0.072 248 / 0.7) !important;
 }
 
 html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/70,
 html.dark .bg-emerald-100 {
-  background-color: oklch(28% 0.065 160 / 0.45) !important;
+  background-color: oklch(28% 0.065 160 / 0.48) !important;
 }
 html.dark .border-emerald-200,
 html.dark .border-emerald-300 {
-  border-color: oklch(72% 0.12 160 / 0.32) !important;
+  border-color: oklch(72% 0.12 160 / 0.34) !important;
 }
+html.dark .text-emerald-600,
 html.dark .text-emerald-700,
-html.dark .text-emerald-800 {
-  color: oklch(79% 0.12 160) !important;
+html.dark .text-emerald-800,
+html.dark .text-emerald-900 {
+  color: oklch(80% 0.125 160) !important;
 }
 
 html.dark .bg-amber-50,
+html.dark .bg-amber-50\/80,
 html.dark .bg-amber-50\/70,
-html.dark .bg-amber-100 {
-  background-color: oklch(30% 0.065 82 / 0.42) !important;
+html.dark .bg-amber-100,
+html.dark .bg-amber-200\/80 {
+  background-color: oklch(30% 0.065 82 / 0.44) !important;
 }
-html.dark .border-amber-200 {
-  border-color: oklch(78% 0.115 82 / 0.34) !important;
+html.dark .border-amber-200,
+html.dark .border-amber-300 {
+  border-color: oklch(78% 0.12 82 / 0.36) !important;
 }
 html.dark .text-amber-700,
 html.dark .text-amber-800,
-html.dark .text-amber-900 {
+html.dark .text-amber-900,
+html.dark .text-amber-950 {
   color: var(--accent-gold) !important;
 }
 
-html.dark .bg-red-50 {
-  background-color: oklch(28% 0.08 25 / 0.45) !important;
+html.dark .bg-red-50,
+html.dark .bg-red-50\/70,
+html.dark .bg-red-100 {
+  background-color: oklch(28% 0.085 24 / 0.48) !important;
 }
-html.dark .border-red-200 {
-  border-color: oklch(70% 0.14 25 / 0.35) !important;
+html.dark .border-red-200,
+html.dark .border-red-300 {
+  border-color: oklch(70% 0.145 24 / 0.38) !important;
 }
-html.dark .text-red-700 {
-  color: oklch(78% 0.13 25) !important;
+html.dark .text-red-600,
+html.dark .text-red-700,
+html.dark .text-red-800 {
+  color: oklch(77% 0.145 24) !important;
+}
+html.dark .hover\:bg-red-100:hover {
+  background-color: oklch(34% 0.095 24 / 0.65) !important;
 }
 
 html.dark .bg-purple-50,
 html.dark .bg-purple-100 {
-  background-color: oklch(28% 0.075 305 / 0.45) !important;
+  background-color: oklch(28% 0.075 305 / 0.48) !important;
 }
 html.dark .border-purple-200 {
   border-color: oklch(74% 0.12 305 / 0.35) !important;
 }
+html.dark .text-purple-700,
 html.dark .text-purple-800,
 html.dark .text-purple-900 {
-  color: oklch(82% 0.12 305) !important;
+  color: oklch(82% 0.125 305) !important;
 }
 
-html.dark .bg-indigo-50 {
-  background-color: oklch(28% 0.07 270 / 0.45) !important;
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-100 {
+  background-color: oklch(28% 0.07 270 / 0.48) !important;
 }
 html.dark .border-indigo-200 {
   border-color: oklch(72% 0.12 270 / 0.35) !important;
 }
 html.dark .text-indigo-700,
 html.dark .text-indigo-800 {
-  color: oklch(80% 0.11 270) !important;
+  color: oklch(81% 0.115 270) !important;
+}
+html.dark .hover\:bg-indigo-100:hover {
+  background-color: oklch(34% 0.08 270 / 0.65) !important;
 }
 
 /* Subtle GPU-composited ambient motion for authentication background */

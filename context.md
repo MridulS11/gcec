@@ -214,8 +214,8 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 - **Confirmations & Feedback:**
   - Every remove/delete/withdraw action requires `ConfirmDeleteModal` (`ActionModal.tsx`).
   - Non-intrusive top-right `SnackbarHost.tsx` notifications (~5s) for all user actions.
-- **OKLCH Dark Mode (`ThemeToggle.tsx`, `globals.css`):**
-  - Layered OKLCH surface hierarchy (`--background`, `--card`, `--surface-soft`, `--muted`, `--primary`).
+- **OKLCH Dark Mode (`ThemeToggle.tsx`, `globals.css`, `GcecLogo.tsx`):**
+  - Deepened layered OKLCH surface hierarchy (`--background`, `--card`, `--surface-soft`, `--muted`, `--primary`, `--accent-gold`), frosted blur headers, elevated modal/dropdown hairline rings & shadows, styled dark native file-upload buttons (`::file-selector-button`) and disabled inputs, full alpha/shade semantic tint coverage (`blue`/`emerald`/`amber`/`red`/`purple`/`indigo`), custom dark scrollbars, and selection highlights.
 
 ---
 
