@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
   a2aStaffInvitations,
   a2aStaffMembers,
   instituteInvitations,
+  instituteJoinRequests,
   instituteMembers,
   institutes,
   studentReferrals,
@@ -16,50 +17,191 @@ import {
   generateNextMemberCode,
   normalizePermissions,
   recordInstituteActivity,
+  resolveInstituteContext,
 } from "@/lib/institute-rbac";
 import {
   generateNextA2AStaffCode,
   normalizeA2APermissions,
   recordA2AActivity,
+  resolveA2AContext,
 } from "@/lib/a2a-rbac";
+
+interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  href: string;
+  targetTab?: string;
+  category:
+    | "OFFER"
+    | "REFERRAL"
+    | "REVIEW"
+    | "VERIFIED"
+    | "INVITE"
+    | "JOIN_REQUEST"
+    | "PENDING_STUDENT"
+    | "PENDING_INSTITUTE";
+  inviteId?: number;
+  offerId?: number;
+  statusLabel?: string;
+}
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function GET() {
   const session = await getServerSession();
   if (!session) {
-    return NextResponse.json({ invitations: [], offers: [] });
+    return NextResponse.json({
+      userKey: "",
+      invitations: [],
+      offers: [],
+      notifications: [],
+    });
   }
+
+  const email = session.email.toLowerCase();
+  const userKey = `${session.portal}:${email}`;
+  const cutoff = new Date(Date.now() - SEVEN_DAYS_MS);
+  const notifications: NotificationItem[] = [];
 
   if (session.portal === "STUDENT") {
     const [student] = await db
-      .select({ id: studentSubmissions.id })
+      .select()
       .from(studentSubmissions)
-      .where(eq(studentSubmissions.email, session.email.toLowerCase()))
+      .where(eq(studentSubmissions.email, email))
       .limit(1);
 
     if (!student) {
-      return NextResponse.json({ invitations: [], offers: [] });
+      return NextResponse.json({
+        userKey,
+        invitations: [],
+        offers: [],
+        notifications: [],
+      });
     }
 
-    const offerRows = await db
+    const referralRows = await db
       .select({
         id: studentReferrals.id,
         instituteName: institutes.name,
         instituteCode: institutes.instituteCode,
         scholarshipTitle: studentReferrals.scholarshipTitle,
         scholarshipPercentage: studentReferrals.scholarshipPercentage,
+        status: studentReferrals.status,
+        referredAt: studentReferrals.referredAt,
         offeredAt: studentReferrals.offeredAt,
+        acceptedAt: studentReferrals.acceptedAt,
       })
       .from(studentReferrals)
       .innerJoin(institutes, eq(studentReferrals.instituteId, institutes.id))
-      .where(
-        and(
-          eq(studentReferrals.studentId, student.id),
-          eq(studentReferrals.status, "OFFERED"),
-        ),
-      )
-      .orderBy(desc(studentReferrals.offeredAt));
+      .where(eq(studentReferrals.studentId, student.id))
+      .orderBy(desc(studentReferrals.referredAt));
 
-    return NextResponse.json({ invitations: [], offers: offerRows });
+    const offerRows = referralRows.filter((r) => r.status === "OFFERED");
+
+    for (const row of referralRows) {
+      const eventDate =
+        row.status === "ACCEPTED"
+          ? row.acceptedAt ?? row.offeredAt ?? row.referredAt
+          : row.status === "OFFERED"
+            ? row.offeredAt ?? row.referredAt
+            : row.referredAt;
+      if (eventDate && eventDate >= cutoff) {
+        if (row.status === "OFFERED") {
+          notifications.push({
+            id: `student-offer-${row.id}`,
+            title: `Admission Offer: ${row.instituteName}`,
+            message: row.scholarshipTitle
+              ? `${row.scholarshipTitle} (${row.scholarshipPercentage}%) · Click to review`
+              : "Merit Admission Offer · Click to review",
+            createdAt: eventDate.toISOString(),
+            href: "/student?tab=REFERRALS",
+            targetTab: "REFERRALS",
+            category: "OFFER",
+            offerId: row.id,
+            statusLabel: "Offered",
+          });
+        } else if (row.status === "ACCEPTED") {
+          notifications.push({
+            id: `student-accepted-${row.id}`,
+            title: `Offer Accepted: ${row.instituteName}`,
+            message: `You accepted the admission offer from ${row.instituteCode}.`,
+            createdAt: eventDate.toISOString(),
+            href: "/student?tab=REFERRALS",
+            targetTab: "REFERRALS",
+            category: "REFERRAL",
+            statusLabel: "Accepted",
+          });
+        } else {
+          notifications.push({
+            id: `student-referral-${row.id}`,
+            title: `Referred to ${row.instituteName}`,
+            message: row.scholarshipTitle
+              ? `With ${row.scholarshipTitle} (${row.scholarshipPercentage}%) scholarship consideration.`
+              : `Your verified profile has been referred to ${row.instituteCode}.`,
+            createdAt: eventDate.toISOString(),
+            href: "/student?tab=REFERRALS",
+            targetTab: "REFERRALS",
+            category: "REFERRAL",
+            statusLabel: "Referred",
+          });
+        }
+      }
+    }
+
+    if (
+      student.reviewRequired &&
+      student.reviewMarkedAt &&
+      student.reviewMarkedAt >= cutoff
+    ) {
+      notifications.push({
+        id: `student-review-${student.id}-${student.reviewMarkedAt.getTime()}`,
+        title: "Application Marked for Review",
+        message:
+          student.reviewComment?.trim() ||
+          "A2A requested updates to your application. Click to re-submit.",
+        createdAt: student.reviewMarkedAt.toISOString(),
+        href: "/student",
+        category: "REVIEW",
+        statusLabel: "Action Required",
+      });
+    }
+
+    if (
+      student.isValidated &&
+      student.validatedAt &&
+      student.validatedAt >= cutoff
+    ) {
+      notifications.push({
+        id: `student-verified-${student.id}`,
+        title: "Profile Verified by A2A",
+        message: "You can now explore validated institutes, courses, and scholarships.",
+        createdAt: student.validatedAt.toISOString(),
+        href: "/student?tab=EXPLORE",
+        targetTab: "EXPLORE",
+        category: "VERIFIED",
+        statusLabel: "Verified",
+      });
+    }
+
+    notifications.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
+    return NextResponse.json({
+      userKey,
+      invitations: [],
+      offers: offerRows.map((o) => ({
+        id: o.id,
+        instituteName: o.instituteName,
+        instituteCode: o.instituteCode,
+        scholarshipTitle: o.scholarshipTitle,
+        scholarshipPercentage: o.scholarshipPercentage,
+        offeredAt: o.offeredAt,
+      })),
+      notifications,
+    });
   }
 
   if (session.portal === "A2A") {
@@ -68,14 +210,103 @@ export async function GET() {
       .from(a2aStaffInvitations)
       .where(
         and(
-          eq(a2aStaffInvitations.invitedEmail, session.email.toLowerCase()),
-          eq(a2aStaffInvitations.status, "PENDING"),
+          eq(a2aStaffInvitations.invitedEmail, email),
+          gte(a2aStaffInvitations.createdAt, cutoff),
         ),
       )
       .orderBy(desc(a2aStaffInvitations.createdAt));
 
+    const pendingA2AInvites = a2aRows.filter((r) => r.status === "PENDING");
+    for (const r of a2aRows) {
+      notifications.push({
+        id: `a2a-invite-${r.id}-${r.status}`,
+        title:
+          r.status === "PENDING"
+            ? "A2A Staff Invitation Received"
+            : `A2A Invitation ${r.status.charAt(0) + r.status.slice(1).toLowerCase()}`,
+        message: `${r.designation} · Centralized A2A Headquarters`,
+        createdAt: (r.respondedAt ?? r.createdAt).toISOString(),
+        href: "/a2a",
+        category: "INVITE",
+        inviteId: r.status === "PENDING" ? r.id : undefined,
+        statusLabel: r.status,
+      });
+    }
+
+    const ctx = await resolveA2AContext(email, session.role, session.name);
+    if (ctx.isAuthorized) {
+      if (ctx.isSuperAdmin || ctx.permissions.students.view) {
+        const recentStudents = await db
+          .select({
+            id: studentSubmissions.id,
+            fullName: studentSubmissions.fullName,
+            applicantId: studentSubmissions.applicantId,
+            createdAt: studentSubmissions.createdAt,
+          })
+          .from(studentSubmissions)
+          .where(
+            and(
+              eq(studentSubmissions.isValidated, false),
+              gte(studentSubmissions.createdAt, cutoff),
+            ),
+          )
+          .orderBy(desc(studentSubmissions.createdAt))
+          .limit(15);
+
+        for (const s of recentStudents) {
+          notifications.push({
+            id: `a2a-pending-student-${s.id}`,
+            title: `New Student Application: ${s.fullName}`,
+            message: `ID ${s.applicantId} · Awaiting verification`,
+            createdAt: s.createdAt.toISOString(),
+            href: "/a2a/students",
+            targetTab: "STUDENTS",
+            category: "PENDING_STUDENT",
+            statusLabel: "Pending",
+          });
+        }
+      }
+
+      if (ctx.isSuperAdmin || ctx.permissions.institutes.view) {
+        const recentInsts = await db
+          .select({
+            id: institutes.id,
+            name: institutes.name,
+            instituteCode: institutes.instituteCode,
+            createdAt: institutes.createdAt,
+          })
+          .from(institutes)
+          .where(
+            and(
+              ne(institutes.validationStatus, "VALIDATED"),
+              gte(institutes.createdAt, cutoff),
+            ),
+          )
+          .orderBy(desc(institutes.createdAt))
+          .limit(15);
+
+        for (const inst of recentInsts) {
+          notifications.push({
+            id: `a2a-pending-inst-${inst.id}`,
+            title: `Institute Pending Validation: ${inst.name}`,
+            message: `Code ${inst.instituteCode} · Click to review`,
+            createdAt: inst.createdAt.toISOString(),
+            href: "/a2a/institutes",
+            targetTab: "INSTITUTES",
+            category: "PENDING_INSTITUTE",
+            statusLabel: "Pending",
+          });
+        }
+      }
+    }
+
+    notifications.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
     return NextResponse.json({
-      invitations: a2aRows.map((r) => ({
+      userKey,
+      invitations: pendingA2AInvites.map((r) => ({
         id: r.id,
         designation: r.designation,
         accessLevel: r.accessLevel,
@@ -83,9 +314,12 @@ export async function GET() {
         instituteCode: "A2A-HQ",
         location: "Centralized A2A Headquarters",
       })),
+      offers: [],
+      notifications,
     });
   }
 
+  // INSTITUTE portal
   const rows = await db
     .select({
       id: instituteInvitations.id,
@@ -93,6 +327,7 @@ export async function GET() {
       accessLevel: instituteInvitations.accessLevel,
       status: instituteInvitations.status,
       createdAt: instituteInvitations.createdAt,
+      respondedAt: instituteInvitations.respondedAt,
       instituteName: institutes.name,
       instituteCode: institutes.instituteCode,
       address: institutes.address,
@@ -104,14 +339,113 @@ export async function GET() {
     .innerJoin(institutes, eq(instituteInvitations.instituteId, institutes.id))
     .where(
       and(
-        eq(instituteInvitations.invitedEmail, session.email.toLowerCase()),
-        eq(instituteInvitations.status, "PENDING"),
+        eq(instituteInvitations.invitedEmail, email),
+        gte(instituteInvitations.createdAt, cutoff),
       ),
     )
     .orderBy(desc(instituteInvitations.createdAt));
 
+  const pendingInstInvites = rows.filter((r) => r.status === "PENDING");
+  for (const r of rows) {
+    notifications.push({
+      id: `inst-invite-${r.id}-${r.status}`,
+      title:
+        r.status === "PENDING"
+          ? `Invite: ${r.instituteName}`
+          : `Invite ${r.status.charAt(0) + r.status.slice(1).toLowerCase()}: ${r.instituteName}`,
+      message: `${r.designation} · ${r.status === "PENDING" ? "Click to respond" : r.instituteCode}`,
+      createdAt: (r.respondedAt ?? r.createdAt).toISOString(),
+      href: "/institute",
+      category: "INVITE",
+      inviteId: r.status === "PENDING" ? r.id : undefined,
+      statusLabel: r.status,
+    });
+  }
+
+  const instCtx = await resolveInstituteContext(email);
+  if (instCtx && instCtx.institute.validationStatus === "VALIDATED") {
+    if (instCtx.permissions.members.view) {
+      const recentJoins = await db
+        .select({
+          id: instituteJoinRequests.id,
+          applicantName: instituteJoinRequests.applicantName,
+          applicantEmail: instituteJoinRequests.applicantEmail,
+          status: instituteJoinRequests.status,
+          createdAt: instituteJoinRequests.createdAt,
+        })
+        .from(instituteJoinRequests)
+        .where(
+          and(
+            eq(instituteJoinRequests.instituteId, instCtx.institute.id),
+            gte(instituteJoinRequests.createdAt, cutoff),
+          ),
+        )
+        .orderBy(desc(instituteJoinRequests.createdAt))
+        .limit(15);
+
+      for (const jr of recentJoins) {
+        notifications.push({
+          id: `inst-join-${jr.id}-${jr.status}`,
+          title: `Staff Join Request: ${jr.applicantName || jr.applicantEmail}`,
+          message: `${jr.applicantEmail} · Status: ${jr.status}`,
+          createdAt: jr.createdAt.toISOString(),
+          href: "/institute?tab=MEMBERS",
+          targetTab: "MEMBERS",
+          category: "JOIN_REQUEST",
+          statusLabel: jr.status,
+        });
+      }
+    }
+
+    if (instCtx.permissions.referredStudents.view) {
+      const recentRefs = await db
+        .select({
+          id: studentReferrals.id,
+          studentName: studentSubmissions.fullName,
+          applicantId: studentSubmissions.applicantId,
+          scholarshipTitle: studentReferrals.scholarshipTitle,
+          scholarshipPercentage: studentReferrals.scholarshipPercentage,
+          status: studentReferrals.status,
+          referredAt: studentReferrals.referredAt,
+        })
+        .from(studentReferrals)
+        .innerJoin(
+          studentSubmissions,
+          eq(studentReferrals.studentId, studentSubmissions.id),
+        )
+        .where(
+          and(
+            eq(studentReferrals.instituteId, instCtx.institute.id),
+            gte(studentReferrals.referredAt, cutoff),
+          ),
+        )
+        .orderBy(desc(studentReferrals.referredAt))
+        .limit(15);
+
+      for (const ref of recentRefs) {
+        notifications.push({
+          id: `inst-ref-${ref.id}-${ref.status}`,
+          title: `Referred Student: ${ref.studentName}`,
+          message: ref.scholarshipTitle
+            ? `${ref.applicantId} · ${ref.scholarshipTitle} (${ref.scholarshipPercentage}%)`
+            : `${ref.applicantId} · Status: ${ref.status}`,
+          createdAt: ref.referredAt.toISOString(),
+          href: "/institute?tab=REFERRED_STUDENTS",
+          targetTab: "REFERRED_STUDENTS",
+          category: "REFERRAL",
+          statusLabel: ref.status,
+        });
+      }
+    }
+  }
+
+  notifications.sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+
   return NextResponse.json({
-    invitations: rows.map((r) => ({
+    userKey,
+    invitations: pendingInstInvites.map((r) => ({
       id: r.id,
       designation: r.designation,
       accessLevel: r.accessLevel,
@@ -120,6 +454,8 @@ export async function GET() {
       location:
         r.address || `${r.cityCode}, ${r.stateCode}, ${r.countryCode}`,
     })),
+    offers: [],
+    notifications,
   });
 }
 

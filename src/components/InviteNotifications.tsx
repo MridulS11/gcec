@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { showSnackbar } from "@/lib/snackbar";
 import { ConfirmDeleteModal } from "./ActionModal";
@@ -34,10 +34,84 @@ interface StudentOfferNotification {
   offeredAt: string | null;
 }
 
+interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  href: string;
+  targetTab?: string;
+  category:
+    | "OFFER"
+    | "REFERRAL"
+    | "REVIEW"
+    | "VERIFIED"
+    | "INVITE"
+    | "JOIN_REQUEST"
+    | "PENDING_STUDENT"
+    | "PENDING_INSTITUTE";
+  inviteId?: number;
+  offerId?: number;
+  statusLabel?: string;
+}
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const READ_STORAGE_PREFIX = "gcec_notif_read_v1:";
+
+function readStoredMap(userKey: string): Record<string, number> {
+  if (typeof window === "undefined" || !userKey) return {};
+  try {
+    const raw = window.localStorage.getItem(`${READ_STORAGE_PREFIX}${userKey}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, number>;
+    const cutoff = Date.now() - SEVEN_DAYS_MS;
+    const pruned: Record<string, number> = {};
+    for (const [k, ts] of Object.entries(parsed)) {
+      if (typeof ts === "number" && ts >= cutoff) {
+        pruned[k] = ts;
+      }
+    }
+    return pruned;
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredMap(userKey: string, map: Record<string, number>) {
+  if (typeof window === "undefined" || !userKey) return;
+  try {
+    window.localStorage.setItem(
+      `${READ_STORAGE_PREFIX}${userKey}`,
+      JSON.stringify(map),
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function formatRelativeTime(iso: string): string {
+  const ts = new Date(iso).getTime();
+  if (Number.isNaN(ts)) return "";
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  return `${diffDays}d ago`;
+}
+
 export function InviteNotifications() {
   const router = useRouter();
+  const [userKey, setUserKey] = useState("");
   const [invites, setInvites] = useState<PendingInvite[]>([]);
   const [offers, setOffers] = useState<StudentOfferNotification[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [readMap, setReadMap] = useState<Record<string, number>>({});
+  const [bellAnimating, setBellAnimating] = useState(false);
+  const seenUnreadIdsRef = useRef<Set<string>>(new Set());
+  const animTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [activeInvite, setActiveInvite] = useState<PendingInvite | null>(null);
   const [activeOffer, setActiveOffer] =
@@ -62,42 +136,155 @@ export function InviteNotifications() {
   }>({});
   const [submitting, setSubmitting] = useState(false);
 
+  const triggerBellAlert = useCallback(() => {
+    setBellAnimating(false);
+    requestAnimationFrame(() => {
+      setBellAnimating(true);
+      if (animTimerRef.current) clearTimeout(animTimerRef.current);
+      animTimerRef.current = setTimeout(() => {
+        setBellAnimating(false);
+      }, 700);
+    });
+  }, []);
+
+  const applyPayload = useCallback(
+    (data: {
+      userKey?: string;
+      invitations?: PendingInvite[];
+      offers?: StudentOfferNotification[];
+      notifications?: NotificationItem[];
+    }) => {
+      const nextKey = typeof data.userKey === "string" ? data.userKey : "";
+      const nextInvites = Array.isArray(data.invitations)
+        ? data.invitations
+        : [];
+      const nextOffers = Array.isArray(data.offers) ? data.offers : [];
+      const nextNotifs = Array.isArray(data.notifications)
+        ? data.notifications
+        : [];
+
+      const stored = nextKey ? readStoredMap(nextKey) : {};
+      if (nextKey) {
+        setUserKey(nextKey);
+        setReadMap(stored);
+      }
+      setInvites(nextInvites);
+      setOffers(nextOffers);
+      setNotifications(nextNotifs);
+
+      let foundNewUnread = false;
+      for (const n of nextNotifs) {
+        if (!stored[n.id] && !seenUnreadIdsRef.current.has(n.id)) {
+          seenUnreadIdsRef.current.add(n.id);
+          foundNewUnread = true;
+        }
+      }
+      if (foundNewUnread) {
+        triggerBellAlert();
+      }
+    },
+    [triggerBellAlert],
+  );
+
   const loadInvites = useCallback(async () => {
     try {
       const res = await fetch("/api/invitations/my", { cache: "no-store" });
       const data = await res.json();
       if (res.ok) {
-        if (Array.isArray(data.invitations)) {
-          setInvites(data.invitations);
-        }
-        if (Array.isArray(data.offers)) {
-          setOffers(data.offers);
-        }
+        applyPayload(data);
       }
     } catch {
       // ignore transient errors
     }
-  }, []);
+  }, [applyPayload]);
 
   useEffect(() => {
     let active = true;
-    fetch("/api/invitations/my", { cache: "no-store" })
-      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
-      .then(({ ok, data }) => {
-        if (active && ok) {
-          if (Array.isArray(data.invitations)) {
-            setInvites(data.invitations);
+    const poll = () => {
+      fetch("/api/invitations/my", { cache: "no-store" })
+        .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+        .then(({ ok, data }) => {
+          if (active && ok) {
+            applyPayload(data);
           }
-          if (Array.isArray(data.offers)) {
-            setOffers(data.offers);
-          }
-        }
-      })
-      .catch(() => {});
+        })
+        .catch(() => {});
+    };
+
+    poll();
+    const interval = setInterval(poll, 30_000);
     return () => {
       active = false;
+      clearInterval(interval);
+      if (animTimerRef.current) clearTimeout(animTimerRef.current);
     };
-  }, []);
+  }, [applyPayload]);
+
+  function markAsRead(id: string) {
+    setReadMap((prev) => {
+      if (prev[id]) return prev;
+      const next = { ...prev, [id]: Date.now() };
+      if (userKey) writeStoredMap(userKey, next);
+      return next;
+    });
+  }
+
+  function markAsUnread(id: string) {
+    setReadMap((prev) => {
+      if (!prev[id]) return prev;
+      const next = { ...prev };
+      delete next[id];
+      if (userKey) writeStoredMap(userKey, next);
+      return next;
+    });
+  }
+
+  function markAllAsRead() {
+    const now = Date.now();
+    const next: Record<string, number> = { ...readMap };
+    for (const n of notifications) {
+      next[n.id] = now;
+    }
+    setReadMap(next);
+    if (userKey) writeStoredMap(userKey, next);
+  }
+
+  function handleNotificationClick(item: NotificationItem) {
+    markAsRead(item.id);
+    setListOpen(false);
+
+    if (item.inviteId) {
+      const matchedInvite = invites.find((inv) => inv.id === item.inviteId);
+      if (matchedInvite) {
+        openInviteModal(matchedInvite);
+        return;
+      }
+    }
+
+    if (item.offerId) {
+      const matchedOffer = offers.find((o) => o.id === item.offerId);
+      if (matchedOffer) {
+        openOfferModal(matchedOffer);
+        return;
+      }
+    }
+
+    if (item.targetTab) {
+      window.dispatchEvent(
+        new CustomEvent("gcec:navigate-tab", {
+          detail: { tab: item.targetTab },
+        }),
+      );
+    }
+    if (item.href) {
+      router.push(item.href);
+    }
+  }
+
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !readMap[n.id]).length,
+    [notifications, readMap],
+  );
 
   function openInviteModal(inv: PendingInvite) {
     setActiveOffer(null);
@@ -272,8 +459,6 @@ export function InviteNotifications() {
     }
   }
 
-  const totalCount = invites.length + offers.length;
-
   return (
     <div
       className="relative"
@@ -284,16 +469,10 @@ export function InviteNotifications() {
       <button
         type="button"
         aria-label="Notifications"
-        onClick={() => {
-          if (invites.length === 1 && offers.length === 0) {
-            openInviteModal(invites[0]);
-          } else if (offers.length === 1 && invites.length === 0) {
-            openOfferModal(offers[0]);
-          } else {
-            setListOpen((prev) => !prev);
-          }
-        }}
-        className="relative inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        onClick={() => setListOpen((prev) => !prev)}
+        className={`relative inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${
+          bellAnimating ? "animate-bell-alert" : ""
+        }`}
       >
         <svg
           viewBox="0 0 24 24"
@@ -305,61 +484,108 @@ export function InviteNotifications() {
           <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
-        {totalCount > 0 && (
+        {unreadCount > 0 && (
           <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-slate-950">
-            {totalCount}
+            {unreadCount}
           </span>
         )}
       </button>
 
       {/* Dropdown List (hover bridge via pt-2) */}
       {listOpen && (
-        <div className="absolute right-0 top-full z-40 w-[min(20rem,calc(100vw-1.5rem))] pt-2">
-          <div className="max-h-[75dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-          <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Notifications
-          </p>
-          {totalCount === 0 ? (
-            <p className="px-2.5 py-3 text-xs text-slate-500">
-              No new notifications.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {offers.map((offer) => (
+        <div className="absolute right-0 top-full z-40 w-[min(23rem,calc(100vw-1.5rem))] pt-2">
+          <div className="max-h-[75dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-1.5 pb-2 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Notifications
+                </p>
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                  Last 7 days
+                </span>
+              </div>
+              {unreadCount > 0 && (
                 <button
-                  key={`offer-${offer.id}`}
                   type="button"
-                  onClick={() => openOfferModal(offer)}
-                  className="block w-full rounded-lg px-2.5 py-2 text-left hover:bg-slate-50"
+                  onClick={markAllAsRead}
+                  className="text-[10px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
                 >
-                  <p className="text-xs font-bold text-[#0B1F3A]">
-                    Admission Offer: {offer.instituteName}
-                  </p>
-                  <p className="text-[11px] text-emerald-700 font-medium">
-                    {offer.scholarshipTitle
-                      ? `${offer.scholarshipTitle} (${offer.scholarshipPercentage}%)`
-                      : "Merit Admission Offer"}{" "}
-                    · Click to review
-                  </p>
+                  Mark all read
                 </button>
-              ))}
-              {invites.map((inv) => (
-                <button
-                  key={inv.id}
-                  type="button"
-                  onClick={() => openInviteModal(inv)}
-                  className="block w-full rounded-lg px-2.5 py-2 text-left hover:bg-slate-50"
-                >
-                  <p className="text-xs font-bold text-[#0B1F3A]">
-                    Invite: {inv.instituteName}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {inv.designation} · Click to respond
-                  </p>
-                </button>
-              ))}
+              )}
             </div>
-          )}
+
+            {notifications.length === 0 ? (
+              <p className="px-2 py-5 text-center text-xs text-slate-500">
+                No notifications in the last 7 days.
+              </p>
+            ) : (
+              <div className="mt-1 divide-y divide-slate-100 dark:divide-slate-800">
+                {notifications.map((item) => {
+                  const isRead = Boolean(readMap[item.id]);
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => handleNotificationClick(item)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleNotificationClick(item);
+                        }
+                      }}
+                      className={`group flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-2.5 text-left transition-colors ${
+                        isRead
+                          ? "opacity-75 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                          : "bg-blue-50/50 hover:bg-blue-50 dark:bg-blue-950/25 dark:hover:bg-blue-950/40"
+                      }`}
+                    >
+                      <span
+                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                          isRead
+                            ? "bg-slate-300 dark:bg-slate-600"
+                            : "bg-amber-500"
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`truncate text-xs ${
+                            isRead
+                              ? "font-medium text-slate-700 dark:text-slate-300"
+                              : "font-bold text-[#0B1F3A] dark:text-slate-100"
+                          }`}
+                        >
+                          {item.title}
+                        </p>
+                        <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                          {item.message}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[10px] font-medium text-slate-400">
+                            {formatRelativeTime(item.createdAt)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (isRead) {
+                                markAsUnread(item.id);
+                              } else {
+                                markAsRead(item.id);
+                              }
+                            }}
+                            className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          >
+                            {isRead ? "Mark unread" : "Mark as read"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

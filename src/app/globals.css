@@ -340,8 +340,38 @@ html.dark .text-indigo-800 {
   .auth-anim-contour,
   .auth-anim-pebble,
   .auth-anim-glow,
-  .auth-anim-glow-alt {
+  .auth-anim-glow-alt,
+  .animate-bell-alert {
     animation: none !important;
     will-change: auto;
   }
+}
+
+@keyframes gcec-bell-alert {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  15% {
+    transform: scale(1.05) rotate(14deg);
+  }
+  30% {
+    transform: scale(1.05) rotate(-12deg);
+  }
+  45% {
+    transform: scale(1.05) rotate(10deg);
+  }
+  60% {
+    transform: scale(1.05) rotate(-8deg);
+  }
+  75% {
+    transform: scale(1.05) rotate(4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-bell-alert {
+  transform-origin: top center;
+  animation: gcec-bell-alert 0.65s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }

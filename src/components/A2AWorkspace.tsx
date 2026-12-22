@@ -125,8 +125,22 @@ export function A2AWorkspace({
     void Promise.resolve().then(() => {
       if (!cancelled) void loadWorkspace();
     });
+    const onNavigateTab = (e: Event) => {
+      const tab = (e as CustomEvent<{ tab?: string }>).detail?.tab;
+      if (
+        tab === "STUDENTS" ||
+        tab === "INSTITUTES" ||
+        tab === "SCHOLARSHIPS" ||
+        tab === "STAFF" ||
+        tab === "ACTIVITY"
+      ) {
+        setActiveTab(tab);
+      }
+    };
+    window.addEventListener("gcec:navigate-tab", onNavigateTab);
     return () => {
       cancelled = true;
+      window.removeEventListener("gcec:navigate-tab", onNavigateTab);
     };
   }, [loadWorkspace]);
 

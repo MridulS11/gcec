@@ -165,7 +165,43 @@ export function InstituteWorkspace() {
   const [referredStudents, setReferredStudents] = useState<
     ReferredStudentRecord[]
   >([]);
-  const [activeTab, setActiveTab] = useState<SidebarTab>("DEPARTMENTS");
+  const [activeTab, setActiveTab] = useState<SidebarTab>(() => {
+    if (typeof window === "undefined") return "DEPARTMENTS";
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (
+      t === "DEPARTMENTS" ||
+      t === "COURSES" ||
+      t === "MEMBERS" ||
+      t === "REFERRED_STUDENTS" ||
+      t === "ROLES_ACCESS" ||
+      t === "INSTITUTE_PROFILE" ||
+      t === "ACTIVITY"
+    ) {
+      return t;
+    }
+    return "DEPARTMENTS";
+  });
+
+  useEffect(() => {
+    const onNavigateTab = (e: Event) => {
+      const tab = (e as CustomEvent<{ tab?: string }>).detail?.tab;
+      if (
+        tab === "DEPARTMENTS" ||
+        tab === "COURSES" ||
+        tab === "MEMBERS" ||
+        tab === "REFERRED_STUDENTS" ||
+        tab === "ROLES_ACCESS" ||
+        tab === "INSTITUTE_PROFILE" ||
+        tab === "ACTIVITY"
+      ) {
+        setActiveTab(tab);
+      }
+    };
+    window.addEventListener("gcec:navigate-tab", onNavigateTab);
+    return () => {
+      window.removeEventListener("gcec:navigate-tab", onNavigateTab);
+    };
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [entryChoice, setEntryChoice] = useState<
     "CHOOSE" | "ONBOARD_INSTITUTE" | "WORK_IN_INSTITUTE"

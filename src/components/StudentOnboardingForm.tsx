@@ -240,7 +240,37 @@ export function StudentOnboardingForm() {
   const [acceptingReferralId, setAcceptingReferralId] = useState<number | null>(
     null,
   );
-  const [activeTab, setActiveTab] = useState<StudentTab>("EXPLORE");
+  const [activeTab, setActiveTab] = useState<StudentTab>(() => {
+    if (typeof window === "undefined") return "EXPLORE";
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (
+      t === "EXPLORE" ||
+      t === "EDIT_PROFILE" ||
+      t === "HISTORY" ||
+      t === "REFERRALS"
+    ) {
+      return t;
+    }
+    return "EXPLORE";
+  });
+
+  useEffect(() => {
+    const onNavigateTab = (e: Event) => {
+      const tab = (e as CustomEvent<{ tab?: string }>).detail?.tab;
+      if (
+        tab === "EXPLORE" ||
+        tab === "EDIT_PROFILE" ||
+        tab === "HISTORY" ||
+        tab === "REFERRALS"
+      ) {
+        setActiveTab(tab);
+      }
+    };
+    window.addEventListener("gcec:navigate-tab", onNavigateTab);
+    return () => {
+      window.removeEventListener("gcec:navigate-tab", onNavigateTab);
+    };
+  }, []);
   const [exploreSubTab, setExploreSubTab] = useState<"EXPLORE" | "APPLY">(
     "EXPLORE",
   );
