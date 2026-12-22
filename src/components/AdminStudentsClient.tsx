@@ -260,6 +260,7 @@ export function AdminStudentsClient({
       previousStatus: string;
     }[];
   } | null>(null);
+  const [reReferNote, setReReferNote] = useState("");
   const [reviewTarget, setReviewTarget] = useState<StudentRecord | null>(null);
   const [reviewComment, setReviewComment] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
@@ -888,6 +889,7 @@ export function AdminStudentsClient({
     scholarshipId: number | null,
     courseByInstitute: Record<string, number>,
     confirmDuplicateMapping: boolean,
+    note?: string,
   ) {
     setBusyId(studentId);
     try {
@@ -901,6 +903,7 @@ export function AdminStudentsClient({
           scholarshipId,
           courseByInstitute,
           confirmDuplicateMapping,
+          reReferNote: note?.trim() || undefined,
         }),
       });
       const data = await res.json();
@@ -912,6 +915,7 @@ export function AdminStudentsClient({
         const studentRecord =
           validated.find((item) => item.id === studentId) ??
           pending.find((item) => item.id === studentId);
+        setReReferNote("");
         setPendingDuplicateRefer({
           studentId,
           studentName: studentRecord?.fullName || "This student",
@@ -947,6 +951,7 @@ export function AdminStudentsClient({
         return;
       }
       setPendingDuplicateRefer(null);
+      setReReferNote("");
       setSelectedInstIdsByStudent((prev) => ({ ...prev, [studentId]: [] }));
       setSelectedCourseByStudentInst((prev) => ({ ...prev, [studentId]: {} }));
       setSuccessMsg("Student referred to selected institute(s).");
@@ -1014,7 +1019,7 @@ export function AdminStudentsClient({
               (ref.courseId ?? null) === (pickedCourseId ?? null) &&
               (ref.scholarshipId ?? null) === (scholarshipId ?? null),
           );
-          if (!existing || existing.status === "ACCEPTED") return null;
+          if (!existing) return null;
           const inst = institutes.find((i) => i.id === instId);
           const courseObj = pickedCourseId
             ? inst?.offeredCourses?.find((c) => c.id === pickedCourseId)
@@ -1035,6 +1040,7 @@ export function AdminStudentsClient({
         .filter((item): item is NonNullable<typeof item> => item !== null);
 
       if (duplicates.length > 0) {
+        setReReferNote("");
         setPendingDuplicateRefer({
           studentId,
           studentName: studentRecord.fullName,
@@ -1950,11 +1956,28 @@ export function AdminStudentsClient({
               ))}
             </div>
 
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Reason / Note for Re-Referral
+              </label>
+              <textarea
+                rows={3}
+                maxLength={1000}
+                value={reReferNote}
+                onChange={(e) => setReReferNote(e.target.value)}
+                placeholder="Enter reason or remarks for proceeding with this re-referral..."
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </div>
+
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 disabled={busyId === pendingDuplicateRefer.studentId}
-                onClick={() => setPendingDuplicateRefer(null)}
+                onClick={() => {
+                  setPendingDuplicateRefer(null);
+                  setReReferNote("");
+                }}
                 className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 Cancel
@@ -1969,13 +1992,14 @@ export function AdminStudentsClient({
                     pendingDuplicateRefer.scholarshipId,
                     pendingDuplicateRefer.courseByInstitute,
                     true,
+                    reReferNote,
                   )
                 }
                 className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 {busyId === pendingDuplicateRefer.studentId
-                  ? "Referring..."
-                  : "Proceed & Refer"}
+                  ? "Proceeding..."
+                  : "Proceed"}
               </button>
             </div>
           </div>

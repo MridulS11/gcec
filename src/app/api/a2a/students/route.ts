@@ -379,6 +379,7 @@ const ActionSchema = z.discriminatedUnion("action", [
       .record(z.string(), z.number().int().positive())
       .optional(),
     confirmDuplicateMapping: z.boolean().optional(),
+    reReferNote: z.string().trim().max(1000).optional(),
   }),
 ]);
 
@@ -609,19 +610,12 @@ export async function PATCH(req: NextRequest) {
     }
 
     const existing = existingByInstId.get(inst.id);
-    if (existing?.status === "ACCEPTED") {
-      return NextResponse.json(
-        {
-          error: `${student.fullName} has already accepted an admission offer from ${inst.name}.`,
-        },
-        { status: 400 },
-      );
-    }
 
     if (
       existing &&
-      (existing.courseId ?? null) === (chosenCourse?.id ?? null) &&
-      (existing.scholarshipId ?? null) === (scholarshipRow?.id ?? null)
+      (existing.status === "ACCEPTED" ||
+        ((existing.courseId ?? null) === (chosenCourse?.id ?? null) &&
+          (existing.scholarshipId ?? null) === (scholarshipRow?.id ?? null)))
     ) {
       duplicateMappings.push({
         instituteId: inst.id,
@@ -711,7 +705,7 @@ export async function PATCH(req: NextRequest) {
       scholarshipRow
         ? ` · Scholarship: ${scholarshipRow.title} (${scholarshipRow.percentage}%)`
         : ""
-    }`,
+    }${parsed.data.reReferNote ? ` · Note: ${parsed.data.reReferNote}` : ""}`,
   });
 
   return NextResponse.json({ ok: true, student: updated });
