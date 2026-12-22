@@ -118,7 +118,6 @@ export function PortalDocumentModal({
             <h4 className="truncate text-sm font-bold text-[#0B1F3A]">
               {doc.title}
             </h4>
-            <p className="truncate text-xs text-slate-500">{doc.fileName}</p>
           </div>
           <button
             type="button"
@@ -136,8 +135,8 @@ export function PortalDocumentModal({
                 Document preview unavailable in cloud storage.
               </p>
               <p className="mt-1 text-amber-800">
-                The file metadata ({doc.fileName}) was recorded before cloud
-                storage was configured, without an active cloud preview asset.
+                The file metadata was recorded before cloud storage was
+                configured, without an active cloud preview asset.
               </p>
             </div>
           ) : isLoading ? (

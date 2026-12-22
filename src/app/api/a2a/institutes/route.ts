@@ -155,6 +155,15 @@ const InstitutePatchSchema = z.union([
   }),
   z.object({
     instituteId: z.number().int().positive(),
+    action: z.literal("MARK_REVIEW"),
+    comment: z
+      .string()
+      .trim()
+      .min(3, "Please provide a brief review comment for the institute.")
+      .max(1000),
+  }),
+  z.object({
+    instituteId: z.number().int().positive(),
     action: z.literal("TOGGLE_PAUSE"),
     isActive: z.boolean(),
   }),
@@ -203,6 +212,9 @@ export async function PATCH(req: NextRequest) {
         validationStatus: "VALIDATED",
         isActive: true,
         validatedAt: new Date(),
+        reviewRequired: false,
+        reviewComment: null,
+        reviewMarkedAt: null,
       })
       .where(eq(institutes.id, parsed.data.instituteId))
       .returning();
@@ -220,6 +232,38 @@ export async function PATCH(req: NextRequest) {
       entityLabel: `${updated.name} (${updated.instituteCode})`,
       departmentId: null,
       details: "Approved institute onboarding & unlocked operations",
+    });
+
+    return NextResponse.json({ ok: true, institute: updated });
+  }
+
+  if (parsed.data.action === "MARK_REVIEW") {
+    const [updated] = await db
+      .update(institutes)
+      .set({
+        validationStatus: "PENDING_VALIDATION",
+        isActive: false,
+        validatedAt: null,
+        reviewRequired: true,
+        reviewComment: parsed.data.comment,
+        reviewMarkedAt: new Date(),
+      })
+      .where(eq(institutes.id, parsed.data.instituteId))
+      .returning();
+
+    if (!updated) {
+      return NextResponse.json({ error: "Institute not found" }, { status: 404 });
+    }
+
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: "INSTITUTE_MARKED_FOR_REVIEW",
+      entityType: "INSTITUTE",
+      entityLabel: `${updated.name} (${updated.instituteCode})`,
+      departmentId: null,
+      details: `Marked for review / re-application: ${parsed.data.comment}`,
     });
 
     return NextResponse.json({ ok: true, institute: updated });

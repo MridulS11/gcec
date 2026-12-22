@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -105,6 +105,8 @@ interface InstituteRecord {
   stateCode: string;
   cityCode: string;
   validationStatus: string;
+  reviewRequired?: boolean;
+  reviewComment?: string | null;
   photoUrl?: string | null;
   description?: string | null;
   customSections?: InstituteCustomSection[];
@@ -284,6 +286,7 @@ export function InstituteWorkspace() {
   const [joinError, setJoinError] = useState<string | null>(null);
 
   // Onboarding Form State
+  const hydratedReviewRef = useRef(false);
   const [name, setName] = useState("");
   const [country, setCountry] = useState("");
   const [stateName, setStateName] = useState("");
@@ -383,6 +386,24 @@ export function InstituteWorkspace() {
       const data = await res.json();
       if (res.ok) {
         setInstitute(data.institute);
+        if (data.institute?.reviewRequired && !hydratedReviewRef.current) {
+          hydratedReviewRef.current = true;
+          setName(data.institute.name || "");
+          setCountry(data.institute.country || "");
+          setStateName(data.institute.state || "");
+          setCity(data.institute.city || "");
+          setPincode(data.institute.pincode || "");
+          setWebsite(data.institute.website || "");
+          setRegistrarPhone(data.institute.registrarPhone || "");
+          setAddress(data.institute.address || "");
+          setInstitutePhotoUrl(data.institute.photoUrl || "");
+          setStaffPhotoUrl(data.creatorPhotoUrl || "");
+          setDocuments(
+            Array.isArray(data.institute.documents)
+              ? data.institute.documents
+              : [],
+          );
+        }
         setDepartments(data.departments || []);
         setAllDepartments(data.allDepartments || data.departments || []);
         setCourses(data.courses || []);
@@ -691,7 +712,13 @@ export function InstituteWorkspace() {
       if (data.institute) {
         setInstitute(data.institute);
       }
-      showSnackbar("Institute submitted for A2A validation.");
+      const wasReview = Boolean(institute?.reviewRequired);
+      hydratedReviewRef.current = false;
+      showSnackbar(
+        wasReview
+          ? "Institute application re-submitted for A2A validation."
+          : "Institute submitted for A2A validation.",
+      );
       await loadData();
     } catch (err) {
       setError(
@@ -889,13 +916,14 @@ export function InstituteWorkspace() {
     );
   }
 
-  // 1. Entry Choice / Onboarding / Joining Request (When not yet linked to an institute)
-  if (!institute) {
+  // 1. Entry Choice / Onboarding / Joining Request (or Re-Application when Marked for Review)
+  if (!institute || institute.reviewRequired) {
+    const isReapplication = Boolean(institute?.reviewRequired);
     const myPendingRequests = myJoinRequests.filter(
       (req) => req.status === "PENDING",
     );
 
-    if (entryChoice === "CHOOSE") {
+    if (!isReapplication && entryChoice === "CHOOSE") {
       return (
         <div className="mx-auto w-full max-w-5xl space-y-6 px-6 py-10">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
@@ -1021,7 +1049,7 @@ export function InstituteWorkspace() {
       );
     }
 
-    if (entryChoice === "WORK_IN_INSTITUTE") {
+    if (!isReapplication && entryChoice === "WORK_IN_INSTITUTE") {
       const activePendingRequest = myPendingRequests[0] ?? null;
 
       return (
@@ -1221,25 +1249,42 @@ export function InstituteWorkspace() {
         <div className="flex items-start justify-between border-b border-slate-100 pb-4">
           <div>
             <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
-              Step 1 · Verification Required
+              {isReapplication
+                ? "Re-Application Required"
+                : "Step 1 · Verification Required"}
             </span>
             <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
-              Institute Onboarding &amp; Document Submission
+              {isReapplication
+                ? "Re-Submit Institute Onboarding Details"
+                : "Institute Onboarding & Document Submission"}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Complete this form and upload supporting accreditation documents (up
-              to 5 MB each). Operations remain locked until A2A Admin approves
-              your institute.
+              {isReapplication
+                ? "Your previous submission was marked for review. Please address the reviewer comment below and re-submit your form."
+                : "Complete this form and upload supporting accreditation documents (up to 5 MB each). Operations remain locked until A2A Admin approves your institute."}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setEntryChoice("CHOOSE")}
-            className="shrink-0 text-xs font-semibold text-blue-700 hover:underline"
-          >
-            ← Back to options
-          </button>
+          {!isReapplication && (
+            <button
+              type="button"
+              onClick={() => setEntryChoice("CHOOSE")}
+              className="shrink-0 text-xs font-semibold text-blue-700 hover:underline"
+            >
+              ← Back to options
+            </button>
+          )}
         </div>
+
+        {isReapplication && institute?.reviewComment && (
+          <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-xs text-amber-950">
+            <p className="font-bold uppercase tracking-wider text-amber-800">
+              Reviewer Comment for Re-Application
+            </p>
+            <p className="mt-1.5 whitespace-pre-line leading-relaxed">
+              {institute.reviewComment}
+            </p>
+          </div>
+        )}
 
         <form onSubmit={handleOnboardingSubmit} noValidate className="mt-6 space-y-5">
           <div>
@@ -1552,12 +1597,39 @@ export function InstituteWorkspace() {
                 {documents.map((doc, idx) => (
                   <li
                     key={`${doc.name}-${idx}`}
-                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
                   >
-                    <span className="font-medium text-slate-800">{doc.name}</span>
-                    <span className="text-slate-500">
-                      {(doc.sizeBytes / (1024 * 1024)).toFixed(2)} MB
+                    <span className="font-medium text-slate-800">
+                      {documents.length === 1
+                        ? "Uploaded Document"
+                        : `Document ${idx + 1}`}
                     </span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-slate-500">
+                        {(doc.sizeBytes / (1024 * 1024)).toFixed(2)} MB
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPendingConfirm({
+                            title: "Remove Document",
+                            itemName:
+                              documents.length === 1
+                                ? "this uploaded document"
+                                : `Document ${idx + 1}`,
+                            confirmLabel: "Remove Document",
+                            onConfirm: () => {
+                              setDocuments((prev) =>
+                                prev.filter((_, i) => i !== idx),
+                              );
+                            },
+                          })
+                        }
+                        className="font-semibold text-red-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -1570,8 +1642,12 @@ export function InstituteWorkspace() {
             className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
           >
             {submitting
-              ? "Submitting for Validation..."
-              : "Submit Institute for Admin Validation"}
+              ? isReapplication
+                ? "Re-Submitting Application..."
+                : "Submitting for Validation..."
+              : isReapplication
+                ? "Re-Submit Institute Application"
+                : "Submit Institute for Admin Validation"}
           </button>
 
           {error && (
@@ -1638,7 +1714,11 @@ export function InstituteWorkspace() {
           <ul className="mt-2 space-y-1 text-xs text-slate-700">
             {institute.documents.map((doc, idx) => (
               <li key={`${doc.name}-${idx}`}>
-                • {doc.name} ({(doc.sizeBytes / (1024 * 1024)).toFixed(2)} MB)
+                •{" "}
+                {institute.documents.length === 1
+                  ? "Uploaded Document"
+                  : `Document ${idx + 1}`}{" "}
+                ({(doc.sizeBytes / (1024 * 1024)).toFixed(2)} MB)
               </li>
             ))}
           </ul>

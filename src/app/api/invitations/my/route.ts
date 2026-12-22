@@ -363,6 +363,25 @@ export async function GET() {
   }
 
   const instCtx = await resolveInstituteContext(email);
+  if (
+    instCtx &&
+    instCtx.institute.reviewRequired &&
+    instCtx.institute.reviewMarkedAt &&
+    instCtx.institute.reviewMarkedAt >= cutoff
+  ) {
+    notifications.push({
+      id: `inst-review-${instCtx.institute.id}-${instCtx.institute.reviewMarkedAt.getTime()}`,
+      title: "Institute Application Marked for Review",
+      message:
+        instCtx.institute.reviewComment?.trim() ||
+        "A2A requested updates to your institute application. Click to re-submit.",
+      createdAt: instCtx.institute.reviewMarkedAt.toISOString(),
+      href: "/institute",
+      category: "REVIEW",
+      statusLabel: "Action Required",
+    });
+  }
+
   if (instCtx && instCtx.institute.validationStatus === "VALIDATED") {
     if (instCtx.permissions.members.view) {
       const recentJoins = await db

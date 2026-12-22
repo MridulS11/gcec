@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { asc, desc, eq } from "drizzle-orm";
+import { and } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { deleteProcessedImageSetsByUrls } from "@/lib/cloudinary";
 import {
   courses,
   courseSubjects,
@@ -350,8 +352,25 @@ export async function GET() {
 
   const allMasterCourses = await ensureMasterCourses();
 
+  const [creatorMember] = await db
+    .select({ photoUrl: instituteMembers.photoUrl })
+    .from(instituteMembers)
+    .where(
+      and(
+        eq(instituteMembers.instituteId, ctx.institute.id),
+        eq(instituteMembers.isCreator, true),
+      ),
+    )
+    .limit(1);
+
   return NextResponse.json({
-    institute: ctx.institute,
+    institute: {
+      ...ctx.institute,
+      reviewComment: ctx.institute.reviewRequired
+        ? ctx.institute.reviewComment
+        : null,
+    },
+    creatorPhotoUrl: creatorMember?.photoUrl ?? null,
     departments: visibleDepts,
     allDepartments: allDepts,
     courses: visibleCourses,
@@ -386,7 +405,10 @@ export async function POST(req: NextRequest) {
       .where(eq(institutes.ownerEmail, email))
       .limit(1);
 
-    if (existing.length > 0) {
+    const reviewTarget =
+      existing.length > 0 && existing[0].reviewRequired ? existing[0] : null;
+
+    if (existing.length > 0 && !reviewTarget) {
       return NextResponse.json(
         { error: "Onboarding form already submitted for this account." },
         { status: 409 },
@@ -402,12 +424,81 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const year = 2026;
-    const academicYear = 26;
-    const shortTag = await resolveUniqueShortTag(parsed.data.name, academicYear);
     const countryCode = generateTwoLetterCode(parsed.data.country, true);
     const stateCode = generateTwoLetterCode(parsed.data.state);
     const cityCode = generateTwoLetterCode(parsed.data.city);
+
+    if (reviewTarget) {
+      const nextInstPhoto = parsed.data.institutePhotoUrl.trim();
+      const nextStaffPhoto = parsed.data.staffPhotoUrl.trim();
+
+      const [existingCreator] = await db
+        .select({ id: instituteMembers.id, photoUrl: instituteMembers.photoUrl })
+        .from(instituteMembers)
+        .where(
+          and(
+            eq(instituteMembers.instituteId, reviewTarget.id),
+            eq(instituteMembers.isCreator, true),
+          ),
+        )
+        .limit(1);
+
+      const [updated] = await db
+        .update(institutes)
+        .set({
+          name: parsed.data.name.trim(),
+          registrarPhone: parsed.data.registrarPhone.trim(),
+          website: parsed.data.website?.trim() || null,
+          address: parsed.data.address.trim(),
+          country: parsed.data.country.trim(),
+          state: parsed.data.state.trim(),
+          city: parsed.data.city.trim(),
+          pincode: parsed.data.pincode.trim(),
+          countryCode,
+          stateCode,
+          cityCode,
+          photoUrl: nextInstPhoto,
+          documents: parsed.data.documents,
+          validationStatus: "PENDING_VALIDATION",
+          isActive: false,
+          reviewRequired: false,
+          reviewComment: null,
+          reviewMarkedAt: null,
+        })
+        .where(eq(institutes.id, reviewTarget.id))
+        .returning();
+
+      if (existingCreator) {
+        await db
+          .update(instituteMembers)
+          .set({ photoUrl: nextStaffPhoto })
+          .where(eq(instituteMembers.id, existingCreator.id));
+      }
+
+      const staleUrls: string[] = [];
+      if (reviewTarget.photoUrl && reviewTarget.photoUrl !== nextInstPhoto) {
+        staleUrls.push(reviewTarget.photoUrl);
+      }
+      if (
+        existingCreator?.photoUrl &&
+        existingCreator.photoUrl !== nextStaffPhoto
+      ) {
+        staleUrls.push(existingCreator.photoUrl);
+      }
+      if (staleUrls.length > 0) {
+        void deleteProcessedImageSetsByUrls(staleUrls).catch(() => {});
+      }
+
+      return NextResponse.json({
+        ok: true,
+        institute: { ...updated, reviewComment: null },
+        resubmitted: true,
+      });
+    }
+
+    const year = 2026;
+    const academicYear = 26;
+    const shortTag = await resolveUniqueShortTag(parsed.data.name, academicYear);
     const instituteCode = formatInstituteId({
       instituteTag: shortTag,
       countryCode,

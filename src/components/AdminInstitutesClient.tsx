@@ -42,6 +42,8 @@ interface InstituteItem {
   website: string | null;
   address: string | null;
   validationStatus: string;
+  reviewRequired?: boolean;
+  reviewComment?: string | null;
   isActive?: boolean;
   documents: DocItem[];
 }
@@ -78,6 +80,10 @@ export function AdminInstitutesClient({
   const [masterCourses, setMasterCourses] = useState<MasterCourseRecord[]>([]);
   const [validatingId, setValidatingId] = useState<number | null>(null);
   const [busyInstId, setBusyInstId] = useState<number | null>(null);
+  const [reviewingInst, setReviewingInst] = useState<InstituteItem | null>(null);
+  const [reviewComment, setReviewComment] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   // Search & pagination state
   const [pendingSearch, setPendingSearch] = useState("");
@@ -311,6 +317,45 @@ export function AdminInstitutesClient({
       if (onActivity) await onActivity();
     } finally {
       setAddingMaster(false);
+    }
+  }
+
+  async function handleMarkInstituteReview(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reviewingInst) return;
+    const trimmed = reviewComment.trim();
+    if (trimmed.length < 3) {
+      setReviewError("Please provide a brief review comment (at least 3 characters).");
+      return;
+    }
+    setReviewError(null);
+    setSubmittingReview(true);
+    try {
+      const res = await fetch("/api/a2a/institutes", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          instituteId: reviewingInst.id,
+          action: "MARK_REVIEW",
+          comment: trimmed,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to mark institute for review.";
+        setReviewError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setReviewingInst(null);
+      setReviewComment("");
+      const msg = "Institute marked for review. They will be prompted to re-submit.";
+      setSuccessMsg(msg);
+      showSnackbar(msg, "info");
+      await loadInstitutes();
+      if (onActivity) await onActivity();
+    } finally {
+      setSubmittingReview(false);
     }
   }
 
@@ -614,10 +659,18 @@ export function AdminInstitutesClient({
                   key={inst.id}
                   columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.5fr)_minmax(150px,1.3fr)_120px_220px]"
                 >
-                  <DataListCell
-                    primary={inst.name}
-                    secondary={inst.instituteCode}
-                  />
+                  <div className="min-w-0">
+                    <DataListCell
+                      primary={inst.name}
+                      secondary={inst.instituteCode}
+                    />
+                    {inst.reviewRequired && inst.reviewComment && (
+                      <p className="mt-1 line-clamp-2 rounded-md border border-amber-200 bg-amber-50/80 px-2 py-1 text-[10px] text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                        <span className="font-bold">Review note:</span>{" "}
+                        {inst.reviewComment}
+                      </p>
+                    )}
+                  </div>
                   <DataListCell
                     primary={inst.ownerEmail || inst.officialName || "Registrar"}
                     secondary={`${inst.registrarPhone || "No phone"} · ${inst.address || "Address N/A"}`}
@@ -638,7 +691,9 @@ export function AdminInstitutesClient({
                           }
                           className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
                         >
-                          {d.name} ({(d.sizeBytes / (1024 * 1024)).toFixed(1)} MB)
+                          {inst.documents.length === 1
+                            ? "View Document"
+                            : `Document ${idx + 1}`}
                         </button>
                       ))
                     ) : (
@@ -646,7 +701,10 @@ export function AdminInstitutesClient({
                     )}
                   </div>
                   <div>
-                    <DataListStatusBadge tone="warning" label="Pending" />
+                    <DataListStatusBadge
+                      tone={inst.reviewRequired ? "danger" : "warning"}
+                      label={inst.reviewRequired ? "Under Review" : "Pending"}
+                    />
                   </div>
                   <DataListActionsMenu
                     items={
@@ -658,6 +716,14 @@ export function AdminInstitutesClient({
                               tone: "primary",
                               disabled: validatingId === inst.id,
                               onClick: () => handleValidate(inst.id),
+                            },
+                            {
+                              label: "Mark as Review",
+                              onClick: () => {
+                                setReviewingInst(inst);
+                                setReviewComment(inst.reviewComment || "");
+                                setReviewError(null);
+                              },
                             },
                             {
                               label: "Configure",
@@ -766,7 +832,9 @@ export function AdminInstitutesClient({
                             }
                             className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
                           >
-                            {d.name} ({(d.sizeBytes / (1024 * 1024)).toFixed(1)} MB)
+                            {inst.documents.length === 1
+                              ? "View Document"
+                              : `Document ${idx + 1}`}
                           </button>
                         ))
                       ) : (
@@ -1184,6 +1252,72 @@ export function AdminInstitutesClient({
         onCancel={() => setConfirmDeleteCourse(null)}
         onConfirm={() => void handleConfirmDeleteMasterCourse()}
       />
+
+      <ActionModal
+        open={reviewingInst !== null}
+        title="Mark Institute Application for Review"
+        subtitle={
+          reviewingInst
+            ? `${reviewingInst.name} (${reviewingInst.instituteCode})`
+            : undefined
+        }
+        onClose={() => {
+          setReviewingInst(null);
+          setReviewError(null);
+        }}
+      >
+        <form onSubmit={handleMarkInstituteReview} noValidate className="space-y-4">
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            The institute will be asked to update and re-submit their onboarding
+            form. Your comment below will be shown to them during re-application
+            only.
+          </p>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Reviewer Comment (Required)
+            </label>
+            <textarea
+              rows={4}
+              required
+              value={reviewComment}
+              onChange={(e) => {
+                setReviewComment(e.target.value);
+                if (reviewError) setReviewError(null);
+              }}
+              placeholder="Explain what needs to be corrected or re-uploaded..."
+              className={`w-full rounded-lg border bg-white px-3 py-2 text-xs focus:outline-none dark:bg-slate-900 ${
+                reviewError
+                  ? "border-red-500 ring-1 ring-red-500/30"
+                  : "border-slate-300 focus:border-blue-600 dark:border-slate-700"
+              }`}
+            />
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => {
+                setReviewingInst(null);
+                setReviewError(null);
+              }}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submittingReview}
+              className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+            >
+              {submittingReview ? "Submitting..." : "Confirm Mark as Review"}
+            </button>
+          </div>
+          {reviewError && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+              {reviewError}
+            </p>
+          )}
+        </form>
+      </ActionModal>
 
       <PortalDocumentModal
         doc={viewingDoc}

@@ -122,6 +122,9 @@ export const institutes = pgTable(
     cityCode: text("city_code").notNull(), // SA
     academicYear: integer("academic_year").notNull(), // 26
     validationStatus: text("validation_status").notNull().default("PENDING_VALIDATION"), // PENDING_VALIDATION | VALIDATED | REJECTED
+    reviewRequired: boolean("review_required").notNull().default(false),
+    reviewComment: text("review_comment"),
+    reviewMarkedAt: timestamp("review_marked_at", { withTimezone: true }),
     documents: jsonb("documents").notNull().default([]), // [{ name, sizeBytes, mimeType, url }]
     photoUrl: text("photo_url"),
     description: text("description"),
