@@ -8,6 +8,7 @@ import {
   MAX_GRID_IMAGES,
   MAX_TABLE_COLUMNS,
   MAX_TABLE_ROWS,
+  extractSectionImageUrls,
   getParagraphBlocks,
   getSectionTypeLabel,
   type ImageCaptionMode,
@@ -16,6 +17,7 @@ import {
   type SectionBlockType,
 } from "@/lib/institute-sections";
 import {
+  deleteUploadedImages,
   ImageEditorModal,
   uploadEditedImage,
   type EditedImagePayload,
@@ -89,6 +91,7 @@ export function InstitutePageVisualEditor({
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const sessionUploadedUrlsRef = useRef<Set<string>>(new Set());
   const [pendingUpload, setPendingUpload] = useState<{
     file: File;
     target: "BANNER" | { sectionId: string };
@@ -170,6 +173,16 @@ export function InstitutePageVisualEditor({
   }
 
   function removeSection(id: string) {
+    const target = sections.find((s) => s.id === id);
+    if (target) {
+      const unsavedUrls = extractSectionImageUrls([target]).filter((u) =>
+        sessionUploadedUrlsRef.current.has(u),
+      );
+      if (unsavedUrls.length > 0) {
+        unsavedUrls.forEach((u) => sessionUploadedUrlsRef.current.delete(u));
+        void deleteUploadedImages(unsavedUrls);
+      }
+    }
     onChangeSections(sections.filter((s) => s.id !== id));
   }
 
@@ -218,6 +231,8 @@ export function InstitutePageVisualEditor({
         slot,
       });
 
+      sessionUploadedUrlsRef.current.add(result.url);
+
       if (target === "BANNER") {
         onChangePhotoUrl(result.url);
         showSnackbar("Banner image processed & updated.");
@@ -260,6 +275,8 @@ export function InstitutePageVisualEditor({
     if (!result.ok) {
       setEditorError(result.error || "Failed to save institute page.");
       canvasRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      sessionUploadedUrlsRef.current.clear();
     }
   }
 
@@ -1224,7 +1241,19 @@ export function InstitutePageVisualEditor({
                                                 img.caption?.trim() ||
                                                 `Image ${imgIdx + 1}`,
                                               confirmLabel: "Remove Image",
-                                              onConfirm: () =>
+                                              onConfirm: () => {
+                                                if (
+                                                  sessionUploadedUrlsRef.current.has(
+                                                    img.url,
+                                                  )
+                                                ) {
+                                                  sessionUploadedUrlsRef.current.delete(
+                                                    img.url,
+                                                  );
+                                                  void deleteUploadedImages([
+                                                    img.url,
+                                                  ]);
+                                                }
                                                 updateSection(sec.id, (s) => ({
                                                   ...s,
                                                   images: {
@@ -1235,7 +1264,8 @@ export function InstitutePageVisualEditor({
                                                           it.id !== img.id,
                                                       ),
                                                   },
-                                                })),
+                                                }));
+                                              },
                                             })
                                           }
                                           className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-red-700"
@@ -1395,6 +1425,11 @@ export function InstitutePageVisualEditor({
               <button
                 type="button"
                 onClick={() => {
+                  const orphaned = [...sessionUploadedUrlsRef.current];
+                  sessionUploadedUrlsRef.current.clear();
+                  if (orphaned.length > 0) {
+                    void deleteUploadedImages(orphaned);
+                  }
                   setConfirmDiscardOpen(false);
                   onClose();
                 }}

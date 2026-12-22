@@ -7,7 +7,11 @@ import {
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
-import { UpdateInstituteProfileSchema } from "@/lib/institute-sections";
+import {
+  extractSectionImageUrls,
+  UpdateInstituteProfileSchema,
+} from "@/lib/institute-sections";
+import { deleteProcessedImageSetsByUrls } from "@/lib/cloudinary";
 
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession();
@@ -43,6 +47,15 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  const oldUrls = new Set(
+    [
+      ctx.institute.photoUrl,
+      ...extractSectionImageUrls(ctx.institute.customSections),
+    ]
+      .map((u) => (typeof u === "string" ? u.trim() : ""))
+      .filter(Boolean),
+  );
+
   const [updated] = await db
     .update(institutes)
     .set({
@@ -61,6 +74,19 @@ export async function PATCH(req: NextRequest) {
     })
     .where(eq(institutes.id, ctx.institute.id))
     .returning();
+
+  const newUrls = new Set(
+    [
+      updated.photoUrl,
+      ...extractSectionImageUrls(updated.customSections),
+    ]
+      .map((u) => (typeof u === "string" ? u.trim() : ""))
+      .filter(Boolean),
+  );
+  const removedUrls = [...oldUrls].filter((url) => !newUrls.has(url));
+  if (removedUrls.length > 0) {
+    await deleteProcessedImageSetsByUrls(removedUrls, ["gcec/institute/"]);
+  }
 
   await recordInstituteActivity({
     instituteId: ctx.institute.id,

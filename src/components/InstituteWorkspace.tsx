@@ -7,6 +7,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
 import {
+  deleteUploadedImages,
   ImageEditorModal,
   uploadEditedImage,
   type EditedImagePayload,
@@ -1209,7 +1210,11 @@ export function InstituteWorkspace() {
                             title: "Remove Institute Photo",
                             itemName: "the uploaded institute photo / logo",
                             confirmLabel: "Remove Photo",
-                            onConfirm: () => setInstitutePhotoUrl(""),
+                            onConfirm: () => {
+                              const urlToDelete = institutePhotoUrl;
+                              setInstitutePhotoUrl("");
+                              void deleteUploadedImages([urlToDelete]);
+                            },
                           })
                         }
                         className="font-semibold text-red-600 hover:underline"
@@ -1262,7 +1267,11 @@ export function InstituteWorkspace() {
                             title: "Remove Staff Photo",
                             itemName: "the uploaded onboarding staff photo",
                             confirmLabel: "Remove Photo",
-                            onConfirm: () => setStaffPhotoUrl(""),
+                            onConfirm: () => {
+                              const urlToDelete = staffPhotoUrl;
+                              setStaffPhotoUrl("");
+                              void deleteUploadedImages([urlToDelete]);
+                            },
                           })
                         }
                         className="font-semibold text-red-600 hover:underline"

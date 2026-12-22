@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { showSnackbar } from "@/lib/snackbar";
 import { ConfirmDeleteModal } from "./ActionModal";
 import {
+  deleteUploadedImages,
   ImageEditorModal,
   uploadEditedImage,
   type EditedImagePayload,
@@ -628,8 +629,10 @@ export function InviteNotifications() {
         confirmLabel="Remove Photo"
         onCancel={() => setConfirmRemovePhoto(false)}
         onConfirm={() => {
+          const urlToDelete = photoUrl;
           setPhotoUrl("");
           setConfirmRemovePhoto(false);
+          void deleteUploadedImages([urlToDelete]);
         }}
       />
     </div>

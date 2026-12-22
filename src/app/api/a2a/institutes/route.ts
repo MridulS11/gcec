@@ -6,6 +6,8 @@ import { institutes } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+import { deleteProcessedImageSetsByUrls } from "@/lib/cloudinary";
+import { extractSectionImageUrls } from "@/lib/institute-sections";
 
 async function ensureSeedInstitutes() {
   const existing = await db.select().from(institutes).limit(1);
@@ -329,6 +331,16 @@ export async function DELETE(req: NextRequest) {
     const { courses } = await import("@/db/schema");
     await db.delete(courses).where(eq(courses.instituteId, existing.id));
     await db.delete(institutes).where(eq(institutes.id, existing.id));
+
+    const imageUrlsToDelete = [
+      existing.photoUrl,
+      ...extractSectionImageUrls(existing.customSections),
+    ].filter((u): u is string => typeof u === "string" && Boolean(u.trim()));
+    if (imageUrlsToDelete.length > 0) {
+      await deleteProcessedImageSetsByUrls(imageUrlsToDelete, [
+        "gcec/institute/",
+      ]);
+    }
 
     await recordA2AActivity({
       actorEmail: session.email,

@@ -322,4 +322,162 @@ export function getSignedCloudinaryDownloadUrl(rawUrl: string): {
   return { primaryUrl, fallbackUrl: rawFallback, ext };
 }
 
+const IMAGE_SET_SUFFIX_RE = /-(original|processed|webp|thumbnail)$/i;
+
+/**
+ * Extracts a `gcec/...` Cloudinary `image` public_id from a stored URL,
+ * validating that it belongs to our configured cloud and `gcec/` folder.
+ */
+export function extractGcecCloudinaryImagePublicId(
+  rawUrl: string,
+): string | null {
+  const missing = getMissingCloudinaryVars();
+  if (missing.length > 0) return null;
+
+  const creds = resolveCloudinaryCredentials();
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.hostname !== "res.cloudinary.com"
+  ) {
+    return null;
+  }
+
+  const segments = parsed.pathname
+    .split("/")
+    .filter(Boolean)
+    .map((s) => decodeURIComponent(s));
+
+  // Expected: [cloudName, resourceType, deliveryType, (optional v123456), ...publicIdParts]
+  if (segments.length < 4) return null;
+  const [cloudName, resourceType, deliveryType, ...rest] = segments;
+
+  if (cloudName !== creds.cloudName) return null;
+  if (resourceType !== "image") return null;
+  if (!["upload", "authenticated", "private"].includes(deliveryType)) {
+    return null;
+  }
+
+  const idSegments =
+    rest.length > 1 && /^v\d+$/.test(rest[0]) ? rest.slice(1) : rest;
+  const fullPath = idSegments.join("/");
+  if (!/^gcec\//i.test(fullPath)) return null;
+
+  const lastDot = fullPath.lastIndexOf(".");
+  const lastSlash = fullPath.lastIndexOf("/");
+  const publicId = lastDot > lastSlash ? fullPath.slice(0, lastDot) : fullPath;
+  return publicId || null;
+}
+
+/**
+ * Expands any copy in our 4-copy image pipeline (`-original`, `-processed`,
+ * `-webp`, `-thumbnail`) to all 4 public_ids. Legacy single uploads return
+ * just `[publicId]`.
+ */
+export function expandImageSetPublicIds(publicId: string): string[] {
+  if (!IMAGE_SET_SUFFIX_RE.test(publicId)) {
+    return [publicId];
+  }
+  const base = publicId.replace(IMAGE_SET_SUFFIX_RE, "");
+  return [
+    `${base}-original`,
+    `${base}-processed`,
+    `${base}-webp`,
+    `${base}-thumbnail`,
+  ];
+}
+
+/**
+ * Deletes an image and all 4 pipeline copies (`-original`, `-processed`,
+ * `-webp`, `-thumbnail`) from Cloudinary with CDN invalidation.
+ */
+export async function deleteProcessedImageSetByUrl(
+  rawUrl: string,
+  allowedPrefixes?: string[],
+): Promise<{ deleted: string[]; skipped: boolean }> {
+  const publicId = extractGcecCloudinaryImagePublicId(rawUrl);
+  if (!publicId) {
+    return { deleted: [], skipped: true };
+  }
+
+  if (allowedPrefixes && allowedPrefixes.length > 0) {
+    const lowerId = publicId.toLowerCase();
+    const isAllowed = allowedPrefixes.some((prefix) =>
+      lowerId.startsWith(prefix.toLowerCase()),
+    );
+    if (!isAllowed) {
+      return { deleted: [], skipped: true };
+    }
+  }
+
+  const creds = resolveCloudinaryCredentials();
+  cloudinary.config({
+    cloud_name: creds.cloudName,
+    api_key: creds.apiKey,
+    api_secret: creds.apiSecret,
+    secure: true,
+  });
+
+  const publicIds = expandImageSetPublicIds(publicId);
+  const results = await Promise.allSettled(
+    publicIds.map((pid) =>
+      cloudinary.uploader.destroy(pid, {
+        resource_type: "image",
+        invalidate: true,
+      }),
+    ),
+  );
+
+  const deleted: string[] = [];
+  results.forEach((res, idx) => {
+    if (res.status === "fulfilled") {
+      deleted.push(publicIds[idx]);
+    } else {
+      console.error(
+        `Cloudinary destroy failed for ${publicIds[idx]}:`,
+        res.reason,
+      );
+    }
+  });
+
+  return { deleted, skipped: false };
+}
+
+/**
+ * Best-effort deduplicated batch deletion of Cloudinary image sets.
+ */
+export async function deleteProcessedImageSetsByUrls(
+  urls: (string | null | undefined)[],
+  allowedPrefixes?: string[],
+): Promise<{ deleted: string[] }> {
+  const uniqueUrls = Array.from(
+    new Set(
+      urls
+        .map((u) => (typeof u === "string" ? u.trim() : ""))
+        .filter(Boolean),
+    ),
+  );
+  if (uniqueUrls.length === 0) {
+    return { deleted: [] };
+  }
+
+  const deleted: string[] = [];
+  for (const url of uniqueUrls) {
+    try {
+      const res = await deleteProcessedImageSetByUrl(url, allowedPrefixes);
+      deleted.push(...res.deleted);
+    } catch (err) {
+      console.error(`Cloudinary image set deletion failed for ${url}:`, err);
+    }
+  }
+
+  return { deleted };
+}
+
 export { cloudinary };

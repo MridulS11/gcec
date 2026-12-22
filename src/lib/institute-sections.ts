@@ -215,6 +215,21 @@ export function normalizeCustomSections(raw: unknown): InstituteCustomSection[] 
     .filter((item): item is InstituteCustomSection => item !== null);
 }
 
+export function extractSectionImageUrls(rawSections: unknown): string[] {
+  const sections = normalizeCustomSections(rawSections);
+  const urls: string[] = [];
+  for (const sec of sections) {
+    if (sec.type === "IMAGES" && Array.isArray(sec.images?.items)) {
+      for (const item of sec.images.items) {
+        if (typeof item.url === "string" && item.url.trim()) {
+          urls.push(item.url.trim());
+        }
+      }
+    }
+  }
+  return urls;
+}
+
 export function getSectionTypeLabel(sec: InstituteCustomSection): string {
   const type = sec.type ?? "PARAGRAPH";
   if (type === "TABLE") return "Table";

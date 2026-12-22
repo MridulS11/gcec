@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
+  deleteProcessedImageSetsByUrls,
   getMissingCloudinaryVars,
   uploadProcessedImageSet,
 } from "@/lib/cloudinary";
@@ -236,4 +237,50 @@ export async function POST(req: NextRequest) {
       { status: 502 },
     );
   }
+}
+
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = (await req.json().catch(() => null)) as {
+    url?: unknown;
+    urls?: unknown;
+  } | null;
+
+  const collected: string[] = [];
+  if (typeof body?.url === "string" && body.url.trim()) {
+    collected.push(body.url.trim());
+  }
+  if (Array.isArray(body?.urls)) {
+    for (const item of body.urls) {
+      if (typeof item === "string" && item.trim()) {
+        collected.push(item.trim());
+      }
+    }
+  }
+
+  const urls = Array.from(new Set(collected)).slice(0, 30);
+  if (urls.length === 0) {
+    return NextResponse.json({ ok: true, deleted: [] });
+  }
+
+  if (getMissingCloudinaryVars().length > 0) {
+    return NextResponse.json({ ok: true, deleted: [], skipped: true });
+  }
+
+  const allowedByPortal: Record<string, string[]> = {
+    STUDENT: ["gcec/student/"],
+    INSTITUTE: ["gcec/institute/", "gcec/staff/"],
+    A2A: ["gcec/"],
+  };
+  const allowedPrefixes = allowedByPortal[session.portal];
+  if (!allowedPrefixes) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const result = await deleteProcessedImageSetsByUrls(urls, allowedPrefixes);
+  return NextResponse.json({ ok: true, deleted: result.deleted });
 }

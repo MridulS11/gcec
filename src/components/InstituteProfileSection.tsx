@@ -4,12 +4,14 @@ import { useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import { ConfirmDeleteModal } from "./ActionModal";
 import {
+  extractSectionImageUrls,
   getParagraphBlocks,
   getSectionTypeLabel,
   normalizeCustomSections,
   type InstituteCustomSection,
 } from "@/lib/institute-sections";
 import {
+  deleteUploadedImages,
   ImageEditorModal,
   uploadEditedImage,
   type EditedImagePayload,
@@ -173,6 +175,18 @@ export function InstituteProfileSection({
   }
 
   function handleRemoveSection(id: string) {
+    const target = sections.find((sec) => sec.id === id);
+    if (target) {
+      const savedUrls = new Set(
+        extractSectionImageUrls(institute.customSections),
+      );
+      const unsavedUrls = extractSectionImageUrls([target]).filter(
+        (u) => !savedUrls.has(u),
+      );
+      if (unsavedUrls.length > 0) {
+        void deleteUploadedImages(unsavedUrls);
+      }
+    }
     setSections((prev) => prev.filter((sec) => sec.id !== id));
     setExpandedSectionIds((prev) => prev.filter((item) => item !== id));
   }
@@ -384,7 +398,14 @@ export function InstituteProfileSection({
                         title: "Remove Institute Image",
                         itemName: "the institute banner image",
                         confirmLabel: "Remove Image",
-                        onConfirm: () => setPhotoUrl(""),
+                        onConfirm: () => {
+                          const currentUrl = photoUrl.trim();
+                          const savedUrl = (institute.photoUrl ?? "").trim();
+                          if (currentUrl && currentUrl !== savedUrl) {
+                            void deleteUploadedImages([currentUrl]);
+                          }
+                          setPhotoUrl("");
+                        },
                       })
                     }
                     className="text-xs font-semibold text-red-600 hover:underline"

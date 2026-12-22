@@ -8,6 +8,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
 import { ConfirmDeleteModal } from "./ActionModal";
 import {
+  deleteUploadedImages,
   ImageEditorModal,
   uploadEditedImage,
   type EditedImagePayload,
@@ -2961,7 +2962,11 @@ export function StudentOnboardingForm() {
                           title: "Remove Student Photo",
                           itemName: "your uploaded profile photo",
                           confirmLabel: "Remove Photo",
-                          onConfirm: () => setStudentPhotoUrl(""),
+                          onConfirm: () => {
+                            const urlToDelete = studentPhotoUrl;
+                            setStudentPhotoUrl("");
+                            void deleteUploadedImages([urlToDelete]);
+                          },
                         })
                       }
                       className="font-semibold text-red-600 hover:underline"

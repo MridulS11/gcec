@@ -82,6 +82,29 @@ export async function uploadEditedImage(params: {
   return data as UploadedImageSetResponse;
 }
 
+export async function deleteUploadedImages(
+  urls: (string | null | undefined)[],
+): Promise<void> {
+  const valid = Array.from(
+    new Set(
+      urls
+        .map((u) => (typeof u === "string" ? u.trim() : ""))
+        .filter(Boolean),
+    ),
+  );
+  if (valid.length === 0) return;
+
+  try {
+    await fetch("/api/images/upload", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ urls: valid }),
+    });
+  } catch (err) {
+    console.error("Failed to delete uploaded images:", err);
+  }
+}
+
 function getBaseCoverScale(
   naturalW: number,
   naturalH: number,
