@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { otpTokens } from "@/db/schema";
+import { buildOtpEmailContent, type EmailPortalType } from "./email-templates";
 
 export type OtpPurpose = "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
 
@@ -63,6 +64,10 @@ export async function sendBrevoOtpEmail(
   email: string,
   otp: string,
   purpose: OtpPurpose | string,
+  options?: {
+    portal?: EmailPortalType;
+    recipientName?: string;
+  },
 ) {
   const apiKey = process.env.BREVO_KEY || process.env.BREVO_API_KEY;
   const senderEmail = process.env.EMAIL_FROM || "mridulsharma119@gmail.com";
@@ -71,12 +76,13 @@ export async function sendBrevoOtpEmail(
     return { sent: false, reason: "BREVO_KEY not configured" };
   }
 
-  const subjectLabel =
-    purpose === "SIGNUP"
-      ? "Sign Up"
-      : purpose === "RESET_PASSWORD"
-        ? "Password Reset"
-        : "Login";
+  const { subject, htmlContent, textContent } = buildOtpEmailContent({
+    otp,
+    purpose,
+    portal: options?.portal,
+    recipientName: options?.recipientName,
+    recipientEmail: email,
+  });
 
   try {
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -87,10 +93,18 @@ export async function sendBrevoOtpEmail(
         accept: "application/json",
       },
       body: JSON.stringify({
-        sender: { name: "GCEC A2A Portal", email: senderEmail },
-        to: [{ email }],
-        subject: `Your A2A Portal ${subjectLabel} OTP`,
-        htmlContent: `<p>Your one-time verification code for <strong>${subjectLabel}</strong> is <strong>${otp}</strong>.</p><p>This code expires in 5 minutes. Do not share it with anyone.</p>`,
+        sender: { name: "GCEC · A2A Scholarship Portal", email: senderEmail },
+        to: [
+          {
+            email,
+            ...(options?.recipientName?.trim()
+              ? { name: options.recipientName.trim() }
+              : {}),
+          },
+        ],
+        subject,
+        htmlContent,
+        textContent,
       }),
     });
 
@@ -261,7 +275,10 @@ export async function requestOtp(params: {
     expiresAt: new Date(now + OTP_TTL_MS),
   });
 
-  const mailResult = await sendBrevoOtpEmail(email, otp, params.purpose);
+  const mailResult = await sendBrevoOtpEmail(email, otp, params.purpose, {
+    portal: params.pendingSession.portal,
+    recipientName: params.pendingSession.name,
+  });
 
   return {
     ok: true as const,
