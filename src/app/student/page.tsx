@@ -15,8 +15,8 @@ async function StudentContent() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
-      <div className="border-b border-slate-800 bg-[#0B1F3A] text-slate-200">
+    <div className="min-h-screen lg:h-dvh lg:overflow-hidden flex flex-col bg-slate-50 text-slate-900 font-sans">
+      <div className="shrink-0 border-b border-slate-800 bg-[#0B1F3A] text-slate-200">
         <div className="mx-auto flex max-w-full items-center justify-between gap-2 px-3.5 py-1.5 text-[11px] sm:px-6">
           <span className="inline-flex shrink-0 items-center gap-2 font-medium">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
@@ -28,7 +28,7 @@ async function StudentContent() {
         </div>
       </div>
 
-      <header className="border-b border-slate-200 bg-white">
+      <header className="shrink-0 border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-full items-center justify-between gap-2 px-3.5 py-2.5 sm:gap-3 sm:px-6 sm:py-3.5">
           <Link href="/" className="min-w-0 focus:outline-none">
             <GcecLogo />
@@ -41,7 +41,7 @@ async function StudentContent() {
         </div>
       </header>
 
-      <main className="flex w-full flex-1 flex-col">
+      <main className="flex w-full flex-1 min-h-0 flex-col lg:overflow-y-auto">
         <StudentOnboardingForm />
       </main>
     </div>

@@ -231,9 +231,9 @@ export function A2AWorkspace({
     : (sidebarItems[0]?.id ?? "STUDENTS");
 
   return (
-    <div className="flex flex-1 flex-col lg:flex-row">
+    <div className="flex flex-1 min-h-0 flex-col lg:flex-row lg:overflow-hidden">
       {/* Full-Height Left Sidebar */}
-      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:h-[calc(100vh-92px)] lg:w-72 lg:border-b-0 lg:border-r">
+      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r">
         <div className="border-b border-slate-100 p-5">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -318,7 +318,7 @@ export function A2AWorkspace({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:p-6 dark:bg-[#07111f]">
+      <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-[#07111f]">
         <div className="w-full space-y-5">
           {error && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
