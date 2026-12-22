@@ -354,11 +354,29 @@ html.dark .text-indigo-800 {
   0% {
     transform: scale(1) rotate(0deg);
   }
-  30% {
+  10% {
     transform: scale(1.1) rotate(14deg);
   }
-  65% {
-    transform: scale(1.1) rotate(-12deg);
+  20% {
+    transform: scale(1.1) rotate(-13deg);
+  }
+  32% {
+    transform: scale(1.1) rotate(12deg);
+  }
+  44% {
+    transform: scale(1.1) rotate(-10deg);
+  }
+  56% {
+    transform: scale(1.1) rotate(8deg);
+  }
+  68% {
+    transform: scale(1.08) rotate(-6deg);
+  }
+  80% {
+    transform: scale(1.04) rotate(4deg);
+  }
+  90% {
+    transform: scale(1.02) rotate(-2deg);
   }
   100% {
     transform: scale(1) rotate(0deg);
@@ -367,7 +385,7 @@ html.dark .text-indigo-800 {
 
 .animate-bell-alert {
   transform-origin: top center;
-  animation: gcec-bell-alert 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  animation: gcec-bell-alert 2s ease-in-out both;
 }
 
 @keyframes gcec-captcha-pop {

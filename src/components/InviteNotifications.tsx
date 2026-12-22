@@ -143,7 +143,7 @@ export function InviteNotifications() {
       if (animTimerRef.current) clearTimeout(animTimerRef.current);
       animTimerRef.current = setTimeout(() => {
         setBellAnimating(false);
-      }, 700);
+      }, 2050);
     });
   }, []);
 
@@ -470,8 +470,10 @@ export function InviteNotifications() {
         type="button"
         aria-label="Notifications"
         onClick={() => setListOpen((prev) => !prev)}
-        className={`relative inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${
-          bellAnimating ? "animate-bell-alert" : ""
+        className={`relative inline-flex items-center justify-center rounded-lg border p-2 transition-colors duration-300 ${
+          bellAnimating
+            ? "animate-bell-alert border-amber-400 bg-amber-50 text-amber-500 shadow-sm shadow-amber-400/30 dark:border-amber-500/70 dark:bg-amber-950/40 dark:text-amber-400"
+            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
         }`}
       >
         <svg
