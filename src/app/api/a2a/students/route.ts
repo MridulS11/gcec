@@ -53,13 +53,25 @@ export async function GET(req: NextRequest) {
 
   const activeCourseRows = await db
     .select({
+      id: courses.id,
       instituteId: courses.instituteId,
       masterCourseId: courses.masterCourseId,
+      courseId: courses.courseId,
+      title: courses.title,
     })
     .from(courses)
     .where(and(eq(courses.isActive, true), isNotNull(courses.masterCourseId)));
 
   const offeredMap = new Map<number, Set<number>>();
+  const offeredCoursesMap = new Map<
+    number,
+    {
+      id: number;
+      courseId: string;
+      title: string;
+      masterCourseId: number | null;
+    }[]
+  >();
   for (const row of activeCourseRows) {
     if (row.masterCourseId === null) continue;
     let set = offeredMap.get(row.instituteId);
@@ -68,11 +80,21 @@ export async function GET(req: NextRequest) {
       offeredMap.set(row.instituteId, set);
     }
     set.add(row.masterCourseId);
+
+    const list = offeredCoursesMap.get(row.instituteId) ?? [];
+    list.push({
+      id: row.id,
+      courseId: row.courseId,
+      title: row.title,
+      masterCourseId: row.masterCourseId,
+    });
+    offeredCoursesMap.set(row.instituteId, list);
   }
 
   const validatedInstitutes = rawValidatedInstitutes.map((inst) => ({
     ...inst,
     offeredMasterCourseIds: Array.from(offeredMap.get(inst.id) ?? []),
+    offeredCourses: offeredCoursesMap.get(inst.id) ?? [],
   }));
 
   const publishedScholarships = await db
@@ -91,6 +113,9 @@ export async function GET(req: NextRequest) {
       instituteId: number;
       instituteName: string;
       instituteCode: string;
+      courseId: number | null;
+      courseCode: string | null;
+      courseTitle: string | null;
       scholarshipId: number | null;
       scholarshipTitle: string | null;
       scholarshipPercentage: number | null;
@@ -121,6 +146,9 @@ export async function GET(req: NextRequest) {
             instituteId: inst.id,
             instituteName: inst.name,
             instituteCode: inst.instituteCode,
+            courseId: null,
+            courseCode: null,
+            courseTitle: null,
             scholarshipId: null,
             scholarshipTitle: null,
             scholarshipPercentage: null,
@@ -259,6 +287,9 @@ export async function GET(req: NextRequest) {
               instituteId: studentReferrals.instituteId,
               instituteName: institutes.name,
               instituteCode: institutes.instituteCode,
+              courseId: studentReferrals.courseId,
+              courseCode: studentReferrals.courseCode,
+              courseTitle: studentReferrals.courseTitle,
               scholarshipId: studentReferrals.scholarshipId,
               scholarshipTitle: studentReferrals.scholarshipTitle,
               scholarshipPercentage: studentReferrals.scholarshipPercentage,
@@ -300,6 +331,9 @@ export async function GET(req: NextRequest) {
       instituteId: studentReferrals.instituteId,
       instituteName: institutes.name,
       instituteCode: institutes.instituteCode,
+      courseId: studentReferrals.courseId,
+      courseCode: studentReferrals.courseCode,
+      courseTitle: studentReferrals.courseTitle,
       scholarshipId: studentReferrals.scholarshipId,
       scholarshipTitle: studentReferrals.scholarshipTitle,
       scholarshipPercentage: studentReferrals.scholarshipPercentage,
@@ -341,6 +375,9 @@ const ActionSchema = z.discriminatedUnion("action", [
     instituteIds: z.array(z.number().int().positive()).min(1).optional(),
     instituteId: z.number().int().positive().optional(),
     scholarshipId: z.number().int().positive().nullable().optional(),
+    courseByInstitute: z
+      .record(z.string(), z.number().int().positive())
+      .optional(),
   }),
 ]);
 
@@ -493,12 +530,63 @@ export async function PATCH(req: NextRequest) {
     scholarshipRow = found;
   }
 
+  const activeInstCourses = await db
+    .select({
+      id: courses.id,
+      instituteId: courses.instituteId,
+      courseId: courses.courseId,
+      title: courses.title,
+    })
+    .from(courses)
+    .where(and(inArray(courses.instituteId, targetIds), eq(courses.isActive, true)));
+
+  const coursesByInstId = new Map<number, typeof activeInstCourses>();
+  for (const c of activeInstCourses) {
+    const list = coursesByInstId.get(c.instituteId) ?? [];
+    list.push(c);
+    coursesByInstId.set(c.instituteId, list);
+  }
+
+  const chosenCoursesLog: string[] = [];
   for (const inst of targetInsts) {
+    const instCourses = coursesByInstId.get(inst.id) ?? [];
+    const requestedCourseId = parsed.data.courseByInstitute?.[String(inst.id)];
+    let chosenCourse: (typeof activeInstCourses)[number] | null = null;
+
+    if (requestedCourseId) {
+      const found = instCourses.find((c) => c.id === requestedCourseId);
+      if (!found) {
+        return NextResponse.json(
+          { error: `Selected course does not belong to ${inst.name}.` },
+          { status: 400 },
+        );
+      }
+      chosenCourse = found;
+    } else if (instCourses.length > 1) {
+      return NextResponse.json(
+        {
+          error: `Please select a course for ${inst.name} before referring.`,
+        },
+        { status: 400 },
+      );
+    } else if (instCourses.length === 1) {
+      chosenCourse = instCourses[0];
+    }
+
+    if (chosenCourse) {
+      chosenCoursesLog.push(`${inst.instituteCode}: ${chosenCourse.title}`);
+    } else {
+      chosenCoursesLog.push(inst.instituteCode);
+    }
+
     await db
       .insert(studentReferrals)
       .values({
         studentId: student.id,
         instituteId: inst.id,
+        courseId: chosenCourse?.id ?? null,
+        courseCode: chosenCourse?.courseId ?? null,
+        courseTitle: chosenCourse?.title ?? null,
         scholarshipId: scholarshipRow?.id ?? null,
         scholarshipTitle: scholarshipRow?.title ?? null,
         scholarshipPercentage: scholarshipRow?.percentage ?? null,
@@ -508,6 +596,9 @@ export async function PATCH(req: NextRequest) {
       .onConflictDoUpdate({
         target: [studentReferrals.studentId, studentReferrals.instituteId],
         set: {
+          courseId: chosenCourse?.id ?? null,
+          courseCode: chosenCourse?.courseId ?? null,
+          courseTitle: chosenCourse?.title ?? null,
           scholarshipId: scholarshipRow?.id ?? null,
           scholarshipTitle: scholarshipRow?.title ?? null,
           scholarshipPercentage: scholarshipRow?.percentage ?? null,
@@ -533,7 +624,7 @@ export async function PATCH(req: NextRequest) {
     entityType: "STUDENT",
     entityLabel: `${student.fullName} (${student.applicantId})`,
     departmentId: null,
-    details: `Referred to ${targetInsts.map((i) => i.instituteCode).join(", ")}${
+    details: `Referred to ${chosenCoursesLog.join(", ")}${
       scholarshipRow
         ? ` · Scholarship: ${scholarshipRow.title} (${scholarshipRow.percentage}%)`
         : ""

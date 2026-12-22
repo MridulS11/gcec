@@ -154,6 +154,8 @@ interface StudentReferralItem {
   instituteId: number;
   instituteName: string;
   instituteCode: string;
+  courseCode?: string | null;
+  courseTitle?: string | null;
   scholarshipTitle: string | null;
   scholarshipPercentage: number | null;
   status: string;
@@ -383,6 +385,7 @@ export function StudentOnboardingForm() {
   const [newExtraYear, setNewExtraYear] = useState("");
   const [savingExtras, setSavingExtras] = useState(false);
   const [extrasMsg, setExtrasMsg] = useState<string | null>(null);
+  const [extrasError, setExtrasError] = useState<string | null>(null);
 
   // Explore & Apply state (for approved students)
   const [discoverLoading, setDiscoverLoading] = useState(false);
@@ -585,6 +588,18 @@ export function StudentOnboardingForm() {
             ? (merit.extracurriculars as ExtracurricularItem[])
             : [],
         );
+        const savedInterestedTop = (
+          applied as {
+            interestedCourses?: {
+              masterCourseId: number;
+              code: string;
+              title: string;
+            }[];
+          } | null
+        )?.interestedCourses;
+        if (Array.isArray(savedInterestedTop) && !hydratedFormRef.current) {
+          setInterestedCourses(savedInterestedTop.slice(0, 5));
+        }
 
         // Hydrate form fields once for fresh signup (accountName) or review re-application
         if (!hydratedFormRef.current) {
@@ -1162,6 +1177,24 @@ export function StudentOnboardingForm() {
   async function handleSaveProfileExtras() {
     setError(null);
     setExtrasMsg(null);
+    setExtrasError(null);
+    const frozen =
+      referrals.length > 0 ||
+      applicationStatus === "REFERRED" ||
+      applicationStatus === "OFFERED" ||
+      applicationStatus === "ACCEPTED";
+    if (frozen) {
+      setExtrasError(
+        "Your profile is frozen because you have already been referred to an institute.",
+      );
+      return;
+    }
+    if (interestedCourses.length === 0) {
+      setExtrasError(
+        "Please select at least 1 course of interest (up to 5).",
+      );
+      return;
+    }
     setSavingExtras(true);
     try {
       const res = await fetch("/api/student/profile", {
@@ -1171,19 +1204,20 @@ export function StudentOnboardingForm() {
           action: "UPDATE_PROFILE_EXTRAS",
           certifications,
           extracurriculars,
+          interestedCourses,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         const msg = data.error || "Failed to save profile updates.";
-        setError(msg);
+        setExtrasError(msg);
         showSnackbar(msg, "error");
         return;
       }
       setExtrasMsg(
-        "Profile updated. Certifications now appear in your Merit Credentials report.",
+        "Profile updated. Course preferences and certifications have been saved.",
       );
-      showSnackbar("Profile certifications & extracurriculars saved.");
+      showSnackbar("Profile updated successfully.");
       await loadProfile();
     } finally {
       setSavingExtras(false);
@@ -2757,18 +2791,39 @@ export function StudentOnboardingForm() {
               </>
             )}
 
-            {/* TAB 2: EDIT PROFILE (Certifications & Extracurriculars) */}
-            {activeTab === "EDIT_PROFILE" && (
+            {/* TAB 2: EDIT PROFILE (Courses of Interest, Certifications & Extracurriculars) */}
+            {activeTab === "EDIT_PROFILE" && (() => {
+              const isProfileFrozen =
+                referrals.length > 0 ||
+                applicationStatus === "REFERRED" ||
+                applicationStatus === "OFFERED" ||
+                applicationStatus === "ACCEPTED";
+              return (
               <div className="space-y-6">
                 <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
                   <h3 className="text-base font-bold text-[#0B1F3A]">
-                    Edit Profile — Certifications &amp; Extracurriculars
+                    Edit Profile — Courses of Interest, Certifications &amp;
+                    Extracurriculars
                   </h3>
                   <p className="mt-1 text-xs text-slate-500">
-                    Add verified certifications and extracurricular achievements.
-                    Saved certifications automatically appear inside the Merit
-                    Credentials box of your A2A full profile report.
+                    Update your preferred courses (1 to 5), verified
+                    certifications, and extracurricular achievements. Saved
+                    certifications appear inside the Merit Credentials box of
+                    your A2A full profile report.
                   </p>
+
+                  {isProfileFrozen && (
+                    <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+                      <p className="font-bold uppercase tracking-wider text-amber-800">
+                        Profile Frozen · Already Referred
+                      </p>
+                      <p className="mt-1 leading-relaxed">
+                        Your profile and course preferences are locked because
+                        you have already been referred to an institute. You can
+                        still view your saved details below.
+                      </p>
+                    </div>
+                  )}
 
                   {extrasMsg && (
                     <p className="mt-3 rounded-lg bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
@@ -2776,8 +2831,133 @@ export function StudentOnboardingForm() {
                     </p>
                   )}
 
-                  {/* Certifications */}
+                  {/* Courses of Interest (1 to 5) */}
                   <div className="mt-5 space-y-3 border-t border-slate-100 pt-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A]">
+                          Courses of Interest (Required · 1 to 5)
+                        </h4>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          A2A officers use these courses to match you with
+                          eligible institutes and scholarships.
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
+                        {interestedCourses.length} / 5 selected
+                      </span>
+                    </div>
+
+                    {interestedCourses.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {interestedCourses.map((c) => (
+                          <span
+                            key={`ep-sel-${c.masterCourseId}`}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A] px-3 py-1 text-[11px] font-semibold text-white"
+                          >
+                            {c.title}
+                            {!isProfileFrozen && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setInterestedCourses((prev) =>
+                                    prev.filter(
+                                      (item) =>
+                                        item.masterCourseId !== c.masterCourseId,
+                                    ),
+                                  );
+                                  setExtrasError(null);
+                                }}
+                                className="rounded-full text-amber-300 hover:text-white"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <input
+                      type="search"
+                      disabled={isProfileFrozen}
+                      value={courseInterestQuery}
+                      onChange={(e) => setCourseInterestQuery(e.target.value)}
+                      placeholder="Search courses (e.g. Computer Science, Business, Chemistry)..."
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                    />
+
+                    <div className="grid max-h-48 gap-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-2">
+                      {masterCourseOptions
+                        .filter((mc) => {
+                          const q = courseInterestQuery.trim().toLowerCase();
+                          if (!q) return true;
+                          return (
+                            mc.name.toLowerCase().includes(q) ||
+                            mc.code.toLowerCase().includes(q) ||
+                            mc.level.toLowerCase().includes(q)
+                          );
+                        })
+                        .map((mc) => {
+                          const selected = interestedCourses.some(
+                            (i) => i.masterCourseId === mc.id,
+                          );
+                          const disabled =
+                            isProfileFrozen ||
+                            (!selected && interestedCourses.length >= 5);
+                          return (
+                            <label
+                              key={`ep-mc-${mc.id}`}
+                              className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${
+                                selected
+                                  ? "border-[#0B1F3A] bg-blue-50/80 text-[#0B1F3A]"
+                                  : disabled
+                                    ? "cursor-not-allowed border-slate-200 bg-slate-100/70 text-slate-400"
+                                    : "cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-blue-300"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selected}
+                                disabled={disabled}
+                                onChange={() => {
+                                  if (isProfileFrozen) return;
+                                  setInterestedCourses((prev) => {
+                                    if (selected) {
+                                      return prev.filter(
+                                        (i) => i.masterCourseId !== mc.id,
+                                      );
+                                    }
+                                    if (prev.length >= 5) return prev;
+                                    return [
+                                      ...prev,
+                                      {
+                                        masterCourseId: mc.id,
+                                        code: mc.code,
+                                        title: mc.name,
+                                      },
+                                    ];
+                                  });
+                                  setExtrasError(null);
+                                }}
+                                className="mt-0.5 accent-[#0B1F3A]"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="block font-semibold leading-snug">
+                                  {mc.name}
+                                </span>
+                                <span className="font-mono text-[10px] text-slate-500">
+                                  {mc.code} · {mc.level}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                    </div>
+                  </div>
+
+                  {/* Certifications */}
+                  <div className="mt-6 space-y-3 border-t border-slate-100 pt-5">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700">
                       Certifications ({certifications.length})
                     </h4>
@@ -2801,23 +2981,25 @@ export function StudentOnboardingForm() {
                                   : ""}
                               </p>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPendingConfirm({
-                                  title: "Remove Certification",
-                                  itemName: cert.title,
-                                  confirmLabel: "Remove Certification",
-                                  onConfirm: () =>
-                                    setCertifications((prev) =>
-                                      prev.filter((c) => c.id !== cert.id),
-                                    ),
-                                })
-                              }
-                              className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
-                            >
-                              Remove
-                            </button>
+                            {!isProfileFrozen && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPendingConfirm({
+                                    title: "Remove Certification",
+                                    itemName: cert.title,
+                                    confirmLabel: "Remove Certification",
+                                    onConfirm: () =>
+                                      setCertifications((prev) =>
+                                        prev.filter((c) => c.id !== cert.id),
+                                      ),
+                                  })
+                                }
+                                className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                              >
+                                Remove
+                              </button>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -2830,24 +3012,27 @@ export function StudentOnboardingForm() {
                       <div className="grid gap-3 sm:grid-cols-3">
                         <input
                           type="text"
+                          disabled={isProfileFrozen}
                           value={newCertTitle}
                           onChange={(e) => setNewCertTitle(e.target.value)}
                           placeholder="Certification Title (e.g. AWS Cloud Practitioner)"
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:col-span-1"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400 sm:col-span-1"
                         />
                         <input
                           type="text"
+                          disabled={isProfileFrozen}
                           value={newCertIssuer}
                           onChange={(e) => setNewCertIssuer(e.target.value)}
                           placeholder="Issuing Organization (e.g. Coursera / IEEE)"
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                         />
                         <input
                           type="text"
+                          disabled={isProfileFrozen}
                           value={newCertYear}
                           onChange={(e) => setNewCertYear(e.target.value)}
                           placeholder="Year (e.g. 2025)"
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                         />
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2856,8 +3041,8 @@ export function StudentOnboardingForm() {
                             type="file"
                             accept=".pdf,image/jpeg,image/png,image/webp"
                             onChange={uploadCertificateFile}
-                            disabled={uploadingCert}
-                            className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                            disabled={isProfileFrozen || uploadingCert}
+                            className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50"
                           />
                           {uploadingCert && (
                             <p className="mt-1 text-[11px] text-blue-700">
@@ -2877,9 +3062,9 @@ export function StudentOnboardingForm() {
                         </div>
                         <button
                           type="button"
-                          disabled={uploadingCert}
+                          disabled={isProfileFrozen || uploadingCert}
                           onClick={handleAddCertification}
-                          className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-100"
+                          className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-100 disabled:opacity-50"
                         >
                           + Add Certification
                         </button>
@@ -2912,23 +3097,25 @@ export function StudentOnboardingForm() {
                                 </p>
                               )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPendingConfirm({
-                                  title: "Remove Extracurricular Activity",
-                                  itemName: ext.activity,
-                                  confirmLabel: "Remove Activity",
-                                  onConfirm: () =>
-                                    setExtracurriculars((prev) =>
-                                      prev.filter((e) => e.id !== ext.id),
-                                    ),
-                                })
-                              }
-                              className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
-                            >
-                              Remove
-                            </button>
+                            {!isProfileFrozen && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPendingConfirm({
+                                    title: "Remove Extracurricular Activity",
+                                    itemName: ext.activity,
+                                    confirmLabel: "Remove Activity",
+                                    onConfirm: () =>
+                                      setExtracurriculars((prev) =>
+                                        prev.filter((e) => e.id !== ext.id),
+                                      ),
+                                  })
+                                }
+                                className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                              >
+                                Remove
+                              </button>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -2941,30 +3128,34 @@ export function StudentOnboardingForm() {
                       <div className="grid gap-3 sm:grid-cols-3">
                         <input
                           type="text"
+                          disabled={isProfileFrozen}
                           value={newExtraActivity}
                           onChange={(e) => setNewExtraActivity(e.target.value)}
                           placeholder="Activity / Club (e.g. Robotics Society)"
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                         />
                         <input
                           type="text"
+                          disabled={isProfileFrozen}
                           value={newExtraRole}
                           onChange={(e) => setNewExtraRole(e.target.value)}
                           placeholder="Role / Achievement (e.g. Team Lead, 1st Place)"
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                         />
                         <div className="flex gap-2">
                           <input
                             type="text"
+                            disabled={isProfileFrozen}
                             value={newExtraYear}
                             onChange={(e) => setNewExtraYear(e.target.value)}
                             placeholder="Year"
-                            className="w-24 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                            className="w-24 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                           />
                           <button
                             type="button"
+                            disabled={isProfileFrozen}
                             onClick={handleAddExtracurricular}
-                            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-100"
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-100 disabled:opacity-50"
                           >
                             + Add
                           </button>
@@ -2973,19 +3164,29 @@ export function StudentOnboardingForm() {
                     </div>
                   </div>
 
-                  <div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
+                  <div className="mt-6 flex flex-col items-end gap-2 border-t border-slate-100 pt-4">
                     <button
                       type="button"
-                      disabled={savingExtras || uploadingCert}
+                      disabled={isProfileFrozen || savingExtras || uploadingCert}
                       onClick={handleSaveProfileExtras}
                       className="rounded-xl bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
                     >
-                      {savingExtras ? "Saving..." : "Save Profile Updates"}
+                      {isProfileFrozen
+                        ? "Profile Frozen"
+                        : savingExtras
+                          ? "Saving..."
+                          : "Save Profile Updates"}
                     </button>
+                    {extrasError && (
+                      <p className="w-full rounded-lg bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700">
+                        {extrasError}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* TAB 3: PREFERENCES HISTORY */}
             {activeTab === "HISTORY" && (
@@ -3174,11 +3375,15 @@ export function StudentOnboardingForm() {
                                 primary={
                                   ref.scholarshipTitle || "Merit Seat Referral"
                                 }
-                                secondary={
+                                secondary={`${
+                                  ref.courseTitle
+                                    ? `${ref.courseTitle} · `
+                                    : ""
+                                }${
                                   ref.scholarshipPercentage != null
                                     ? `${ref.scholarshipPercentage}% tuition waiver`
                                     : "Standard merit admission"
-                                }
+                                }`}
                               />
                               <DataListCell
                                 primary={

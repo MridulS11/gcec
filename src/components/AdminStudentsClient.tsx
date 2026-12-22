@@ -30,6 +30,9 @@ interface StudentReferralItem {
   instituteId: number;
   instituteName: string;
   instituteCode: string;
+  courseId?: number | null;
+  courseCode?: string | null;
+  courseTitle?: string | null;
   scholarshipId: number | null;
   scholarshipTitle: string | null;
   scholarshipPercentage: number | null;
@@ -156,6 +159,12 @@ interface ValidatedInstitute {
   instituteCode: string;
   name: string;
   offeredMasterCourseIds?: number[];
+  offeredCourses?: {
+    id: number;
+    courseId: string;
+    title: string;
+    masterCourseId: number | null;
+  }[];
 }
 
 interface ScholarshipOption {
@@ -224,6 +233,11 @@ export function AdminStudentsClient({
   );
   const [selectedInstIdsByStudent, setSelectedInstIdsByStudent] = useState<
     Record<number, number[]>
+  >({});
+  const [selectedCourseByStudentInst, setSelectedCourseByStudentInst] =
+    useState<Record<number, Record<number, number>>>({});
+  const [referErrorByStudent, setReferErrorByStudent] = useState<
+    Record<number, string>
   >({});
   const [selectedScholarshipByStudent, setSelectedScholarshipByStudent] =
     useState<Record<number, number>>({});
@@ -819,12 +833,36 @@ export function AdminStudentsClient({
     }
   }
 
-  function toggleInstSelection(studentId: number, instituteId: number) {
+  function toggleInstSelection(
+    studentId: number,
+    instituteId: number,
+    availableCourses: { id: number }[] = [],
+  ) {
+    setReferErrorByStudent((prev) => {
+      if (!prev[studentId]) return prev;
+      const next = { ...prev };
+      delete next[studentId];
+      return next;
+    });
     setSelectedInstIdsByStudent((prev) => {
       const current = prev[studentId] ?? [];
-      const next = current.includes(instituteId)
+      const isRemoving = current.includes(instituteId);
+      const next = isRemoving
         ? current.filter((id) => id !== instituteId)
         : [...current, instituteId];
+
+      setSelectedCourseByStudentInst((coursePrev) => {
+        const studentMap = { ...(coursePrev[studentId] ?? {}) };
+        if (isRemoving) {
+          delete studentMap[instituteId];
+        } else if (availableCourses.length === 1) {
+          studentMap[instituteId] = availableCourses[0].id;
+        } else {
+          delete studentMap[instituteId];
+        }
+        return { ...coursePrev, [studentId]: studentMap };
+      });
+
       return { ...prev, [studentId]: next };
     });
   }
@@ -832,10 +870,37 @@ export function AdminStudentsClient({
   async function handleRefer(studentId: number) {
     setError(null);
     setSuccessMsg(null);
+    setReferErrorByStudent((prev) => {
+      if (!prev[studentId]) return prev;
+      const next = { ...prev };
+      delete next[studentId];
+      return next;
+    });
     const selectedIds = selectedInstIdsByStudent[studentId] ?? [];
     if (selectedIds.length === 0) {
-      setError("Please select at least one validated institute to refer.");
+      setReferErrorByStudent((prev) => ({
+        ...prev,
+        [studentId]: "Please select at least one validated institute to refer.",
+      }));
       return;
+    }
+
+    const courseSelections = selectedCourseByStudentInst[studentId] ?? {};
+    const courseByInstitute: Record<string, number> = {};
+    for (const instId of selectedIds) {
+      const inst = institutes.find((i) => i.id === instId);
+      const instOffered = inst?.offeredCourses ?? [];
+      const picked = courseSelections[instId] || 0;
+      if (instOffered.length > 0 && !picked) {
+        setReferErrorByStudent((prev) => ({
+          ...prev,
+          [studentId]: `Please select the course to refer this student with for ${inst?.name || "the selected institute"}.`,
+        }));
+        return;
+      }
+      if (picked > 0) {
+        courseByInstitute[String(instId)] = picked;
+      }
     }
 
     const scholarshipId = selectedScholarshipByStudent[studentId] || null;
@@ -849,16 +914,18 @@ export function AdminStudentsClient({
           studentId,
           instituteIds: selectedIds,
           scholarshipId,
+          courseByInstitute,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         const msg = data.error || "Failed to refer student.";
-        setError(msg);
+        setReferErrorByStudent((prev) => ({ ...prev, [studentId]: msg }));
         showSnackbar(msg, "error");
         return;
       }
       setSelectedInstIdsByStudent((prev) => ({ ...prev, [studentId]: [] }));
+      setSelectedCourseByStudentInst((prev) => ({ ...prev, [studentId]: {} }));
       setSuccessMsg("Student referred to selected institute(s).");
       showSnackbar("Student referred to selected institute(s).");
       await loadStudents();
@@ -1344,6 +1411,10 @@ export function AdminStudentsClient({
                                       <DataListCell
                                         primary={ref.instituteName}
                                         secondary={`${ref.instituteCode}${
+                                          ref.courseTitle
+                                            ? ` · Course: ${ref.courseTitle}`
+                                            : ""
+                                        }${
                                           ref.scholarshipTitle
                                             ? ` · ${ref.scholarshipTitle} (${ref.scholarshipPercentage}%)`
                                             : ""
@@ -1469,32 +1540,120 @@ export function AdminStudentsClient({
                                               : "No validated institutes available."}
                                           </p>
                                         ) : (
-                                          visibleInstitutes.map((inst) => (
-                                            <label
-                                              key={inst.id}
-                                              className="flex cursor-pointer items-center gap-2 text-slate-700 dark:text-slate-200"
-                                            >
-                                              <input
-                                                type="checkbox"
-                                                checked={selectedInsts.includes(
-                                                  inst.id,
-                                                )}
-                                                onChange={() =>
-                                                  toggleInstSelection(
-                                                    s.id,
-                                                    inst.id,
+                                          visibleInstitutes.map((inst) => {
+                                            const allInstCourses =
+                                              inst.offeredCourses ?? [];
+                                            const matchingCourses =
+                                              hasInterestFilter
+                                                ? allInstCourses.filter(
+                                                    (c) =>
+                                                      c.masterCourseId !==
+                                                        null &&
+                                                      interestedIds.has(
+                                                        c.masterCourseId,
+                                                      ),
                                                   )
-                                                }
-                                                className="accent-[#0B1F3A]"
-                                              />
-                                              <span>
-                                                {inst.name}{" "}
-                                                <span className="font-mono text-[10px] text-slate-500">
-                                                  ({inst.instituteCode})
-                                                </span>
-                                              </span>
-                                            </label>
-                                          ))
+                                                : allInstCourses;
+                                            const courseOptions =
+                                              matchingCourses.length > 0
+                                                ? matchingCourses
+                                                : allInstCourses;
+                                            const isChecked =
+                                              selectedInsts.includes(inst.id);
+                                            const chosenCourseId =
+                                              selectedCourseByStudentInst[s.id]?.[
+                                                inst.id
+                                              ] ?? 0;
+
+                                            return (
+                                              <div
+                                                key={inst.id}
+                                                className="space-y-1.5 rounded-lg border border-transparent p-1 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                                              >
+                                                <label className="flex cursor-pointer items-center gap-2 text-slate-700 dark:text-slate-200">
+                                                  <input
+                                                    type="checkbox"
+                                                    checked={isChecked}
+                                                    onChange={() =>
+                                                      toggleInstSelection(
+                                                        s.id,
+                                                        inst.id,
+                                                        courseOptions,
+                                                      )
+                                                    }
+                                                    className="accent-[#0B1F3A]"
+                                                  />
+                                                  <span>
+                                                    {inst.name}{" "}
+                                                    <span className="font-mono text-[10px] text-slate-500">
+                                                      ({inst.instituteCode})
+                                                    </span>
+                                                  </span>
+                                                </label>
+                                                {isChecked &&
+                                                  courseOptions.length > 0 && (
+                                                    <div className="pl-6">
+                                                      <select
+                                                        value={chosenCourseId}
+                                                        onChange={(e) => {
+                                                          const nextId = Number(
+                                                            e.target.value,
+                                                          );
+                                                          setSelectedCourseByStudentInst(
+                                                            (prev) => ({
+                                                              ...prev,
+                                                              [s.id]: {
+                                                                ...(prev[
+                                                                  s.id
+                                                                ] ?? {}),
+                                                                [inst.id]:
+                                                                  nextId,
+                                                              },
+                                                            }),
+                                                          );
+                                                          setReferErrorByStudent(
+                                                            (prev) => {
+                                                              if (!prev[s.id]) {
+                                                                return prev;
+                                                              }
+                                                              const next = {
+                                                                ...prev,
+                                                              };
+                                                              delete next[s.id];
+                                                              return next;
+                                                            },
+                                                          );
+                                                        }}
+                                                        className={`w-full rounded-md border bg-white px-2.5 py-1.5 text-[11px] focus:outline-none dark:bg-slate-800 ${
+                                                          !chosenCourseId &&
+                                                          referErrorByStudent[
+                                                            s.id
+                                                          ]
+                                                            ? "border-red-500 ring-1 ring-red-500/30"
+                                                            : "border-slate-300 focus:border-blue-600 dark:border-slate-600"
+                                                        }`}
+                                                      >
+                                                        <option value={0}>
+                                                          Select course for{" "}
+                                                          {inst.name}...
+                                                        </option>
+                                                        {courseOptions.map(
+                                                          (c) => (
+                                                            <option
+                                                              key={c.id}
+                                                              value={c.id}
+                                                            >
+                                                              {c.title} (
+                                                              {c.courseId})
+                                                            </option>
+                                                          ),
+                                                        )}
+                                                      </select>
+                                                    </div>
+                                                  )}
+                                              </div>
+                                            );
+                                          })
                                         )}
                                       </div>
                                     </div>
@@ -1541,6 +1700,12 @@ export function AdminStudentsClient({
                                           ? "Referring..."
                                           : `Refer to ${selectedInsts.length || 0} Institute(s)`}
                                       </button>
+
+                                      {referErrorByStudent[s.id] && (
+                                        <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+                                          {referErrorByStudent[s.id]}
+                                        </p>
+                                      )}
                                     </div>
                                   </div>
                                 </div>

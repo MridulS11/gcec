@@ -65,6 +65,7 @@ export async function GET(req: NextRequest) {
         ilike(studentSubmissions.applicantId, pattern),
         ilike(studentSubmissions.email, pattern),
         ilike(studentSubmissions.coursePreference, pattern),
+        ilike(studentReferrals.courseTitle, pattern),
         ilike(studentReferrals.scholarshipTitle, pattern),
         ilike(studentReferrals.status, pattern),
       )
@@ -76,6 +77,8 @@ export async function GET(req: NextRequest) {
       .select({
         referralId: studentReferrals.id,
         referralStatus: studentReferrals.status,
+        courseCode: studentReferrals.courseCode,
+        courseTitle: studentReferrals.courseTitle,
         scholarshipTitle: studentReferrals.scholarshipTitle,
         scholarshipPercentage: studentReferrals.scholarshipPercentage,
         referredAt: studentReferrals.referredAt,
@@ -116,6 +119,8 @@ export async function GET(req: NextRequest) {
       .select({
         referralId: studentReferrals.id,
         referralStatus: studentReferrals.status,
+        courseCode: studentReferrals.courseCode,
+        courseTitle: studentReferrals.courseTitle,
         scholarshipTitle: studentReferrals.scholarshipTitle,
         scholarshipPercentage: studentReferrals.scholarshipPercentage,
         referredAt: studentReferrals.referredAt,

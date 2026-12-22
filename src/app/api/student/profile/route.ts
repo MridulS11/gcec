@@ -131,6 +131,8 @@ export async function GET(req: NextRequest) {
           instituteId: studentReferrals.instituteId,
           instituteName: institutes.name,
           instituteCode: institutes.instituteCode,
+          courseCode: studentReferrals.courseCode,
+          courseTitle: studentReferrals.courseTitle,
           scholarshipTitle: studentReferrals.scholarshipTitle,
           scholarshipPercentage: studentReferrals.scholarshipPercentage,
           status: studentReferrals.status,
@@ -230,6 +232,8 @@ export async function GET(req: NextRequest) {
       instituteId: studentReferrals.instituteId,
       instituteName: institutes.name,
       instituteCode: institutes.instituteCode,
+      courseCode: studentReferrals.courseCode,
+      courseTitle: studentReferrals.courseTitle,
       scholarshipTitle: studentReferrals.scholarshipTitle,
       scholarshipPercentage: studentReferrals.scholarshipPercentage,
       status: studentReferrals.status,
@@ -518,6 +522,11 @@ const PatchStudentSchema = z.discriminatedUnion("action", [
     action: z.literal("UPDATE_PROFILE_EXTRAS"),
     certifications: z.array(CertificationInputSchema).default([]),
     extracurriculars: z.array(ExtracurricularInputSchema).default([]),
+    interestedCourses: z
+      .array(InterestedCourseSchema)
+      .min(1, "Please select at least 1 course of interest.")
+      .max(5, "You can select up to 5 courses of interest.")
+      .optional(),
   }),
 ]);
 
@@ -685,6 +694,22 @@ export async function PATCH(req: NextRequest) {
   }
 
   if (parsed.data.action === "UPDATE_PROFILE_EXTRAS") {
+    const existingRefs = await db
+      .select({ id: studentReferrals.id })
+      .from(studentReferrals)
+      .where(eq(studentReferrals.studentId, profile.id))
+      .limit(1);
+
+    if (existingRefs.length > 0 || profile.referredInstituteId !== null) {
+      return NextResponse.json(
+        {
+          error:
+            "Your profile is frozen because you have already been referred to an institute.",
+        },
+        { status: 403 },
+      );
+    }
+
     const existingMerit =
       profile.meritCredentials && typeof profile.meritCredentials === "object"
         ? (profile.meritCredentials as Record<string, unknown>)
@@ -696,9 +721,32 @@ export async function PATCH(req: NextRequest) {
       extracurriculars: parsed.data.extracurriculars,
     };
 
+    const existingApplied =
+      profile.appliedPreferences &&
+      typeof profile.appliedPreferences === "object"
+        ? (profile.appliedPreferences as Record<string, unknown>)
+        : {};
+
+    const updatePayload: {
+      meritCredentials: Record<string, unknown>;
+      appliedPreferences?: Record<string, unknown>;
+      coursePreference?: string;
+    } = {
+      meritCredentials: nextMerit,
+    };
+
+    if (parsed.data.interestedCourses) {
+      const cleaned = parsed.data.interestedCourses.slice(0, 5);
+      updatePayload.appliedPreferences = {
+        ...existingApplied,
+        interestedCourses: cleaned,
+      };
+      updatePayload.coursePreference = cleaned.map((c) => c.title).join(", ");
+    }
+
     const [updated] = await db
       .update(studentSubmissions)
-      .set({ meritCredentials: nextMerit })
+      .set(updatePayload)
       .where(eq(studentSubmissions.id, profile.id))
       .returning();
 

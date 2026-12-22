@@ -74,6 +74,8 @@ export interface ReferredStudentRecord {
   id: number;
   referralId?: number;
   referralStatus?: string;
+  courseCode?: string | null;
+  courseTitle?: string | null;
   scholarshipTitle?: string | null;
   scholarshipPercentage?: number | null;
   referredAt?: string | null;
@@ -725,11 +727,15 @@ export function InstituteReferredStudentsSection({
                     }
                   />
                   <DataListCell
-                    primary={st.coursePreference || "See preferences"}
+                    primary={
+                      st.courseTitle || st.coursePreference || "See preferences"
+                    }
                     secondary={
-                      appliedMappings.length > 0
-                        ? `${appliedMappings.length} applied mapping(s)`
-                        : "Referred by A2A"
+                      st.courseTitle
+                        ? st.courseCode || "Referred course"
+                        : appliedMappings.length > 0
+                          ? `${appliedMappings.length} applied mapping(s)`
+                          : "Referred by A2A"
                     }
                   />
                   <div>

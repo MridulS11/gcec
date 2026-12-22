@@ -692,6 +692,11 @@ export const studentReferrals = pgTable(
     scholarshipId: integer("scholarship_id").references(() => scholarships.id, {
       onDelete: "set null",
     }),
+    courseId: integer("course_id").references(() => courses.id, {
+      onDelete: "set null",
+    }),
+    courseCode: text("course_code"),
+    courseTitle: text("course_title"),
     scholarshipTitle: text("scholarship_title"),
     scholarshipPercentage: integer("scholarship_percentage"),
     status: text("status").notNull().default("REFERRED"), // REFERRED | OFFERED | ACCEPTED | DECLINED
