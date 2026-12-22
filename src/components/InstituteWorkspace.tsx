@@ -338,6 +338,9 @@ export function InstituteWorkspace() {
   } | null>(null);
   const [documents, setDocuments] = useState<DocItem[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [instPhotoError, setInstPhotoError] = useState<string | null>(null);
+  const [staffPhotoError, setStaffPhotoError] = useState<string | null>(null);
+  const [docUploadError, setDocUploadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Department Add, Configure, Delete & Sub-department states
@@ -556,7 +559,7 @@ export function InstituteWorkspace() {
   }
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    setError(null);
+    setDocUploadError(null);
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
@@ -564,7 +567,7 @@ export function InstituteWorkspace() {
     try {
       for (const file of Array.from(files)) {
         if (file.size > MAX_FILE_BYTES) {
-          setError(`"${file.name}" exceeds the 5 MB per-document limit.`);
+          setDocUploadError(`"${file.name}" exceeds the 5 MB per-document limit.`);
           continue;
         }
         const fd = new FormData();
@@ -576,13 +579,21 @@ export function InstituteWorkspace() {
         const data = await res.json();
         if (!res.ok) {
           const msg = data.error || "Document upload failed.";
-          setError(msg);
+          setDocUploadError(msg);
           showSnackbar(msg, "error");
           continue;
         }
         setDocuments((prev) => [...prev, data.document]);
+        setDocUploadError(null);
         showSnackbar(`Uploaded "${file.name}".`);
       }
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Network error while uploading document.";
+      setDocUploadError(msg);
+      showSnackbar(msg, "error");
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -593,17 +604,19 @@ export function InstituteWorkspace() {
     e: React.ChangeEvent<HTMLInputElement>,
     target: "INSTITUTE" | "STAFF",
   ) {
-    setError(null);
+    const setPhotoErr =
+      target === "INSTITUTE" ? setInstPhotoError : setStaffPhotoError;
+    setPhotoErr(null);
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("Only JPG, PNG, or WEBP images are allowed for photos.");
+      setPhotoErr("Only JPG, PNG, or WEBP images are allowed for photos.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      setError(`Photo "${file.name}" exceeds the 5 MB limit.`);
+      setPhotoErr(`Photo "${file.name}" exceeds the 5 MB limit.`);
       return;
     }
 
@@ -617,9 +630,11 @@ export function InstituteWorkspace() {
       target === "INSTITUTE" ? setUploadingInstPhoto : setUploadingStaffPhoto;
     const setUrl =
       target === "INSTITUTE" ? setInstitutePhotoUrl : setStaffPhotoUrl;
+    const setPhotoErr =
+      target === "INSTITUTE" ? setInstPhotoError : setStaffPhotoError;
 
     setBusy(true);
-    setError(null);
+    setPhotoErr(null);
     try {
       const result = await uploadEditedImage({
         originalFile: payload.originalFile,
@@ -627,6 +642,7 @@ export function InstituteWorkspace() {
         slot: target === "INSTITUTE" ? "institute_banner" : "staff_photo",
       });
       setUrl(result.url);
+      setPhotoErr(null);
       setPendingImageEdit(null);
       showSnackbar(
         target === "INSTITUTE"
@@ -636,7 +652,8 @@ export function InstituteWorkspace() {
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Photo upload failed.";
-      setError(msg);
+      setPhotoErr(msg);
+      setPendingImageEdit(null);
       showSnackbar(msg, "error");
     } finally {
       setBusy(false);
@@ -662,17 +679,23 @@ export function InstituteWorkspace() {
       return;
     }
     if (!institutePhotoUrl) {
-      setError("Please upload the institute photo / logo (max 5 MB).");
+      const msg = "Please upload the institute photo / logo (max 5 MB).";
+      setInstPhotoError(msg);
+      setError(msg);
       return;
     }
     if (!staffPhotoUrl) {
-      setError(
-        "Please upload the photo of the staff member onboarding the institute (max 5 MB).",
-      );
+      const msg =
+        "Please upload the photo of the staff member onboarding the institute (max 5 MB).";
+      setStaffPhotoError(msg);
+      setError(msg);
       return;
     }
     if (documents.length === 0) {
-      setError("Please upload at least one valid document (up to 5 MB each).");
+      const msg =
+        "Please upload at least one valid document (up to 5 MB each).";
+      setDocUploadError(msg);
+      setError(msg);
       return;
     }
 
@@ -1462,7 +1485,13 @@ export function InstituteWorkspace() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div
+              className={`rounded-xl border bg-slate-50/70 p-3.5 ${
+                instPhotoError
+                  ? "border-red-500 ring-1 ring-red-500/30"
+                  : "border-slate-200"
+              }`}
+            >
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
                 Institute Photo / Logo (Required)
               </label>
@@ -1489,6 +1518,11 @@ export function InstituteWorkspace() {
                   />
                   {uploadingInstPhoto && (
                     <p className="text-[11px] text-blue-700">Uploading...</p>
+                  )}
+                  {instPhotoError && (
+                    <p className="text-[11px] font-medium text-red-600">
+                      {instPhotoError}
+                    </p>
                   )}
                   {institutePhotoUrl && !uploadingInstPhoto && (
                     <div className="flex items-center gap-2 text-[11px]">
@@ -1519,7 +1553,13 @@ export function InstituteWorkspace() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div
+              className={`rounded-xl border bg-slate-50/70 p-3.5 ${
+                staffPhotoError
+                  ? "border-red-500 ring-1 ring-red-500/30"
+                  : "border-slate-200"
+              }`}
+            >
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
                 Onboarding Staff Photo (Required)
               </label>
@@ -1546,6 +1586,11 @@ export function InstituteWorkspace() {
                   />
                   {uploadingStaffPhoto && (
                     <p className="text-[11px] text-blue-700">Uploading...</p>
+                  )}
+                  {staffPhotoError && (
+                    <p className="text-[11px] font-medium text-red-600">
+                      {staffPhotoError}
+                    </p>
                   )}
                   {staffPhotoUrl && !uploadingStaffPhoto && (
                     <div className="flex items-center gap-2 text-[11px]">
@@ -1591,6 +1636,11 @@ export function InstituteWorkspace() {
             />
             {uploading && (
               <p className="mt-1.5 text-xs text-blue-700">Uploading document...</p>
+            )}
+            {docUploadError && (
+              <p className="mt-1.5 text-[11px] font-medium text-red-600">
+                {docUploadError}
+              </p>
             )}
             {documents.length > 0 && (
               <ul className="mt-2.5 space-y-1.5">

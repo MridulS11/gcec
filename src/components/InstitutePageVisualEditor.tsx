@@ -89,6 +89,7 @@ export function InstitutePageVisualEditor({
     onConfirm: () => void;
   } | null>(null);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
   const [editorError, setEditorError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const sessionUploadedUrlsRef = useRef<Set<string>>(new Set());
@@ -190,25 +191,38 @@ export function InstitutePageVisualEditor({
     e: React.ChangeEvent<HTMLInputElement>,
     target: "BANNER" | { sectionId: string },
   ) {
-    setEditorError(null);
+    const key = target === "BANNER" ? "BANNER" : target.sectionId;
+    setUploadErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setEditorError("Images must be JPG, PNG, or WEBP files.");
+      setUploadErrors((prev) => ({
+        ...prev,
+        [key]: "Images must be JPG, PNG, or WEBP files.",
+      }));
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      setEditorError(`"${file.name}" exceeds the 5 MB limit.`);
+      setUploadErrors((prev) => ({
+        ...prev,
+        [key]: `"${file.name}" exceeds the 5 MB limit.`,
+      }));
       return;
     }
     if (target !== "BANNER") {
       const sec = sections.find((s) => s.id === target.sectionId);
       if ((sec?.images?.items.length ?? 0) >= MAX_GRID_IMAGES) {
-        setEditorError(
-          `Maximum ${MAX_GRID_IMAGES} images allowed per image grid.`,
-        );
+        setUploadErrors((prev) => ({
+          ...prev,
+          [key]: `Maximum ${MAX_GRID_IMAGES} images allowed per image grid.`,
+        }));
         return;
       }
     }
@@ -220,7 +234,12 @@ export function InstitutePageVisualEditor({
     const { target } = pendingUpload;
     const key = target === "BANNER" ? "BANNER" : target.sectionId;
     setUploadingKey(key);
-    setEditorError(null);
+    setUploadErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
 
     try {
       const slot =
@@ -262,7 +281,8 @@ export function InstitutePageVisualEditor({
       setPendingUpload(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Image upload failed.";
-      setEditorError(msg);
+      setUploadErrors((prev) => ({ ...prev, [key]: msg }));
+      setPendingUpload(null);
       showSnackbar(msg, "error");
     } finally {
       setUploadingKey(null);
@@ -377,20 +397,27 @@ export function InstitutePageVisualEditor({
                 )}
 
                 {!previewMode && (
-                  <label className="absolute bottom-3 left-3 cursor-pointer rounded-lg bg-[#0B1F3A]/90 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#0B1F3A]">
-                    {uploadingKey === "BANNER"
-                      ? "Uploading..."
-                      : photoUrl
-                        ? "Change Banner"
-                        : "Upload Banner"}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      disabled={uploadingKey !== null}
-                      onChange={(e) => handleSelectImageFile(e, "BANNER")}
-                    />
-                  </label>
+                  <div className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] space-y-1.5">
+                    <label className="inline-block cursor-pointer rounded-lg bg-[#0B1F3A]/90 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#0B1F3A]">
+                      {uploadingKey === "BANNER"
+                        ? "Uploading..."
+                        : photoUrl
+                          ? "Change Banner"
+                          : "Upload Banner"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        disabled={uploadingKey !== null}
+                        onChange={(e) => handleSelectImageFile(e, "BANNER")}
+                      />
+                    </label>
+                    {uploadErrors.BANNER && (
+                      <p className="rounded-md bg-red-600/95 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm">
+                        {uploadErrors.BANNER}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -1161,6 +1188,11 @@ export function InstitutePageVisualEditor({
                                 />
                               </label>
                             </div>
+                            {uploadErrors[sec.id] && (
+                              <p className="text-[11px] font-medium text-red-600">
+                                {uploadErrors[sec.id]}
+                              </p>
+                            )}
 
                             {imgBlock.items.length === 0 ? (
                               <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-xs text-slate-500 dark:border-slate-700">

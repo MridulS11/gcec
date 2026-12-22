@@ -81,6 +81,7 @@ export function InstituteProfileSection({
     setSections(normalizeCustomSections(institute.customSections));
   }
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
   const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -102,21 +103,18 @@ export function InstituteProfileSection({
 
   function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     onError(null);
+    setPhotoUploadError(null);
     setLocalError(null);
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      const msg = "Institute image must be a JPG, PNG, or WEBP file.";
-      setLocalError(msg);
-      onError(msg);
+      setPhotoUploadError("Institute image must be a JPG, PNG, or WEBP file.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      const msg = `Image "${file.name}" exceeds the 5 MB limit.`;
-      setLocalError(msg);
-      onError(msg);
+      setPhotoUploadError(`Image "${file.name}" exceeds the 5 MB limit.`);
       return;
     }
 
@@ -125,6 +123,7 @@ export function InstituteProfileSection({
 
   async function handleConfirmPhotoEdit(payload: EditedImagePayload) {
     setUploadingPhoto(true);
+    setPhotoUploadError(null);
     setLocalError(null);
     onError(null);
     try {
@@ -134,6 +133,7 @@ export function InstituteProfileSection({
         slot: "institute_banner",
       });
       setPhotoUrl(result.url);
+      setPhotoUploadError(null);
       setPendingPhotoFile(null);
       showSnackbar(
         "Image converted to WebP (Original, Processed, WebP & Thumbnail saved). Click Save to publish.",
@@ -143,8 +143,8 @@ export function InstituteProfileSection({
         err instanceof Error
           ? err.message
           : "Failed to upload institute image.";
-      setLocalError(msg);
-      onError(msg);
+      setPhotoUploadError(msg);
+      setPendingPhotoFile(null);
       showSnackbar(msg, "error");
     } finally {
       setUploadingPhoto(false);
@@ -388,6 +388,11 @@ export function InstituteProfileSection({
                 {uploadingPhoto && (
                   <p className="text-[11px] font-medium text-blue-700">
                     Uploading image...
+                  </p>
+                )}
+                {photoUploadError && (
+                  <p className="text-[11px] font-medium text-red-600">
+                    {photoUploadError}
                   </p>
                 )}
                 {photoUrl && !uploadingPhoto && (

@@ -521,6 +521,13 @@ export function StudentOnboardingForm() {
     null,
   );
   const [uploadingSec, setUploadingSec] = useState(false);
+  const [secTranscriptError, setSecTranscriptError] = useState<string | null>(
+    null,
+  );
+  const [gradTranscriptError, setGradTranscriptError] = useState<string | null>(
+    null,
+  );
+  const [certUploadError, setCertUploadError] = useState<string | null>(null);
 
   // Section 3 (Optional): Graduation Academic Information (expandable below)
   const [includeGraduation, setIncludeGraduation] = useState(false);
@@ -1072,11 +1079,11 @@ export function StudentOnboardingForm() {
   async function uploadCertificateFile(
     e: React.ChangeEvent<HTMLInputElement>,
   ) {
-    setError(null);
+    setCertUploadError(null);
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > MAX_FILE_BYTES) {
-      setError(`"${file.name}" exceeds the 5 MB maximum file size.`);
+      setCertUploadError(`"${file.name}" exceeds the 5 MB maximum file size.`);
       e.target.value = "";
       return;
     }
@@ -1091,12 +1098,19 @@ export function StudentOnboardingForm() {
       const data = await res.json();
       if (!res.ok) {
         const msg = data.error || "Failed to upload certificate.";
-        setError(msg);
+        setCertUploadError(msg);
         showSnackbar(msg, "error");
         return;
       }
       setNewCertDoc(data.transcript);
       showSnackbar(`Uploaded certificate "${file.name}".`);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Network error while uploading certificate.";
+      setCertUploadError(msg);
+      showSnackbar(msg, "error");
     } finally {
       setUploadingCert(false);
       e.target.value = "";
@@ -1180,12 +1194,14 @@ export function StudentOnboardingForm() {
     e: React.ChangeEvent<HTMLInputElement>,
     target: "SECONDARY" | "GRADUATION",
   ) {
-    setError(null);
+    const setFieldErr =
+      target === "SECONDARY" ? setSecTranscriptError : setGradTranscriptError;
+    setFieldErr(null);
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > MAX_FILE_BYTES) {
-      setError(`"${file.name}" exceeds the 5 MB maximum file size.`);
+      setFieldErr(`"${file.name}" exceeds the 5 MB maximum file size.`);
       e.target.value = "";
       return;
     }
@@ -1204,12 +1220,20 @@ export function StudentOnboardingForm() {
       const data = await res.json();
       if (!res.ok) {
         const msg = data.error || "Failed to upload transcript.";
-        setError(msg);
+        setFieldErr(msg);
         showSnackbar(msg, "error");
         return;
       }
       setDoc(data.transcript);
+      setFieldErr(null);
       showSnackbar(`Uploaded transcript "${file.name}".`);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Network error while uploading transcript.";
+      setFieldErr(msg);
+      showSnackbar(msg, "error");
     } finally {
       setBusy(false);
       e.target.value = "";
@@ -1229,17 +1253,17 @@ export function StudentOnboardingForm() {
   }
 
   function handleStudentPhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    setError(null);
+    setFieldError("photoUrl", undefined);
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("Student photo must be a JPG, PNG, or WEBP image.");
+      setFieldError("photoUrl", "Student photo must be a JPG, PNG, or WEBP image.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      setError(`Photo "${file.name}" exceeds the 5 MB limit.`);
+      setFieldError("photoUrl", `Photo "${file.name}" exceeds the 5 MB limit.`);
       return;
     }
 
@@ -1248,7 +1272,7 @@ export function StudentOnboardingForm() {
 
   async function handleConfirmStudentPhotoEdit(payload: EditedImagePayload) {
     setUploadingPhoto(true);
-    setError(null);
+    setFieldError("photoUrl", undefined);
     try {
       const result = await uploadEditedImage({
         originalFile: payload.originalFile,
@@ -1256,6 +1280,7 @@ export function StudentOnboardingForm() {
         slot: "student_photo",
       });
       setStudentPhotoUrl(result.url);
+      setFieldError("photoUrl", undefined);
       setPendingPhotoFile(null);
       showSnackbar(
         "Student photo processed & saved in WebP (Original, Processed, WebP & Thumbnail).",
@@ -1263,7 +1288,8 @@ export function StudentOnboardingForm() {
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Photo upload failed.";
-      setError(msg);
+      setFieldError("photoUrl", msg);
+      setPendingPhotoFile(null);
       showSnackbar(msg, "error");
     } finally {
       setUploadingPhoto(false);
@@ -1305,9 +1331,10 @@ export function StudentOnboardingForm() {
     }
 
     if (!secTranscript) {
-      setError(
-        "Please upload your secondary school report card / transcript (max 5 MB).",
-      );
+      const msg =
+        "Please upload your secondary school report card / transcript (max 5 MB).";
+      setSecTranscriptError(msg);
+      setError(msg);
       return;
     }
 
@@ -1402,9 +1429,10 @@ export function StudentOnboardingForm() {
         return;
       }
       if (!gradTranscript) {
-        setError(
-          "Please upload your graduation transcript / marksheet (max 5 MB).",
-        );
+        const msg =
+          "Please upload your graduation transcript / marksheet (max 5 MB).";
+        setGradTranscriptError(msg);
+        setError(msg);
         return;
       }
       const gradResult = formatAndValidateSubjects(gradSubjects, {
@@ -2836,6 +2864,11 @@ export function StudentOnboardingForm() {
                               Uploading certificate...
                             </p>
                           )}
+                          {certUploadError && (
+                            <p className="mt-1 text-[11px] font-medium text-red-600">
+                              {certUploadError}
+                            </p>
+                          )}
                           {newCertDoc && (
                             <p className="mt-1 text-[11px] font-semibold text-emerald-700">
                               Attached: {newCertDoc.name}
@@ -3453,7 +3486,13 @@ export function StudentOnboardingForm() {
             <label className="block text-xs font-semibold text-slate-700">
               Student Photograph (Required · JPG / PNG / WEBP, max 5 MB)
             </label>
-            <div className="mt-1.5 flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div
+              className={`mt-1.5 flex flex-wrap items-center gap-4 rounded-xl border bg-slate-50/70 p-3.5 ${
+                fieldErrors.photoUrl
+                  ? "border-red-500 ring-1 ring-red-500/30"
+                  : "border-slate-200"
+              }`}
+            >
               {studentPhotoUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
@@ -3506,6 +3545,11 @@ export function StudentOnboardingForm() {
                 )}
               </div>
             </div>
+            {fieldErrors.photoUrl && (
+              <p className="mt-1 text-[11px] font-medium text-red-600">
+                {fieldErrors.photoUrl}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -3825,6 +3869,11 @@ export function StudentOnboardingForm() {
           {uploadingSec && (
             <p className="mt-1 text-xs text-blue-700">
               Uploading secondary school transcript...
+            </p>
+          )}
+          {secTranscriptError && (
+            <p className="mt-1 text-[11px] font-medium text-red-600">
+              {secTranscriptError}
             </p>
           )}
           {secTranscript && (
@@ -4202,6 +4251,11 @@ export function StudentOnboardingForm() {
               {uploadingGrad && (
                 <p className="mt-1 text-xs text-blue-700">
                   Uploading graduation transcript...
+                </p>
+              )}
+              {gradTranscriptError && (
+                <p className="mt-1 text-[11px] font-medium text-red-600">
+                  {gradTranscriptError}
                 </p>
               )}
               {gradTranscript && (

@@ -133,6 +133,7 @@ export function InviteNotifications() {
     fieldErrors,
     scheduleValidation,
     validateAll,
+    setFieldError,
     clearErrors,
   } = useDelayedFieldValidation<"fullName" | "phone" | "address" | "photoUrl">({
     fullName: () => {
@@ -361,17 +362,17 @@ export function InviteNotifications() {
   }
 
   function handleStaffPhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    setFormError(null);
+    setFieldError("photoUrl", undefined);
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setFormError("Profile photo must be a JPG, PNG, or WEBP image.");
+      setFieldError("photoUrl", "Profile photo must be a JPG, PNG, or WEBP image.");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setFormError(`Photo "${file.name}" exceeds the 5 MB limit.`);
+      setFieldError("photoUrl", `Photo "${file.name}" exceeds the 5 MB limit.`);
       return;
     }
 
@@ -380,7 +381,7 @@ export function InviteNotifications() {
 
   async function handleConfirmStaffPhotoEdit(payload: EditedImagePayload) {
     setUploadingPhoto(true);
-    setFormError(null);
+    setFieldError("photoUrl", undefined);
     try {
       const result = await uploadEditedImage({
         originalFile: payload.originalFile,
@@ -388,12 +389,14 @@ export function InviteNotifications() {
         slot: "staff_photo",
       });
       setPhotoUrl(result.url);
+      setFieldError("photoUrl", undefined);
       setPendingPhotoFile(null);
       showSnackbar("Profile photo processed & saved in WebP.");
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Photo upload failed.";
-      setFormError(msg);
+      setFieldError("photoUrl", msg);
+      setPendingPhotoFile(null);
       showSnackbar(msg, "error");
     } finally {
       setUploadingPhoto(false);
@@ -825,7 +828,13 @@ export function InviteNotifications() {
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
                       Profile Photo (Required · JPG / PNG / WEBP, max 5 MB)
                     </label>
-                    <div className="mt-1.5 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                    <div
+                      className={`mt-1.5 flex items-center gap-3 rounded-xl border bg-slate-50 p-2.5 ${
+                        fieldErrors.photoUrl
+                          ? "border-red-500 ring-1 ring-red-500/30"
+                          : "border-slate-200"
+                      }`}
+                    >
                       {photoUrl ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
@@ -862,6 +871,11 @@ export function InviteNotifications() {
                         )}
                       </div>
                     </div>
+                    {fieldErrors.photoUrl && (
+                      <p className="mt-1 text-[11px] font-medium text-red-600">
+                        {fieldErrors.photoUrl}
+                      </p>
+                    )}
                   </div>
                 )}
 
