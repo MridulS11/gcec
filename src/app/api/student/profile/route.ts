@@ -510,6 +510,10 @@ const PatchStudentSchema = z.discriminatedUnion("action", [
     referralId: z.number().int().positive(),
   }),
   z.object({
+    action: z.literal("REJECT_OFFER"),
+    referralId: z.number().int().positive(),
+  }),
+  z.object({
     action: z.literal("SAVE_PREFERENCES"),
     mappings: z
       .array(AppliedMappingSchema)
@@ -753,6 +757,31 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true, profile: updated });
   }
 
+  if (parsed.data.action === "REJECT_OFFER") {
+    const [rejected] = await db
+      .update(studentReferrals)
+      .set({
+        status: "DECLINED",
+      })
+      .where(
+        and(
+          eq(studentReferrals.id, parsed.data.referralId),
+          eq(studentReferrals.studentId, profile.id),
+          eq(studentReferrals.status, "OFFERED"),
+        ),
+      )
+      .returning();
+
+    if (!rejected) {
+      return NextResponse.json(
+        { error: "Pending offer not found." },
+        { status: 404 },
+      );
+    }
+
+    return NextResponse.json({ ok: true, referral: rejected });
+  }
+
   const [accepted] = await db
     .update(studentReferrals)
     .set({
@@ -776,7 +805,7 @@ export async function PATCH(req: NextRequest) {
   }
 
   // Mark any other offers for this student as DECLINED
-  await db
+  const declinedOthers = await db
     .update(studentReferrals)
     .set({ status: "DECLINED" })
     .where(
@@ -785,7 +814,12 @@ export async function PATCH(req: NextRequest) {
         eq(studentReferrals.status, "OFFERED"),
         ne(studentReferrals.id, accepted.id),
       ),
-    );
+    )
+    .returning({ id: studentReferrals.id });
 
-  return NextResponse.json({ ok: true, referral: accepted });
+  return NextResponse.json({
+    ok: true,
+    referral: accepted,
+    autoRejectedCount: declinedOthers.length,
+  });
 }

@@ -158,7 +158,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
   - **Explore & Apply** → *Explore Institutes* (`StudentExploreInstitutes.tsx`, Grid/List views, location/course filters, clickable cards) | *Apply & Preferences* (hierarchical mapping: Institute → Course → Scholarship, Course → Institute → Scholarship, Scholarship → Course+Institute).
   - **Edit Profile** — Editable **Courses of Interest (1–5)**, Certifications (rendered inside Merit Credentials), and Extracurriculars. The entire Edit Profile section **freezes automatically** (client + server `403`) once the student has been referred to an institute.
   - **Application History** — Server-paginated preference submission history.
-  - **Referrals Received** — Institute referrals and extended admission offers with accept action.
+  - **Referrals Received** — Institute referrals and extended admission offers with accept and reject actions (both requiring clean UX; rejecting uses `ConfirmDeleteModal`, and accepting one offer automatically rejects all other pending offers with `autoRejectedCount` reported in the snackbar). Declined offers also appear as `"Offer Rejected"` in the 7-day notification feed.
 - **Institute Detail Page (`/student/institutes/[id]`, `StudentInstituteDetailView.tsx`):**
   - Natural inline webpage rendering for custom sections (`InstituteSectionRenderer.tsx`).
   - **Eligible Scholarships** displayed directly below general info.

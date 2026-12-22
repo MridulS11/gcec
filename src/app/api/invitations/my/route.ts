@@ -133,6 +133,17 @@ export async function GET() {
             category: "REFERRAL",
             statusLabel: "Accepted",
           });
+        } else if (row.status === "DECLINED") {
+          notifications.push({
+            id: `student-declined-${row.id}`,
+            title: `Offer Rejected: ${row.instituteName}`,
+            message: `Admission offer from ${row.instituteCode} was rejected.`,
+            createdAt: eventDate.toISOString(),
+            href: "/student?tab=REFERRALS",
+            targetTab: "REFERRALS",
+            category: "REFERRAL",
+            statusLabel: "Rejected",
+          });
         } else {
           notifications.push({
             id: `student-referral-${row.id}`,

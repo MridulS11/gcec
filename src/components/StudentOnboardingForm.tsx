@@ -279,6 +279,9 @@ export function StudentOnboardingForm() {
   const [acceptingReferralId, setAcceptingReferralId] = useState<number | null>(
     null,
   );
+  const [rejectingReferralId, setRejectingReferralId] = useState<number | null>(
+    null,
+  );
   const [activeTab, setActiveTab] = useState<StudentTab>(() => {
     if (typeof window === "undefined") return "EXPLORE";
     const t = new URLSearchParams(window.location.search).get("tab");
@@ -967,10 +970,38 @@ export function StudentOnboardingForm() {
         showSnackbar(msg, "error");
         return;
       }
-      showSnackbar("Admission offer accepted!");
+      const autoRejected = Number(data.autoRejectedCount) || 0;
+      showSnackbar(
+        autoRejected > 0
+          ? `Admission offer accepted! ${autoRejected} other pending offer${autoRejected === 1 ? "" : "s"} automatically rejected.`
+          : "Admission offer accepted!",
+      );
       await Promise.all([loadProfile(), fetchReferralsPage()]);
     } finally {
       setAcceptingReferralId(null);
+    }
+  }
+
+  async function handleRejectOffer(referralId: number) {
+    setError(null);
+    setRejectingReferralId(referralId);
+    try {
+      const res = await fetch("/api/student/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "REJECT_OFFER", referralId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to reject offer.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      showSnackbar("Admission offer rejected.");
+      await Promise.all([loadProfile(), fetchReferralsPage()]);
+    } finally {
+      setRejectingReferralId(null);
     }
   }
 
@@ -3357,8 +3388,8 @@ export function StudentOnboardingForm() {
                         />
                       </div>
 
-                      <DataListContainer minWidthClass="min-w-[680px]">
-                        <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.8fr)_130px_140px]">
+                      <DataListContainer minWidthClass="min-w-[740px]">
+                        <DataListHeader columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.8fr)_130px_220px]">
                           <DataListHeaderCell label="Scholarship" sortable />
                           <DataListHeaderCell label="Timeline" sortable />
                           <DataListHeaderCell label="Status" sortable />
@@ -3369,7 +3400,7 @@ export function StudentOnboardingForm() {
                           {group.items.map((ref) => (
                             <DataListRow
                               key={ref.id}
-                              columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.8fr)_130px_140px]"
+                              columnsClass="grid-cols-[minmax(190px,2fr)_minmax(180px,1.8fr)_130px_220px]"
                             >
                               <DataListCell
                                 primary={
@@ -3410,21 +3441,51 @@ export function StudentOnboardingForm() {
                                           ? "danger"
                                           : "warning"
                                   }
-                                  label={ref.status}
+                                  label={
+                                    ref.status === "DECLINED"
+                                      ? "Rejected"
+                                      : ref.status
+                                  }
                                 />
                               </div>
-                              <div className="flex justify-end">
+                              <div className="flex justify-end gap-2">
                                 {ref.status === "OFFERED" ? (
-                                  <button
-                                    type="button"
-                                    disabled={acceptingReferralId === ref.id}
-                                    onClick={() => handleAcceptOffer(ref.id)}
-                                    className="rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-                                  >
-                                    {acceptingReferralId === ref.id
-                                      ? "Accepting..."
-                                      : "Accept Offer"}
-                                  </button>
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        acceptingReferralId === ref.id ||
+                                        rejectingReferralId === ref.id
+                                      }
+                                      onClick={() =>
+                                        setPendingConfirm({
+                                          title: "Reject Admission Offer",
+                                          itemName: `the admission offer from ${ref.instituteName}`,
+                                          confirmLabel: "Reject Offer",
+                                          onConfirm: () =>
+                                            void handleRejectOffer(ref.id),
+                                        })
+                                      }
+                                      className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-900/50"
+                                    >
+                                      {rejectingReferralId === ref.id
+                                        ? "Rejecting..."
+                                        : "Reject Offer"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        acceptingReferralId === ref.id ||
+                                        rejectingReferralId === ref.id
+                                      }
+                                      onClick={() => handleAcceptOffer(ref.id)}
+                                      className="rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                                    >
+                                      {acceptingReferralId === ref.id
+                                        ? "Accepting..."
+                                        : "Accept Offer"}
+                                    </button>
+                                  </>
                                 ) : (
                                   <span className="text-xs text-slate-400">
                                     —

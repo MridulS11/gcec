@@ -157,6 +157,8 @@ export function InviteNotifications() {
     },
   });
   const [submitting, setSubmitting] = useState(false);
+  const [rejectingOffer, setRejectingOffer] = useState(false);
+  const [confirmRejectOffer, setConfirmRejectOffer] = useState(false);
 
   const triggerBellAlert = useCallback(() => {
     setBellAnimating(false);
@@ -350,7 +352,12 @@ export function InviteNotifications() {
       }
       setActiveOffer(null);
       setListOpen(false);
-      showSnackbar("Admission offer accepted!");
+      const autoRejected = Number(data.autoRejectedCount) || 0;
+      showSnackbar(
+        autoRejected > 0
+          ? `Admission offer accepted! ${autoRejected} other pending offer${autoRejected === 1 ? "" : "s"} automatically rejected.`
+          : "Admission offer accepted!",
+      );
       await loadInvites();
       router.refresh();
       if (window.location.pathname.startsWith("/student")) {
@@ -358,6 +365,40 @@ export function InviteNotifications() {
       }
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleRejectStudentOffer() {
+    if (!activeOffer) return;
+    setFormError(null);
+    setRejectingOffer(true);
+    try {
+      const res = await fetch("/api/student/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "REJECT_OFFER",
+          referralId: activeOffer.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data.error || "Failed to reject admission offer.";
+        setFormError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setConfirmRejectOffer(false);
+      setActiveOffer(null);
+      setListOpen(false);
+      showSnackbar("Admission offer rejected.");
+      await loadInvites();
+      router.refresh();
+      if (window.location.pathname.startsWith("/student")) {
+        window.location.reload();
+      }
+    } finally {
+      setRejectingOffer(false);
     }
   }
 
@@ -960,7 +1001,7 @@ export function InviteNotifications() {
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || rejectingOffer}
                 onClick={() => setActiveOffer(null)}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
@@ -968,7 +1009,15 @@ export function InviteNotifications() {
               </button>
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || rejectingOffer}
+                onClick={() => setConfirmRejectOffer(true)}
+                className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-900/50"
+              >
+                {rejectingOffer ? "Rejecting..." : "Reject Offer"}
+              </button>
+              <button
+                type="button"
+                disabled={submitting || rejectingOffer}
                 onClick={handleAcceptStudentOffer}
                 className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
               >
@@ -999,6 +1048,19 @@ export function InviteNotifications() {
           setConfirmRemovePhoto(false);
           void deleteUploadedImages([urlToDelete]);
         }}
+      />
+      <ConfirmDeleteModal
+        open={confirmRejectOffer}
+        title="Reject Admission Offer"
+        itemName={
+          activeOffer
+            ? `the admission offer from ${activeOffer.instituteName}`
+            : "this admission offer"
+        }
+        confirmLabel="Reject Offer"
+        busy={rejectingOffer}
+        onCancel={() => setConfirmRejectOffer(false)}
+        onConfirm={() => void handleRejectStudentOffer()}
       />
     </div>
   );
