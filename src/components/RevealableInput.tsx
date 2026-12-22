@@ -57,7 +57,7 @@ export function RevealableInput({
       const dx = e.clientX - cx;
       const dy = e.clientY - cy;
       const angle = Math.atan2(dy, dx);
-      const dist = Math.min(2.2, Math.hypot(dx, dy) / 45);
+      const dist = Math.min(2.5, Math.hypot(dx, dy) / 45);
       setPupil({
         x: Math.cos(angle) * dist,
         y: Math.sin(angle) * dist,
@@ -128,35 +128,35 @@ export function RevealableInput({
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              className="h-5 w-5"
+              className="h-6 w-6"
             >
               {/* Raised eyebrow */}
               <path
                 strokeLinecap="round"
-                strokeWidth="1.9"
-                d="M4.2 6.6Q12 3.2 19.8 6.6"
+                strokeWidth="1.8"
+                d="M3.5 5.2Q12 1.8 20.5 5.2"
               />
               {/* Open eye contour */}
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth="1.75"
-                d="M2.5 14Q12 7.8 21.5 14Q12 20.2 2.5 14Z"
+                d="M1.5 14Q12 6.2 22.5 14Q12 21.8 1.5 14Z"
               />
               {/* Cursor-tracking iris */}
               <circle
                 cx={12 + pupil.x * 0.45}
                 cy={14 + pupil.y * 0.45}
-                r="3.1"
+                r="3.9"
                 stroke="currentColor"
-                strokeWidth="1.4"
+                strokeWidth="1.45"
                 fill="none"
               />
               {/* Cursor-tracking pupil */}
               <circle
                 cx={12 + pupil.x}
                 cy={14 + pupil.y}
-                r="1.5"
+                r="1.9"
                 fill="currentColor"
                 stroke="none"
               />
@@ -166,26 +166,26 @@ export function RevealableInput({
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              className="h-5 w-5"
+              className="h-6 w-6"
             >
               {/* Relaxed eyebrow */}
               <path
                 strokeLinecap="round"
-                strokeWidth="1.9"
-                d="M4.2 8.2Q12 5.2 19.8 8.2"
+                strokeWidth="1.8"
+                d="M3.5 6.8Q12 3.6 20.5 6.8"
               />
               {/* Closed eyelid */}
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth="1.85"
-                d="M2.8 13.4Q12 19 21.2 13.4"
+                d="M1.8 13.4Q12 20.4 22.2 13.4"
               />
               {/* Downward eyelashes */}
               <path
                 strokeLinecap="round"
                 strokeWidth="1.55"
-                d="M6.4 15.6L5.1 17.9M10 16.9L9.4 19.5M14 16.9L14.6 19.5M17.6 15.6L18.9 17.9"
+                d="M5.8 16.1L4.3 18.8M9.8 17.6L9.1 20.6M14.2 17.6L14.9 20.6M18.2 16.1L19.7 18.8"
               />
             </svg>
           )}
