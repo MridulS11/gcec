@@ -558,17 +558,6 @@ export function A2AWorkspace({
                       <span>{item.label}</span>
                     </span>
                     <span className="flex items-center gap-1.5">
-                      {typeof item.badge === "number" && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            currentTab === item.id
-                              ? "bg-amber-400 text-slate-950"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
                       {hasSubs && (
                         <svg
                           viewBox="0 0 20 20"
@@ -587,6 +576,17 @@ export function A2AWorkspace({
                             clipRule="evenodd"
                           />
                         </svg>
+                      )}
+                      {typeof item.badge === "number" && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            currentTab === item.id
+                              ? "bg-amber-400 text-slate-950"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
                       )}
                     </span>
                   </button>
