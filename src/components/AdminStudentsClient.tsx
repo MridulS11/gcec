@@ -245,6 +245,21 @@ export function AdminStudentsClient({
     Record<number, boolean>
   >({});
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [pendingDuplicateRefer, setPendingDuplicateRefer] = useState<{
+    studentId: number;
+    studentName: string;
+    applicantId: string;
+    instituteIds: number[];
+    scholarshipId: number | null;
+    courseByInstitute: Record<string, number>;
+    duplicates: {
+      instituteName: string;
+      instituteCode: string;
+      courseTitle: string;
+      scholarshipLabel: string;
+      previousStatus: string;
+    }[];
+  } | null>(null);
   const [reviewTarget, setReviewTarget] = useState<StudentRecord | null>(null);
   const [reviewComment, setReviewComment] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
@@ -867,6 +882,82 @@ export function AdminStudentsClient({
     });
   }
 
+  async function executeRefer(
+    studentId: number,
+    selectedIds: number[],
+    scholarshipId: number | null,
+    courseByInstitute: Record<string, number>,
+    confirmDuplicateMapping: boolean,
+  ) {
+    setBusyId(studentId);
+    try {
+      const res = await fetch("/api/a2a/students", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "REFER",
+          studentId,
+          instituteIds: selectedIds,
+          scholarshipId,
+          courseByInstitute,
+          confirmDuplicateMapping,
+        }),
+      });
+      const data = await res.json();
+      if (
+        res.status === 409 &&
+        data.requiresConfirmation &&
+        Array.isArray(data.duplicateMappings)
+      ) {
+        const studentRecord =
+          validated.find((item) => item.id === studentId) ??
+          pending.find((item) => item.id === studentId);
+        setPendingDuplicateRefer({
+          studentId,
+          studentName: studentRecord?.fullName || "This student",
+          applicantId: studentRecord?.applicantId || "",
+          instituteIds: selectedIds,
+          scholarshipId,
+          courseByInstitute,
+          duplicates: data.duplicateMappings.map(
+            (d: {
+              instituteName: string;
+              instituteCode: string;
+              courseTitle: string;
+              scholarshipTitle: string | null;
+              scholarshipPercentage: number | null;
+              previousStatus: string;
+            }) => ({
+              instituteName: d.instituteName,
+              instituteCode: d.instituteCode,
+              courseTitle: d.courseTitle,
+              scholarshipLabel: d.scholarshipTitle
+                ? `${d.scholarshipTitle}${d.scholarshipPercentage != null ? ` (${d.scholarshipPercentage}%)` : ""}`
+                : "No scholarship / Merit Seat Only",
+              previousStatus: d.previousStatus,
+            }),
+          ),
+        });
+        return;
+      }
+      if (!res.ok) {
+        const msg = data.error || "Failed to refer student.";
+        setReferErrorByStudent((prev) => ({ ...prev, [studentId]: msg }));
+        showSnackbar(msg, "error");
+        return;
+      }
+      setPendingDuplicateRefer(null);
+      setSelectedInstIdsByStudent((prev) => ({ ...prev, [studentId]: [] }));
+      setSelectedCourseByStudentInst((prev) => ({ ...prev, [studentId]: {} }));
+      setSuccessMsg("Student referred to selected institute(s).");
+      showSnackbar("Student referred to selected institute(s).");
+      await loadStudents();
+      if (onActivity) await onActivity();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleRefer(studentId: number) {
     setError(null);
     setSuccessMsg(null);
@@ -890,7 +981,9 @@ export function AdminStudentsClient({
     for (const instId of selectedIds) {
       const inst = institutes.find((i) => i.id === instId);
       const instOffered = inst?.offeredCourses ?? [];
-      const picked = courseSelections[instId] || 0;
+      const picked =
+        courseSelections[instId] ||
+        (instOffered.length === 1 ? instOffered[0].id : 0);
       if (instOffered.length > 0 && !picked) {
         setReferErrorByStudent((prev) => ({
           ...prev,
@@ -904,35 +997,64 @@ export function AdminStudentsClient({
     }
 
     const scholarshipId = selectedScholarshipByStudent[studentId] || null;
-    setBusyId(studentId);
-    try {
-      const res = await fetch("/api/a2a/students", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "REFER",
+    const studentRecord =
+      validated.find((item) => item.id === studentId) ??
+      pending.find((item) => item.id === studentId);
+    const chosenScholarship = scholarshipId
+      ? scholarships.find((sch) => sch.id === scholarshipId)
+      : null;
+
+    if (studentRecord?.referrals?.length) {
+      const duplicates = selectedIds
+        .map((instId) => {
+          const pickedCourseId = courseByInstitute[String(instId)] ?? null;
+          const existing = studentRecord.referrals.find(
+            (ref) =>
+              ref.instituteId === instId &&
+              (ref.courseId ?? null) === (pickedCourseId ?? null) &&
+              (ref.scholarshipId ?? null) === (scholarshipId ?? null),
+          );
+          if (!existing || existing.status === "ACCEPTED") return null;
+          const inst = institutes.find((i) => i.id === instId);
+          const courseObj = pickedCourseId
+            ? inst?.offeredCourses?.find((c) => c.id === pickedCourseId)
+            : null;
+          return {
+            instituteName: inst?.name || existing.instituteName,
+            instituteCode: inst?.instituteCode || existing.instituteCode,
+            courseTitle:
+              courseObj?.title ||
+              existing.courseTitle ||
+              "General / Unspecified Course",
+            scholarshipLabel: chosenScholarship
+              ? `${chosenScholarship.title} (${chosenScholarship.percentage}%)`
+              : "No scholarship / Merit Seat Only",
+            previousStatus: existing.status,
+          };
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null);
+
+      if (duplicates.length > 0) {
+        setPendingDuplicateRefer({
           studentId,
+          studentName: studentRecord.fullName,
+          applicantId: studentRecord.applicantId,
           instituteIds: selectedIds,
           scholarshipId,
           courseByInstitute,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const msg = data.error || "Failed to refer student.";
-        setReferErrorByStudent((prev) => ({ ...prev, [studentId]: msg }));
-        showSnackbar(msg, "error");
+          duplicates,
+        });
         return;
       }
-      setSelectedInstIdsByStudent((prev) => ({ ...prev, [studentId]: [] }));
-      setSelectedCourseByStudentInst((prev) => ({ ...prev, [studentId]: {} }));
-      setSuccessMsg("Student referred to selected institute(s).");
-      showSnackbar("Student referred to selected institute(s).");
-      await loadStudents();
-      if (onActivity) await onActivity();
-    } finally {
-      setBusyId(null);
     }
+
+    await executeRefer(
+      studentId,
+      selectedIds,
+      scholarshipId,
+      courseByInstitute,
+      false,
+    );
   }
 
   if (loading) {
@@ -1768,6 +1890,98 @@ export function AdminStudentsClient({
           />
         </DataListShell>
       )}
+      {/* Confirm Duplicate Mapping Re-Referral Modal */}
+      {pendingDuplicateRefer && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Re-Referral"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#0b1629]">
+            <div>
+              <h3 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
+                Confirm Re-Referral
+              </h3>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {pendingDuplicateRefer.studentName}
+                  {pendingDuplicateRefer.applicantId
+                    ? ` (${pendingDuplicateRefer.applicantId})`
+                    : ""}
+                </span>{" "}
+                has already been referred with the exact same institute, course,
+                and scholarship mapping. Proceeding will send a fresh referral
+                to the institute and reset its status to{" "}
+                <span className="font-semibold">REFERRED</span>.
+              </p>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs dark:border-amber-900/60 dark:bg-amber-950/40">
+              {pendingDuplicateRefer.duplicates.map((dup, idx) => (
+                <div
+                  key={`${dup.instituteCode}-${idx}`}
+                  className={
+                    idx > 0
+                      ? "border-t border-amber-200/80 pt-2 dark:border-amber-900/60"
+                      : ""
+                  }
+                >
+                  <p className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                    {dup.instituteName} ({dup.instituteCode})
+                  </p>
+                  <p className="text-slate-700 dark:text-slate-300">
+                    Course:{" "}
+                    <span className="font-semibold">{dup.courseTitle}</span>
+                  </p>
+                  <p className="text-slate-700 dark:text-slate-300">
+                    Scholarship:{" "}
+                    <span className="font-semibold">
+                      {dup.scholarshipLabel}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                    Previous Status:{" "}
+                    {dup.previousStatus === "DECLINED"
+                      ? "Rejected"
+                      : dup.previousStatus}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={busyId === pendingDuplicateRefer.studentId}
+                onClick={() => setPendingDuplicateRefer(null)}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busyId === pendingDuplicateRefer.studentId}
+                onClick={() =>
+                  void executeRefer(
+                    pendingDuplicateRefer.studentId,
+                    pendingDuplicateRefer.instituteIds,
+                    pendingDuplicateRefer.scholarshipId,
+                    pendingDuplicateRefer.courseByInstitute,
+                    true,
+                  )
+                }
+                className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                {busyId === pendingDuplicateRefer.studentId
+                  ? "Referring..."
+                  : "Proceed & Refer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Mark Application for Review Modal */}
       {reviewTarget && (
         <div

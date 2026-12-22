@@ -378,6 +378,7 @@ const ActionSchema = z.discriminatedUnion("action", [
     courseByInstitute: z
       .record(z.string(), z.number().int().positive())
       .optional(),
+    confirmDuplicateMapping: z.boolean().optional(),
   }),
 ]);
 
@@ -547,7 +548,41 @@ export async function PATCH(req: NextRequest) {
     coursesByInstId.set(c.instituteId, list);
   }
 
+  const existingReferrals = await db
+    .select()
+    .from(studentReferrals)
+    .where(
+      and(
+        eq(studentReferrals.studentId, student.id),
+        inArray(
+          studentReferrals.instituteId,
+          targetInsts.map((i) => i.id),
+        ),
+      ),
+    );
+  const existingByInstId = new Map<
+    number,
+    (typeof existingReferrals)[number]
+  >();
+  for (const ref of existingReferrals) {
+    existingByInstId.set(ref.instituteId, ref);
+  }
+
   const chosenCoursesLog: string[] = [];
+  const plannedReferrals: {
+    inst: (typeof targetInsts)[number];
+    chosenCourse: (typeof activeInstCourses)[number] | null;
+  }[] = [];
+  const duplicateMappings: {
+    instituteId: number;
+    instituteName: string;
+    instituteCode: string;
+    courseTitle: string;
+    scholarshipTitle: string | null;
+    scholarshipPercentage: number | null;
+    previousStatus: string;
+  }[] = [];
+
   for (const inst of targetInsts) {
     const instCourses = coursesByInstId.get(inst.id) ?? [];
     const requestedCourseId = parsed.data.courseByInstitute?.[String(inst.id)];
@@ -573,12 +608,55 @@ export async function PATCH(req: NextRequest) {
       chosenCourse = instCourses[0];
     }
 
+    const existing = existingByInstId.get(inst.id);
+    if (existing?.status === "ACCEPTED") {
+      return NextResponse.json(
+        {
+          error: `${student.fullName} has already accepted an admission offer from ${inst.name}.`,
+        },
+        { status: 400 },
+      );
+    }
+
+    if (
+      existing &&
+      (existing.courseId ?? null) === (chosenCourse?.id ?? null) &&
+      (existing.scholarshipId ?? null) === (scholarshipRow?.id ?? null)
+    ) {
+      duplicateMappings.push({
+        instituteId: inst.id,
+        instituteName: inst.name,
+        instituteCode: inst.instituteCode,
+        courseTitle: chosenCourse?.title ?? "General / Unspecified Course",
+        scholarshipTitle: scholarshipRow?.title ?? null,
+        scholarshipPercentage: scholarshipRow?.percentage ?? null,
+        previousStatus: existing.status,
+      });
+    }
+
     if (chosenCourse) {
       chosenCoursesLog.push(`${inst.instituteCode}: ${chosenCourse.title}`);
     } else {
       chosenCoursesLog.push(inst.instituteCode);
     }
 
+    plannedReferrals.push({ inst, chosenCourse });
+  }
+
+  if (duplicateMappings.length > 0 && !parsed.data.confirmDuplicateMapping) {
+    return NextResponse.json(
+      {
+        requiresConfirmation: true,
+        duplicateMappings,
+        error:
+          "Student has already been referred with the same institute, course, and scholarship mapping.",
+      },
+      { status: 409 },
+    );
+  }
+
+  const now = new Date();
+  for (const { inst, chosenCourse } of plannedReferrals) {
     await db
       .insert(studentReferrals)
       .values({
@@ -592,6 +670,7 @@ export async function PATCH(req: NextRequest) {
         scholarshipPercentage: scholarshipRow?.percentage ?? null,
         status: "REFERRED",
         referredByEmail: session.email,
+        referredAt: now,
       })
       .onConflictDoUpdate({
         target: [studentReferrals.studentId, studentReferrals.instituteId],
@@ -602,7 +681,11 @@ export async function PATCH(req: NextRequest) {
           scholarshipId: scholarshipRow?.id ?? null,
           scholarshipTitle: scholarshipRow?.title ?? null,
           scholarshipPercentage: scholarshipRow?.percentage ?? null,
+          status: "REFERRED",
           referredByEmail: session.email,
+          referredAt: now,
+          offeredAt: null,
+          acceptedAt: null,
         },
       });
   }

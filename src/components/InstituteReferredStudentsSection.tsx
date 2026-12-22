@@ -741,7 +741,11 @@ export function InstituteReferredStudentsSection({
                   <div>
                     <DataListStatusBadge
                       tone={statusTone}
-                      label={st.referralStatus || "REFERRED"}
+                      label={
+                        st.referralStatus === "DECLINED"
+                          ? "Rejected"
+                          : st.referralStatus || "REFERRED"
+                      }
                     />
                   </div>
                   <DataListActionsMenu
