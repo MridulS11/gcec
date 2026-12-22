@@ -220,6 +220,12 @@ export function InstituteWorkspace() {
   const [confirmDeleteDept, setConfirmDeleteDept] =
     useState<DepartmentRecord | null>(null);
   const [deletingDept, setDeletingDept] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    itemName: string;
+    confirmLabel?: string;
+    onConfirm: () => void;
+  } | null>(null);
   const [activeSubDeptParentId, setActiveSubDeptParentId] = useState<
     number | null
   >(null);
@@ -769,7 +775,15 @@ export function InstituteWorkspace() {
                     type="button"
                     disabled={withdrawingRequestId === myPendingRequests[0].id}
                     onClick={() =>
-                      void handleWithdrawJoinRequest(myPendingRequests[0].id)
+                      setPendingConfirm({
+                        title: "Pull Back Joining Request",
+                        itemName: `your joining request to ${myPendingRequests[0].instituteName} (${myPendingRequests[0].instituteCode})`,
+                        confirmLabel: "Pull Back Request",
+                        onConfirm: () =>
+                          void handleWithdrawJoinRequest(
+                            myPendingRequests[0].id,
+                          ),
+                      })
                     }
                     className="rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                   >
@@ -840,6 +854,17 @@ export function InstituteWorkspace() {
               </span>
             </button>
           </div>
+          <ConfirmDeleteModal
+            open={pendingConfirm !== null}
+            title={pendingConfirm?.title || "Confirm Removal"}
+            itemName={pendingConfirm?.itemName || ""}
+            confirmLabel={pendingConfirm?.confirmLabel || "Remove"}
+            onCancel={() => setPendingConfirm(null)}
+            onConfirm={() => {
+              pendingConfirm?.onConfirm();
+              setPendingConfirm(null);
+            }}
+          />
         </div>
       );
     }
@@ -1001,7 +1026,13 @@ export function InstituteWorkspace() {
                             type="button"
                             disabled={withdrawingRequestId === reqRow.id}
                             onClick={() =>
-                              void handleWithdrawJoinRequest(reqRow.id)
+                              setPendingConfirm({
+                                title: "Pull Back Joining Request",
+                                itemName: `your joining request to ${reqRow.instituteName} (${reqRow.instituteCode})`,
+                                confirmLabel: "Pull Back Request",
+                                onConfirm: () =>
+                                  void handleWithdrawJoinRequest(reqRow.id),
+                              })
                             }
                             className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                           >
@@ -1017,6 +1048,17 @@ export function InstituteWorkspace() {
               </div>
             )}
           </div>
+          <ConfirmDeleteModal
+            open={pendingConfirm !== null}
+            title={pendingConfirm?.title || "Confirm Removal"}
+            itemName={pendingConfirm?.itemName || ""}
+            confirmLabel={pendingConfirm?.confirmLabel || "Remove"}
+            onCancel={() => setPendingConfirm(null)}
+            onConfirm={() => {
+              pendingConfirm?.onConfirm();
+              setPendingConfirm(null);
+            }}
+          />
         </div>
       );
     }
@@ -1162,7 +1204,14 @@ export function InstituteWorkspace() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setInstitutePhotoUrl("")}
+                        onClick={() =>
+                          setPendingConfirm({
+                            title: "Remove Institute Photo",
+                            itemName: "the uploaded institute photo / logo",
+                            confirmLabel: "Remove Photo",
+                            onConfirm: () => setInstitutePhotoUrl(""),
+                          })
+                        }
                         className="font-semibold text-red-600 hover:underline"
                       >
                         Remove
@@ -1208,7 +1257,14 @@ export function InstituteWorkspace() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setStaffPhotoUrl("")}
+                        onClick={() =>
+                          setPendingConfirm({
+                            title: "Remove Staff Photo",
+                            itemName: "the uploaded onboarding staff photo",
+                            confirmLabel: "Remove Photo",
+                            onConfirm: () => setStaffPhotoUrl(""),
+                          })
+                        }
                         className="font-semibold text-red-600 hover:underline"
                       >
                         Remove
@@ -1285,6 +1341,18 @@ export function InstituteWorkspace() {
           uploading={uploadingInstPhoto || uploadingStaffPhoto}
           onCancel={() => setPendingImageEdit(null)}
           onConfirm={handleConfirmImageEdit}
+        />
+
+        <ConfirmDeleteModal
+          open={pendingConfirm !== null}
+          title={pendingConfirm?.title || "Confirm Removal"}
+          itemName={pendingConfirm?.itemName || ""}
+          confirmLabel={pendingConfirm?.confirmLabel || "Remove"}
+          onCancel={() => setPendingConfirm(null)}
+          onConfirm={() => {
+            pendingConfirm?.onConfirm();
+            setPendingConfirm(null);
+          }}
         />
       </div>
     );
@@ -1710,11 +1778,20 @@ export function InstituteWorkspace() {
                                               <button
                                                 type="button"
                                                 onClick={() =>
-                                                  setSubDeptRows((prev) =>
-                                                    prev.filter(
-                                                      (_, i) => i !== idx,
-                                                    ),
-                                                  )
+                                                  setPendingConfirm({
+                                                    title:
+                                                      "Remove Sub-Department Row",
+                                                    itemName:
+                                                      subDeptRows[idx]?.name.trim() ||
+                                                      `Sub-Department ${idx + 1}`,
+                                                    confirmLabel: "Remove Row",
+                                                    onConfirm: () =>
+                                                      setSubDeptRows((prev) =>
+                                                        prev.filter(
+                                                          (_, i) => i !== idx,
+                                                        ),
+                                                      ),
+                                                  })
                                                 }
                                                 className="rounded-lg border border-slate-200 px-2.5 text-xs text-slate-500 hover:bg-slate-50"
                                               >
@@ -2020,6 +2097,17 @@ export function InstituteWorkspace() {
                 onRefresh={loadData}
               />
             )}
+          <ConfirmDeleteModal
+            open={pendingConfirm !== null}
+            title={pendingConfirm?.title || "Confirm Removal"}
+            itemName={pendingConfirm?.itemName || ""}
+            confirmLabel={pendingConfirm?.confirmLabel || "Remove"}
+            onCancel={() => setPendingConfirm(null)}
+            onConfirm={() => {
+              pendingConfirm?.onConfirm();
+              setPendingConfirm(null);
+            }}
+          />
         </div>
       </div>
     </div>

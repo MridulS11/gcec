@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { ConfirmDeleteModal } from "./ActionModal";
 import {
   MAX_CUSTOM_SECTIONS,
   MAX_GRID_IMAGES,
@@ -79,6 +80,12 @@ export function InstitutePageVisualEditor({
 }: InstitutePageVisualEditorProps) {
   const [previewMode, setPreviewMode] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    itemName: string;
+    confirmLabel?: string;
+    onConfirm: () => void;
+  } | null>(null);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -511,7 +518,14 @@ export function InstitutePageVisualEditor({
                         </button>
                         <button
                           type="button"
-                          onClick={() => removeSection(sec.id)}
+                          onClick={() =>
+                            setPendingConfirm({
+                              title: "Remove Section",
+                              itemName: sec.title.trim() || `Section ${idx + 1}`,
+                              confirmLabel: "Remove Section",
+                              onConfirm: () => removeSection(sec.id),
+                            })
+                          }
                           className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
                         >
                           Remove
@@ -614,9 +628,23 @@ export function InstitutePageVisualEditor({
                                       <button
                                         type="button"
                                         onClick={() =>
-                                          applyBlocks(
-                                            blocks.filter((_, i) => i !== bIdx),
-                                          )
+                                          setPendingConfirm({
+                                            title:
+                                              block.kind === "POINTS"
+                                                ? "Remove Bullet Points Block"
+                                                : "Remove Paragraph Block",
+                                            itemName:
+                                              block.kind === "POINTS"
+                                                ? `bullet points block (${block.items.length} point${block.items.length === 1 ? "" : "s"})`
+                                                : "this paragraph block",
+                                            confirmLabel: "Remove Block",
+                                            onConfirm: () =>
+                                              applyBlocks(
+                                                blocks.filter(
+                                                  (_, i) => i !== bIdx,
+                                                ),
+                                              ),
+                                          })
                                         }
                                         className="rounded border border-red-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
                                       >
@@ -687,20 +715,30 @@ export function InstitutePageVisualEditor({
                                             <button
                                               type="button"
                                               onClick={() =>
-                                                applyBlocks(
-                                                  blocks.map((b, i) =>
-                                                    i === bIdx &&
-                                                    b.kind === "POINTS"
-                                                      ? {
-                                                          ...b,
-                                                          items: b.items.filter(
-                                                            (_, pi) =>
-                                                              pi !== ptIdx,
-                                                          ),
-                                                        }
-                                                      : b,
-                                                  ),
-                                                )
+                                                setPendingConfirm({
+                                                  title: "Remove Bullet Point",
+                                                  itemName:
+                                                    pt.trim() ||
+                                                    `Point ${ptIdx + 1}`,
+                                                  confirmLabel: "Remove Point",
+                                                  onConfirm: () =>
+                                                    applyBlocks(
+                                                      blocks.map((b, i) =>
+                                                        i === bIdx &&
+                                                        b.kind === "POINTS"
+                                                          ? {
+                                                              ...b,
+                                                              items:
+                                                                b.items.filter(
+                                                                  (_, pi) =>
+                                                                    pi !==
+                                                                    ptIdx,
+                                                                ),
+                                                            }
+                                                          : b,
+                                                      ),
+                                                    ),
+                                                })
                                               }
                                               className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-500 hover:bg-red-50 hover:text-red-600 dark:border-slate-700 dark:bg-slate-800"
                                             >
@@ -876,24 +914,40 @@ export function InstitutePageVisualEditor({
                                               type="button"
                                               title="Remove column"
                                               onClick={() =>
-                                                updateSection(sec.id, (s) => {
-                                                  const cur = s.table ?? {
-                                                    headers,
-                                                    rows,
-                                                  };
-                                                  return {
-                                                    ...s,
-                                                    table: {
-                                                      headers: cur.headers.filter(
-                                                        (_, i) => i !== colIdx,
-                                                      ),
-                                                      rows: cur.rows.map((r) =>
-                                                        r.filter(
-                                                          (_, i) => i !== colIdx,
-                                                        ),
-                                                      ),
-                                                    },
-                                                  };
+                                                setPendingConfirm({
+                                                  title: "Remove Table Column",
+                                                  itemName:
+                                                    h.trim() ||
+                                                    `Column ${colIdx + 1}`,
+                                                  confirmLabel: "Remove Column",
+                                                  onConfirm: () =>
+                                                    updateSection(
+                                                      sec.id,
+                                                      (s) => {
+                                                        const cur = s.table ?? {
+                                                          headers,
+                                                          rows,
+                                                        };
+                                                        return {
+                                                          ...s,
+                                                          table: {
+                                                            headers:
+                                                              cur.headers.filter(
+                                                                (_, i) =>
+                                                                  i !== colIdx,
+                                                              ),
+                                                            rows: cur.rows.map(
+                                                              (r) =>
+                                                                r.filter(
+                                                                  (_, i) =>
+                                                                    i !==
+                                                                    colIdx,
+                                                                ),
+                                                            ),
+                                                          },
+                                                        };
+                                                      },
+                                                    ),
                                                 })
                                               }
                                               className="shrink-0 rounded px-1.5 py-1 text-[10px] text-red-600 hover:bg-red-50"
@@ -955,20 +1009,27 @@ export function InstitutePageVisualEditor({
                                             type="button"
                                             title="Remove row"
                                             onClick={() =>
-                                              updateSection(sec.id, (s) => {
-                                                const cur = s.table ?? {
-                                                  headers,
-                                                  rows,
-                                                };
-                                                return {
-                                                  ...s,
-                                                  table: {
-                                                    headers: cur.headers,
-                                                    rows: cur.rows.filter(
-                                                      (_, ri) => ri !== rowIdx,
-                                                    ),
-                                                  },
-                                                };
+                                              setPendingConfirm({
+                                                title: "Remove Table Row",
+                                                itemName: `Row ${rowIdx + 1}`,
+                                                confirmLabel: "Remove Row",
+                                                onConfirm: () =>
+                                                  updateSection(sec.id, (s) => {
+                                                    const cur = s.table ?? {
+                                                      headers,
+                                                      rows,
+                                                    };
+                                                    return {
+                                                      ...s,
+                                                      table: {
+                                                        headers: cur.headers,
+                                                        rows: cur.rows.filter(
+                                                          (_, ri) =>
+                                                            ri !== rowIdx,
+                                                        ),
+                                                      },
+                                                    };
+                                                  }),
                                               })
                                             }
                                             className="rounded px-1.5 py-1 text-[10px] text-red-600 hover:bg-red-50"
@@ -1157,15 +1218,25 @@ export function InstitutePageVisualEditor({
                                         <button
                                           type="button"
                                           onClick={() =>
-                                            updateSection(sec.id, (s) => ({
-                                              ...s,
-                                              images: {
-                                                ...imgBlock,
-                                                items: imgBlock.items.filter(
-                                                  (it) => it.id !== img.id,
-                                                ),
-                                              },
-                                            }))
+                                            setPendingConfirm({
+                                              title: "Remove Image from Grid",
+                                              itemName:
+                                                img.caption?.trim() ||
+                                                `Image ${imgIdx + 1}`,
+                                              confirmLabel: "Remove Image",
+                                              onConfirm: () =>
+                                                updateSection(sec.id, (s) => ({
+                                                  ...s,
+                                                  images: {
+                                                    ...imgBlock,
+                                                    items:
+                                                      imgBlock.items.filter(
+                                                        (it) =>
+                                                          it.id !== img.id,
+                                                      ),
+                                                  },
+                                                })),
+                                            })
                                           }
                                           className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-red-700"
                                         >
@@ -1347,6 +1418,18 @@ export function InstitutePageVisualEditor({
         uploading={uploadingKey !== null}
         onCancel={() => setPendingUpload(null)}
         onConfirm={handleConfirmImageEdit}
+      />
+
+      <ConfirmDeleteModal
+        open={pendingConfirm !== null}
+        title={pendingConfirm?.title || "Confirm Removal"}
+        itemName={pendingConfirm?.itemName || ""}
+        confirmLabel={pendingConfirm?.confirmLabel || "Remove"}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          pendingConfirm?.onConfirm();
+          setPendingConfirm(null);
+        }}
       />
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { ConfirmDeleteModal } from "./ActionModal";
 import {
   getParagraphBlocks,
   getSectionTypeLabel,
@@ -84,6 +85,12 @@ export function InstituteProfileSection({
   const [localError, setLocalError] = useState<string | null>(null);
   const [expandedSectionIds, setExpandedSectionIds] = useState<string[]>([]);
   const [visualEditorOpen, setVisualEditorOpen] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    itemName: string;
+    confirmLabel?: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   function toggleSection(id: string) {
     setExpandedSectionIds((prev) =>
@@ -372,7 +379,14 @@ export function InstituteProfileSection({
                 {photoUrl && !uploadingPhoto && (
                   <button
                     type="button"
-                    onClick={() => setPhotoUrl("")}
+                    onClick={() =>
+                      setPendingConfirm({
+                        title: "Remove Institute Image",
+                        itemName: "the institute banner image",
+                        confirmLabel: "Remove Image",
+                        onConfirm: () => setPhotoUrl(""),
+                      })
+                    }
                     className="text-xs font-semibold text-red-600 hover:underline"
                   >
                     Remove image
@@ -490,7 +504,14 @@ export function InstituteProfileSection({
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleRemoveSection(sec.id)}
+                            onClick={() =>
+                              setPendingConfirm({
+                                title: "Remove Section",
+                                itemName: sec.title.trim() || `Section ${idx + 1}`,
+                                confirmLabel: "Remove Section",
+                                onConfirm: () => handleRemoveSection(sec.id),
+                              })
+                            }
                             className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
                           >
                             Remove
@@ -614,6 +635,17 @@ export function InstituteProfileSection({
           setSections(normalizeCustomSections(institute.customSections));
           setLocalError(null);
           setVisualEditorOpen(false);
+        }}
+      />
+      <ConfirmDeleteModal
+        open={pendingConfirm !== null}
+        title={pendingConfirm?.title || "Confirm Removal"}
+        itemName={pendingConfirm?.itemName || ""}
+        confirmLabel={pendingConfirm?.confirmLabel || "Remove"}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          pendingConfirm?.onConfirm();
+          setPendingConfirm(null);
         }}
       />
     </div>

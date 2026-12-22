@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { ConfirmDeleteModal } from "./ActionModal";
 
 export interface MapperCourseSummary {
   id: number;
@@ -264,6 +265,10 @@ export function CourseMapperModal({
     () => new Map(),
   );
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [confirmDeleteRow, setConfirmDeleteRow] = useState<{
+    clientKey: string;
+    label: string;
+  } | null>(null);
 
   const cellRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const csvInputRef = useRef<HTMLInputElement | null>(null);
@@ -1347,7 +1352,15 @@ export function CourseMapperModal({
                             <button
                               type="button"
                               title="Delete row"
-                              onClick={() => handleDeleteRow(row.clientKey)}
+                              onClick={() =>
+                                setConfirmDeleteRow({
+                                  clientKey: row.clientKey,
+                                  label:
+                                    [row.subjectCode.trim(), row.subjectName.trim()]
+                                      .filter(Boolean)
+                                      .join(" · ") || "this subject row",
+                                })
+                              }
                               className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50"
                             >
                               ×
@@ -1440,6 +1453,17 @@ export function CourseMapperModal({
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={confirmDeleteRow !== null}
+        title="Delete Subject Row"
+        itemName={confirmDeleteRow?.label || ""}
+        confirmLabel="Delete Row"
+        onCancel={() => setConfirmDeleteRow(null)}
+        onConfirm={() => {
+          if (confirmDeleteRow) handleDeleteRow(confirmDeleteRow.clientKey);
+          setConfirmDeleteRow(null);
+        }}
+      />
     </div>
   );
 }

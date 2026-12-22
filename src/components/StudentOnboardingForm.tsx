@@ -6,6 +6,7 @@ import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
+import { ConfirmDeleteModal } from "./ActionModal";
 import {
   ImageEditorModal,
   uploadEditedImage,
@@ -236,6 +237,12 @@ export function StudentOnboardingForm() {
   );
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    itemName: string;
+    confirmLabel?: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   // Edit Profile: Certifications & Extracurriculars
   const [certifications, setCertifications] = useState<CertificationItem[]>([]);
@@ -2229,9 +2236,15 @@ export function StudentOnboardingForm() {
                             type="button"
                             aria-label={`Remove ${m.courseTitle} at ${m.instituteName}`}
                             onClick={() =>
-                              setDraftMappings((prev) =>
-                                prev.filter((item) => item.key !== m.key),
-                              )
+                              setPendingConfirm({
+                                title: "Remove Application Preference",
+                                itemName: `${m.courseTitle} at ${m.instituteName}`,
+                                confirmLabel: "Remove",
+                                onConfirm: () =>
+                                  setDraftMappings((prev) =>
+                                    prev.filter((item) => item.key !== m.key),
+                                  ),
+                              })
                             }
                             className="shrink-0 rounded px-1.5 py-0.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
                           >
@@ -2309,9 +2322,15 @@ export function StudentOnboardingForm() {
                             <button
                               type="button"
                               onClick={() =>
-                                setCertifications((prev) =>
-                                  prev.filter((c) => c.id !== cert.id),
-                                )
+                                setPendingConfirm({
+                                  title: "Remove Certification",
+                                  itemName: cert.title,
+                                  confirmLabel: "Remove Certification",
+                                  onConfirm: () =>
+                                    setCertifications((prev) =>
+                                      prev.filter((c) => c.id !== cert.id),
+                                    ),
+                                })
                               }
                               className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
                             >
@@ -2409,9 +2428,15 @@ export function StudentOnboardingForm() {
                             <button
                               type="button"
                               onClick={() =>
-                                setExtracurriculars((prev) =>
-                                  prev.filter((e) => e.id !== ext.id),
-                                )
+                                setPendingConfirm({
+                                  title: "Remove Extracurricular Activity",
+                                  itemName: ext.activity,
+                                  confirmLabel: "Remove Activity",
+                                  onConfirm: () =>
+                                    setExtracurriculars((prev) =>
+                                      prev.filter((e) => e.id !== ext.id),
+                                    ),
+                                })
                               }
                               className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
                             >
@@ -2738,6 +2763,17 @@ export function StudentOnboardingForm() {
             )}
           </div>
         </div>
+        <ConfirmDeleteModal
+          open={pendingConfirm !== null}
+          title={pendingConfirm?.title || "Confirm Removal"}
+          itemName={pendingConfirm?.itemName || ""}
+          confirmLabel={pendingConfirm?.confirmLabel || "Remove"}
+          onCancel={() => setPendingConfirm(null)}
+          onConfirm={() => {
+            pendingConfirm?.onConfirm();
+            setPendingConfirm(null);
+          }}
+        />
       </div>
     );
   }
@@ -2920,7 +2956,14 @@ export function StudentOnboardingForm() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setStudentPhotoUrl("")}
+                      onClick={() =>
+                        setPendingConfirm({
+                          title: "Remove Student Photo",
+                          itemName: "your uploaded profile photo",
+                          confirmLabel: "Remove Photo",
+                          onConfirm: () => setStudentPhotoUrl(""),
+                        })
+                      }
                       className="font-semibold text-red-600 hover:underline"
                     >
                       Remove
@@ -3192,9 +3235,16 @@ export function StudentOnboardingForm() {
                   <button
                     type="button"
                     onClick={() =>
-                      setSecSubjects((prev) =>
-                        prev.filter((_, i) => i !== idx),
-                      )
+                      setPendingConfirm({
+                        title: "Remove Subject Row",
+                        itemName:
+                          row.subject.trim() || `Secondary Subject ${idx + 1}`,
+                        confirmLabel: "Remove Subject",
+                        onConfirm: () =>
+                          setSecSubjects((prev) =>
+                            prev.filter((_, i) => i !== idx),
+                          ),
+                      })
                     }
                     className="rounded-lg border border-slate-200 px-2.5 text-xs text-slate-500 hover:bg-slate-50"
                   >
@@ -3247,7 +3297,18 @@ export function StudentOnboardingForm() {
           </div>
           <button
             type="button"
-            onClick={() => setIncludeGraduation((prev) => !prev)}
+            onClick={() => {
+              if (includeGraduation) {
+                setPendingConfirm({
+                  title: "Remove Graduation Section",
+                  itemName: "your graduation academic information",
+                  confirmLabel: "Remove Section",
+                  onConfirm: () => setIncludeGraduation(false),
+                });
+              } else {
+                setIncludeGraduation(true);
+              }
+            }}
             className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
               includeGraduation
                 ? "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
@@ -3529,9 +3590,17 @@ export function StudentOnboardingForm() {
                       <button
                         type="button"
                         onClick={() =>
-                          setGradSubjects((prev) =>
-                            prev.filter((_, i) => i !== idx),
-                          )
+                          setPendingConfirm({
+                            title: "Remove Subject Row",
+                            itemName:
+                              row.subject.trim() ||
+                              `Graduation Subject ${idx + 1}`,
+                            confirmLabel: "Remove Subject",
+                            onConfirm: () =>
+                              setGradSubjects((prev) =>
+                                prev.filter((_, i) => i !== idx),
+                              ),
+                          })
                         }
                         className="rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-500 hover:bg-slate-50"
                       >
@@ -3593,6 +3662,18 @@ export function StudentOnboardingForm() {
         uploading={uploadingPhoto}
         onCancel={() => setPendingPhotoFile(null)}
         onConfirm={handleConfirmStudentPhotoEdit}
+      />
+
+      <ConfirmDeleteModal
+        open={pendingConfirm !== null}
+        title={pendingConfirm?.title || "Confirm Removal"}
+        itemName={pendingConfirm?.itemName || ""}
+        confirmLabel={pendingConfirm?.confirmLabel || "Remove"}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          pendingConfirm?.onConfirm();
+          setPendingConfirm(null);
+        }}
       />
     </div>
   );

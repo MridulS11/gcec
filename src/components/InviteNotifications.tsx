@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { showSnackbar } from "@/lib/snackbar";
+import { ConfirmDeleteModal } from "./ActionModal";
 import {
   ImageEditorModal,
   uploadEditedImage,
@@ -43,6 +44,7 @@ export function InviteNotifications() {
   const [photoUrl, setPhotoUrl] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
+  const [confirmRemovePhoto, setConfirmRemovePhoto] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -507,7 +509,7 @@ export function InviteNotifications() {
                         {photoUrl && !uploadingPhoto && (
                           <button
                             type="button"
-                            onClick={() => setPhotoUrl("")}
+                            onClick={() => setConfirmRemovePhoto(true)}
                             className="text-[11px] font-semibold text-red-600 hover:underline"
                           >
                             Remove photo
@@ -618,6 +620,17 @@ export function InviteNotifications() {
         uploading={uploadingPhoto}
         onCancel={() => setPendingPhotoFile(null)}
         onConfirm={handleConfirmStaffPhotoEdit}
+      />
+      <ConfirmDeleteModal
+        open={confirmRemovePhoto}
+        title="Remove Profile Photo"
+        itemName="your uploaded profile photo"
+        confirmLabel="Remove Photo"
+        onCancel={() => setConfirmRemovePhoto(false)}
+        onConfirm={() => {
+          setPhotoUrl("");
+          setConfirmRemovePhoto(false);
+        }}
       />
     </div>
   );
