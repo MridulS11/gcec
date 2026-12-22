@@ -204,7 +204,7 @@ export function StudentInstituteDetailView({
   const customSections = normalizeCustomSections(institute.customSections);
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-6 py-8">
+    <div className="mx-auto w-full max-w-6xl space-y-6 px-3.5 py-5 sm:px-6 sm:py-8">
       <div>
         <Link
           href="/student"
@@ -290,7 +290,7 @@ export function StudentInstituteDetailView({
                     }
                     target="_blank"
                     rel="noreferrer"
-                    className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                    className="break-all font-semibold text-blue-700 hover:underline dark:text-blue-400"
                   >
                     {institute.website}
                   </a>

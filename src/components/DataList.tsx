@@ -12,7 +12,7 @@ export function DataListShell({
 }) {
   return (
     <section
-      className={`w-full rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629] ${className}`}
+      className={`w-full rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 lg:p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629] ${className}`}
     >
       {children}
     </section>
@@ -29,7 +29,7 @@ export function DataListContainer({
   className?: string;
 }) {
   return (
-    <div className={`overflow-x-auto ${className}`}>
+    <div className={`overflow-x-auto touch-pan-x ${className}`}>
       <div className={minWidthClass}>{children}</div>
     </div>
   );

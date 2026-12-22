@@ -24,21 +24,24 @@ export async function A2ASubpageShell({
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
       <div className="border-b border-slate-800 bg-[#0B1F3A] text-slate-200">
-        <div className="mx-auto flex max-w-full items-center justify-between px-6 py-1.5 text-[11px]">
-          <span className="inline-flex items-center gap-2 font-medium">
+        <div className="mx-auto flex max-w-full items-center justify-between gap-2 px-3.5 py-1.5 text-[11px] sm:px-6">
+          <span className="inline-flex shrink-0 items-center gap-2 font-medium">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-            GCEC · A2A Super-Admin Workspace
+            <span className="hidden sm:inline">GCEC · A2A Super-Admin Workspace</span>
+            <span className="sm:hidden">GCEC · A2A Admin</span>
           </span>
-          <span className="font-semibold text-amber-300">{session.email}</span>
+          <span className="min-w-0 truncate font-semibold text-amber-300">
+            {session.email}
+          </span>
         </div>
       </div>
 
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-full items-center justify-between px-6 py-3.5">
-          <Link href="/" className="focus:outline-none">
+        <div className="mx-auto flex max-w-full items-center justify-between gap-2 px-3.5 py-2.5 sm:gap-3 sm:px-6 sm:py-3.5">
+          <Link href="/" className="min-w-0 focus:outline-none">
             <GcecLogo />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <ThemeToggle />
             <InviteNotifications />
             <LogoutButton redirectTo="/a2a-admin/login" />
@@ -73,21 +76,24 @@ export async function A2ASidebarShell({
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
       <div className="border-b border-slate-800 bg-[#0B1F3A] text-slate-200">
-        <div className="mx-auto flex max-w-full items-center justify-between px-6 py-1.5 text-[11px]">
-          <span className="inline-flex items-center gap-2 font-medium">
+        <div className="mx-auto flex max-w-full items-center justify-between gap-2 px-3.5 py-1.5 text-[11px] sm:px-6">
+          <span className="inline-flex shrink-0 items-center gap-2 font-medium">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-            GCEC · A2A Super-Admin Workspace
+            <span className="hidden sm:inline">GCEC · A2A Super-Admin Workspace</span>
+            <span className="sm:hidden">GCEC · A2A Admin</span>
           </span>
-          <span className="font-semibold text-amber-300">{session.email}</span>
+          <span className="min-w-0 truncate font-semibold text-amber-300">
+            {session.email}
+          </span>
         </div>
       </div>
 
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-full items-center justify-between px-6 py-3.5">
-          <Link href="/" className="focus:outline-none">
+        <div className="mx-auto flex max-w-full items-center justify-between gap-2 px-3.5 py-2.5 sm:gap-3 sm:px-6 sm:py-3.5">
+          <Link href="/" className="min-w-0 focus:outline-none">
             <GcecLogo />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <ThemeToggle />
             <InviteNotifications />
             <LogoutButton redirectTo="/a2a-admin/login" />

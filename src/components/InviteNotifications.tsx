@@ -273,7 +273,7 @@ export function InviteNotifications() {
 
       {/* Dropdown List */}
       {listOpen && (
-        <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+        <div className="absolute right-0 top-full z-40 mt-2 max-h-[75dvh] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
           <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Notifications
           </p>
@@ -323,8 +323,8 @@ export function InviteNotifications() {
 
       {/* Accept / Reject + Personal Info Dialog Box */}
       {activeInvite && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-2.5 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-6">
             <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-900">
               {acceptStep === "REVIEW"
                 ? "Institute Membership Invitation"
@@ -545,8 +545,8 @@ export function InviteNotifications() {
       )}
       {/* Student Admission Offer Dialog Box */}
       {activeOffer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-2.5 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-6">
             <span className="rounded-md bg-purple-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-purple-900">
               Admission Offer Extended
             </span>

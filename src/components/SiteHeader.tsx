@@ -15,12 +15,12 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md">
       {/* Main Navigation Bar */}
       <div className="border-b border-slate-200/90">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3.5">
-          <Link href="/" className="focus:outline-none">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3.5 py-3 sm:gap-7 sm:px-6 sm:py-3.5">
+          <Link href="/" className="min-w-0 focus:outline-none">
             <GcecLogo />
           </Link>
 
-          <div className="flex items-center gap-7">
+          <div className="flex shrink-0 items-center gap-3 sm:gap-7">
             <nav
               aria-label="Primary"
               className="hidden items-center gap-7 text-sm font-semibold text-slate-700 lg:flex"

@@ -76,7 +76,7 @@ export function HeroSlideshow() {
                 width={1000}
                 height={700}
                 priority={idx === 0}
-                className="h-[370px] w-full object-cover sm:h-[430px]"
+                className="h-[280px] w-full object-cover sm:h-[380px] lg:h-[430px]"
               />
             </div>
           ))}
@@ -117,7 +117,7 @@ export function HeroSlideshow() {
       </div>
 
       {/* Inset Box moved from Bottom-Left to Bottom-Right Edge — rotates with main slideshow */}
-      <div className="mt-4 w-48 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-xl sm:absolute sm:-bottom-6 sm:-right-5 sm:z-20 sm:mt-0">
+      <div className="mt-4 w-48 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-xl sm:absolute sm:-bottom-6 sm:-right-4 sm:z-20 sm:mt-0">
         <div className="relative h-28 w-full overflow-hidden">
           <div
             className="flex h-full transition-transform duration-700 ease-in-out"

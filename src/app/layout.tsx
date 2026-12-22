@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Sans, Fraunces } from "next/font/google";
 import { SnackbarHost } from "@/components/SnackbarHost";
 import "./globals.css";
@@ -13,6 +13,11 @@ const fraunces = Fraunces({
   subsets: ["latin"],
   style: ["normal", "italic"],
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   title: "A2A Portal — Global Cultural Exchange Council (GCEC)",
@@ -34,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col font-sans bg-white text-slate-900 dark:bg-[#07111f] dark:text-slate-100 transition-colors">
+      <body className="min-h-full flex flex-col overflow-x-clip font-sans bg-white text-slate-900 dark:bg-[#07111f] dark:text-slate-100 transition-colors">
         {children}
         <SnackbarHost />
       </body>

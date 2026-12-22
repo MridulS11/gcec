@@ -261,10 +261,10 @@ export function InstitutePageVisualEditor({
       role="dialog"
       aria-modal="true"
       aria-label="Institute Landing Page Visual Editor"
-      className="fixed inset-0 z-40 flex flex-col bg-slate-100 dark:bg-[#07111f]"
+      className="fixed inset-0 z-40 flex h-[100dvh] flex-col bg-slate-100 dark:bg-[#07111f]"
     >
       {/* Sticky Top Editor Toolbar */}
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3 shadow-xs dark:border-slate-800 dark:bg-[#0b1629]">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 bg-white px-3 py-2.5 shadow-xs sm:gap-3 sm:px-5 sm:py-3 dark:border-slate-800 dark:bg-[#0b1629]">
         <div className="flex flex-wrap items-center gap-3">
           <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-800 border border-blue-200 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300">
             Visual Page Editor
@@ -326,7 +326,7 @@ export function InstitutePageVisualEditor({
       {/* Scrollable Landing Page Canvas */}
       <div
         ref={canvasRef}
-        className="flex-1 overflow-y-auto px-4 py-6 sm:px-6"
+        className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6"
       >
         <div className="mx-auto w-full max-w-5xl space-y-6">
           {editorError && (

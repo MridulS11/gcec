@@ -6,9 +6,9 @@ export function GcecLogo({
   const isDark = variant === "dark";
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
       <div
-        className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+        className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border sm:h-10 sm:w-10 ${
           isDark
             ? "border-amber-400/30 bg-[#102a4c] text-amber-400"
             : "border-amber-500/30 bg-[#0B1F3A] text-amber-400 shadow-xs"
@@ -21,7 +21,7 @@ export function GcecLogo({
           strokeWidth="1.75"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="h-5 w-5"
+          className="h-4 w-4 sm:h-5 sm:w-5"
           aria-hidden="true"
         >
           <circle cx="12" cy="12" r="9" />
@@ -30,18 +30,18 @@ export function GcecLogo({
           <path d="M12 3a14.5 14.5 0 0 0 0 18" />
           <path d="M12 3a14.5 14.5 0 0 1 0 18" />
         </svg>
-        <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-amber-500" />
+        <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-white bg-amber-500 sm:h-2.5 sm:w-2.5" />
       </div>
-      <div>
+      <div className="min-w-0">
         <p
-          className={`text-[10px] font-bold uppercase tracking-[0.14em] ${
+          className={`truncate text-[9px] font-bold uppercase tracking-[0.1em] sm:text-[10px] sm:tracking-[0.14em] ${
             isDark ? "text-amber-400" : "text-amber-700"
           }`}
         >
           Global Cultural Exchange Council
         </p>
         <p
-          className={`text-base font-bold tracking-tight sm:text-lg ${
+          className={`truncate text-sm font-bold tracking-tight sm:text-lg ${
             isDark ? "text-white" : "text-[#0B1F3A]"
           }`}
         >

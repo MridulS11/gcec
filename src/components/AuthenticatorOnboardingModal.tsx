@@ -152,13 +152,13 @@ export function AuthenticatorOnboardingModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-2.5 sm:p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="authenticator-modal-title"
     >
       <div
-        className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl ${
+        className={`max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border p-4 shadow-2xl sm:p-6 ${
           dark
             ? "border-slate-700 bg-slate-900 text-slate-100"
             : "border-slate-200 bg-white text-slate-900"

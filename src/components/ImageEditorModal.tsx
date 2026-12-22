@@ -160,6 +160,8 @@ export function ImageEditorModal({
   }
 
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const frameHostRef = useRef<HTMLDivElement | null>(null);
+  const [hostWidth, setHostWidth] = useState<number>(0);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -175,15 +177,36 @@ export function ImageEditorModal({
     };
   }, [objectUrl]);
 
+  useEffect(() => {
+    const el = frameHostRef.current;
+    if (!el) return;
+    const update = () => {
+      setHostWidth(el.clientWidth || 0);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", update);
+      return () => window.removeEventListener("resize", update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [file]);
+
   if (!file || !objectUrl) return null;
 
   const busy = uploading || exporting;
+  const effectiveFrameWidth =
+    hostWidth > 0 ? Math.min(cfg.frameWidth, hostWidth) : cfg.frameWidth;
+  const effectiveFrameHeight = Math.round(
+    effectiveFrameWidth * (cfg.frameHeight / cfg.frameWidth),
+  );
   const baseScale = getBaseCoverScale(
     naturalSize.w,
     naturalSize.h,
     rotation,
-    cfg.frameWidth,
-    cfg.frameHeight,
+    effectiveFrameWidth,
+    effectiveFrameHeight,
   );
   const displayScale = baseScale * zoom;
 
@@ -198,8 +221,8 @@ export function ImageEditorModal({
         naturalSize.h,
         rotation,
         clampedZoom,
-        cfg.frameWidth,
-        cfg.frameHeight,
+        effectiveFrameWidth,
+        effectiveFrameHeight,
       ),
     );
   }
@@ -215,8 +238,8 @@ export function ImageEditorModal({
         naturalSize.h,
         nextRotation,
         zoom,
-        cfg.frameWidth,
-        cfg.frameHeight,
+        effectiveFrameWidth,
+        effectiveFrameHeight,
       ),
     );
   }
@@ -253,8 +276,8 @@ export function ImageEditorModal({
         naturalSize.h,
         rotation,
         zoom,
-        cfg.frameWidth,
-        cfg.frameHeight,
+        effectiveFrameWidth,
+        effectiveFrameHeight,
       ),
     );
   }
@@ -286,8 +309,8 @@ export function ImageEditorModal({
         return;
       }
 
-      const ratioX = cfg.exportWidth / cfg.frameWidth;
-      const ratioY = cfg.exportHeight / cfg.frameHeight;
+      const ratioX = cfg.exportWidth / effectiveFrameWidth;
+      const ratioY = cfg.exportHeight / effectiveFrameHeight;
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
@@ -338,9 +361,9 @@ export function ImageEditorModal({
       role="dialog"
       aria-modal="true"
       aria-label={title || cfg.label}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-2.5 sm:p-4 backdrop-blur-xs"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-[#0b1629]">
+      <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl sm:p-5 dark:border-slate-700 dark:bg-[#0b1629]">
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
           <div>
             <h3 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
@@ -363,7 +386,7 @@ export function ImageEditorModal({
         </div>
 
         {/* Interactive Crop / Position Frame */}
-        <div className="mt-4 flex flex-col items-center">
+        <div ref={frameHostRef} className="mt-4 flex w-full flex-col items-center">
           <div
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
@@ -371,8 +394,8 @@ export function ImageEditorModal({
             onPointerCancel={handlePointerUp}
             onWheel={handleWheel}
             style={{
-              width: cfg.frameWidth,
-              height: cfg.frameHeight,
+              width: effectiveFrameWidth,
+              height: effectiveFrameHeight,
               maxWidth: "100%",
             }}
             className="relative cursor-grab select-none overflow-hidden rounded-xl border border-slate-300 bg-slate-900 touch-none active:cursor-grabbing dark:border-slate-600"

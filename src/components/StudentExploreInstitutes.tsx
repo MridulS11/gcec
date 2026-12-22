@@ -118,7 +118,7 @@ export function StudentExploreInstitutes() {
       {/* Search, Course/Location Filters & View Switcher */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[200px] flex-1">
+          <div className="w-full min-w-0 sm:min-w-[200px] sm:flex-1">
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
               Search Institutes
             </label>

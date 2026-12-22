@@ -110,10 +110,10 @@ export function PortalDocumentModal({
       role="dialog"
       aria-modal="true"
       aria-label={doc.title}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-2.5 sm:p-4"
     >
-      <div className="flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+      <div className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="min-w-0">
             <h4 className="truncate text-sm font-bold text-[#0B1F3A]">
               {doc.title}
@@ -154,13 +154,13 @@ export function PortalDocumentModal({
             <img
               src={activeBlobUrl}
               alt={doc.fileName}
-              className="mx-auto max-h-[75vh] w-auto rounded-lg border border-slate-200 bg-white object-contain"
+              className="mx-auto max-h-[65dvh] w-auto rounded-lg border border-slate-200 bg-white object-contain sm:max-h-[75vh]"
             />
           ) : activeBlobUrl ? (
             <iframe
               src={activeBlobUrl}
               title={doc.title}
-              className="h-[75vh] w-full rounded-lg border border-slate-200 bg-white"
+              className="h-[65dvh] w-full rounded-lg border border-slate-200 bg-white sm:h-[75vh]"
             />
           ) : null}
         </div>
