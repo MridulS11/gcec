@@ -1,10 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, count, desc, eq, ilike, or } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { studentReferrals, studentSubmissions } from "@/db/schema";
+import {
+  courses,
+  instituteDepartments,
+  studentReferrals,
+  studentSubmissions,
+} from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
+  canAccessDepartment,
+  getAccessibleDepartmentIds,
+  isDepartmentScoped,
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
@@ -58,19 +66,42 @@ export async function GET(req: NextRequest) {
   const { page, pageSize, offset, pattern, isPaginated } =
     parsePaginationParams(req.nextUrl.searchParams, { defaultPageSize: 10 });
 
-  const baseCond = eq(studentReferrals.instituteId, ctx.institute.id);
-  const searchCond = pattern
-    ? or(
-        ilike(studentSubmissions.fullName, pattern),
-        ilike(studentSubmissions.applicantId, pattern),
-        ilike(studentSubmissions.email, pattern),
-        ilike(studentSubmissions.coursePreference, pattern),
-        ilike(studentReferrals.courseTitle, pattern),
-        ilike(studentReferrals.scholarshipTitle, pattern),
-        ilike(studentReferrals.status, pattern),
-      )
-    : undefined;
-  const whereClause = searchCond ? and(baseCond, searchCond) : baseCond;
+  const conditions: SQL[] = [eq(studentReferrals.instituteId, ctx.institute.id)];
+
+  if (isDepartmentScoped(ctx)) {
+    const allDepts = await db
+      .select({
+        id: instituteDepartments.id,
+        parentDepartmentId: instituteDepartments.parentDepartmentId,
+      })
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+    const accessibleDeptIds = getAccessibleDepartmentIds(ctx, allDepts);
+    if (accessibleDeptIds.length === 0) {
+      return isPaginated
+        ? NextResponse.json({
+            students: [],
+            pagination: buildPaginationMeta(1, pageSize, 0),
+          })
+        : NextResponse.json({ students: [] });
+    }
+    conditions.push(inArray(courses.instituteDepartmentId, accessibleDeptIds));
+  }
+
+  if (pattern) {
+    const searchCond = or(
+      ilike(studentSubmissions.fullName, pattern),
+      ilike(studentSubmissions.applicantId, pattern),
+      ilike(studentSubmissions.email, pattern),
+      ilike(studentSubmissions.coursePreference, pattern),
+      ilike(studentReferrals.courseTitle, pattern),
+      ilike(studentReferrals.scholarshipTitle, pattern),
+      ilike(studentReferrals.status, pattern),
+    );
+    if (searchCond) conditions.push(searchCond);
+  }
+  const whereClause = and(...conditions);
 
   if (!isPaginated) {
     const referralRows = await db
@@ -100,6 +131,7 @@ export async function GET(req: NextRequest) {
         studentSubmissions,
         eq(studentReferrals.studentId, studentSubmissions.id),
       )
+      .leftJoin(courses, eq(studentReferrals.courseId, courses.id))
       .where(whereClause)
       .orderBy(desc(studentReferrals.referredAt), desc(studentReferrals.id));
 
@@ -114,6 +146,7 @@ export async function GET(req: NextRequest) {
         studentSubmissions,
         eq(studentReferrals.studentId, studentSubmissions.id),
       )
+      .leftJoin(courses, eq(studentReferrals.courseId, courses.id))
       .where(whereClause),
     db
       .select({
@@ -142,6 +175,7 @@ export async function GET(req: NextRequest) {
         studentSubmissions,
         eq(studentReferrals.studentId, studentSubmissions.id),
       )
+      .leftJoin(courses, eq(studentReferrals.courseId, courses.id))
       .where(whereClause)
       .orderBy(desc(studentReferrals.referredAt), desc(studentReferrals.id))
       .limit(pageSize)
@@ -189,6 +223,51 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  const [referral] = await db
+    .select({
+      id: studentReferrals.id,
+      courseDepartmentId: courses.instituteDepartmentId,
+    })
+    .from(studentReferrals)
+    .leftJoin(courses, eq(studentReferrals.courseId, courses.id))
+    .where(
+      and(
+        eq(studentReferrals.id, parsed.data.referralId),
+        eq(studentReferrals.instituteId, ctx.institute.id),
+      ),
+    )
+    .limit(1);
+
+  if (!referral) {
+    return NextResponse.json(
+      { error: "Referral record not found for this institute." },
+      { status: 404 },
+    );
+  }
+
+  if (isDepartmentScoped(ctx)) {
+    const allDepts = await db
+      .select({
+        id: instituteDepartments.id,
+        parentDepartmentId: instituteDepartments.parentDepartmentId,
+      })
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+    if (
+      !referral.courseDepartmentId ||
+      !canAccessDepartment(ctx, referral.courseDepartmentId, allDepts)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "You can only extend offers for students referred to courses in your assigned department.",
+        },
+        { status: 403 },
+      );
+    }
+  }
+
   const [updated] = await db
     .update(studentReferrals)
     .set({
@@ -197,18 +276,11 @@ export async function PATCH(req: NextRequest) {
     })
     .where(
       and(
-        eq(studentReferrals.id, parsed.data.referralId),
+        eq(studentReferrals.id, referral.id),
         eq(studentReferrals.instituteId, ctx.institute.id),
       ),
     )
     .returning();
-
-  if (!updated) {
-    return NextResponse.json(
-      { error: "Referral record not found for this institute." },
-      { status: 404 },
-    );
-  }
 
   const [student] = await db
     .select({
@@ -229,7 +301,7 @@ export async function PATCH(req: NextRequest) {
     entityLabel: student
       ? `${student.fullName} (${student.applicantId})`
       : `Student #${updated.studentId}`,
-    departmentId: null,
+    departmentId: referral.courseDepartmentId ?? null,
     details: updated.scholarshipTitle
       ? `Extended admission offer with ${updated.scholarshipTitle} (${updated.scholarshipPercentage}%)`
       : "Extended admission offer",

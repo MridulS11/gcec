@@ -11,9 +11,17 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { db } from "@/db";
-import { instituteInvitations, instituteMembers } from "@/db/schema";
+import {
+  instituteDepartments,
+  instituteInvitations,
+  instituteMembers,
+} from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
+  extractDepartmentIds,
+  getAccessibleDepartmentIds,
+  isDepartmentScoped,
+  isScopedTargetWithinAccess,
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
@@ -48,6 +56,35 @@ export async function GET(req: NextRequest) {
   const deptIdParam = sp.get("departmentId");
 
   const conditions: SQL[] = [eq(instituteMembers.instituteId, ctx.institute.id)];
+  const deptScoped = isDepartmentScoped(ctx);
+  let accessibleDeptIds: number[] = [];
+
+  if (deptScoped) {
+    const allDepts = await db
+      .select({
+        id: instituteDepartments.id,
+        parentDepartmentId: instituteDepartments.parentDepartmentId,
+      })
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+    accessibleDeptIds = getAccessibleDepartmentIds(ctx, allDepts);
+    if (accessibleDeptIds.length === 0) {
+      return NextResponse.json({
+        members: [],
+        pagination: buildPaginationMeta(1, pageSize, 0),
+      });
+    }
+
+    conditions.push(eq(instituteMembers.accessLevel, "CUSTOM"));
+    const overlapCond = or(
+      ...accessibleDeptIds.map(
+        (id) =>
+          sql`${instituteMembers.scopedDepartmentIds} @> ${JSON.stringify([id])}::jsonb`,
+      ),
+    );
+    if (overlapCond) conditions.push(overlapCond);
+  }
 
   if (pattern) {
     const searchCond = or(
@@ -89,6 +126,12 @@ export async function GET(req: NextRequest) {
 
   if (deptIdParam && deptIdParam !== "ALL") {
     if (deptIdParam === "INSTITUTE_WIDE") {
+      if (deptScoped) {
+        return NextResponse.json({
+          members: [],
+          pagination: buildPaginationMeta(1, pageSize, 0),
+        });
+      }
       const wideCond = or(
         eq(instituteMembers.accessLevel, "SUPER_ADMIN"),
         eq(instituteMembers.accessLevel, "VC_REGISTRAR"),
@@ -101,13 +144,25 @@ export async function GET(req: NextRequest) {
         : deptIdParam;
       const parsedDept = Number.parseInt(numericDept, 10);
       if (Number.isFinite(parsedDept) && parsedDept > 0) {
-        const deptCond = or(
-          eq(instituteMembers.accessLevel, "SUPER_ADMIN"),
-          eq(instituteMembers.accessLevel, "VC_REGISTRAR"),
-          sql`jsonb_array_length(${instituteMembers.scopedDepartmentIds}) = 0`,
-          sql`${instituteMembers.scopedDepartmentIds} @> ${JSON.stringify([parsedDept])}::jsonb`,
-        );
-        if (deptCond) conditions.push(deptCond);
+        if (deptScoped) {
+          if (!accessibleDeptIds.includes(parsedDept)) {
+            return NextResponse.json({
+              members: [],
+              pagination: buildPaginationMeta(1, pageSize, 0),
+            });
+          }
+          conditions.push(
+            sql`${instituteMembers.scopedDepartmentIds} @> ${JSON.stringify([parsedDept])}::jsonb`,
+          );
+        } else {
+          const deptCond = or(
+            eq(instituteMembers.accessLevel, "SUPER_ADMIN"),
+            eq(instituteMembers.accessLevel, "VC_REGISTRAR"),
+            sql`jsonb_array_length(${instituteMembers.scopedDepartmentIds}) = 0`,
+            sql`${instituteMembers.scopedDepartmentIds} @> ${JSON.stringify([parsedDept])}::jsonb`,
+          );
+          if (deptCond) conditions.push(deptCond);
+        }
       }
     }
   }
@@ -200,6 +255,30 @@ export async function DELETE(req: NextRequest) {
       { error: "The institute creator (Super-Admin) cannot be removed." },
       { status: 403 },
     );
+  }
+
+  if (isDepartmentScoped(ctx)) {
+    const allDepts = await db
+      .select({
+        id: instituteDepartments.id,
+        parentDepartmentId: instituteDepartments.parentDepartmentId,
+      })
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+    if (
+      !isScopedTargetWithinAccess(
+        ctx,
+        target.accessLevel,
+        extractDepartmentIds(target.scopedDepartmentIds),
+        allDepts,
+      )
+    ) {
+      return NextResponse.json(
+        { error: "You can only remove members within your assigned department." },
+        { status: 403 },
+      );
+    }
   }
 
   const actorEmail = session.email.trim().toLowerCase();

@@ -1,5 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -13,7 +23,11 @@ import {
 import { getServerSession } from "@/lib/demo-session";
 import {
   FULL_PERMISSIONS,
+  canAccessDepartment,
+  extractDepartmentIds,
   generateNextMemberCode,
+  getAccessibleDepartmentIds,
+  isDepartmentScoped,
   normalizePermissions,
   recordInstituteActivity,
   resolveInstituteContext,
@@ -79,16 +93,46 @@ export async function GET(req: NextRequest) {
   );
 
   const baseCond = eq(instituteJoinRequests.instituteId, ctx.institute.id);
-  const searchCond = pattern
-    ? or(
-        ilike(instituteJoinRequests.applicantName, pattern),
-        ilike(instituteJoinRequests.applicantEmail, pattern),
-        ilike(instituteJoinRequests.status, pattern),
-        ilike(instituteJoinRequests.assignedRoleName, pattern),
-      )
-    : undefined;
+  const conditions: SQL[] = [baseCond];
 
-  const whereClause = searchCond ? and(baseCond, searchCond) : baseCond;
+  if (isDepartmentScoped(ctx)) {
+    const allDepts = await db
+      .select({
+        id: instituteDepartments.id,
+        parentDepartmentId: instituteDepartments.parentDepartmentId,
+      })
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+    const accessibleDeptIds = getAccessibleDepartmentIds(ctx, allDepts);
+    if (accessibleDeptIds.length === 0) {
+      return NextResponse.json({
+        requests: [],
+        pendingCount: 0,
+        pagination: buildPaginationMeta(1, pageSize, 0),
+      });
+    }
+
+    const deptCond = ctx.permissions.members.manage
+      ? or(
+          eq(instituteJoinRequests.status, "PENDING"),
+          inArray(instituteJoinRequests.assignedDepartmentId, accessibleDeptIds),
+        )
+      : inArray(instituteJoinRequests.assignedDepartmentId, accessibleDeptIds);
+    if (deptCond) conditions.push(deptCond);
+  }
+
+  if (pattern) {
+    const searchCond = or(
+      ilike(instituteJoinRequests.applicantName, pattern),
+      ilike(instituteJoinRequests.applicantEmail, pattern),
+      ilike(instituteJoinRequests.status, pattern),
+      ilike(instituteJoinRequests.assignedRoleName, pattern),
+    );
+    if (searchCond) conditions.push(searchCond);
+  }
+
+  const whereClause = and(...conditions);
 
   const [[totalRow], [pendingRow], rows] = await Promise.all([
     db.select({ total: count() }).from(instituteJoinRequests).where(whereClause),
@@ -461,11 +505,34 @@ export async function PATCH(req: NextRequest) {
       ? FULL_PERMISSIONS
       : normalizePermissions(accessLevel, role.permissions);
 
-  const roleScopeIds = Array.isArray(role.scopedDepartmentIds)
-    ? (role.scopedDepartmentIds as unknown[]).filter(
-        (id): id is number => typeof id === "number",
-      )
-    : [];
+  const roleScopeIds = extractDepartmentIds(role.scopedDepartmentIds);
+
+  if (isDepartmentScoped(ctx)) {
+    const allDepts = await db
+      .select({
+        id: instituteDepartments.id,
+        parentDepartmentId: instituteDepartments.parentDepartmentId,
+      })
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+    const deptOk = canAccessDepartment(ctx, dept.id, allDepts);
+    const roleOk =
+      role.accessLevel !== "VC_REGISTRAR" &&
+      (roleScopeIds.length === 0 ||
+        roleScopeIds.every((id) => canAccessDepartment(ctx, id, allDepts)));
+
+    if (!deptOk || !roleOk) {
+      return NextResponse.json(
+        {
+          error:
+            "You can only assign joining applicants to your assigned department and department-scoped roles.",
+        },
+        { status: 403 },
+      );
+    }
+  }
+
   const effectiveScopeIds =
     accessLevel === "VC_REGISTRAR"
       ? []

@@ -402,6 +402,87 @@ export function canAccessDepartment(
   return false;
 }
 
+export function isInstituteTopAdmin(
+  ctx: Pick<ResolvedInstituteContext, "accessLevel">,
+): boolean {
+  return ctx.accessLevel === "SUPER_ADMIN" || ctx.accessLevel === "VC_REGISTRAR";
+}
+
+export function isDepartmentScoped(
+  ctx: Pick<
+    ResolvedInstituteContext,
+    "accessLevel" | "scopedDepartmentIds"
+  >,
+): boolean {
+  return !isInstituteTopAdmin(ctx) && ctx.scopedDepartmentIds.length > 0;
+}
+
+export function extractDepartmentIds(raw: unknown): number[] {
+  return Array.isArray(raw)
+    ? raw.filter((id): id is number => typeof id === "number")
+    : [];
+}
+
+export function getAccessibleDepartmentIds(
+  ctx: Pick<
+    ResolvedInstituteContext,
+    "accessLevel" | "scopedDepartmentIds"
+  >,
+  allDepartments: { id: number; parentDepartmentId: number | null }[],
+): number[] {
+  return allDepartments
+    .filter((d) => canAccessDepartment(ctx, d.id, allDepartments))
+    .map((d) => d.id);
+}
+
+export function isScopedTargetWithinAccess(
+  ctx: Pick<
+    ResolvedInstituteContext,
+    "accessLevel" | "scopedDepartmentIds"
+  >,
+  targetAccessLevel: string,
+  targetDepartmentIds: number[],
+  allDepartments: { id: number; parentDepartmentId: number | null }[],
+): boolean {
+  if (!isDepartmentScoped(ctx)) {
+    return true;
+  }
+  if (
+    targetAccessLevel === "SUPER_ADMIN" ||
+    targetAccessLevel === "VC_REGISTRAR" ||
+    targetDepartmentIds.length === 0
+  ) {
+    return false;
+  }
+  return targetDepartmentIds.every((id) =>
+    canAccessDepartment(ctx, id, allDepartments),
+  );
+}
+
+export function overlapsAccessibleDepartments(
+  ctx: Pick<
+    ResolvedInstituteContext,
+    "accessLevel" | "scopedDepartmentIds"
+  >,
+  targetAccessLevel: string,
+  targetDepartmentIds: number[],
+  allDepartments: { id: number; parentDepartmentId: number | null }[],
+): boolean {
+  if (!isDepartmentScoped(ctx)) {
+    return true;
+  }
+  if (
+    targetAccessLevel === "SUPER_ADMIN" ||
+    targetAccessLevel === "VC_REGISTRAR" ||
+    targetDepartmentIds.length === 0
+  ) {
+    return false;
+  }
+  return targetDepartmentIds.some((id) =>
+    canAccessDepartment(ctx, id, allDepartments),
+  );
+}
+
 export async function recordInstituteActivity(params: {
   instituteId: number;
   actorEmail: string;

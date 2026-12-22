@@ -27,8 +27,11 @@ import {
   FULL_PERMISSIONS,
   canAccessDepartment,
   canViewActivity,
+  extractDepartmentIds,
   generateNextMemberCode,
+  isDepartmentScoped,
   normalizePermissions,
+  overlapsAccessibleDepartments,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 
@@ -372,6 +375,57 @@ export async function GET() {
     )
     .limit(1);
 
+  const deptScoped = isDepartmentScoped(ctx);
+  const visibleInvites = deptScoped
+    ? invites.filter((inv) => {
+        const invScope = extractDepartmentIds(inv.scopedDepartmentIds);
+        const deptIdMatches =
+          inv.departmentId !== null &&
+          canAccessDepartment(ctx, inv.departmentId, allDepts);
+        return (
+          inv.accessLevel === "CUSTOM" &&
+          (deptIdMatches ||
+            overlapsAccessibleDepartments(
+              ctx,
+              inv.accessLevel,
+              invScope,
+              allDepts,
+            ))
+        );
+      })
+    : invites;
+
+  const visibleMembers = deptScoped
+    ? members.filter((m) =>
+        overlapsAccessibleDepartments(
+          ctx,
+          m.accessLevel,
+          extractDepartmentIds(m.scopedDepartmentIds),
+          allDepts,
+        ),
+      )
+    : members;
+
+  const visibleRoles = deptScoped
+    ? roles.filter((r) =>
+        overlapsAccessibleDepartments(
+          ctx,
+          r.accessLevel,
+          extractDepartmentIds(r.scopedDepartmentIds),
+          allDepts,
+        ),
+      )
+    : roles;
+
+  const visibleJoinRequests = deptScoped
+    ? joinRequests.filter((jr) =>
+        jr.status === "PENDING"
+          ? ctx.permissions.members.manage
+          : jr.assignedDepartmentId !== null &&
+            canAccessDepartment(ctx, jr.assignedDepartmentId, allDepts),
+      )
+    : joinRequests;
+
   return NextResponse.json({
     institute: {
       ...ctx.institute,
@@ -381,15 +435,15 @@ export async function GET() {
     },
     creatorPhotoUrl: creatorMember?.photoUrl ?? null,
     departments: visibleDepts,
-    allDepartments: allDepts,
+    allDepartments: deptScoped ? visibleDepts : allDepts,
     courses: visibleCourses,
     courseSubjects: visibleSubjects,
     masterCourses: allMasterCourses,
-    invitations: invites,
-    joinRequests,
+    invitations: visibleInvites,
+    joinRequests: visibleJoinRequests,
     myJoinRequests: [],
-    members,
-    roles,
+    members: visibleMembers,
+    roles: visibleRoles,
     activities: visibleActivities,
     rbac: {
       accessLevel: ctx.accessLevel,

@@ -1853,7 +1853,8 @@ export function InstituteWorkspace() {
       allowed:
         rbac.isSuperAdmin ||
         rbac.accessLevel === "VC_REGISTRAR" ||
-        rbac.permissions.departments.view,
+        (rbac.permissions.departments.view &&
+          rbac.scopedDepartmentIds.length === 0),
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M4 20h16M5 20V6l7-3 7 3v14M9 11h6M9 15h4" />
@@ -2127,7 +2128,10 @@ export function InstituteWorkspace() {
                     }}
                     placeholder="Search departments & sub-depts..."
                   />
-                  {rbac.permissions.departments.manage && (
+                  {rbac.permissions.departments.manage &&
+                    (rbac.isSuperAdmin ||
+                      rbac.accessLevel === "VC_REGISTRAR" ||
+                      rbac.scopedDepartmentIds.length === 0) && (
                     <button
                       type="button"
                       onClick={() => {

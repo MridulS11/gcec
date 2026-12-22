@@ -19,6 +19,7 @@ import { courses, instituteDepartments } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
   canAccessDepartment,
+  isDepartmentScoped,
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
@@ -227,6 +228,16 @@ export async function POST(req: NextRequest) {
     "subDepartments" in parsed.data
       ? parsed.data.parentDepartmentId
       : (parsed.data.parentDepartmentId ?? null);
+
+  if (parentId === null && isDepartmentScoped(ctx)) {
+    return NextResponse.json(
+      {
+        error:
+          "Department-scoped roles can only add sub-departments under their assigned department.",
+      },
+      { status: 403 },
+    );
+  }
 
   if (parentId !== null) {
     const allDepts = await db

@@ -1,10 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, count, desc, eq, ilike, or } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { instituteInvitations, instituteRoles } from "@/db/schema";
+import {
+  instituteDepartments,
+  instituteInvitations,
+  instituteRoles,
+} from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
+  canAccessDepartment,
+  getAccessibleDepartmentIds,
+  isDepartmentScoped,
   normalizePermissions,
   permissionsDiffer,
   recordInstituteActivity,
@@ -38,17 +55,49 @@ export async function GET(req: NextRequest) {
     { defaultPageSize: 10 },
   );
 
-  const baseCond = eq(instituteInvitations.instituteId, ctx.institute.id);
-  const searchCond = pattern
-    ? or(
-        ilike(instituteInvitations.invitedEmail, pattern),
-        ilike(instituteInvitations.designation, pattern),
-        ilike(instituteInvitations.roleName, pattern),
-        ilike(instituteInvitations.status, pattern),
-      )
-    : undefined;
+  const conditions: SQL[] = [
+    eq(instituteInvitations.instituteId, ctx.institute.id),
+  ];
 
-  const whereClause = searchCond ? and(baseCond, searchCond) : baseCond;
+  if (isDepartmentScoped(ctx)) {
+    const allDepts = await db
+      .select({
+        id: instituteDepartments.id,
+        parentDepartmentId: instituteDepartments.parentDepartmentId,
+      })
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+    const accessibleDeptIds = getAccessibleDepartmentIds(ctx, allDepts);
+    if (accessibleDeptIds.length === 0) {
+      return NextResponse.json({
+        invitations: [],
+        pagination: buildPaginationMeta(1, pageSize, 0),
+      });
+    }
+
+    conditions.push(eq(instituteInvitations.accessLevel, "CUSTOM"));
+    const scopeCond = or(
+      inArray(instituteInvitations.departmentId, accessibleDeptIds),
+      ...accessibleDeptIds.map(
+        (id) =>
+          sql`${instituteInvitations.scopedDepartmentIds} @> ${JSON.stringify([id])}::jsonb`,
+      ),
+    );
+    if (scopeCond) conditions.push(scopeCond);
+  }
+
+  if (pattern) {
+    const searchCond = or(
+      ilike(instituteInvitations.invitedEmail, pattern),
+      ilike(instituteInvitations.designation, pattern),
+      ilike(instituteInvitations.roleName, pattern),
+      ilike(instituteInvitations.status, pattern),
+    );
+    if (searchCond) conditions.push(searchCond);
+  }
+
+  const whereClause = and(...conditions);
 
   const [[totalRow], rows] = await Promise.all([
     db.select({ total: count() }).from(instituteInvitations).where(whereClause),
@@ -176,6 +225,34 @@ export async function POST(req: NextRequest) {
       basePerms,
       baseScope,
     );
+  }
+
+  if (isDepartmentScoped(ctx)) {
+    const allDepts = await db
+      .select({
+        id: instituteDepartments.id,
+        parentDepartmentId: instituteDepartments.parentDepartmentId,
+      })
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+    const deptIdOk =
+      !parsed.data.departmentId ||
+      canAccessDepartment(ctx, parsed.data.departmentId, allDepts);
+    const scopeOk =
+      effectiveLevel !== "VC_REGISTRAR" &&
+      effectiveScope.length > 0 &&
+      effectiveScope.every((id) => canAccessDepartment(ctx, id, allDepts));
+
+    if (!deptIdOk || !scopeOk) {
+      return NextResponse.json(
+        {
+          error:
+            "You can only invite staff into roles and departments within your assigned scope.",
+        },
+        { status: 403 },
+      );
+    }
   }
 
   const [created] = await db

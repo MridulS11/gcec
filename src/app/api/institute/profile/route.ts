@@ -30,7 +30,7 @@ export async function PATCH(req: NextRequest) {
   const canEdit =
     ctx.isSuperAdmin ||
     ctx.accessLevel === "VC_REGISTRAR" ||
-    ctx.permissions.departments.manage;
+    (ctx.permissions.departments.manage && ctx.scopedDepartmentIds.length === 0);
   if (!canEdit) {
     return NextResponse.json(
       { error: "You do not have permission to edit the institute page." },

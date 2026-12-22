@@ -1,14 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, count, eq, ilike, or } from "drizzle-orm";
+import { and, asc, count, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
+  instituteDepartments,
   instituteInvitations,
   instituteMembers,
   instituteRoles,
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
+  canAccessDepartment,
+  extractDepartmentIds,
+  getAccessibleDepartmentIds,
+  isDepartmentScoped,
+  isScopedTargetWithinAccess,
   normalizePermissions,
   permissionsDiffer,
   recordInstituteActivity,
@@ -110,25 +116,55 @@ export async function GET(req: NextRequest) {
   const { page, pageSize, offset, pattern, isPaginated } =
     parsePaginationParams(req.nextUrl.searchParams, { defaultPageSize: 10 });
 
+  const conditions: SQL[] = [eq(instituteRoles.instituteId, ctx.institute.id)];
+  if (isDepartmentScoped(ctx)) {
+    const allDepts = await db
+      .select({
+        id: instituteDepartments.id,
+        parentDepartmentId: instituteDepartments.parentDepartmentId,
+      })
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+    const accessibleDeptIds = getAccessibleDepartmentIds(ctx, allDepts);
+    if (accessibleDeptIds.length === 0) {
+      return isPaginated
+        ? NextResponse.json({
+            roles: [],
+            pagination: buildPaginationMeta(1, pageSize, 0),
+          })
+        : NextResponse.json({ roles: [] });
+    }
+
+    conditions.push(eq(instituteRoles.accessLevel, "CUSTOM"));
+    const overlapCond = or(
+      ...accessibleDeptIds.map(
+        (id) =>
+          sql`${instituteRoles.scopedDepartmentIds} @> ${JSON.stringify([id])}::jsonb`,
+      ),
+    );
+    if (overlapCond) conditions.push(overlapCond);
+  }
+
   if (!isPaginated) {
     const roles = await db
       .select()
       .from(instituteRoles)
-      .where(eq(instituteRoles.instituteId, ctx.institute.id))
+      .where(and(...conditions))
       .orderBy(asc(instituteRoles.createdAt), asc(instituteRoles.id));
 
     return NextResponse.json({ roles });
   }
 
-  const baseCond = eq(instituteRoles.instituteId, ctx.institute.id);
-  const searchCond = pattern
-    ? or(
-        ilike(instituteRoles.name, pattern),
-        ilike(instituteRoles.description, pattern),
-        ilike(instituteRoles.accessLevel, pattern),
-      )
-    : undefined;
-  const whereClause = searchCond ? and(baseCond, searchCond) : baseCond;
+  if (pattern) {
+    const searchCond = or(
+      ilike(instituteRoles.name, pattern),
+      ilike(instituteRoles.description, pattern),
+      ilike(instituteRoles.accessLevel, pattern),
+    );
+    if (searchCond) conditions.push(searchCond);
+  }
+  const whereClause = and(...conditions);
 
   const [[totalRow], rows] = await Promise.all([
     db.select({ total: count() }).from(instituteRoles).where(whereClause),
@@ -185,6 +221,30 @@ export async function POST(req: NextRequest) {
     parsed.data.accessLevel === "VC_REGISTRAR"
       ? []
       : parsed.data.scopedDepartmentIds;
+
+  if (isDepartmentScoped(ctx)) {
+    const allDepts = await db
+      .select({
+        id: instituteDepartments.id,
+        parentDepartmentId: instituteDepartments.parentDepartmentId,
+      })
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+    if (
+      parsed.data.accessLevel === "VC_REGISTRAR" ||
+      scopedIds.length === 0 ||
+      !scopedIds.every((id) => canAccessDepartment(ctx, id, allDepts))
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "You can only create department-scoped roles within your assigned department.",
+        },
+        { status: 403 },
+      );
+    }
+  }
 
   try {
     const [created] = await db
@@ -287,6 +347,38 @@ export async function PATCH(req: NextRequest) {
       parsed.data.accessLevel === "VC_REGISTRAR"
         ? []
         : parsed.data.scopedDepartmentIds;
+
+    if (isDepartmentScoped(ctx)) {
+      const allDepts = await db
+        .select({
+          id: instituteDepartments.id,
+          parentDepartmentId: instituteDepartments.parentDepartmentId,
+        })
+        .from(instituteDepartments)
+        .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+      const existingOk = isScopedTargetWithinAccess(
+        ctx,
+        existingRole.accessLevel,
+        extractDepartmentIds(existingRole.scopedDepartmentIds),
+        allDepts,
+      );
+      const nextOk = isScopedTargetWithinAccess(
+        ctx,
+        parsed.data.accessLevel,
+        scopedIds,
+        allDepts,
+      );
+      if (!existingOk || !nextOk) {
+        return NextResponse.json(
+          {
+            error:
+              "You can only manage department-scoped roles within your assigned department.",
+          },
+          { status: 403 },
+        );
+      }
+    }
 
     try {
       const [updatedRole] = await db
@@ -513,6 +605,38 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    if (isDepartmentScoped(ctx)) {
+      const allDepts = await db
+        .select({
+          id: instituteDepartments.id,
+          parentDepartmentId: instituteDepartments.parentDepartmentId,
+        })
+        .from(instituteDepartments)
+        .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+      const existingOk = isScopedTargetWithinAccess(
+        ctx,
+        targetInv.accessLevel,
+        extractDepartmentIds(targetInv.scopedDepartmentIds),
+        allDepts,
+      );
+      const nextOk = isScopedTargetWithinAccess(
+        ctx,
+        resolved.accessLevel,
+        resolved.scopedDepartmentIds,
+        allDepts,
+      );
+      if (!existingOk || !nextOk) {
+        return NextResponse.json(
+          {
+            error:
+              "You can only manage invitations within your assigned department scope.",
+          },
+          { status: 403 },
+        );
+      }
+    }
+
     const [updatedInv] = await db
       .update(instituteInvitations)
       .set({
@@ -575,6 +699,38 @@ export async function PATCH(req: NextRequest) {
         { error: "Selected role was not found for this institute." },
         { status: 400 },
       );
+    }
+
+    if (isDepartmentScoped(ctx)) {
+      const allDepts = await db
+        .select({
+          id: instituteDepartments.id,
+          parentDepartmentId: instituteDepartments.parentDepartmentId,
+        })
+        .from(instituteDepartments)
+        .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+      const existingOk = isScopedTargetWithinAccess(
+        ctx,
+        target.accessLevel,
+        extractDepartmentIds(target.scopedDepartmentIds),
+        allDepts,
+      );
+      const nextOk = isScopedTargetWithinAccess(
+        ctx,
+        resolved.accessLevel,
+        resolved.scopedDepartmentIds,
+        allDepts,
+      );
+      if (!existingOk || !nextOk) {
+        return NextResponse.json(
+          {
+            error:
+              "You can only manage member access within your assigned department scope.",
+          },
+          { status: 403 },
+        );
+      }
     }
 
     const [updated] = await db
@@ -650,11 +806,53 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
+  const [targetRole] = await db
+    .select()
+    .from(instituteRoles)
+    .where(
+      and(
+        eq(instituteRoles.id, roleId),
+        eq(instituteRoles.instituteId, ctx.institute.id),
+      ),
+    )
+    .limit(1);
+
+  if (!targetRole) {
+    return NextResponse.json({ error: "Role not found." }, { status: 404 });
+  }
+
+  if (isDepartmentScoped(ctx)) {
+    const allDepts = await db
+      .select({
+        id: instituteDepartments.id,
+        parentDepartmentId: instituteDepartments.parentDepartmentId,
+      })
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+
+    if (
+      !isScopedTargetWithinAccess(
+        ctx,
+        targetRole.accessLevel,
+        extractDepartmentIds(targetRole.scopedDepartmentIds),
+        allDepts,
+      )
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "You can only delete department-scoped roles within your assigned department.",
+        },
+        { status: 403 },
+      );
+    }
+  }
+
   const [deleted] = await db
     .delete(instituteRoles)
     .where(
       and(
-        eq(instituteRoles.id, roleId),
+        eq(instituteRoles.id, targetRole.id),
         eq(instituteRoles.instituteId, ctx.institute.id),
       ),
     )
