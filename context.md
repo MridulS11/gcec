@@ -150,8 +150,8 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
   - Pre-fills `fullName` from signup account name on fresh forms.
   - Photo upload (4-copy pipeline), country selection auto-applying dial code + phone length/formatting validation, passport/ID, DOB.
   - Secondary school info shown by default; optional Graduation section below.
-  - Scoring criteria selector for overall score + unified Score &/or Grade configuration (with max score / highest grade) applied across all subjects.
-  - **Courses of Interest (Up to 5):** Searchable selector from `/api/master-courses`, saved inside `appliedPreferences.interestedCourses`.
+  - Scoring criteria selector for overall score + unified Score &/or Grade configuration (with max score / highest grade) applied across all subjects; individual subject grades use a **scale-aware `<select>` dropdown** matched to the selected highest grade scale (clearing incompatible grades if the scale changes, while preserving legacy/draft values during hydration).
+  - **Courses of Interest (Required · 1 to 5):** Searchable selector from `/api/master-courses`, enforced on both client (`useDelayedFieldValidation`) and server (`min(1).max(5)` in `/api/student/profile`), saved inside `appliedPreferences.interestedCourses`.
   - When A2A marks a student as **Review Required**, the form re-opens **pre-filled with all previously entered data** (personal, photo, secondary, graduation, transcripts, interested courses) alongside the reviewer comment shown exclusively during re-application.
 - **Approved Student Sidebar (collapsible submenus, `?tab=&sub=` + `sessionStorage` persistence):**
   - **Explore & Apply** → *Explore Institutes* (`StudentExploreInstitutes.tsx`, Grid/List views, location/course filters, clickable cards) | *Apply & Preferences* (hierarchical mapping: Institute → Course → Scholarship, Course → Institute → Scholarship, Scholarship → Course+Institute).

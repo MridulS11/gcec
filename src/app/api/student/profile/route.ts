@@ -50,8 +50,8 @@ const StudentProfileSchema = z.object({
   }),
   interestedCourses: z
     .array(InterestedCourseSchema)
-    .max(5, "You can select up to 5 courses of interest.")
-    .optional(),
+    .min(1, "Please select at least 1 course of interest.")
+    .max(5, "You can select up to 5 courses of interest."),
   secondarySchool: z.object({
     institutionName: z.string().min(2),
     passingYear: z.string().min(4),

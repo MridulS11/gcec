@@ -80,6 +80,42 @@ const HIGHEST_GRADE_OPTIONS = [
   "1.0 (German)",
 ];
 
+const SUBJECT_GRADE_OPTIONS_BY_SCALE: Record<string, string[]> = {
+  "A+": ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"],
+  "A*": ["A*", "A", "B", "C", "D", "E", "U"],
+  A: ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D", "F"],
+  "O (Outstanding)": ["O", "A+", "A", "B+", "B", "C", "P", "F"],
+  A1: ["A1", "A2", "B1", "B2", "C1", "C2", "D", "E"],
+  "7 (IB)": ["7", "6", "5", "4", "3", "2", "1"],
+  "1.0 (German)": [
+    "1.0",
+    "1.3",
+    "1.7",
+    "2.0",
+    "2.3",
+    "2.7",
+    "3.0",
+    "3.3",
+    "3.7",
+    "4.0",
+    "5.0",
+  ],
+};
+
+function getSubjectGradeOptions(
+  highestGrade: string,
+  currentValue?: string,
+): string[] {
+  const base =
+    SUBJECT_GRADE_OPTIONS_BY_SCALE[highestGrade] ??
+    ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "D", "F"];
+  const trimmed = currentValue?.trim();
+  if (trimmed && !base.includes(trimmed)) {
+    return [trimmed, ...base];
+  }
+  return base;
+}
+
 const MAX_SCORE_PRESETS = ["100", "10", "4.0", "50"];
 
 function getOverallPlaceholder(criteria: OverallCriteria): string {
@@ -424,7 +460,13 @@ export function StudentOnboardingForm() {
     validateAll,
     setFieldError,
   } = useDelayedFieldValidation<
-    "fullName" | "dateOfBirth" | "nationality" | "passportNo" | "phone" | "photoUrl"
+    | "fullName"
+    | "dateOfBirth"
+    | "nationality"
+    | "passportNo"
+    | "phone"
+    | "photoUrl"
+    | "interestedCourses"
   >({
     fullName: () =>
       fullName.trim().length < 2 ? "Please enter your full name." : undefined,
@@ -447,6 +489,10 @@ export function StudentOnboardingForm() {
     photoUrl: () =>
       !studentPhotoUrl
         ? "Please upload your profile photo (JPG / PNG / WEBP, max 5 MB)."
+        : undefined,
+    interestedCourses: () =>
+      interestedCourses.length === 0
+        ? "Please select at least 1 course of interest (up to 5)."
         : undefined,
   });
   const [masterCourseOptions, setMasterCourseOptions] = useState<
@@ -1234,6 +1280,7 @@ export function StudentOnboardingForm() {
       "passportNo",
       "phone",
       "photoUrl",
+      "interestedCourses",
     ]);
     if (!validation.valid) {
       setError(
@@ -3604,7 +3651,20 @@ export function StudentOnboardingForm() {
                   <select
                     required
                     value={secMaxSubjectGrade}
-                    onChange={(e) => setSecMaxSubjectGrade(e.target.value)}
+                    onChange={(e) => {
+                      const nextScale = e.target.value;
+                      setSecMaxSubjectGrade(nextScale);
+                      const allowed = new Set(
+                        SUBJECT_GRADE_OPTIONS_BY_SCALE[nextScale] ?? [],
+                      );
+                      setSecSubjects((prev) =>
+                        prev.map((row) =>
+                          row.grade && !allowed.has(row.grade)
+                            ? { ...row, grade: "" }
+                            : row,
+                        ),
+                      );
+                    }}
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-600 focus:outline-none"
                   >
                     <option value="">Select highest grade</option>
@@ -3689,17 +3749,24 @@ export function StudentOnboardingForm() {
                   </div>
                 )}
                 {secUseSubjectGrade && (
-                  <input
-                    type="text"
+                  <select
                     required
                     disabled={!secSubjectsReady}
                     value={row.grade}
                     onChange={(e) =>
                       updateSubjectRow("SECONDARY", idx, "grade", e.target.value)
                     }
-                    placeholder={`Grade (top: ${secMaxSubjectGrade || "?"})`}
-                    className="w-32 rounded-lg border border-slate-300 px-3 py-2 text-xs disabled:bg-slate-50 disabled:text-slate-400"
-                  />
+                    className="w-32 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs focus:border-blue-600 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+                  >
+                    <option value="">Select grade</option>
+                    {getSubjectGradeOptions(secMaxSubjectGrade, row.grade).map(
+                      (g) => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ),
+                    )}
+                  </select>
                 )}
                 {secSubjects.length > 1 && (
                   <button
@@ -3946,7 +4013,20 @@ export function StudentOnboardingForm() {
                       <select
                         required
                         value={gradMaxSubjectGrade}
-                        onChange={(e) => setGradMaxSubjectGrade(e.target.value)}
+                        onChange={(e) => {
+                          const nextScale = e.target.value;
+                          setGradMaxSubjectGrade(nextScale);
+                          const allowed = new Set(
+                            SUBJECT_GRADE_OPTIONS_BY_SCALE[nextScale] ?? [],
+                          );
+                          setGradSubjects((prev) =>
+                            prev.map((row) =>
+                              row.grade && !allowed.has(row.grade)
+                                ? { ...row, grade: "" }
+                                : row,
+                            ),
+                          );
+                        }}
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-600 focus:outline-none"
                       >
                         <option value="">Select highest grade</option>
@@ -4039,8 +4119,7 @@ export function StudentOnboardingForm() {
                       </div>
                     )}
                     {gradUseSubjectGrade && (
-                      <input
-                        type="text"
+                      <select
                         required
                         disabled={!gradSubjectsReady}
                         value={row.grade}
@@ -4052,9 +4131,18 @@ export function StudentOnboardingForm() {
                             e.target.value,
                           )
                         }
-                        placeholder={`Grade (top: ${gradMaxSubjectGrade || "?"})`}
-                        className="w-32 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
-                      />
+                        className="w-32 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs focus:border-blue-600 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                      >
+                        <option value="">Select grade</option>
+                        {getSubjectGradeOptions(
+                          gradMaxSubjectGrade,
+                          row.grade,
+                        ).map((g) => (
+                          <option key={g} value={g}>
+                            {g}
+                          </option>
+                        ))}
+                      </select>
                     )}
                     {gradSubjects.length > 1 && (
                       <button
@@ -4115,11 +4203,11 @@ export function StudentOnboardingForm() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wider text-[#0B1F3A]">
-              Courses of Interest (Optional · Up to 5)
+              Courses of Interest (Required · 1 to 5)
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              Select up to 5 courses so A2A officers can quickly match you to
-              relevant institutes and scholarships.
+              Select at least 1 and up to 5 courses so A2A officers can quickly
+              match you to relevant institutes and scholarships.
             </p>
           </div>
           <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
@@ -4137,11 +4225,13 @@ export function StudentOnboardingForm() {
                 {c.title}
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
                     setInterestedCourses((prev) =>
                       prev.filter((item) => item.masterCourseId !== c.masterCourseId),
-                    )
-                  }
+                    );
+                    if (error) setError(null);
+                    scheduleValidation("interestedCourses");
+                  }}
                   className="rounded-full text-amber-300 hover:text-white"
                 >
                   ×
@@ -4159,7 +4249,13 @@ export function StudentOnboardingForm() {
           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
         />
 
-        <div className="grid max-h-48 gap-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-2">
+        <div
+          className={`grid max-h-48 gap-2 overflow-y-auto rounded-xl border bg-slate-50/70 p-3 sm:grid-cols-2 ${
+            fieldErrors.interestedCourses
+              ? "border-red-500 ring-1 ring-red-500/30"
+              : "border-slate-200"
+          }`}
+        >
           {masterCourseOptions
             .filter((mc) => {
               const q = courseInterestQuery.trim().toLowerCase();
@@ -4205,6 +4301,8 @@ export function StudentOnboardingForm() {
                           },
                         ];
                       });
+                      if (error) setError(null);
+                      scheduleValidation("interestedCourses");
                     }}
                     className="mt-0.5 accent-[#0B1F3A]"
                   />
@@ -4220,6 +4318,11 @@ export function StudentOnboardingForm() {
               );
             })}
         </div>
+        {fieldErrors.interestedCourses && (
+          <p className="mt-1 text-[11px] font-medium text-red-600">
+            {fieldErrors.interestedCourses}
+          </p>
+        )}
       </div>
 
       <button
