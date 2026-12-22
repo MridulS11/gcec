@@ -399,6 +399,8 @@ export function A2AStaffSection({
   canManageRoles,
   onReload,
   onError,
+  subTab: controlledSubTab,
+  onSubTabChange,
 }: {
   departments: A2ADepartmentItem[];
   roles: A2ARoleRecord[];
@@ -408,10 +410,19 @@ export function A2AStaffSection({
   canManageRoles: boolean;
   onReload: () => Promise<void>;
   onError: (msg: string | null) => void;
+  subTab?: "STAFF_INVITES" | "ROLES_ACCESS" | "DEPARTMENTS";
+  onSubTabChange?: (
+    tab: "STAFF_INVITES" | "ROLES_ACCESS" | "DEPARTMENTS",
+  ) => void;
 }) {
-  const [subTab, setSubTab] = useState<
+  const [localSubTab, setLocalSubTab] = useState<
     "STAFF_INVITES" | "ROLES_ACCESS" | "DEPARTMENTS"
   >("STAFF_INVITES");
+  const subTab = controlledSubTab ?? localSubTab;
+  const setSubTab = (tab: "STAFF_INVITES" | "ROLES_ACCESS" | "DEPARTMENTS") => {
+    setLocalSubTab(tab);
+    onSubTabChange?.(tab);
+  };
   const [division, setDivision] = useState<"VIEW_STAFF" | "SEND_INVITES">(
     "VIEW_STAFF",
   );

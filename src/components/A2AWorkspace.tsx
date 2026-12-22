@@ -60,7 +60,110 @@ export function A2AWorkspace({
   initialTab?: A2ASidebarTab;
 }) {
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<A2ASidebarTab>(initialTab);
+  const [activeTab, setActiveTab] = useState<A2ASidebarTab>(() => {
+    if (typeof window === "undefined") return initialTab;
+    const sp = new URLSearchParams(window.location.search);
+    const t = sp.get("tab");
+    if (
+      t === "STUDENTS" ||
+      t === "INSTITUTES" ||
+      t === "SCHOLARSHIPS" ||
+      t === "STAFF" ||
+      t === "ACTIVITY"
+    ) {
+      return t;
+    }
+    if (window.location.pathname === "/a2a") {
+      try {
+        const saved = JSON.parse(
+          window.sessionStorage.getItem("gcec_portal_nav_v1:A2A") || "null",
+        ) as { tab?: string } | null;
+        if (
+          saved?.tab === "STUDENTS" ||
+          saved?.tab === "INSTITUTES" ||
+          saved?.tab === "SCHOLARSHIPS" ||
+          saved?.tab === "STAFF" ||
+          saved?.tab === "ACTIVITY"
+        ) {
+          return saved.tab;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return initialTab;
+  });
+  const [studentSubTab, setStudentSubTab] = useState<
+    "APPLICATIONS" | "VERIFIED"
+  >(() => {
+    if (typeof window === "undefined") return "APPLICATIONS";
+    const sub = new URLSearchParams(window.location.search).get("sub");
+    if (sub === "APPLICATIONS" || sub === "VERIFIED") return sub;
+    try {
+      const saved = JSON.parse(
+        window.sessionStorage.getItem("gcec_portal_nav_v1:A2A") || "null",
+      ) as { studentSub?: string } | null;
+      if (saved?.studentSub === "APPLICATIONS" || saved?.studentSub === "VERIFIED") {
+        return saved.studentSub;
+      }
+    } catch {
+      // ignore
+    }
+    return "APPLICATIONS";
+  });
+  const [instituteSubTab, setInstituteSubTab] = useState<
+    "PENDING" | "VALIDATED" | "CATALOG"
+  >(() => {
+    if (typeof window === "undefined") return "PENDING";
+    const sub = new URLSearchParams(window.location.search).get("sub");
+    if (sub === "PENDING" || sub === "VALIDATED" || sub === "CATALOG") return sub;
+    try {
+      const saved = JSON.parse(
+        window.sessionStorage.getItem("gcec_portal_nav_v1:A2A") || "null",
+      ) as { instituteSub?: string } | null;
+      if (
+        saved?.instituteSub === "PENDING" ||
+        saved?.instituteSub === "VALIDATED" ||
+        saved?.instituteSub === "CATALOG"
+      ) {
+        return saved.instituteSub;
+      }
+    } catch {
+      // ignore
+    }
+    return "PENDING";
+  });
+  const [staffSubTab, setStaffSubTab] = useState<
+    "STAFF_INVITES" | "ROLES_ACCESS" | "DEPARTMENTS"
+  >(() => {
+    if (typeof window === "undefined") return "STAFF_INVITES";
+    const sub = new URLSearchParams(window.location.search).get("sub");
+    if (
+      sub === "STAFF_INVITES" ||
+      sub === "ROLES_ACCESS" ||
+      sub === "DEPARTMENTS"
+    ) {
+      return sub;
+    }
+    try {
+      const saved = JSON.parse(
+        window.sessionStorage.getItem("gcec_portal_nav_v1:A2A") || "null",
+      ) as { staffSub?: string } | null;
+      if (
+        saved?.staffSub === "STAFF_INVITES" ||
+        saved?.staffSub === "ROLES_ACCESS" ||
+        saved?.staffSub === "DEPARTMENTS"
+      ) {
+        return saved.staffSub;
+      }
+    } catch {
+      // ignore
+    }
+    return "STAFF_INVITES";
+  });
+  const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>(
+    {},
+  );
   const [rbac, setRbac] = useState<A2ARbacState>(DEFAULT_A2A_RBAC);
   const [departments, setDepartments] = useState<A2ADepartmentItem[]>([]);
   const [roles, setRoles] = useState<A2ARoleRecord[]>([]);
@@ -119,6 +222,38 @@ export function A2AWorkspace({
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    const activeSub =
+      activeTab === "STUDENTS"
+        ? studentSubTab
+        : activeTab === "INSTITUTES"
+          ? instituteSubTab
+          : activeTab === "STAFF"
+            ? staffSubTab
+            : "";
+    try {
+      window.sessionStorage.setItem(
+        "gcec_portal_nav_v1:A2A",
+        JSON.stringify({
+          tab: activeTab,
+          studentSub: studentSubTab,
+          instituteSub: instituteSubTab,
+          staffSub: staffSubTab,
+        }),
+      );
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", activeTab);
+      if (activeSub) {
+        url.searchParams.set("sub", activeSub);
+      } else {
+        url.searchParams.delete("sub");
+      }
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    } catch {
+      // ignore
+    }
+  }, [activeTab, studentSubTab, instituteSubTab, staffSubTab]);
 
   useEffect(() => {
     let cancelled = false;
@@ -283,42 +418,200 @@ export function A2AWorkspace({
             aria-label="A2A Workspace"
             className="flex gap-1.5 overflow-x-auto lg:flex-col lg:space-y-1 lg:gap-0"
           >
-            {sidebarItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`flex shrink-0 items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
-                  currentTab === item.id
-                    ? "bg-[#0B1F3A] text-white shadow-xs"
-                    : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <span
-                    className={
+            {sidebarItems.map((item) => {
+              const subItems: {
+                id: string;
+                label: string;
+                active: boolean;
+                onSelect: () => void;
+              }[] =
+                item.id === "STUDENTS"
+                  ? [
+                      {
+                        id: "APPLICATIONS",
+                        label: "Applications",
+                        active:
+                          currentTab === "STUDENTS" &&
+                          studentSubTab === "APPLICATIONS",
+                        onSelect: () => {
+                          setActiveTab("STUDENTS");
+                          setStudentSubTab("APPLICATIONS");
+                        },
+                      },
+                      {
+                        id: "VERIFIED",
+                        label: "Verified Students",
+                        active:
+                          currentTab === "STUDENTS" &&
+                          studentSubTab === "VERIFIED",
+                        onSelect: () => {
+                          setActiveTab("STUDENTS");
+                          setStudentSubTab("VERIFIED");
+                        },
+                      },
+                    ]
+                  : item.id === "INSTITUTES"
+                    ? [
+                        {
+                          id: "PENDING",
+                          label: "Pending Validation",
+                          active:
+                            currentTab === "INSTITUTES" &&
+                            instituteSubTab === "PENDING",
+                          onSelect: () => {
+                            setActiveTab("INSTITUTES");
+                            setInstituteSubTab("PENDING");
+                          },
+                        },
+                        {
+                          id: "VALIDATED",
+                          label: "Validated Institutes",
+                          active:
+                            currentTab === "INSTITUTES" &&
+                            instituteSubTab === "VALIDATED",
+                          onSelect: () => {
+                            setActiveTab("INSTITUTES");
+                            setInstituteSubTab("VALIDATED");
+                          },
+                        },
+                        {
+                          id: "CATALOG",
+                          label: "Course Catalog",
+                          active:
+                            currentTab === "INSTITUTES" &&
+                            instituteSubTab === "CATALOG",
+                          onSelect: () => {
+                            setActiveTab("INSTITUTES");
+                            setInstituteSubTab("CATALOG");
+                          },
+                        },
+                      ]
+                    : item.id === "STAFF"
+                      ? [
+                          {
+                            id: "STAFF_INVITES",
+                            label: "Staff & Invites",
+                            active:
+                              currentTab === "STAFF" &&
+                              staffSubTab === "STAFF_INVITES",
+                            onSelect: () => {
+                              setActiveTab("STAFF");
+                              setStaffSubTab("STAFF_INVITES");
+                            },
+                          },
+                          {
+                            id: "ROLES_ACCESS",
+                            label: "Roles & Access",
+                            active:
+                              currentTab === "STAFF" &&
+                              staffSubTab === "ROLES_ACCESS",
+                            onSelect: () => {
+                              setActiveTab("STAFF");
+                              setStaffSubTab("ROLES_ACCESS");
+                            },
+                          },
+                          {
+                            id: "DEPARTMENTS",
+                            label: "Departments",
+                            active:
+                              currentTab === "STAFF" &&
+                              staffSubTab === "DEPARTMENTS",
+                            onSelect: () => {
+                              setActiveTab("STAFF");
+                              setStaffSubTab("DEPARTMENTS");
+                            },
+                          },
+                        ]
+                      : [];
+              const hasSubs = subItems.length > 0;
+              const isExpanded = Boolean(expandedMenus[item.id]);
+
+              return (
+                <div key={item.id} className="shrink-0 lg:w-full">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      if (hasSubs) {
+                        setExpandedMenus((prev) => ({
+                          ...prev,
+                          [item.id]: !prev[item.id],
+                        }));
+                      }
+                    }}
+                    className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
                       currentTab === item.id
-                        ? "text-amber-400"
-                        : "text-slate-400"
-                    }
-                  >
-                    {item.icon}
-                  </span>
-                  <span>{item.label}</span>
-                </span>
-                {typeof item.badge === "number" && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      currentTab === item.id
-                        ? "bg-amber-400 text-slate-950"
-                        : "bg-slate-100 text-slate-600"
+                        ? "bg-[#0B1F3A] text-white shadow-xs"
+                        : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
                     }`}
                   >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            ))}
+                    <span className="flex items-center gap-2.5">
+                      <span
+                        className={
+                          currentTab === item.id
+                            ? "text-amber-400"
+                            : "text-slate-400"
+                        }
+                      >
+                        {item.icon}
+                      </span>
+                      <span>{item.label}</span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      {typeof item.badge === "number" && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            currentTab === item.id
+                              ? "bg-amber-400 text-slate-950"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                      {hasSubs && (
+                        <svg
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            isExpanded ? "rotate-90" : ""
+                          } ${
+                            currentTab === item.id
+                              ? "text-amber-300"
+                              : "text-slate-400"
+                          }`}
+                        >
+                          <path
+                            fillRule="evenodd"
+                            d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                            clipRule="evenodd"
+                          />
+                        </svg>
+                      )}
+                    </span>
+                  </button>
+
+                  {hasSubs && isExpanded && (
+                    <div className="mt-1 ml-4 hidden space-y-0.5 border-l border-slate-200 pl-2.5 lg:block dark:border-slate-700">
+                      {subItems.map((sub) => (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={sub.onSelect}
+                          className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                            sub.active
+                              ? "bg-amber-50 text-[#0B1F3A] dark:bg-slate-800 dark:text-amber-300"
+                              : "text-slate-600 hover:bg-slate-50 hover:text-[#0B1F3A] dark:text-slate-400 dark:hover:bg-slate-800/60"
+                          }`}
+                        >
+                          {sub.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </nav>
         </div>
 
@@ -366,6 +659,8 @@ export function A2AWorkspace({
             <AdminStudentsClient
               canManage={rbac.isSuperAdmin || rbac.permissions.students.manage}
               onActivity={loadWorkspace}
+              subTab={studentSubTab}
+              onSubTabChange={setStudentSubTab}
             />
           )}
 
@@ -375,6 +670,8 @@ export function A2AWorkspace({
                 rbac.isSuperAdmin || rbac.permissions.institutes.manage
               }
               onActivity={loadWorkspace}
+              subTab={instituteSubTab}
+              onSubTabChange={setInstituteSubTab}
             />
           )}
 
@@ -405,6 +702,8 @@ export function A2AWorkspace({
               }
               onReload={loadWorkspace}
               onError={setError}
+              subTab={staffSubTab}
+              onSubTabChange={setStaffSubTab}
             />
           )}
 

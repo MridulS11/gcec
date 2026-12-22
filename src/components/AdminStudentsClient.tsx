@@ -194,14 +194,23 @@ const STATUS_BADGE: Record<
 export function AdminStudentsClient({
   canManage = true,
   onActivity,
+  subTab: controlledSubTab,
+  onSubTabChange,
 }: {
   canManage?: boolean;
   onActivity?: () => Promise<void>;
+  subTab?: "APPLICATIONS" | "VERIFIED";
+  onSubTabChange?: (tab: "APPLICATIONS" | "VERIFIED") => void;
 }) {
   const [loading, setLoading] = useState(true);
-  const [subTab, setSubTab] = useState<"APPLICATIONS" | "VERIFIED">(
+  const [localSubTab, setLocalSubTab] = useState<"APPLICATIONS" | "VERIFIED">(
     "APPLICATIONS",
   );
+  const subTab = controlledSubTab ?? localSubTab;
+  const setSubTab = (tab: "APPLICATIONS" | "VERIFIED") => {
+    setLocalSubTab(tab);
+    onSubTabChange?.(tab);
+  };
   const [pending, setPending] = useState<StudentRecord[]>([]);
   const [validated, setValidated] = useState<StudentRecord[]>([]);
   const [institutes, setInstitutes] = useState<ValidatedInstitute[]>([]);

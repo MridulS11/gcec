@@ -179,8 +179,72 @@ export function InstituteWorkspace() {
     ) {
       return t;
     }
+    try {
+      const saved = JSON.parse(
+        window.sessionStorage.getItem("gcec_portal_nav_v1:INSTITUTE") || "null",
+      ) as { tab?: string } | null;
+      if (
+        saved?.tab === "DEPARTMENTS" ||
+        saved?.tab === "COURSES" ||
+        saved?.tab === "MEMBERS" ||
+        saved?.tab === "REFERRED_STUDENTS" ||
+        saved?.tab === "ROLES_ACCESS" ||
+        saved?.tab === "INSTITUTE_PROFILE" ||
+        saved?.tab === "ACTIVITY"
+      ) {
+        return saved.tab;
+      }
+    } catch {
+      // ignore
+    }
     return "DEPARTMENTS";
   });
+  const [membersDivision, setMembersDivision] = useState<
+    "VIEW_MEMBERS" | "SEND_INVITES" | "REQUESTS"
+  >(() => {
+    if (typeof window === "undefined") return "VIEW_MEMBERS";
+    const sub = new URLSearchParams(window.location.search).get("sub");
+    if (sub === "VIEW_MEMBERS" || sub === "SEND_INVITES" || sub === "REQUESTS") {
+      return sub;
+    }
+    try {
+      const saved = JSON.parse(
+        window.sessionStorage.getItem("gcec_portal_nav_v1:INSTITUTE") || "null",
+      ) as { membersSub?: string } | null;
+      if (
+        saved?.membersSub === "VIEW_MEMBERS" ||
+        saved?.membersSub === "SEND_INVITES" ||
+        saved?.membersSub === "REQUESTS"
+      ) {
+        return saved.membersSub;
+      }
+    } catch {
+      // ignore
+    }
+    return "VIEW_MEMBERS";
+  });
+  const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>(
+    {},
+  );
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        "gcec_portal_nav_v1:INSTITUTE",
+        JSON.stringify({ tab: activeTab, membersSub: membersDivision }),
+      );
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", activeTab);
+      if (activeTab === "MEMBERS") {
+        url.searchParams.set("sub", membersDivision);
+      } else {
+        url.searchParams.delete("sub");
+      }
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    } catch {
+      // ignore
+    }
+  }, [activeTab, membersDivision]);
 
   useEffect(() => {
     const onNavigateTab = (e: Event) => {
@@ -1651,40 +1715,117 @@ export function InstituteWorkspace() {
             aria-label="Institute Workspace"
             className="flex gap-1.5 overflow-x-auto lg:flex-col lg:space-y-1 lg:gap-0"
           >
-            {sidebarItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`flex shrink-0 items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
-                  currentTab === item.id
-                    ? "bg-[#0B1F3A] text-white shadow-xs"
-                    : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <span
-                    className={
-                      currentTab === item.id ? "text-amber-400" : "text-slate-400"
-                    }
-                  >
-                    {item.icon}
-                  </span>
-                  <span>{item.label}</span>
-                </span>
-                {typeof item.badge === "number" && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+            {sidebarItems.map((item) => {
+              const subItems =
+                item.id === "MEMBERS"
+                  ? [
+                      {
+                        id: "VIEW_MEMBERS" as const,
+                        label: "Members Directory",
+                      },
+                      {
+                        id: "SEND_INVITES" as const,
+                        label: "Send Invites",
+                      },
+                      {
+                        id: "REQUESTS" as const,
+                        label: "Join Requests",
+                      },
+                    ]
+                  : [];
+              const hasSubs = subItems.length > 0;
+              const isExpanded = Boolean(expandedMenus[item.id]);
+
+              return (
+                <div key={item.id} className="shrink-0 lg:w-full">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      if (hasSubs) {
+                        setExpandedMenus((prev) => ({
+                          ...prev,
+                          [item.id]: !prev[item.id],
+                        }));
+                      }
+                    }}
+                    className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
                       currentTab === item.id
-                        ? "bg-amber-400 text-slate-950"
-                        : "bg-slate-100 text-slate-600"
+                        ? "bg-[#0B1F3A] text-white shadow-xs"
+                        : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
                     }`}
                   >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            ))}
+                    <span className="flex items-center gap-2.5">
+                      <span
+                        className={
+                          currentTab === item.id
+                            ? "text-amber-400"
+                            : "text-slate-400"
+                        }
+                      >
+                        {item.icon}
+                      </span>
+                      <span>{item.label}</span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      {typeof item.badge === "number" && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            currentTab === item.id
+                              ? "bg-amber-400 text-slate-950"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                      {hasSubs && (
+                        <svg
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            isExpanded ? "rotate-90" : ""
+                          } ${
+                            currentTab === item.id
+                              ? "text-amber-300"
+                              : "text-slate-400"
+                          }`}
+                        >
+                          <path
+                            fillRule="evenodd"
+                            d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                            clipRule="evenodd"
+                          />
+                        </svg>
+                      )}
+                    </span>
+                  </button>
+
+                  {hasSubs && isExpanded && (
+                    <div className="mt-1 ml-4 hidden space-y-0.5 border-l border-slate-200 pl-2.5 lg:block dark:border-slate-700">
+                      {subItems.map((sub) => (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("MEMBERS");
+                            setMembersDivision(sub.id);
+                          }}
+                          className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                            currentTab === "MEMBERS" &&
+                            membersDivision === sub.id
+                              ? "bg-amber-50 text-[#0B1F3A] dark:bg-slate-800 dark:text-amber-300"
+                              : "text-slate-600 hover:bg-slate-50 hover:text-[#0B1F3A] dark:text-slate-400 dark:hover:bg-slate-800/60"
+                          }`}
+                        >
+                          {sub.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </nav>
         </div>
 
@@ -2146,6 +2287,8 @@ export function InstituteWorkspace() {
               onReload={loadData}
               onError={setError}
               onNavigateToRoles={() => setActiveTab("ROLES_ACCESS")}
+              division={membersDivision}
+              onDivisionChange={setMembersDivision}
             />
           )}
 

@@ -61,6 +61,8 @@ export function InstituteMembersSection({
   onReload,
   onError,
   onNavigateToRoles,
+  division: controlledDivision,
+  onDivisionChange,
 }: {
   members: MemberRecord[];
   invitations: InvitationRecord[];
@@ -72,10 +74,17 @@ export function InstituteMembersSection({
   onReload: () => Promise<void>;
   onError: (msg: string | null) => void;
   onNavigateToRoles: () => void;
+  division?: "VIEW_MEMBERS" | "SEND_INVITES" | "REQUESTS";
+  onDivisionChange?: (div: "VIEW_MEMBERS" | "SEND_INVITES" | "REQUESTS") => void;
 }) {
-  const [division, setDivision] = useState<
+  const [localDivision, setLocalDivision] = useState<
     "VIEW_MEMBERS" | "SEND_INVITES" | "REQUESTS"
   >("VIEW_MEMBERS");
+  const division = controlledDivision ?? localDivision;
+  const setDivision = (div: "VIEW_MEMBERS" | "SEND_INVITES" | "REQUESTS") => {
+    setLocalDivision(div);
+    onDivisionChange?.(div);
+  };
 
   // Members Search & Filter state (Division 1)
   const [memberSearch, setMemberSearch] = useState("");

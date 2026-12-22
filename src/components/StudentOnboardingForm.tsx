@@ -251,8 +251,26 @@ export function StudentOnboardingForm() {
     ) {
       return t;
     }
+    try {
+      const saved = JSON.parse(
+        window.sessionStorage.getItem("gcec_portal_nav_v1:STUDENT") || "null",
+      ) as { tab?: string } | null;
+      if (
+        saved?.tab === "EXPLORE" ||
+        saved?.tab === "EDIT_PROFILE" ||
+        saved?.tab === "HISTORY" ||
+        saved?.tab === "REFERRALS"
+      ) {
+        return saved.tab;
+      }
+    } catch {
+      // ignore
+    }
     return "EXPLORE";
   });
+  const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>(
+    {},
+  );
 
   useEffect(() => {
     const onNavigateTab = (e: Event) => {
@@ -271,9 +289,39 @@ export function StudentOnboardingForm() {
       window.removeEventListener("gcec:navigate-tab", onNavigateTab);
     };
   }, []);
-  const [exploreSubTab, setExploreSubTab] = useState<"EXPLORE" | "APPLY">(
-    "EXPLORE",
-  );
+  const [exploreSubTab, setExploreSubTab] = useState<"EXPLORE" | "APPLY">(() => {
+    if (typeof window === "undefined") return "EXPLORE";
+    const sub = new URLSearchParams(window.location.search).get("sub");
+    if (sub === "EXPLORE" || sub === "APPLY") return sub;
+    try {
+      const saved = JSON.parse(
+        window.sessionStorage.getItem("gcec_portal_nav_v1:STUDENT") || "null",
+      ) as { sub?: string } | null;
+      if (saved?.sub === "EXPLORE" || saved?.sub === "APPLY") return saved.sub;
+    } catch {
+      // ignore
+    }
+    return "EXPLORE";
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        "gcec_portal_nav_v1:STUDENT",
+        JSON.stringify({ tab: activeTab, sub: exploreSubTab }),
+      );
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", activeTab);
+      if (activeTab === "EXPLORE") {
+        url.searchParams.set("sub", exploreSubTab);
+      } else {
+        url.searchParams.delete("sub");
+      }
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    } catch {
+      // ignore
+    }
+  }, [activeTab, exploreSubTab]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<{
@@ -1583,47 +1631,117 @@ export function StudentOnboardingForm() {
               aria-label="Student Portal Navigation"
               className="flex gap-1.5 overflow-x-auto lg:flex-col lg:space-y-1 lg:gap-0"
             >
-              {sidebarItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setError(null);
-                    setActiveTab(item.id);
-                  }}
-                  className={`flex shrink-0 items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
-                    activeTab === item.id
-                      ? "bg-[#0B1F3A] text-white shadow-xs"
-                      : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <span
-                      className={
+              {sidebarItems.map((item) => {
+                const subItems =
+                  item.id === "EXPLORE"
+                    ? [
+                        {
+                          id: "EXPLORE" as const,
+                          label: "Explore Institutes",
+                        },
+                        {
+                          id: "APPLY" as const,
+                          label: "Apply & Preferences",
+                        },
+                      ]
+                    : [];
+                const hasSubs = subItems.length > 0;
+                const isExpanded = Boolean(expandedMenus[item.id]);
+
+                return (
+                  <div key={item.id} className="shrink-0 lg:w-full">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setActiveTab(item.id);
+                        if (hasSubs) {
+                          setExpandedMenus((prev) => ({
+                            ...prev,
+                            [item.id]: !prev[item.id],
+                          }));
+                        }
+                      }}
+                      className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
                         activeTab === item.id
-                          ? "text-amber-400"
-                          : "text-slate-400"
-                      }
-                    >
-                      {item.icon}
-                    </span>
-                    <span>{item.label}</span>
-                  </span>
-                  {typeof item.badge === "number" && (
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        item.highlight
-                          ? "bg-purple-600 text-white"
-                          : activeTab === item.id
-                            ? "bg-amber-400 text-slate-950"
-                            : "bg-slate-100 text-slate-600"
+                          ? "bg-[#0B1F3A] text-white shadow-xs"
+                          : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
                       }`}
                     >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              ))}
+                      <span className="flex items-center gap-2.5">
+                        <span
+                          className={
+                            activeTab === item.id
+                              ? "text-amber-400"
+                              : "text-slate-400"
+                          }
+                        >
+                          {item.icon}
+                        </span>
+                        <span>{item.label}</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        {typeof item.badge === "number" && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              item.highlight
+                                ? "bg-purple-600 text-white"
+                                : activeTab === item.id
+                                  ? "bg-amber-400 text-slate-950"
+                                  : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                        {hasSubs && (
+                          <svg
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                            className={`h-3.5 w-3.5 transition-transform ${
+                              isExpanded ? "rotate-90" : ""
+                            } ${
+                              activeTab === item.id
+                                ? "text-amber-300"
+                                : "text-slate-400"
+                            }`}
+                          >
+                            <path
+                              fillRule="evenodd"
+                              d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                              clipRule="evenodd"
+                            />
+                          </svg>
+                        )}
+                      </span>
+                    </button>
+
+                    {hasSubs && isExpanded && (
+                      <div className="mt-1 ml-4 hidden space-y-0.5 border-l border-slate-200 pl-2.5 lg:block dark:border-slate-700">
+                        {subItems.map((sub) => (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => {
+                              setError(null);
+                              setActiveTab("EXPLORE");
+                              setExploreSubTab(sub.id);
+                            }}
+                            className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                              activeTab === "EXPLORE" &&
+                              exploreSubTab === sub.id
+                                ? "bg-amber-50 text-[#0B1F3A] dark:bg-slate-800 dark:text-amber-300"
+                                : "text-slate-600 hover:bg-slate-50 hover:text-[#0B1F3A] dark:text-slate-400 dark:hover:bg-slate-800/60"
+                            }`}
+                          >
+                            {sub.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </nav>
           </div>
 

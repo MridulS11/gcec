@@ -57,12 +57,21 @@ type InstituteSubTab = "PENDING" | "VALIDATED" | "CATALOG";
 export function AdminInstitutesClient({
   canManage = true,
   onActivity,
+  subTab: controlledSubTab,
+  onSubTabChange,
 }: {
   canManage?: boolean;
   onActivity?: () => Promise<void>;
+  subTab?: InstituteSubTab;
+  onSubTabChange?: (tab: InstituteSubTab) => void;
 }) {
   const [loading, setLoading] = useState(true);
-  const [subTab, setSubTab] = useState<InstituteSubTab>("PENDING");
+  const [localSubTab, setLocalSubTab] = useState<InstituteSubTab>("PENDING");
+  const subTab = controlledSubTab ?? localSubTab;
+  const setSubTab = (tab: InstituteSubTab) => {
+    setLocalSubTab(tab);
+    onSubTabChange?.(tab);
+  };
   const [pending, setPending] = useState<InstituteItem[]>([]);
   const [validated, setValidated] = useState<InstituteItem[]>([]);
   const [masterCourses, setMasterCourses] = useState<MasterCourseRecord[]>([]);
