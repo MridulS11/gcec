@@ -7,11 +7,13 @@ import {
   exists,
   ilike,
   inArray,
+  isNotNull,
   or,
 } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
+  courses,
   institutes,
   scholarships,
   studentReferrals,
@@ -40,7 +42,7 @@ export async function GET(req: NextRequest) {
   const usePaginatedMode =
     statusParam === "PENDING" || statusParam === "VALIDATED";
 
-  const validatedInstitutes = await db
+  const rawValidatedInstitutes = await db
     .select({
       id: institutes.id,
       instituteCode: institutes.instituteCode,
@@ -48,6 +50,30 @@ export async function GET(req: NextRequest) {
     })
     .from(institutes)
     .where(eq(institutes.validationStatus, "VALIDATED"));
+
+  const activeCourseRows = await db
+    .select({
+      instituteId: courses.instituteId,
+      masterCourseId: courses.masterCourseId,
+    })
+    .from(courses)
+    .where(and(eq(courses.isActive, true), isNotNull(courses.masterCourseId)));
+
+  const offeredMap = new Map<number, Set<number>>();
+  for (const row of activeCourseRows) {
+    if (row.masterCourseId === null) continue;
+    let set = offeredMap.get(row.instituteId);
+    if (!set) {
+      set = new Set<number>();
+      offeredMap.set(row.instituteId, set);
+    }
+    set.add(row.masterCourseId);
+  }
+
+  const validatedInstitutes = rawValidatedInstitutes.map((inst) => ({
+    ...inst,
+    offeredMasterCourseIds: Array.from(offeredMap.get(inst.id) ?? []),
+  }));
 
   const publishedScholarships = await db
     .select()
@@ -129,6 +155,7 @@ export async function GET(req: NextRequest) {
             institutes?: unknown[];
             courses?: unknown[];
             scholarships?: unknown[];
+            interestedCourses?: unknown[];
             appliedAt?: string | null;
           }
         | null
@@ -144,6 +171,9 @@ export async function GET(req: NextRequest) {
           courses: Array.isArray(rawPrefs?.courses) ? rawPrefs.courses : [],
           scholarships: Array.isArray(rawPrefs?.scholarships)
             ? rawPrefs.scholarships
+            : [],
+          interestedCourses: Array.isArray(rawPrefs?.interestedCourses)
+            ? rawPrefs.interestedCourses
             : [],
           appliedAt:
             typeof rawPrefs?.appliedAt === "string" ? rawPrefs.appliedAt : null,

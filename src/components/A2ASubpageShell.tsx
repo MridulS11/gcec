@@ -2,10 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/demo-session";
 import { GcecLogo } from "./GcecLogo";
-import { LogoutButton } from "./LogoutButton";
-import { InviteNotifications } from "./InviteNotifications";
+import { PortalHeaderActions } from "./PortalHeaderActions";
 import { A2AWorkspace, type A2ASidebarTab } from "./A2AWorkspace";
-import { ThemeToggle } from "./ThemeToggle";
 
 export async function A2ASubpageShell({
   title,
@@ -41,11 +39,13 @@ export async function A2ASubpageShell({
           <Link href="/" className="min-w-0 focus:outline-none">
             <GcecLogo />
           </Link>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <ThemeToggle />
-            <InviteNotifications />
-            <LogoutButton redirectTo="/a2a-admin/login" />
-          </div>
+          <PortalHeaderActions
+            name={session.name}
+            email={session.email}
+            role={session.role}
+            portalLabel="A2A Portal"
+            logoutRedirect="/a2a-admin/login"
+          />
         </div>
       </header>
 
@@ -93,11 +93,13 @@ export async function A2ASidebarShell({
           <Link href="/" className="min-w-0 focus:outline-none">
             <GcecLogo />
           </Link>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <ThemeToggle />
-            <InviteNotifications />
-            <LogoutButton redirectTo="/a2a-admin/login" />
-          </div>
+          <PortalHeaderActions
+            name={session.name}
+            email={session.email}
+            role={session.role}
+            portalLabel="A2A Portal"
+            logoutRedirect="/a2a-admin/login"
+          />
         </div>
       </header>
 

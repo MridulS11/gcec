@@ -6,8 +6,8 @@ import {
   eq,
   ilike,
   inArray,
+  isNotNull,
   or,
-  sql,
   type SQL,
 } from "drizzle-orm";
 import { db } from "@/db";
@@ -39,14 +39,16 @@ export async function GET(req: NextRequest) {
   const deptIdParam = sp.get("departmentId");
   const actorEmailParam = sp.get("actorEmail");
 
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [isNotNull(a2aActivities.departmentId)];
 
-  // Enforce RBAC department scoping directly in SQL
-  if (
-    !ctx.isSuperAdmin &&
-    ctx.accessLevel !== "SUPER_ADMIN" &&
-    ctx.scopedDepartmentIds.length > 0
-  ) {
+  // Enforce strict department-wise RBAC scoping directly in SQL
+  if (!ctx.isSuperAdmin && ctx.accessLevel !== "SUPER_ADMIN") {
+    if (ctx.scopedDepartmentIds.length === 0) {
+      return NextResponse.json({
+        activities: [],
+        pagination: buildPaginationMeta(1, pageSize, 0),
+      });
+    }
     conditions.push(
       inArray(a2aActivities.departmentId, ctx.scopedDepartmentIds),
     );
@@ -63,13 +65,9 @@ export async function GET(req: NextRequest) {
   }
 
   if (deptIdParam && deptIdParam !== "ALL") {
-    if (deptIdParam === "HQ_WIDE") {
-      conditions.push(sql`${a2aActivities.departmentId} IS NULL`);
-    } else {
-      const parsedDept = Number.parseInt(deptIdParam, 10);
-      if (Number.isFinite(parsedDept) && parsedDept > 0) {
-        conditions.push(eq(a2aActivities.departmentId, parsedDept));
-      }
+    const parsedDept = Number.parseInt(deptIdParam, 10);
+    if (Number.isFinite(parsedDept) && parsedDept > 0) {
+      conditions.push(eq(a2aActivities.departmentId, parsedDept));
     }
   }
 

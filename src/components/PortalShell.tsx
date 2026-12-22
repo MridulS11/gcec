@@ -1,9 +1,7 @@
 import Link from "next/link";
 import type { SessionPayload } from "@/lib/demo-session";
-import { LogoutButton } from "./LogoutButton";
-import { InviteNotifications } from "./InviteNotifications";
+import { PortalHeaderActions } from "./PortalHeaderActions";
 import { GcecLogo } from "./GcecLogo";
-import { ThemeToggle } from "./ThemeToggle";
 
 export function PortalShell({
   session,
@@ -33,17 +31,13 @@ export function PortalShell({
           <Link href="/" className="focus:outline-none">
             <GcecLogo />
           </Link>
-          <div className="flex items-center gap-4">
-            <div className="hidden text-right sm:block">
-              <p className="text-xs font-bold text-[#0B1F3A]">{session.name}</p>
-              <p className="text-xs text-slate-500">
-                {session.role} · {session.organizationLabel}
-              </p>
-            </div>
-            <ThemeToggle />
-            <InviteNotifications />
-            <LogoutButton redirectTo={logoutRedirect} />
-          </div>
+          <PortalHeaderActions
+            name={session.name}
+            email={session.email}
+            role={session.role}
+            portalLabel={portalTitle}
+            logoutRedirect={logoutRedirect}
+          />
         </div>
       </header>
 

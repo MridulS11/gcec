@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AdminStudentsClient } from "./AdminStudentsClient";
 import { AdminInstitutesClient } from "./AdminInstitutesClient";
-import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
 import {
   A2AScholarshipsSection,
   type A2AMasterCourseOption,
@@ -77,6 +76,10 @@ export function A2AWorkspace({
   >([]);
   const [scholarships, setScholarships] = useState<ScholarshipRecord[]>([]);
   const [activities, setActivities] = useState<A2AActivityRecord[]>([]);
+  const [counts, setCounts] = useState<{
+    pendingInstitutes: number;
+    pendingStudents: number;
+  }>({ pendingInstitutes: 0, pendingStudents: 0 });
   const [error, setError] = useState<string | null>(null);
 
   const loadWorkspace = useCallback(async () => {
@@ -98,6 +101,12 @@ export function A2AWorkspace({
         setValidatedInstitutes(data.validatedInstitutes || []);
         setScholarships(data.scholarships || []);
         setActivities(data.activities || []);
+        if (data.counts) {
+          setCounts({
+            pendingInstitutes: Number(data.counts.pendingInstitutes ?? 0),
+            pendingStudents: Number(data.counts.pendingStudents ?? 0),
+          });
+        }
       } else {
         setError(
           data?.error ||
@@ -164,6 +173,7 @@ export function A2AWorkspace({
       id: "STUDENTS",
       label: "Manage Students",
       allowed: rbac.isSuperAdmin || rbac.permissions.students.view,
+      badge: counts.pendingStudents,
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
@@ -175,7 +185,7 @@ export function A2AWorkspace({
       id: "INSTITUTES",
       label: "Manage Institutes",
       allowed: rbac.isSuperAdmin || rbac.permissions.institutes.view,
-      badge: validatedInstitutes.length,
+      badge: counts.pendingInstitutes,
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
@@ -249,7 +259,6 @@ export function A2AWorkspace({
                 : "Granular A2A Staff Access"}
             </span>
           </div>
-          <AuthenticatorStatusBadge />
         </div>
 
         <div className="flex-1 overflow-y-auto p-3">

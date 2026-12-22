@@ -8,7 +8,7 @@ import {
   users,
 } from "@/db/schema";
 import { verifyOtp } from "@/lib/otp";
-import { verifyTurnstileToken } from "@/lib/turnstile";
+import { getTurnstileSiteKey, verifyTurnstileToken } from "@/lib/turnstile";
 import {
   PASSWORD_RESET_COOKIE_NAME,
   SESSION_COOKIE_NAME,
@@ -68,7 +68,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (parsed.data.purpose === "LOGIN") {
+  if (
+    (parsed.data.purpose === "LOGIN" || parsed.data.purpose === "SIGNUP") &&
+    getTurnstileSiteKey()
+  ) {
     const remoteIp =
       req.headers.get("cf-connecting-ip") ??
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
@@ -76,7 +79,8 @@ export async function POST(req: NextRequest) {
     const captchaCheck = await verifyTurnstileToken({
       token: parsed.data.turnstileToken,
       remoteIp,
-      expectedAction: "login_otp",
+      expectedAction:
+        parsed.data.purpose === "SIGNUP" ? "signup_otp" : "login_otp",
     });
     if (!captchaCheck.ok) {
       return NextResponse.json(

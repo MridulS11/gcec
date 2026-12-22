@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { RevealableInput } from "./RevealableInput";
 import { TurnstileWidget } from "./TurnstileWidget";
 
 interface OtpVerificationStepProps {
@@ -47,8 +48,13 @@ export function OtpVerificationStep({
   const [resending, setResending] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [fieldErrors, setFieldErrors] = useState<{
+    otp?: string;
+    captcha?: string;
+  }>({});
 
-  const requiresCaptcha = purpose === "LOGIN" && Boolean(turnstileSiteKey);
+  const requiresCaptcha =
+    (purpose === "LOGIN" || purpose === "SIGNUP") && Boolean(turnstileSiteKey);
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -60,10 +66,22 @@ export function OtpVerificationStep({
 
   async function handleVerify(e: React.FormEvent) {
     e.preventDefault();
+    const nextErrors: { otp?: string; captcha?: string } = {};
+    if (otp.length !== 6) {
+      nextErrors.otp = "Please enter the complete 6-digit OTP code.";
+    }
     if (requiresCaptcha && !turnstileToken) {
-      setError("Please complete the CAPTCHA verification to continue.");
+      nextErrors.captcha =
+        "Please complete the CAPTCHA verification to continue.";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setError(
+        nextErrors.otp || nextErrors.captcha || "Please fix highlighted fields.",
+      );
       return;
     }
+    setFieldErrors({});
     setError(null);
     setSubmitting(true);
     try {
@@ -175,7 +193,7 @@ export function OtpVerificationStep({
   }
 
   return (
-    <form onSubmit={handleVerify} className="mt-6 space-y-4">
+    <form onSubmit={handleVerify} noValidate className="mt-6 space-y-4">
       <div
         className={`rounded-md border p-3 text-xs ${
           dark
@@ -206,31 +224,41 @@ export function OtpVerificationStep({
         >
           6-Digit Email OTP
         </label>
-        <input
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          required
-          value={otp}
-          onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-          placeholder="000000"
-          className={`mt-1 w-full rounded-md border px-3 py-2 text-center font-mono text-base tracking-widest focus:outline-none ${
-            dark
-              ? "border-slate-700 bg-slate-950 text-white focus:border-blue-500"
-              : "border-slate-300 bg-white text-slate-900 focus:border-blue-600"
-          }`}
-        />
+        <div className="mt-1">
+          <RevealableInput
+            inputMode="numeric"
+            autoComplete="off"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            required
+            centeredMono
+            dark={dark}
+            value={otp}
+            onChange={(val) => {
+              setOtp(val.replace(/\D/g, "").slice(0, 6));
+              if (fieldErrors.otp) {
+                setFieldErrors((prev) => ({ ...prev, otp: undefined }));
+              }
+            }}
+            placeholder="000000"
+            error={fieldErrors.otp}
+          />
+        </div>
       </div>
 
       {requiresCaptcha && turnstileSiteKey && (
         <TurnstileWidget
           siteKey={turnstileSiteKey}
-          action="login_otp"
+          action={purpose === "SIGNUP" ? "signup_otp" : "login_otp"}
           dark={dark}
           resetKey={turnstileResetKey}
-          onTokenChange={setTurnstileToken}
+          error={fieldErrors.captcha}
+          onTokenChange={(token) => {
+            setTurnstileToken(token);
+            if (token && fieldErrors.captcha) {
+              setFieldErrors((prev) => ({ ...prev, captcha: undefined }));
+            }
+          }}
         />
       )}
 

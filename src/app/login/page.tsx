@@ -7,6 +7,7 @@ import { OtpVerificationStep } from "@/components/OtpVerificationStep";
 import { AuthenticatorLoginStep } from "@/components/AuthenticatorLoginStep";
 import { AuthenticatorOnboardingModal } from "@/components/AuthenticatorOnboardingModal";
 import { PasswordStrengthChecklist } from "@/components/PasswordStrengthChecklist";
+import { RevealableInput } from "@/components/RevealableInput";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { AuthBackground } from "@/components/AuthBackground";
 import { GcecLogo } from "@/components/GcecLogo";
@@ -44,6 +45,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    fullName?: string;
+    email?: string;
+    password?: string;
+    confirmPassword?: string;
+    captcha?: string;
+  }>({});
   const [sendingOtp, setSendingOtp] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
   const [quickLoading, setQuickLoading] = useState<string | null>(null);
@@ -197,18 +205,26 @@ export default function LoginPage() {
   async function handleCompletePasswordReset(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
+    const nextErrors: typeof fieldErrors = {};
 
     const strength = validatePasswordStrength(password);
     if (!strength.valid) {
+      nextErrors.password =
+        strength.error || "Password does not meet complexity requirements.";
+    }
+    if (!confirmPassword) {
+      nextErrors.confirmPassword = "Please confirm your new password.";
+    } else if (password !== confirmPassword) {
+      nextErrors.confirmPassword = "Passwords do not match.";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
       setFormError(
-        strength.error || "Password does not meet complexity requirements.",
+        nextErrors.password || nextErrors.confirmPassword || "Please fix highlighted fields.",
       );
       return;
     }
-    if (password !== confirmPassword) {
-      setFormError("Passwords do not match.");
-      return;
-    }
+    setFieldErrors({});
 
     setResettingPassword(true);
     try {
@@ -240,21 +256,43 @@ export default function LoginPage() {
   async function handleSubmitCredentials(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
+    const nextErrors: typeof fieldErrors = {};
 
-    if (mode === "SIGNUP") {
+    if (mode === "SIGNUP" && fullName.trim().length < 2) {
+      nextErrors.fullName = "Please enter your full name (at least 2 characters).";
+    }
+    if (!isValidEmail(email.trim())) {
+      nextErrors.email = "Please enter a valid email address.";
+    }
+    if (!password) {
+      nextErrors.password = "Please enter your password.";
+    } else if (mode === "SIGNUP") {
       const strength = validatePasswordStrength(password);
       if (!strength.valid) {
-        setFormError(
+        nextErrors.password =
           strength.error ||
-            "Password does not meet complexity requirements.",
-        );
-        return;
-      }
-      if (password !== confirmPassword) {
-        setFormError("Passwords do not match.");
-        return;
+          "Password does not meet complexity requirements.";
       }
     }
+    if (mode === "SIGNUP") {
+      if (!confirmPassword) {
+        nextErrors.confirmPassword = "Please confirm your password.";
+      } else if (password !== confirmPassword) {
+        nextErrors.confirmPassword = "Passwords do not match.";
+      }
+    }
+    if (turnstileSiteKey && !turnstileToken) {
+      nextErrors.captcha = "Please complete the CAPTCHA verification to continue.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setFormError(
+        Object.values(nextErrors)[0] || "Please fix the highlighted fields.",
+      );
+      return;
+    }
+    setFieldErrors({});
 
     setSendingOtp(true);
     try {
@@ -267,6 +305,7 @@ export default function LoginPage() {
           purpose: mode,
           portal: role,
           name: mode === "SIGNUP" ? fullName : undefined,
+          turnstileToken: turnstileToken || undefined,
         }),
       });
       const data = await res.json();
@@ -274,6 +313,8 @@ export default function LoginPage() {
         const msg = data.error || "Failed to send OTP.";
         setFormError(msg);
         showSnackbar(msg, "error");
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
         return;
       }
       showSnackbar(`Verification code sent to ${email.trim()}.`, "info");
@@ -476,7 +517,7 @@ export default function LoginPage() {
               </button>
             </form>
           ) : mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD" ? (
-            <form onSubmit={handleCompletePasswordReset} className="mt-6 space-y-4">
+            <form onSubmit={handleCompletePasswordReset} noValidate className="mt-6 space-y-4">
               {formError && (
                 <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                   {formError}
@@ -491,14 +532,20 @@ export default function LoginPage() {
                 <label className="block text-sm font-medium text-slate-700">
                   New Password
                 </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-                />
+                <div className="mt-1">
+                  <RevealableInput
+                    required
+                    value={password}
+                    onChange={(val) => {
+                      setPassword(val);
+                      if (fieldErrors.password) {
+                        setFieldErrors((p) => ({ ...p, password: undefined }));
+                      }
+                    }}
+                    placeholder="••••••••"
+                    error={fieldErrors.password}
+                  />
+                </div>
                 <PasswordStrengthChecklist password={password} />
               </div>
 
@@ -506,14 +553,20 @@ export default function LoginPage() {
                 <label className="block text-sm font-medium text-slate-700">
                   Confirm New Password
                 </label>
-                <input
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-                />
+                <div className="mt-1">
+                  <RevealableInput
+                    required
+                    value={confirmPassword}
+                    onChange={(val) => {
+                      setConfirmPassword(val);
+                      if (fieldErrors.confirmPassword) {
+                        setFieldErrors((p) => ({ ...p, confirmPassword: undefined }));
+                      }
+                    }}
+                    placeholder="••••••••"
+                    error={fieldErrors.confirmPassword}
+                  />
+                </div>
               </div>
 
               <button
@@ -525,7 +578,7 @@ export default function LoginPage() {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleSubmitCredentials} className="mt-6 space-y-4">
+            <form onSubmit={handleSubmitCredentials} noValidate className="mt-6 space-y-4">
               {formError && (
                 <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                   {formError}
@@ -541,14 +594,29 @@ export default function LoginPage() {
                     type="text"
                     required
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      if (fieldErrors.fullName) {
+                        setFieldErrors((p) => ({ ...p, fullName: undefined }));
+                      }
+                    }}
                     placeholder={
                       role === "STUDENT"
                         ? "Enter your full name"
                         : "e.g. Dr. Jane Doe"
                     }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                    aria-invalid={Boolean(fieldErrors.fullName)}
+                    className={`mt-1 w-full rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                      fieldErrors.fullName
+                        ? "border-red-500 ring-1 ring-red-500/30 focus:border-red-600"
+                        : "border-slate-300 focus:border-blue-600"
+                    }`}
                   />
+                  {fieldErrors.fullName && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">
+                      {fieldErrors.fullName}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -560,14 +628,29 @@ export default function LoginPage() {
                   type="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) {
+                      setFieldErrors((p) => ({ ...p, email: undefined }));
+                    }
+                  }}
                   placeholder={
                     role === "STUDENT"
                       ? "student@example.com"
                       : "registrar@institute.edu"
                   }
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  className={`mt-1 w-full rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                    fieldErrors.email
+                      ? "border-red-500 ring-1 ring-red-500/30 focus:border-red-600"
+                      : "border-slate-300 focus:border-blue-600"
+                  }`}
                 />
+                {fieldErrors.email && (
+                  <p className="mt-1 text-[11px] font-medium text-red-600">
+                    {fieldErrors.email}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -585,14 +668,20 @@ export default function LoginPage() {
                     </button>
                   )}
                 </div>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-                />
+                <div className="mt-1">
+                  <RevealableInput
+                    required
+                    value={password}
+                    onChange={(val) => {
+                      setPassword(val);
+                      if (fieldErrors.password) {
+                        setFieldErrors((p) => ({ ...p, password: undefined }));
+                      }
+                    }}
+                    placeholder="••••••••"
+                    error={fieldErrors.password}
+                  />
+                </div>
                 {mode === "SIGNUP" && (
                   <PasswordStrengthChecklist password={password} />
                 )}
@@ -603,20 +692,42 @@ export default function LoginPage() {
                   <label className="block text-sm font-medium text-slate-700">
                     Confirm Password
                   </label>
-                  <input
-                    type="password"
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-                  />
+                  <div className="mt-1">
+                    <RevealableInput
+                      required
+                      value={confirmPassword}
+                      onChange={(val) => {
+                        setConfirmPassword(val);
+                        if (fieldErrors.confirmPassword) {
+                          setFieldErrors((p) => ({ ...p, confirmPassword: undefined }));
+                        }
+                      }}
+                      placeholder="••••••••"
+                      error={fieldErrors.confirmPassword}
+                    />
+                  </div>
                 </div>
+              )}
+
+              {turnstileSiteKey && (
+                <TurnstileWidget
+                  key={`auth-turnstile-${mode}-${role}`}
+                  siteKey={turnstileSiteKey}
+                  action={mode === "SIGNUP" ? "signup" : "login"}
+                  resetKey={turnstileResetKey}
+                  error={fieldErrors.captcha}
+                  onTokenChange={(token) => {
+                    setTurnstileToken(token);
+                    if (token && fieldErrors.captcha) {
+                      setFieldErrors((p) => ({ ...p, captcha: undefined }));
+                    }
+                  }}
+                />
               )}
 
               <button
                 type="submit"
-                disabled={sendingOtp}
+                disabled={sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)}
                 className="w-full rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 transition-colors"
               >
                 {sendingOtp

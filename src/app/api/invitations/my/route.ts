@@ -131,7 +131,7 @@ const RespondSchema = z.discriminatedUnion("action", [
   z.object({
     invitationId: z.number().int().positive(),
     action: z.literal("ACCEPT"),
-    fullName: z.string().trim().min(2, "Full name is required").max(120),
+    fullName: z.string().trim().min(2).max(120).optional(),
     address: z.string().trim().min(4, "Address is required").max(300),
     phone: z.string().trim().min(6, "Contact number is required").max(40),
     photoUrl: z.string().trim().min(1).optional(),
@@ -180,7 +180,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (parsed.data.action === "ACCEPT") {
-      const { fullName, address, phone } = parsed.data;
+      const { address, phone } = parsed.data;
+      const fullName = parsed.data.fullName?.trim() || session.name || email;
       const level =
         updatedA2A.accessLevel === "SUPER_ADMIN" ? "SUPER_ADMIN" : "CUSTOM";
       const perms = normalizeA2APermissions(level, updatedA2A.permissions);
@@ -287,7 +288,8 @@ export async function PATCH(req: NextRequest) {
   }
 
   if (parsed.data.action === "ACCEPT") {
-    const { fullName, address, phone, photoUrl } = parsed.data;
+    const { address, phone, photoUrl } = parsed.data;
+    const fullName = parsed.data.fullName?.trim() || session.name || email;
     if (!photoUrl) {
       return NextResponse.json(
         { error: "Please upload your profile photo before joining." },

@@ -19,6 +19,12 @@ interface LocationHierarchyPickerProps {
   onCityChange: (val: string) => void;
   onPincodeChange: (val: string) => void;
   required?: boolean;
+  errors?: {
+    pincode?: string;
+    country?: string;
+    state?: string;
+    city?: string;
+  };
 }
 
 export function LocationHierarchyPicker({
@@ -31,14 +37,18 @@ export function LocationHierarchyPicker({
   onCityChange,
   onPincodeChange,
   required = true,
+  errors,
 }: LocationHierarchyPickerProps) {
   const [lookupStatus, setLookupStatus] = useState<
-    "idle" | "loading" | "found" | "not_found"
+    "idle" | "loading" | "found" | "not_found" | "manual_preserved"
   >("idle");
   const [resolvedLabel, setResolvedLabel] = useState<string>("");
   const debouncedPincode = useDebouncedValue(pincode, 350);
   const lastAutoFilledRef = useRef<string>("");
+  const manualLocationRef = useRef<boolean>(false);
   const countryRef = useRef(country);
+  const stateRef = useRef(state);
+  const cityRef = useRef(city);
   const callbacksRef = useRef({
     onCountryChange,
     onStateChange,
@@ -47,7 +57,9 @@ export function LocationHierarchyPicker({
 
   useEffect(() => {
     countryRef.current = country;
-  }, [country]);
+    stateRef.current = state;
+    cityRef.current = city;
+  }, [country, state, city]);
 
   useEffect(() => {
     callbacksRef.current = {
@@ -101,6 +113,22 @@ export function LocationHierarchyPicker({
       return () => clearTimeout(id);
     }
 
+    // Never overwrite manually chosen Country / State / City with pincode lookup
+    if (
+      manualLocationRef.current ||
+      (countryRef.current.trim() &&
+        stateRef.current.trim() &&
+        cityRef.current.trim() &&
+        lastAutoFilledRef.current !==
+          trimmed.toUpperCase().replace(/\s+/g, ""))
+    ) {
+      const id = setTimeout(() => {
+        setResolvedLabel("");
+        setLookupStatus("manual_preserved");
+      }, 0);
+      return () => clearTimeout(id);
+    }
+
     const normalizedKey = trimmed.toUpperCase().replace(/\s+/g, "");
     if (lastAutoFilledRef.current === normalizedKey) {
       return;
@@ -114,7 +142,7 @@ export function LocationHierarchyPicker({
       state: string;
       city: string;
     }) => {
-      if (!active) return;
+      if (!active || manualLocationRef.current) return;
       lastAutoFilledRef.current = normalizedKey;
       callbacksRef.current.onCountryChange(match.country);
       callbacksRef.current.onStateChange(match.state);
@@ -150,7 +178,7 @@ export function LocationHierarchyPicker({
           };
         })
         .then((data) => {
-          if (!active) return;
+          if (!active || manualLocationRef.current) return;
           if (data?.found && data.country && data.state && data.city) {
             applyMatch({
               country: data.country,
@@ -176,95 +204,15 @@ export function LocationHierarchyPicker({
     };
   }, [debouncedPincode]);
 
+  const inputBorder = (err?: string) =>
+    err
+      ? "border-red-500 ring-1 ring-red-500/30 focus:border-red-600"
+      : "border-slate-300 focus:border-blue-600 dark:border-slate-700";
+
   return (
     <div className="space-y-1.5">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Country */}
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-            Country
-          </label>
-          <select
-            required={required}
-            value={country}
-            onChange={(e) => {
-              onCountryChange(e.target.value);
-              onStateChange("");
-              onCityChange("");
-              setLookupStatus("idle");
-              setResolvedLabel("");
-            }}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          >
-            <option value="">Select Country</option>
-            {countryOptions.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* State (locked until Country is selected) */}
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-            State
-          </label>
-          <select
-            required={required}
-            disabled={!country}
-            value={state}
-            onChange={(e) => {
-              onStateChange(e.target.value);
-              onCityChange("");
-              setLookupStatus("idle");
-              setResolvedLabel("");
-            }}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:disabled:bg-slate-800/60 dark:disabled:text-slate-500"
-          >
-            <option value="">
-              {country ? "Select State" : "Select Country first"}
-            </option>
-            {stateOptions.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* City (locked until State is selected) */}
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-            City
-          </label>
-          <select
-            required={required}
-            disabled={!country || !state}
-            value={city}
-            onChange={(e) => {
-              onCityChange(e.target.value);
-              setLookupStatus("idle");
-              setResolvedLabel("");
-            }}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:disabled:bg-slate-800/60 dark:disabled:text-slate-500"
-          >
-            <option value="">
-              {!country
-                ? "Select Country first"
-                : !state
-                  ? "Select State first"
-                  : "Select City"}
-            </option>
-            {cityOptions.map((ct) => (
-              <option key={ct} value={ct}>
-                {ct}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Pincode / Postal Code (auto-fills Country, State, City) */}
+        {/* 1. Pincode / Postal Code FIRST (auto-fills Country, State, City if not manually set) */}
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
             Pincode / Postal Code
@@ -282,8 +230,129 @@ export function LocationHierarchyPicker({
               }
             }}
             placeholder="e.g. 110001 or 95814"
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            aria-invalid={Boolean(errors?.pincode)}
+            className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:bg-slate-900 dark:text-slate-100 ${inputBorder(errors?.pincode)}`}
           />
+          {errors?.pincode && (
+            <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+              {errors.pincode}
+            </p>
+          )}
+        </div>
+
+        {/* 2. Country */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+            Country
+          </label>
+          <select
+            required={required}
+            value={country}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              manualLocationRef.current = Boolean(nextVal);
+              onCountryChange(nextVal);
+              onStateChange("");
+              onCityChange("");
+              setLookupStatus(
+                nextVal && pincode.trim().length >= 4
+                  ? "manual_preserved"
+                  : "idle",
+              );
+              setResolvedLabel("");
+            }}
+            aria-invalid={Boolean(errors?.country)}
+            className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:bg-slate-900 dark:text-slate-100 ${inputBorder(errors?.country)}`}
+          >
+            <option value="">Select Country</option>
+            {countryOptions.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          {errors?.country && (
+            <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+              {errors.country}
+            </p>
+          )}
+        </div>
+
+        {/* 3. State (locked until Country is selected) */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+            State
+          </label>
+          <select
+            required={required}
+            disabled={!country}
+            value={state}
+            onChange={(e) => {
+              manualLocationRef.current = true;
+              onStateChange(e.target.value);
+              onCityChange("");
+              setLookupStatus(
+                pincode.trim().length >= 4 ? "manual_preserved" : "idle",
+              );
+              setResolvedLabel("");
+            }}
+            aria-invalid={Boolean(errors?.state)}
+            className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 dark:bg-slate-900 dark:text-slate-100 dark:disabled:bg-slate-800/60 dark:disabled:text-slate-500 ${inputBorder(errors?.state)}`}
+          >
+            <option value="">
+              {country ? "Select State" : "Select Country first"}
+            </option>
+            {stateOptions.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+          {errors?.state && (
+            <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+              {errors.state}
+            </p>
+          )}
+        </div>
+
+        {/* 4. City (locked until State is selected) */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+            City
+          </label>
+          <select
+            required={required}
+            disabled={!country || !state}
+            value={city}
+            onChange={(e) => {
+              manualLocationRef.current = true;
+              onCityChange(e.target.value);
+              setLookupStatus(
+                pincode.trim().length >= 4 ? "manual_preserved" : "idle",
+              );
+              setResolvedLabel("");
+            }}
+            aria-invalid={Boolean(errors?.city)}
+            className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 dark:bg-slate-900 dark:text-slate-100 dark:disabled:bg-slate-800/60 dark:disabled:text-slate-500 ${inputBorder(errors?.city)}`}
+          >
+            <option value="">
+              {!country
+                ? "Select Country first"
+                : !state
+                  ? "Select State first"
+                  : "Select City"}
+            </option>
+            {cityOptions.map((ct) => (
+              <option key={ct} value={ct}>
+                {ct}
+              </option>
+            ))}
+          </select>
+          {errors?.city && (
+            <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+              {errors.city}
+            </p>
+          )}
         </div>
       </div>
 
@@ -298,16 +367,22 @@ export function LocationHierarchyPicker({
             Auto-filled from pincode: {resolvedLabel}
           </p>
         )}
+        {lookupStatus === "manual_preserved" && (
+          <p className="text-slate-500">
+            Manual location preserved — pincode will not overwrite your
+            Country, State, or City.
+          </p>
+        )}
         {lookupStatus === "not_found" && (
           <p className="text-slate-500">
             Pincode not recognized automatically. Please select Country, State,
-            and City above.
+            and City manually.
           </p>
         )}
         {lookupStatus === "idle" && !country && (
           <p className="text-slate-500">
-            Select a Country to unlock State and City, or enter a Pincode to
-            auto-fill.
+            Start with Pincode to auto-fill, or manually select Country, State,
+            and City.
           </p>
         )}
       </div>

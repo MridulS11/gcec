@@ -10,7 +10,7 @@ import {
 import { requestOtp } from "@/lib/otp";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { validatePasswordStrength } from "@/lib/password-policy";
-import { verifyTurnstileToken } from "@/lib/turnstile";
+import { getTurnstileSiteKey, verifyTurnstileToken } from "@/lib/turnstile";
 
 const SendOtpSchema = z.object({
   email: z.string().email(),
@@ -77,16 +77,22 @@ export async function POST(req: NextRequest) {
   const userCategory = PORTAL_TO_CATEGORY[portal];
   const portalLabel = PORTAL_LABEL[portal];
 
-  // Cloudflare Turnstile bot protection applies to forgot-password OTP requests
-  if (purpose === "RESET_PASSWORD" && !isResend) {
+  // Cloudflare Turnstile bot protection applies to all non-resend OTP requests when configured
+  if (!isResend && getTurnstileSiteKey()) {
     const remoteIp =
       req.headers.get("cf-connecting-ip") ??
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
       null;
+    const expectedAction =
+      purpose === "SIGNUP"
+        ? "signup"
+        : purpose === "RESET_PASSWORD"
+          ? "reset_password"
+          : "login";
     const captchaCheck = await verifyTurnstileToken({
       token: turnstileToken,
       remoteIp,
-      expectedAction: "reset_password",
+      expectedAction,
     });
     if (!captchaCheck.ok) {
       return NextResponse.json(

@@ -115,6 +115,8 @@ export function InstituteCoursesSection({
   const [termType, setTermType] = useState<"SEMESTER" | "TRIMESTER">(
     "SEMESTER",
   );
+  const [addFeeAmount, setAddFeeAmount] = useState<string>("");
+  const [addFeeCurrency, setAddFeeCurrency] = useState<string>("USD");
   const [addingCourse, setAddingCourse] = useState(false);
 
   // Configure / Pause / Delete Course Modal State
@@ -340,6 +342,11 @@ export function InstituteCoursesSection({
           startYear: Number(startYear),
           durationYears,
           termType,
+          feeAmount:
+            addFeeAmount.trim() !== "" && !Number.isNaN(Number(addFeeAmount))
+              ? Number(addFeeAmount)
+              : null,
+          feeCurrency: addFeeCurrency,
         }),
       });
       const data = await res.json();
@@ -351,6 +358,8 @@ export function InstituteCoursesSection({
       }
       setHasSpecialization(false);
       setSpecializationName("");
+      setAddFeeAmount("");
+      setAddFeeCurrency("USD");
       setShowAddCourseModal(false);
       const courseMsg = `Added course ${data.course?.courseId || ""}.`;
       setSuccessMsg(courseMsg);
@@ -1356,6 +1365,42 @@ export function InstituteCoursesSection({
                 <option value="SEMESTER">Semester</option>
                 <option value="TRIMESTER">Trimester</option>
               </select>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Currency
+              </label>
+              <select
+                value={addFeeCurrency}
+                onChange={(e) => setAddFeeCurrency(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value="USD">USD ($)</option>
+                <option value="INR">INR (₹)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="CAD">CAD (CA$)</option>
+                <option value="AUD">AUD (A$)</option>
+                <option value="SGD">SGD (S$)</option>
+                <option value="AED">AED</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Fees per {termType === "TRIMESTER" ? "Trimester" : "Semester"} (Optional)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={addFeeAmount}
+                onChange={(e) => setAddFeeAmount(e.target.value)}
+                placeholder="e.g. 4500"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
             </div>
           </div>
 

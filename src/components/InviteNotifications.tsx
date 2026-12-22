@@ -5,6 +5,12 @@ import { useRouter } from "next/navigation";
 import { showSnackbar } from "@/lib/snackbar";
 import { ConfirmDeleteModal } from "./ActionModal";
 import {
+  formatPhoneDigitsForCountry,
+  getPhoneRuleForCountry,
+  getSeededCountries,
+  validatePhoneForCountry,
+} from "@/lib/locations";
+import {
   deleteUploadedImages,
   ImageEditorModal,
   uploadEditedImage,
@@ -40,6 +46,7 @@ export function InviteNotifications() {
     "REVIEW",
   );
   const [fullName, setFullName] = useState("");
+  const [phoneCountry, setPhoneCountry] = useState("India");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
@@ -47,6 +54,12 @@ export function InviteNotifications() {
   const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
   const [confirmRemovePhoto, setConfirmRemovePhoto] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    fullName?: string;
+    phone?: string;
+    address?: string;
+    photoUrl?: string;
+  }>({});
   const [submitting, setSubmitting] = useState(false);
 
   const loadInvites = useCallback(async () => {
@@ -182,21 +195,42 @@ export function InviteNotifications() {
   async function handleRespond(action: "ACCEPT" | "REJECT") {
     if (!activeInvite) return;
     const isA2AInvite = activeInvite.instituteCode === "A2A-HQ";
-    if (action === "ACCEPT" && !isA2AInvite && !photoUrl) {
-      setFormError("Please upload your profile photo before joining.");
-      return;
+    const phoneRule = getPhoneRuleForCountry(phoneCountry);
+
+    if (action === "ACCEPT") {
+      const nextErrs: typeof fieldErrors = {};
+      if (isA2AInvite && fullName.trim().length < 2) {
+        nextErrs.fullName = "Please enter your full name.";
+      }
+      const phoneCheck = validatePhoneForCountry(phone, phoneCountry);
+      if (!phoneCheck.valid) {
+        nextErrs.phone = phoneCheck.error || "Please enter a valid contact number.";
+      }
+      if (address.trim().length < 4) {
+        nextErrs.address = "Please enter your address (at least 4 characters).";
+      }
+      if (!isA2AInvite && !photoUrl) {
+        nextErrs.photoUrl = "Please upload your profile photo before joining.";
+      }
+      if (Object.keys(nextErrs).length > 0) {
+        setFieldErrors(nextErrs);
+        setFormError(Object.values(nextErrs)[0] || "Please fix highlighted fields.");
+        return;
+      }
+      setFieldErrors({});
     }
     setFormError(null);
     setSubmitting(true);
     try {
+      const formattedFullPhone = `${phoneRule.dialCode} ${formatPhoneDigitsForCountry(phone, phoneCountry)}`;
       const payload =
         action === "ACCEPT"
           ? {
               invitationId: activeInvite.id,
               action: "ACCEPT",
-              fullName,
-              address,
-              phone,
+              ...(isA2AInvite ? { fullName: fullName.trim() } : {}),
+              address: address.trim(),
+              phone: formattedFullPhone,
               photoUrl: !isA2AInvite ? photoUrl : undefined,
             }
           : {
@@ -241,7 +275,11 @@ export function InviteNotifications() {
   const totalCount = invites.length + offers.length;
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onMouseEnter={() => setListOpen(true)}
+      onMouseLeave={() => setListOpen(false)}
+    >
       {/* Top-Right Notification Bell */}
       <button
         type="button"
@@ -255,7 +293,7 @@ export function InviteNotifications() {
             setListOpen((prev) => !prev);
           }
         }}
-        className="relative inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50"
+        className="relative inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
       >
         <svg
           viewBox="0 0 24 24"
@@ -274,9 +312,10 @@ export function InviteNotifications() {
         )}
       </button>
 
-      {/* Dropdown List */}
+      {/* Dropdown List (hover bridge via pt-2) */}
       {listOpen && (
-        <div className="absolute right-0 top-full z-40 mt-2 max-h-[75dvh] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+        <div className="absolute right-0 top-full z-40 w-[min(20rem,calc(100vw-1.5rem))] pt-2">
+          <div className="max-h-[75dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
           <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Notifications
           </p>
@@ -321,6 +360,7 @@ export function InviteNotifications() {
               ))}
             </div>
           )}
+          </div>
         </div>
       )}
 
@@ -406,6 +446,7 @@ export function InviteNotifications() {
               </>
             ) : (
               <form
+                noValidate
                 onSubmit={(e) => {
                   e.preventDefault();
                   void handleRespond("ACCEPT");
@@ -431,34 +472,95 @@ export function InviteNotifications() {
                   </p>
                 )}
 
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    Full Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    minLength={2}
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Dr. Ananya Sharma"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
-                  />
-                </div>
+                {activeInvite.instituteCode === "A2A-HQ" ? (
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      value={fullName}
+                      onChange={(e) => {
+                        setFullName(e.target.value);
+                        if (fieldErrors.fullName) {
+                          setFieldErrors((p) => ({ ...p, fullName: undefined }));
+                        }
+                      }}
+                      placeholder="e.g. Dr. Ananya Sharma"
+                      className={`mt-1 w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${
+                        fieldErrors.fullName
+                          ? "border-red-500 ring-1 ring-red-500/30"
+                          : "border-slate-300 focus:border-blue-600"
+                      }`}
+                    />
+                    {fieldErrors.fullName && (
+                      <p className="mt-1 text-[11px] font-medium text-red-600">
+                        {fieldErrors.fullName}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-[11px] text-slate-700">
+                    Your account name will be attached to this institute profile
+                    automatically.
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     Contact Number
                   </label>
-                  <input
-                    type="tel"
-                    required
-                    minLength={6}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="e.g. +91 98765 43210"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
-                  />
+                  <div className="mt-1 grid grid-cols-[120px_1fr] gap-2">
+                    <select
+                      value={phoneCountry}
+                      onChange={(e) => {
+                        const nextCountry = e.target.value;
+                        setPhoneCountry(nextCountry);
+                        setPhone((prev) =>
+                          formatPhoneDigitsForCountry(prev, nextCountry),
+                        );
+                        if (fieldErrors.phone) {
+                          setFieldErrors((p) => ({ ...p, phone: undefined }));
+                        }
+                      }}
+                      className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs focus:border-blue-600 focus:outline-none"
+                    >
+                      {getSeededCountries().map((c) => (
+                        <option key={c} value={c}>
+                          {c} ({getPhoneRuleForCountry(c).dialCode})
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="tel"
+                      required
+                      value={phone}
+                      onChange={(e) => {
+                        setPhone(
+                          formatPhoneDigitsForCountry(
+                            e.target.value,
+                            phoneCountry,
+                          ),
+                        );
+                        if (fieldErrors.phone) {
+                          setFieldErrors((p) => ({ ...p, phone: undefined }));
+                        }
+                      }}
+                      placeholder={getPhoneRuleForCountry(phoneCountry).placeholder}
+                      className={`w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${
+                        fieldErrors.phone
+                          ? "border-red-500 ring-1 ring-red-500/30"
+                          : "border-slate-300 focus:border-blue-600"
+                      }`}
+                    />
+                  </div>
+                  {fieldErrors.phone && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">
+                      {fieldErrors.phone}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -470,10 +572,24 @@ export function InviteNotifications() {
                     required
                     minLength={4}
                     value={address}
-                    onChange={(e) => setAddress(e.target.value)}
+                    onChange={(e) => {
+                      setAddress(e.target.value);
+                      if (fieldErrors.address) {
+                        setFieldErrors((p) => ({ ...p, address: undefined }));
+                      }
+                    }}
                     placeholder="Residential or office address"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+                    className={`mt-1 w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${
+                      fieldErrors.address
+                        ? "border-red-500 ring-1 ring-red-500/30"
+                        : "border-slate-300 focus:border-blue-600"
+                    }`}
                   />
+                  {fieldErrors.address && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">
+                      {fieldErrors.address}
+                    </p>
+                  )}
                 </div>
 
                 {activeInvite.instituteCode !== "A2A-HQ" && (

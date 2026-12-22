@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { formatApplicantId } from "@/lib/id-generator";
+import { validatePhoneForCountry } from "@/lib/locations";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -32,6 +33,12 @@ const SubjectScoringSchema = z.object({
   maxGrade: z.string().optional(),
 });
 
+const InterestedCourseSchema = z.object({
+  masterCourseId: z.number().int().positive(),
+  code: z.string().min(1).max(30),
+  title: z.string().min(1).max(160),
+});
+
 const StudentProfileSchema = z.object({
   personal: z.object({
     fullName: z.string().min(2),
@@ -41,6 +48,10 @@ const StudentProfileSchema = z.object({
     phone: z.string().min(6),
     photoUrl: z.string().min(1, "Please upload your profile photo."),
   }),
+  interestedCourses: z
+    .array(InterestedCourseSchema)
+    .max(5, "You can select up to 5 courses of interest.")
+    .optional(),
   secondarySchool: z.object({
     institutionName: z.string().min(2),
     passingYear: z.string().min(4),
@@ -83,6 +94,7 @@ export async function GET(req: NextRequest) {
   if (!profile) {
     return NextResponse.json({
       profile: null,
+      accountName: session.name || "",
       referrals: [],
       applicationStatus: null,
     });
@@ -252,6 +264,7 @@ export async function GET(req: NextRequest) {
       ...profile,
       reviewComment: profile.reviewRequired ? profile.reviewComment : null,
     },
+    accountName: session.name || "",
     referrals,
     applicationStatus,
   });
@@ -298,7 +311,16 @@ export async function POST(req: NextRequest) {
     globalSequence: (count ?? 0) + 1,
   });
 
-  const { personal, secondarySchool, graduation } = parsed.data;
+  const { personal, secondarySchool, graduation, interestedCourses } = parsed.data;
+  const phoneCheck = validatePhoneForCountry(personal.phone, personal.nationality);
+  if (!phoneCheck.valid) {
+    return NextResponse.json(
+      { error: phoneCheck.error || "Please enter a valid contact number for your selected country." },
+      { status: 400 },
+    );
+  }
+  const normalizedPhone = `${phoneCheck.dialCode} ${phoneCheck.formatted}`;
+  const cleanedInterested = (interestedCourses ?? []).slice(0, 5);
   const secondarySubjectNames = secondarySchool.subjects.map(
     (s) => `${s.subject.trim()} (${s.score.trim()})`,
   );
@@ -355,6 +377,28 @@ export async function POST(req: NextRequest) {
   }
 
   if (resubmittingRecord) {
+    const prevApplied = (resubmittingRecord.appliedPreferences ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const nextAppliedPreferences = {
+      ...prevApplied,
+      mappings: Array.isArray(prevApplied.mappings) ? prevApplied.mappings : [],
+      institutes: Array.isArray(prevApplied.institutes)
+        ? prevApplied.institutes
+        : [],
+      courses: Array.isArray(prevApplied.courses) ? prevApplied.courses : [],
+      scholarships: Array.isArray(prevApplied.scholarships)
+        ? prevApplied.scholarships
+        : [],
+      history: Array.isArray(prevApplied.history) ? prevApplied.history : [],
+      appliedAt:
+        typeof prevApplied.appliedAt === "string"
+          ? prevApplied.appliedAt
+          : null,
+      interestedCourses: cleanedInterested,
+    };
+
     const [updated] = await db
       .update(studentSubmissions)
       .set({
@@ -369,11 +413,16 @@ export async function POST(req: NextRequest) {
           nationality: personal.nationality.trim(),
           passportNo: personal.passportNo.trim(),
           dateOfBirth: personal.dateOfBirth,
-          phone: personal.phone.trim(),
+          phone: normalizedPhone,
           photoUrl: personal.photoUrl.trim(),
         },
         meritCredentials,
         educationalInfo,
+        coursePreference:
+          cleanedInterested.length > 0
+            ? cleanedInterested.map((c) => c.title).join(", ")
+            : resubmittingRecord.coursePreference,
+        appliedPreferences: nextAppliedPreferences,
       })
       .where(eq(studentSubmissions.id, resubmittingRecord.id))
       .returning();
@@ -399,12 +448,12 @@ export async function POST(req: NextRequest) {
         nationality: personal.nationality.trim(),
         passportNo: personal.passportNo.trim(),
         dateOfBirth: personal.dateOfBirth,
-        phone: personal.phone.trim(),
+        phone: normalizedPhone,
         photoUrl: personal.photoUrl.trim(),
       },
       meritCredentials,
       educationalInfo,
-      coursePreference: "",
+      coursePreference: cleanedInterested.map((c) => c.title).join(", "),
       subjectPreferences: [],
       institutePreferences: [],
       appliedPreferences: {
@@ -412,6 +461,7 @@ export async function POST(req: NextRequest) {
         institutes: [],
         courses: [],
         scholarships: [],
+        interestedCourses: cleanedInterested,
         history: [],
         appliedAt: null,
       },
@@ -592,6 +642,7 @@ export async function PATCH(req: NextRequest) {
     const nowIso = new Date().toISOString();
     const prevApplied = (profile.appliedPreferences ?? {}) as {
       history?: { appliedAt: string; mappings: typeof mappings }[];
+      interestedCourses?: unknown[];
     };
     const prevHistory = Array.isArray(prevApplied.history)
       ? prevApplied.history
@@ -606,6 +657,9 @@ export async function PATCH(req: NextRequest) {
       institutes: instList,
       courses: courseList,
       scholarships: schList,
+      interestedCourses: Array.isArray(prevApplied.interestedCourses)
+        ? prevApplied.interestedCourses
+        : [],
       history: nextHistory,
       appliedAt: nowIso,
     };

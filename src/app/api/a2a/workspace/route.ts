@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import {
   a2aActivities,
@@ -10,6 +10,7 @@ import {
   courses,
   institutes,
   scholarships,
+  studentSubmissions,
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { ensureMasterCourses } from "@/lib/master-courses";
@@ -52,6 +53,7 @@ export async function GET() {
         validatedInstitutes: [],
         scholarships: [],
         activities: [],
+        counts: { pendingInstitutes: 0, pendingStudents: 0 },
       });
     }
 
@@ -203,6 +205,17 @@ export async function GET() {
       );
     }
 
+    const [[pendingInstRow], [pendingStudRow]] = await Promise.all([
+      db
+        .select({ total: count() })
+        .from(institutes)
+        .where(ne(institutes.validationStatus, "VALIDATED")),
+      db
+        .select({ total: count() })
+        .from(studentSubmissions)
+        .where(eq(studentSubmissions.isValidated, false)),
+    ]);
+
     return NextResponse.json({
       rbac: {
         isAuthorized: true,
@@ -220,6 +233,10 @@ export async function GET() {
       validatedInstitutes,
       scholarships: allScholarships,
       activities,
+      counts: {
+        pendingInstitutes: Number(pendingInstRow?.total ?? 0),
+        pendingStudents: Number(pendingStudRow?.total ?? 0),
+      },
     });
   } catch (err) {
     console.error("Failed to load A2A workspace:", err);

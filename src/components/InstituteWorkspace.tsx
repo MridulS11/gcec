@@ -4,8 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import {
+  formatPhoneDigitsForCountry,
+  getPhoneRuleForCountry,
+  validatePhoneForCountry,
+} from "@/lib/locations";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
-import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
 import {
   deleteUploadedImages,
   ImageEditorModal,
@@ -189,6 +193,7 @@ export function InstituteWorkspace() {
   const [institutePhotoUrl, setInstitutePhotoUrl] = useState("");
   const [uploadingInstPhoto, setUploadingInstPhoto] = useState(false);
   const [staffPhotoUrl, setStaffPhotoUrl] = useState("");
+  const [registrarPhoneError, setRegistrarPhoneError] = useState<string | null>(null);
   const [uploadingStaffPhoto, setUploadingStaffPhoto] = useState(false);
   const [pendingImageEdit, setPendingImageEdit] = useState<{
     file: File;
@@ -751,9 +756,6 @@ export function InstituteWorkspace() {
             <p className="mt-1 text-sm text-slate-600">
               Choose how you would like to proceed with your institute account.
             </p>
-            <div className="max-w-xs">
-              <AuthenticatorStatusBadge />
-            </div>
           </div>
 
           {myPendingRequests.length > 0 && (
@@ -1132,14 +1134,63 @@ export function InstituteWorkspace() {
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
                 Registrar Office Contact Number
               </label>
-              <input
-                type="tel"
-                required
-                value={registrarPhone}
-                onChange={(e) => setRegistrarPhone(e.target.value)}
-                placeholder="e.g. +1-916-555-0199"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-              />
+              <div
+                className={`mt-1 flex overflow-hidden rounded-lg border focus-within:border-blue-600 ${
+                  registrarPhoneError
+                    ? "border-red-500 ring-1 ring-red-500/30"
+                    : "border-slate-300"
+                }`}
+              >
+                <span className="flex min-w-[60px] shrink-0 items-center justify-center border-r border-slate-200 bg-slate-100 px-2.5 text-xs font-semibold text-slate-700">
+                  {country ? getPhoneRuleForCountry(country).dialCode : "Code"}
+                </span>
+                <input
+                  type="tel"
+                  required
+                  value={registrarPhone}
+                  onChange={(e) => {
+                    setRegistrarPhone(
+                      country
+                        ? formatPhoneDigitsForCountry(e.target.value, country)
+                        : e.target.value,
+                    );
+                    if (registrarPhoneError) setRegistrarPhoneError(null);
+                  }}
+                  onBlur={() => {
+                    if (country && registrarPhone.trim()) {
+                      const check = validatePhoneForCountry(
+                        registrarPhone,
+                        country,
+                      );
+                      setRegistrarPhoneError(check.valid ? null : check.error ?? null);
+                    }
+                  }}
+                  placeholder={
+                    country
+                      ? getPhoneRuleForCountry(country).placeholder
+                      : "Select country first"
+                  }
+                  className="w-full px-3 py-2 text-sm focus:outline-none"
+                />
+              </div>
+              {registrarPhoneError ? (
+                <p className="mt-1 text-[11px] font-medium text-red-600">
+                  {registrarPhoneError}
+                </p>
+              ) : (
+                country && (() => {
+                  const rule = getPhoneRuleForCountry(country);
+                  const digitLabel =
+                    rule.minDigits === rule.maxDigits
+                      ? `${rule.minDigits} digits`
+                      : `${rule.minDigits}–${rule.maxDigits} digits`;
+                  return (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Auto-formatted for {country} ({rule.dialCode}, {digitLabel}).
+                    </p>
+                  );
+                })()
+              )}
             </div>
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
@@ -1383,9 +1434,6 @@ export function InstituteWorkspace() {
           awaited—sidebar options to add courses, invite members, and view
           referred students will unlock automatically once approved.
         </p>
-        <div className="max-w-xs">
-          <AuthenticatorStatusBadge />
-        </div>
 
         <div className="mt-5 rounded-xl border border-amber-200 bg-white p-4">
           <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -1557,7 +1605,6 @@ export function InstituteWorkspace() {
               {accessBadgeText}
             </span>
           </div>
-          <AuthenticatorStatusBadge />
         </div>
 
         <div className="flex-1 overflow-y-auto p-3">
@@ -1721,6 +1768,15 @@ export function InstituteWorkspace() {
                                           <span className="font-mono text-[10px] text-slate-400">
                                             ({sub.code})
                                           </span>
+                                          {rbac.permissions.departments.manage && (
+                                            <button
+                                              type="button"
+                                              onClick={() => startEditDept(sub)}
+                                              className="ml-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300"
+                                            >
+                                              Configure
+                                            </button>
+                                          )}
                                         </span>
                                       ))}
                                     </div>

@@ -96,13 +96,6 @@ export function A2AActivitySection({
     return departments.filter((d) => scopedDepartmentIds.includes(d.id));
   }, [departments, scopedDepartmentIds, isSuperAdmin]);
 
-  const hasHQWide = useMemo(
-    () =>
-      activities.some((a) => a.departmentId === null) ||
-      pagedActivities.some((a) => a.departmentId === null),
-    [activities, pagedActivities],
-  );
-
   const actorOptions = useMemo(() => {
     const map = new Map<
       string,
@@ -179,6 +172,43 @@ export function A2AActivitySection({
         </button>
       </div>
 
+      {/* Strict Department-Wise Tabs */}
+      {visibleDepartments.length > 0 && (
+        <div className="mb-4 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setDeptFilter("ALL");
+              setPage(1);
+            }}
+            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+              deptFilter === "ALL"
+                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            }`}
+          >
+            All Permitted Depts
+          </button>
+          {visibleDepartments.map((d) => (
+            <button
+              key={`pill-${d.id}`}
+              type="button"
+              onClick={() => {
+                setDeptFilter(String(d.id));
+                setPage(1);
+              }}
+              className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                deptFilter === String(d.id)
+                  ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              }`}
+            >
+              {d.name} ({d.code})
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="mb-5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/40">
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <div>
@@ -231,7 +261,6 @@ export function A2AActivitySection({
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
               <option value="ALL">All Permitted Departments</option>
-              {hasHQWide && <option value="HQ_WIDE">HQ / Portal-Wide</option>}
               {visibleDepartments.map((d) => (
                 <option key={d.id} value={String(d.id)}>
                   {d.name} ({d.code})

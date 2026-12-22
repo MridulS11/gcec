@@ -1,11 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { SEEDED_LOCATIONS, getDialCodeForCountry } from "@/lib/locations";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  SEEDED_LOCATIONS,
+  formatPhoneDigitsForCountry,
+  getDialCodeForCountry,
+  getPhoneRuleForCountry,
+  stripDialCode,
+  validatePhoneForCountry,
+} from "@/lib/locations";
 import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { AuthenticatorStatusBadge } from "./AuthenticatorStatusBadge";
 import { ConfirmDeleteModal } from "./ActionModal";
 import {
   deleteUploadedImages,
@@ -216,6 +222,8 @@ interface StudentProfile {
   reviewRequired?: boolean;
   reviewComment?: string | null;
   coursePreference: string;
+  personalInfo?: Record<string, string>;
+  educationalInfo?: Record<string, string>;
   meritCredentials?: Record<string, unknown>;
   appliedPreferences?: AppliedPreferencesData;
 }
@@ -331,6 +339,15 @@ export function StudentOnboardingForm() {
   const [studentPhotoUrl, setStudentPhotoUrl] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [masterCourseOptions, setMasterCourseOptions] = useState<
+    { id: number; code: string; name: string; level: string }[]
+  >([]);
+  const [courseInterestQuery, setCourseInterestQuery] = useState("");
+  const [interestedCourses, setInterestedCourses] = useState<
+    { masterCourseId: number; code: string; title: string }[]
+  >([]);
+  const hydratedFormRef = useRef(false);
 
   // Section 2: Secondary School Academic Information (shown by default)
   const [secInstitutionName, setSecInstitutionName] = useState("");
@@ -386,6 +403,8 @@ export function StudentOnboardingForm() {
       const data = await res.json();
       if (res.ok) {
         const loadedProfile: StudentProfile | null = data.profile ?? null;
+        const accountName =
+          typeof data.accountName === "string" ? data.accountName.trim() : "";
         setProfile(loadedProfile);
         setReferrals(data.referrals || []);
         setApplicationStatus(data.applicationStatus ?? null);
@@ -404,10 +423,201 @@ export function StudentOnboardingForm() {
             ? (merit.extracurriculars as ExtracurricularItem[])
             : [],
         );
+
+        // Hydrate form fields once for fresh signup (accountName) or review re-application
+        if (!hydratedFormRef.current) {
+          hydratedFormRef.current = true;
+          if (!loadedProfile) {
+            if (accountName) setFullName(accountName);
+          } else if (loadedProfile.reviewRequired) {
+            const pInfo = loadedProfile.personalInfo ?? {};
+            const eInfo = loadedProfile.educationalInfo ?? {};
+            const loadedCountry = pInfo.nationality ?? "";
+            const dial = getDialCodeForCountry(loadedCountry);
+            const rawPhone = pInfo.phone ?? "";
+            const localDigits = dial
+              ? stripDialCode(rawPhone, dial)
+              : rawPhone.replace(/\D/g, "");
+
+            setFullName(loadedProfile.fullName || accountName || "");
+            setDateOfBirth(pInfo.dateOfBirth ?? "");
+            setNationality(loadedCountry);
+            setPassportNo(pInfo.passportNo ?? "");
+            setPhone(
+              loadedCountry
+                ? formatPhoneDigitsForCountry(localDigits, loadedCountry)
+                : localDigits,
+            );
+            setStudentPhotoUrl(pInfo.photoUrl ?? loadedProfile.photoUrl ?? "");
+
+            // Interested courses (up to 5)
+            const savedInterested = (
+              applied as {
+                interestedCourses?: {
+                  masterCourseId: number;
+                  code: string;
+                  title: string;
+                }[];
+              } | null
+            )?.interestedCourses;
+            if (Array.isArray(savedInterested)) {
+              setInterestedCourses(savedInterested.slice(0, 5));
+            }
+
+            // Secondary School pre-fill
+            setSecInstitutionName(eInfo.secondarySchool ?? "");
+            setSecPassingYear(eInfo.secondaryPassingYear ?? "");
+            if (eInfo.secondaryOverallCriteria) {
+              setSecOverallCriteria(
+                eInfo.secondaryOverallCriteria as OverallCriteria,
+              );
+            }
+            setSecOverallScore(
+              (eInfo.secondaryOverallScore ?? "").replace(/[^\d.A-Za-z+-]/g, ""),
+            );
+            if (eInfo.secondarySubjectScoring) {
+              try {
+                const parsedScoring = JSON.parse(
+                  eInfo.secondarySubjectScoring,
+                ) as {
+                  useScore?: boolean;
+                  maxScore?: string;
+                  useGrade?: boolean;
+                  maxGrade?: string;
+                };
+                setSecUseSubjectScore(Boolean(parsedScoring.useScore));
+                setSecMaxSubjectScore(parsedScoring.maxScore ?? "");
+                setSecUseSubjectGrade(Boolean(parsedScoring.useGrade));
+                setSecMaxSubjectGrade(parsedScoring.maxGrade ?? "");
+              } catch {
+                // ignore malformed scoring json
+              }
+            }
+            if (eInfo.secondarySubjects) {
+              const rows = eInfo.secondarySubjects
+                .split(",")
+                .map((chunk) => chunk.trim())
+                .filter(Boolean)
+                .map((chunk) => {
+                  const m = chunk.match(/^(.+?)\s*\((.+)\)$/);
+                  const subj = m ? m[1].trim() : chunk;
+                  const val = m ? m[2].trim() : "";
+                  const scoreMatch = val.match(/^([\d.]+)\//);
+                  const gradeMatch = val.match(/Grade\s+([^(\s·]+)/i);
+                  return {
+                    subject: subj,
+                    score: scoreMatch ? scoreMatch[1] : "",
+                    grade: gradeMatch ? gradeMatch[1] : "",
+                  };
+                });
+              if (rows.length > 0) setSecSubjects(rows);
+            }
+            if (eInfo.secondaryTranscriptUrl && eInfo.secondaryTranscriptName) {
+              setSecTranscript({
+                name: eInfo.secondaryTranscriptName,
+                sizeBytes: 1024,
+                mimeType: eInfo.secondaryTranscriptMime || "application/pdf",
+                url: eInfo.secondaryTranscriptUrl,
+              });
+            }
+
+            // Graduation pre-fill (if previously provided)
+            if (eInfo.graduationDegree || eInfo.graduationInstitution) {
+              setIncludeGraduation(true);
+              setGradDegreeName(eInfo.graduationDegree ?? "");
+              setGradInstitutionName(eInfo.graduationInstitution ?? "");
+              setGradYear(eInfo.graduationYear ?? "");
+              if (eInfo.graduationOverallCriteria) {
+                setGradOverallCriteria(
+                  eInfo.graduationOverallCriteria as OverallCriteria,
+                );
+              }
+              setGradOverallScore(
+                (eInfo.graduationOverallScore ?? "").replace(
+                  /[^\d.A-Za-z+-]/g,
+                  "",
+                ),
+              );
+              if (eInfo.graduationSubjectScoring) {
+                try {
+                  const parsedScoring = JSON.parse(
+                    eInfo.graduationSubjectScoring,
+                  ) as {
+                    useScore?: boolean;
+                    maxScore?: string;
+                    useGrade?: boolean;
+                    maxGrade?: string;
+                  };
+                  setGradUseSubjectScore(Boolean(parsedScoring.useScore));
+                  setGradMaxSubjectScore(parsedScoring.maxScore ?? "");
+                  setGradUseSubjectGrade(Boolean(parsedScoring.useGrade));
+                  setGradMaxSubjectGrade(parsedScoring.maxGrade ?? "");
+                } catch {
+                  // ignore malformed scoring json
+                }
+              }
+              if (eInfo.graduationSubjects) {
+                const rows = eInfo.graduationSubjects
+                  .split(",")
+                  .map((chunk) => chunk.trim())
+                  .filter(Boolean)
+                  .map((chunk) => {
+                    const m = chunk.match(/^(.+?)\s*\((.+)\)$/);
+                    const subj = m ? m[1].trim() : chunk;
+                    const val = m ? m[2].trim() : "";
+                    const scoreMatch = val.match(/^([\d.]+)\//);
+                    const gradeMatch = val.match(/Grade\s+([^(\s·]+)/i);
+                    return {
+                      subject: subj,
+                      score: scoreMatch ? scoreMatch[1] : "",
+                      grade: gradeMatch ? gradeMatch[1] : "",
+                    };
+                  });
+                if (rows.length > 0) setGradSubjects(rows);
+              }
+              if (
+                eInfo.graduationTranscriptUrl &&
+                eInfo.graduationTranscriptName
+              ) {
+                setGradTranscript({
+                  name: eInfo.graduationTranscriptName,
+                  sizeBytes: 1024,
+                  mimeType: eInfo.graduationTranscriptMime || "application/pdf",
+                  url: eInfo.graduationTranscriptUrl,
+                });
+              }
+            }
+          }
+        }
       }
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/master-courses", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: {
+            masterCourses?: {
+              id: number;
+              code: string;
+              name: string;
+              level: string;
+            }[];
+          } | null,
+        ) => {
+          if (!active || !data?.masterCourses) return;
+          setMasterCourseOptions(data.masterCourses);
+        },
+      )
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const isValidatedProfile = Boolean(profile?.isValidated);
@@ -908,21 +1118,38 @@ export function StudentOnboardingForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const nextErrors: Record<string, string> = {};
 
+    if (fullName.trim().length < 2) {
+      nextErrors.fullName = "Please enter your full name.";
+    }
+    if (!dateOfBirth) {
+      nextErrors.dateOfBirth = "Please select your date of birth.";
+    }
     if (!nationality || !phoneDialCode) {
-      setError("Please select your country / nationality.");
-      return;
+      nextErrors.nationality = "Please select your country / nationality.";
     }
-
-    if (!phone.trim()) {
-      setError("Please enter your contact phone number.");
-      return;
+    if (passportNo.trim().length < 4) {
+      nextErrors.passportNo = "Please enter your passport / national ID number.";
     }
-
+    const phoneCheck = validatePhoneForCountry(phone, nationality);
+    if (!phoneCheck.valid) {
+      nextErrors.phone =
+        phoneCheck.error || "Please enter a valid contact phone number.";
+    }
     if (!studentPhotoUrl) {
-      setError("Please upload your profile photo (JPG / PNG / WEBP, max 5 MB).");
+      nextErrors.photoUrl =
+        "Please upload your profile photo (JPG / PNG / WEBP, max 5 MB).";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setError(
+        Object.values(nextErrors)[0] || "Please fix the highlighted fields.",
+      );
       return;
     }
+    setFieldErrors({});
 
     if (!secOverallCriteria) {
       setError(
@@ -1087,9 +1314,10 @@ export function StudentOnboardingForm() {
             dateOfBirth,
             nationality,
             passportNo,
-            phone: `${phoneDialCode} ${phone.trim()}`,
+            phone: `${phoneCheck.dialCode} ${phoneCheck.formatted}`,
             photoUrl: studentPhotoUrl,
           },
+          interestedCourses,
           secondarySchool: {
             institutionName: secInstitutionName,
             passingYear: secPassingYear,
@@ -1315,7 +1543,6 @@ export function StudentOnboardingForm() {
                 </p>
               </div>
             </div>
-            <AuthenticatorStatusBadge />
           </div>
 
           <div className="flex-1 overflow-y-auto p-3">
@@ -2782,6 +3009,7 @@ export function StudentOnboardingForm() {
   return (
     <div className="mx-auto w-full max-w-4xl px-3.5 py-6 sm:px-6 sm:py-10">
       <form
+        noValidate
         onSubmit={handleSubmit}
         className="space-y-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-8"
       >
@@ -2807,9 +3035,6 @@ export function StudentOnboardingForm() {
             ? "Your previous submission was marked for review. Please address the reviewer comment below and re-submit the form."
             : "Submit your personal details, secondary school scores with opted subjects (plus graduation details if applicable), and your report card/transcript (max 5 MB each)."}
         </p>
-        <div className="max-w-xs">
-          <AuthenticatorStatusBadge />
-        </div>
       </div>
 
       {profile?.reviewRequired && profile.reviewComment && (
@@ -2843,10 +3068,24 @@ export function StudentOnboardingForm() {
               type="text"
               required
               value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              onChange={(e) => {
+                setFullName(e.target.value);
+                if (fieldErrors.fullName) {
+                  setFieldErrors((p) => ({ ...p, fullName: "" }));
+                }
+              }}
               placeholder="As on passport / national ID"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                fieldErrors.fullName
+                  ? "border-red-500 ring-1 ring-red-500/30"
+                  : "border-slate-300 focus:border-blue-600"
+              }`}
             />
+            {fieldErrors.fullName && (
+              <p className="mt-1 text-[11px] font-medium text-red-600">
+                {fieldErrors.fullName}
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700">
@@ -2856,9 +3095,23 @@ export function StudentOnboardingForm() {
               type="date"
               required
               value={dateOfBirth}
-              onChange={(e) => setDateOfBirth(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              onChange={(e) => {
+                setDateOfBirth(e.target.value);
+                if (fieldErrors.dateOfBirth) {
+                  setFieldErrors((p) => ({ ...p, dateOfBirth: "" }));
+                }
+              }}
+              className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                fieldErrors.dateOfBirth
+                  ? "border-red-500 ring-1 ring-red-500/30"
+                  : "border-slate-300 focus:border-blue-600"
+              }`}
             />
+            {fieldErrors.dateOfBirth && (
+              <p className="mt-1 text-[11px] font-medium text-red-600">
+                {fieldErrors.dateOfBirth}
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700">
@@ -2867,8 +3120,17 @@ export function StudentOnboardingForm() {
             <select
               required
               value={nationality}
-              onChange={(e) => setNationality(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              onChange={(e) => {
+                const next = e.target.value;
+                setNationality(next);
+                setPhone((prev) => formatPhoneDigitsForCountry(prev, next));
+                setFieldErrors((p) => ({ ...p, nationality: "", phone: "" }));
+              }}
+              className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm focus:outline-none ${
+                fieldErrors.nationality
+                  ? "border-red-500 ring-1 ring-red-500/30"
+                  : "border-slate-300 focus:border-blue-600"
+              }`}
             >
               <option value="">Select country</option>
               {SEEDED_LOCATIONS.map((country) => (
@@ -2877,6 +3139,11 @@ export function StudentOnboardingForm() {
                 </option>
               ))}
             </select>
+            {fieldErrors.nationality && (
+              <p className="mt-1 text-[11px] font-medium text-red-600">
+                {fieldErrors.nationality}
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700">
@@ -2886,16 +3153,36 @@ export function StudentOnboardingForm() {
               type="text"
               required
               value={passportNo}
-              onChange={(e) => setPassportNo(e.target.value)}
+              onChange={(e) => {
+                setPassportNo(e.target.value);
+                if (fieldErrors.passportNo) {
+                  setFieldErrors((p) => ({ ...p, passportNo: "" }));
+                }
+              }}
               placeholder="e.g. NP-8842109"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                fieldErrors.passportNo
+                  ? "border-red-500 ring-1 ring-red-500/30"
+                  : "border-slate-300 focus:border-blue-600"
+              }`}
             />
+            {fieldErrors.passportNo && (
+              <p className="mt-1 text-[11px] font-medium text-red-600">
+                {fieldErrors.passportNo}
+              </p>
+            )}
           </div>
           <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-slate-700">
               Contact Phone Number
             </label>
-            <div className="mt-1 flex overflow-hidden rounded-lg border border-slate-300 focus-within:border-blue-600">
+            <div
+              className={`mt-1 flex overflow-hidden rounded-lg border focus-within:border-blue-600 ${
+                fieldErrors.phone
+                  ? "border-red-500 ring-1 ring-red-500/30"
+                  : "border-slate-300"
+              }`}
+            >
               <span className="flex min-w-[74px] shrink-0 items-center justify-center border-r border-slate-200 bg-slate-100 px-3 text-sm font-semibold text-slate-700">
                 {phoneDialCode || "Code"}
               </span>
@@ -2904,20 +3191,43 @@ export function StudentOnboardingForm() {
                 required
                 disabled={!nationality}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(
+                    formatPhoneDigitsForCountry(e.target.value, nationality),
+                  );
+                  if (fieldErrors.phone) {
+                    setFieldErrors((p) => ({ ...p, phone: "" }));
+                  }
+                }}
                 placeholder={
                   nationality
-                    ? "Enter phone number"
+                    ? getPhoneRuleForCountry(nationality).placeholder
                     : "Select country first to auto-fill code"
                 }
                 className="w-full px-3 py-2 text-sm focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
               />
             </div>
-            {nationality && phoneDialCode && (
-              <p className="mt-1 text-[11px] text-slate-500">
-                Country code <strong className="text-slate-700">{phoneDialCode}</strong>{" "}
-                selected automatically for {nationality}.
+            {fieldErrors.phone ? (
+              <p className="mt-1 text-[11px] font-medium text-red-600">
+                {fieldErrors.phone}
               </p>
+            ) : (
+              nationality &&
+              phoneDialCode && (() => {
+                const rule = getPhoneRuleForCountry(nationality);
+                const digitLabel =
+                  rule.minDigits === rule.maxDigits
+                    ? `${rule.minDigits} digits`
+                    : `${rule.minDigits}–${rule.maxDigits} digits`;
+                return (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Country code{" "}
+                    <strong className="text-slate-700">{phoneDialCode}</strong>{" "}
+                    auto-applied for {nationality} ({digitLabel}, e.g.{" "}
+                    {rule.placeholder}).
+                  </p>
+                );
+              })()
             )}
           </div>
           <div className="sm:col-span-2">
@@ -3643,6 +3953,118 @@ export function StudentOnboardingForm() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Courses of Interest (Up to 5) */}
+      <div className="space-y-3 border-t border-slate-100 pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[#0B1F3A]">
+              Courses of Interest (Optional · Up to 5)
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Select up to 5 courses so A2A officers can quickly match you to
+              relevant institutes and scholarships.
+            </p>
+          </div>
+          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
+            {interestedCourses.length} / 5 selected
+          </span>
+        </div>
+
+        {interestedCourses.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {interestedCourses.map((c) => (
+              <span
+                key={`sel-${c.masterCourseId}`}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A] px-3 py-1 text-[11px] font-semibold text-white"
+              >
+                {c.title}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInterestedCourses((prev) =>
+                      prev.filter((item) => item.masterCourseId !== c.masterCourseId),
+                    )
+                  }
+                  className="rounded-full text-amber-300 hover:text-white"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <input
+          type="search"
+          value={courseInterestQuery}
+          onChange={(e) => setCourseInterestQuery(e.target.value)}
+          placeholder="Search courses (e.g. Computer Science, Business, Chemistry)..."
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+        />
+
+        <div className="grid max-h-48 gap-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-2">
+          {masterCourseOptions
+            .filter((mc) => {
+              const q = courseInterestQuery.trim().toLowerCase();
+              if (!q) return true;
+              return (
+                mc.name.toLowerCase().includes(q) ||
+                mc.code.toLowerCase().includes(q) ||
+                mc.level.toLowerCase().includes(q)
+              );
+            })
+            .map((mc) => {
+              const selected = interestedCourses.some(
+                (i) => i.masterCourseId === mc.id,
+              );
+              const disabled = !selected && interestedCourses.length >= 5;
+              return (
+                <label
+                  key={mc.id}
+                  className={`flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${
+                    selected
+                      ? "border-[#0B1F3A] bg-blue-50/80 text-[#0B1F3A]"
+                      : disabled
+                        ? "cursor-not-allowed border-slate-200 bg-slate-100/70 text-slate-400"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-blue-300"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected}
+                    disabled={disabled}
+                    onChange={() => {
+                      setInterestedCourses((prev) => {
+                        if (selected) {
+                          return prev.filter((i) => i.masterCourseId !== mc.id);
+                        }
+                        if (prev.length >= 5) return prev;
+                        return [
+                          ...prev,
+                          {
+                            masterCourseId: mc.id,
+                            code: mc.code,
+                            title: mc.name,
+                          },
+                        ];
+                      });
+                    }}
+                    className="mt-0.5 accent-[#0B1F3A]"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold leading-snug">
+                      {mc.name}
+                    </span>
+                    <span className="font-mono text-[10px] text-slate-500">
+                      {mc.code} · {mc.level}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+        </div>
       </div>
 
       <button

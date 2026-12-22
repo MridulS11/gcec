@@ -149,6 +149,8 @@ const CourseSchema = z.object({
   startYear: z.number().int().min(2000).max(2100).default(2026),
   durationYears: z.number().int().min(1).max(8).default(4),
   termType: z.enum(["SEMESTER", "TRIMESTER"]).default("SEMESTER"),
+  feeAmount: z.number().min(0).max(100000000).nullable().optional(),
+  feeCurrency: z.string().trim().min(3).max(8).optional(),
 });
 
 const UpdateCourseSchema = z.union([
@@ -274,6 +276,8 @@ export async function POST(req: NextRequest) {
         startYear: parsed.data.startYear,
         durationYears: parsed.data.durationYears,
         termType: parsed.data.termType,
+        feeAmount: parsed.data.feeAmount ?? null,
+        feeCurrency: parsed.data.feeCurrency?.trim().toUpperCase() || "USD",
         isActive: true,
       })
       .returning();

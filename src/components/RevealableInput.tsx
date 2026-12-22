@@ -1,0 +1,179 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+interface RevealableInputProps {
+  id?: string;
+  name?: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  required?: boolean;
+  maxLength?: number;
+  minLength?: number;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+  autoComplete?: string;
+  pattern?: string;
+  dark?: boolean;
+  centeredMono?: boolean;
+  error?: string | null;
+  className?: string;
+  "aria-label"?: string;
+}
+
+export function RevealableInput({
+  id,
+  name,
+  value,
+  onChange,
+  placeholder,
+  disabled = false,
+  required = false,
+  maxLength,
+  minLength,
+  inputMode,
+  autoComplete,
+  pattern,
+  dark = false,
+  centeredMono = false,
+  error,
+  className = "",
+  "aria-label": ariaLabel,
+}: RevealableInputProps) {
+  const [revealed, setRevealed] = useState(false);
+  const [pupil, setPupil] = useState({ x: 0, y: 0 });
+  const eyeSvgRef = useRef<SVGSVGElement | null>(null);
+
+  useEffect(() => {
+    if (!revealed) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const svg = eyeSvgRef.current;
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      const angle = Math.atan2(dy, dx);
+      const dist = Math.min(2.4, Math.hypot(dx, dy) / 45);
+      setPupil({
+        x: Math.cos(angle) * dist,
+        y: Math.sin(angle) * dist,
+      });
+    };
+
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+    };
+  }, [revealed]);
+
+  const baseBorder = error
+    ? "border-red-500 ring-1 ring-red-500/30 focus:border-red-600"
+    : dark
+      ? "border-slate-700 focus:border-blue-500"
+      : "border-slate-300 focus:border-blue-600";
+
+  const colorClasses = dark
+    ? "bg-slate-950 text-white placeholder:text-slate-500"
+    : "bg-white text-slate-900 placeholder:text-slate-400";
+
+  const typographyClasses = centeredMono
+    ? "pl-10 pr-10 text-center font-mono text-base tracking-[0.28em]"
+    : "px-3 pr-10 text-sm";
+
+  return (
+    <div className="w-full">
+      <div className="relative">
+        <input
+          id={id}
+          name={name}
+          type={revealed ? "text" : "password"}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          disabled={disabled}
+          required={required}
+          maxLength={maxLength}
+          minLength={minLength}
+          inputMode={inputMode}
+          autoComplete={autoComplete}
+          pattern={pattern}
+          aria-invalid={Boolean(error)}
+          aria-label={ariaLabel}
+          className={`w-full rounded-md border py-2 focus:outline-none disabled:opacity-50 transition-colors ${baseBorder} ${colorClasses} ${typographyClasses} ${className}`}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setRevealed((prev) => {
+              if (prev) setPupil({ x: 0, y: 0 });
+              return !prev;
+            });
+          }}
+          aria-label={revealed ? "Hide value" : "Show value"}
+          title={revealed ? "Hide" : "Reveal"}
+          tabIndex={-1}
+          className={`absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 transition-colors ${
+            dark
+              ? "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+              : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+          }`}
+        >
+          {revealed ? (
+            <svg
+              ref={eyeSvgRef}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              className="h-4.5 w-4.5"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12s-3.75 6.75-9.75 6.75S2.25 12 2.25 12z"
+              />
+              <circle
+                cx={12 + pupil.x * 0.45}
+                cy={12 + pupil.y * 0.45}
+                r="3.2"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                fill="none"
+              />
+              <circle
+                cx={12 + pupil.x}
+                cy={12 + pupil.y}
+                r="1.55"
+                fill="currentColor"
+                stroke="none"
+              />
+            </svg>
+          ) : (
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              className="h-4.5 w-4.5"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"
+              />
+            </svg>
+          )}
+        </button>
+      </div>
+      {error && (
+        <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

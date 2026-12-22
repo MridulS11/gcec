@@ -7,6 +7,7 @@ import { OtpVerificationStep } from "@/components/OtpVerificationStep";
 import { AuthenticatorLoginStep } from "@/components/AuthenticatorLoginStep";
 import { AuthenticatorOnboardingModal } from "@/components/AuthenticatorOnboardingModal";
 import { PasswordStrengthChecklist } from "@/components/PasswordStrengthChecklist";
+import { RevealableInput } from "@/components/RevealableInput";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { AuthBackground } from "@/components/AuthBackground";
 import { GcecLogo } from "@/components/GcecLogo";
@@ -31,6 +32,13 @@ export default function A2AAdminLoginPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    fullName?: string;
+    email?: string;
+    password?: string;
+    confirmPassword?: string;
+    captcha?: string;
+  }>({});
   const [sendingOtp, setSendingOtp] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
   const [quickLoading, setQuickLoading] = useState(false);
@@ -191,21 +199,43 @@ export default function A2AAdminLoginPage() {
   async function handleSubmitCredentials(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
+    const nextErrors: typeof fieldErrors = {};
 
-    if (mode === "SIGNUP") {
+    if (mode === "SIGNUP" && fullName.trim().length < 2) {
+      nextErrors.fullName = "Please enter your full name (at least 2 characters).";
+    }
+    if (!isValidEmail(email.trim())) {
+      nextErrors.email = "Please enter a valid official email address.";
+    }
+    if (!password) {
+      nextErrors.password = "Please enter your password.";
+    } else if (mode === "SIGNUP") {
       const strength = validatePasswordStrength(password);
       if (!strength.valid) {
-        setFormError(
+        nextErrors.password =
           strength.error ||
-            "Password does not meet complexity requirements.",
-        );
-        return;
-      }
-      if (password !== confirmPassword) {
-        setFormError("Passwords do not match.");
-        return;
+          "Password does not meet complexity requirements.";
       }
     }
+    if (mode === "SIGNUP") {
+      if (!confirmPassword) {
+        nextErrors.confirmPassword = "Please confirm your password.";
+      } else if (password !== confirmPassword) {
+        nextErrors.confirmPassword = "Passwords do not match.";
+      }
+    }
+    if (turnstileSiteKey && !turnstileToken) {
+      nextErrors.captcha = "Please complete the CAPTCHA verification to continue.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setFormError(
+        Object.values(nextErrors)[0] || "Please fix the highlighted fields.",
+      );
+      return;
+    }
+    setFieldErrors({});
 
     setSendingOtp(true);
     try {
@@ -219,6 +249,7 @@ export default function A2AAdminLoginPage() {
           portal: "A2A",
           name: mode === "SIGNUP" ? fullName : undefined,
           department: mode === "SIGNUP" ? department : undefined,
+          turnstileToken: turnstileToken || undefined,
         }),
       });
       const data = await res.json();
@@ -226,6 +257,8 @@ export default function A2AAdminLoginPage() {
         const msg = data.error || "Failed to send OTP.";
         setFormError(msg);
         showSnackbar(msg, "error");
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
         return;
       }
       showSnackbar(`Verification code sent to ${email.trim()}.`, "info");
@@ -451,14 +484,21 @@ export default function A2AAdminLoginPage() {
                 <label className="block text-sm font-medium text-slate-300">
                   New Password
                 </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
-                />
+                <div className="mt-1">
+                  <RevealableInput
+                    required
+                    dark
+                    value={password}
+                    onChange={(val) => {
+                      setPassword(val);
+                      if (fieldErrors.password) {
+                        setFieldErrors((p) => ({ ...p, password: undefined }));
+                      }
+                    }}
+                    placeholder="••••••••"
+                    error={fieldErrors.password}
+                  />
+                </div>
                 <PasswordStrengthChecklist password={password} dark />
               </div>
 
@@ -466,14 +506,21 @@ export default function A2AAdminLoginPage() {
                 <label className="block text-sm font-medium text-slate-300">
                   Confirm New Password
                 </label>
-                <input
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
-                />
+                <div className="mt-1">
+                  <RevealableInput
+                    required
+                    dark
+                    value={confirmPassword}
+                    onChange={(val) => {
+                      setConfirmPassword(val);
+                      if (fieldErrors.confirmPassword) {
+                        setFieldErrors((p) => ({ ...p, confirmPassword: undefined }));
+                      }
+                    }}
+                    placeholder="••••••••"
+                    error={fieldErrors.confirmPassword}
+                  />
+                </div>
               </div>
 
               <button
@@ -485,7 +532,7 @@ export default function A2AAdminLoginPage() {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleSubmitCredentials} className="mt-6 space-y-4">
+            <form onSubmit={handleSubmitCredentials} noValidate className="mt-6 space-y-4">
               {formError && (
                 <p className="rounded-md bg-red-950/60 px-3 py-2 text-xs font-medium text-red-300">
                   {formError}
@@ -506,10 +553,25 @@ export default function A2AAdminLoginPage() {
                       type="text"
                       required
                       value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
+                      onChange={(e) => {
+                        setFullName(e.target.value);
+                        if (fieldErrors.fullName) {
+                          setFieldErrors((p) => ({ ...p, fullName: undefined }));
+                        }
+                      }}
                       placeholder="Enter your full name"
-                      className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+                      aria-invalid={Boolean(fieldErrors.fullName)}
+                      className={`mt-1 w-full rounded-md border bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none ${
+                        fieldErrors.fullName
+                          ? "border-red-500 ring-1 ring-red-500/30 focus:border-red-600"
+                          : "border-slate-700 focus:border-blue-500"
+                      }`}
                     />
+                    {fieldErrors.fullName && (
+                      <p className="mt-1 text-[11px] font-medium text-red-400">
+                        {fieldErrors.fullName}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-300">
@@ -549,10 +611,25 @@ export default function A2AAdminLoginPage() {
                   type="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) {
+                      setFieldErrors((p) => ({ ...p, email: undefined }));
+                    }
+                  }}
                   placeholder="officer@gcec.gov.in"
-                  className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  className={`mt-1 w-full rounded-md border bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none ${
+                    fieldErrors.email
+                      ? "border-red-500 ring-1 ring-red-500/30 focus:border-red-600"
+                      : "border-slate-700 focus:border-blue-500"
+                  }`}
                 />
+                {fieldErrors.email && (
+                  <p className="mt-1 text-[11px] font-medium text-red-400">
+                    {fieldErrors.email}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -570,14 +647,21 @@ export default function A2AAdminLoginPage() {
                     </button>
                   )}
                 </div>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
-                />
+                <div className="mt-1">
+                  <RevealableInput
+                    required
+                    dark
+                    value={password}
+                    onChange={(val) => {
+                      setPassword(val);
+                      if (fieldErrors.password) {
+                        setFieldErrors((p) => ({ ...p, password: undefined }));
+                      }
+                    }}
+                    placeholder="••••••••"
+                    error={fieldErrors.password}
+                  />
+                </div>
                 {mode === "SIGNUP" && (
                   <PasswordStrengthChecklist password={password} dark />
                 )}
@@ -588,20 +672,44 @@ export default function A2AAdminLoginPage() {
                   <label className="block text-sm font-medium text-slate-300">
                     Confirm Password
                   </label>
-                  <input
-                    type="password"
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
-                  />
+                  <div className="mt-1">
+                    <RevealableInput
+                      required
+                      dark
+                      value={confirmPassword}
+                      onChange={(val) => {
+                        setConfirmPassword(val);
+                        if (fieldErrors.confirmPassword) {
+                          setFieldErrors((p) => ({ ...p, confirmPassword: undefined }));
+                        }
+                      }}
+                      placeholder="••••••••"
+                      error={fieldErrors.confirmPassword}
+                    />
+                  </div>
                 </div>
+              )}
+
+              {turnstileSiteKey && (
+                <TurnstileWidget
+                  key={`a2a-turnstile-${mode}`}
+                  siteKey={turnstileSiteKey}
+                  action={mode === "SIGNUP" ? "signup" : "login"}
+                  dark
+                  resetKey={turnstileResetKey}
+                  error={fieldErrors.captcha}
+                  onTokenChange={(token) => {
+                    setTurnstileToken(token);
+                    if (token && fieldErrors.captcha) {
+                      setFieldErrors((p) => ({ ...p, captcha: undefined }));
+                    }
+                  }}
+                />
               )}
 
               <button
                 type="submit"
-                disabled={sendingOtp}
+                disabled={sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)}
                 className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
               >
                 {sendingOtp

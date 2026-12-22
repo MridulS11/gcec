@@ -450,10 +450,130 @@ export function getCountryCodeByName(countryName: string): string | null {
   return match ? match.code.toLowerCase() : null;
 }
 
+export interface PhoneRule {
+  dialCode: string;
+  minDigits: number;
+  maxDigits: number;
+  groups: number[];
+  placeholder: string;
+  countryName: string;
+}
+
+const COUNTRY_PHONE_RULES: Record<string, Omit<PhoneRule, "countryName">> = {
+  IN: { dialCode: "+91", minDigits: 10, maxDigits: 10, groups: [5, 5], placeholder: "98765 43210" },
+  US: { dialCode: "+1", minDigits: 10, maxDigits: 10, groups: [3, 3, 4], placeholder: "415 555 0192" },
+  GB: { dialCode: "+44", minDigits: 10, maxDigits: 10, groups: [4, 6], placeholder: "7700 900123" },
+  CA: { dialCode: "+1", minDigits: 10, maxDigits: 10, groups: [3, 3, 4], placeholder: "416 555 0148" },
+  AU: { dialCode: "+61", minDigits: 9, maxDigits: 9, groups: [3, 3, 3], placeholder: "412 345 678" },
+  DE: { dialCode: "+49", minDigits: 10, maxDigits: 11, groups: [3, 4, 4], placeholder: "151 2345 6789" },
+  SG: { dialCode: "+65", minDigits: 8, maxDigits: 8, groups: [4, 4], placeholder: "8123 4567" },
+  NP: { dialCode: "+977", minDigits: 10, maxDigits: 10, groups: [3, 3, 4], placeholder: "984 123 4567" },
+  AE: { dialCode: "+971", minDigits: 9, maxDigits: 9, groups: [2, 3, 4], placeholder: "50 123 4567" },
+  JP: { dialCode: "+81", minDigits: 10, maxDigits: 10, groups: [2, 4, 4], placeholder: "90 1234 5678" },
+  FR: { dialCode: "+33", minDigits: 9, maxDigits: 9, groups: [1, 2, 2, 2, 2], placeholder: "6 12 34 56 78" },
+  BD: { dialCode: "+880", minDigits: 10, maxDigits: 10, groups: [4, 6], placeholder: "1712 345678" },
+};
+
+const DEFAULT_PHONE_RULE: PhoneRule = {
+  dialCode: "+1",
+  minDigits: 7,
+  maxDigits: 15,
+  groups: [3, 3, 4, 5],
+  placeholder: "123 456 7890",
+  countryName: "",
+};
+
+export function getPhoneRuleForCountry(countryNameOrCode?: string | null): PhoneRule {
+  if (!countryNameOrCode || !countryNameOrCode.trim()) return DEFAULT_PHONE_RULE;
+  const q = countryNameOrCode.trim().toLowerCase();
+  const match = SEEDED_LOCATIONS.find(
+    (c) => c.name.toLowerCase() === q || c.code.toLowerCase() === q,
+  );
+  if (!match) return DEFAULT_PHONE_RULE;
+  const rule = COUNTRY_PHONE_RULES[match.code];
+  if (!rule) {
+    return { ...DEFAULT_PHONE_RULE, dialCode: match.dialCode, countryName: match.name };
+  }
+  return { ...rule, countryName: match.name };
+}
+
+export function stripDialCode(rawPhone: string, dialCode: string): string {
+  const trimmed = rawPhone.trim();
+  const codeDigits = dialCode.replace(/\D/g, "");
+  if (trimmed.startsWith(dialCode)) {
+    return trimmed.slice(dialCode.length).replace(/\D/g, "");
+  }
+  const allDigits = trimmed.replace(/\D/g, "");
+  if (codeDigits && allDigits.startsWith(codeDigits) && allDigits.length > codeDigits.length + 5) {
+    return allDigits.slice(codeDigits.length);
+  }
+  return allDigits;
+}
+
+export function formatPhoneDigitsForCountry(
+  rawInput: string,
+  countryNameOrCode?: string | null,
+): string {
+  const rule = getPhoneRuleForCountry(countryNameOrCode);
+  const digits = rawInput.replace(/\D/g, "").slice(0, rule.maxDigits);
+  const parts: string[] = [];
+  let offset = 0;
+  for (const size of rule.groups) {
+    if (offset >= digits.length) break;
+    parts.push(digits.slice(offset, offset + size));
+    offset += size;
+  }
+  if (offset < digits.length) {
+    parts.push(digits.slice(offset));
+  }
+  return parts.join(" ");
+}
+
+export function validatePhoneForCountry(
+  rawLocalOrFull: string,
+  countryNameOrCode?: string | null,
+): { valid: boolean; digits: string; formatted: string; dialCode: string; error?: string } {
+  const rule = getPhoneRuleForCountry(countryNameOrCode);
+  const digits = stripDialCode(rawLocalOrFull, rule.dialCode);
+  const formatted = formatPhoneDigitsForCountry(digits, countryNameOrCode);
+  const label = rule.countryName ? `${rule.countryName} (${rule.dialCode})` : "Phone";
+
+  if (!digits) {
+    return {
+      valid: false,
+      digits: "",
+      formatted: "",
+      dialCode: rule.dialCode,
+      error: "Please enter a contact number.",
+    };
+  }
+  if (digits.length < rule.minDigits || digits.length > rule.maxDigits) {
+    const req =
+      rule.minDigits === rule.maxDigits
+        ? `${rule.minDigits} digits`
+        : `${rule.minDigits}–${rule.maxDigits} digits`;
+    return {
+      valid: false,
+      digits,
+      formatted,
+      dialCode: rule.dialCode,
+      error: `${label} phone numbers must be ${req} (currently ${digits.length}).`,
+    };
+  }
+  return {
+    valid: true,
+    digits,
+    formatted,
+    dialCode: rule.dialCode,
+  };
+}
+
 export function getDialCodeForCountry(countryName: string): string {
   if (!countryName) return "";
   const lower = countryName.trim().toLowerCase();
-  const match = SEEDED_LOCATIONS.find((c) => c.name.toLowerCase() === lower);
+  const match = SEEDED_LOCATIONS.find(
+    (c) => c.name.toLowerCase() === lower || c.code.toLowerCase() === lower,
+  );
   return match ? match.dialCode : "";
 }
 

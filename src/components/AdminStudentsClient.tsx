@@ -76,11 +76,18 @@ interface AppliedMappingItem {
   scholarshipPercentage?: number | null;
 }
 
+interface InterestedCourseItem {
+  masterCourseId: number;
+  code: string;
+  title: string;
+}
+
 interface AppliedPreferencesData {
   mappings?: AppliedMappingItem[];
   institutes: AppliedInstituteItem[];
   courses: AppliedCourseItem[];
   scholarships: AppliedScholarshipItem[];
+  interestedCourses?: InterestedCourseItem[];
   appliedAt: string | null;
 }
 
@@ -147,12 +154,15 @@ interface ValidatedInstitute {
   id: number;
   instituteCode: string;
   name: string;
+  offeredMasterCourseIds?: number[];
 }
 
 interface ScholarshipOption {
   id: number;
   title: string;
   percentage: number;
+  eligibleMasterCourseIds?: number[];
+  eligibleInstituteIds?: number[];
 }
 
 const STATUS_BADGE: Record<
@@ -207,6 +217,9 @@ export function AdminStudentsClient({
   >({});
   const [selectedScholarshipByStudent, setSelectedScholarshipByStudent] =
     useState<Record<number, number>>({});
+  const [showAllForStudent, setShowAllForStudent] = useState<
+    Record<number, boolean>
+  >({});
   const [busyId, setBusyId] = useState<number | null>(null);
   const [reviewTarget, setReviewTarget] = useState<StudentRecord | null>(null);
   const [reviewComment, setReviewComment] = useState("");
@@ -1353,100 +1366,184 @@ export function AdminStudentsClient({
                             )}
 
                             {/* Multi-Institute + Scholarship Referral Controls */}
-                            {canManage && (
-                              <div className="space-y-3 rounded-xl border border-blue-200 bg-white p-4 dark:border-blue-800/60 dark:bg-slate-900">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-slate-200">
-                                  Refer Student to Validated Institute(s) with
-                                  Scholarship
-                                </p>
+                            {canManage && (() => {
+                              const interested =
+                                s.appliedPreferences?.interestedCourses ?? [];
+                              const interestedIds = new Set(
+                                interested.map((c) => c.masterCourseId),
+                              );
+                              const showAll = Boolean(showAllForStudent[s.id]);
+                              const hasInterestFilter =
+                                interestedIds.size > 0 && !showAll;
 
-                                <div className="grid gap-4 md:grid-cols-2">
-                                  <div>
-                                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                                      Select Validated Institutes
-                                    </label>
-                                    <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2.5 text-xs dark:border-slate-700">
-                                      {institutes.length === 0 ? (
-                                        <p className="text-slate-400">
-                                          No validated institutes available.
-                                        </p>
-                                      ) : (
-                                        institutes.map((inst) => (
-                                          <label
-                                            key={inst.id}
-                                            className="flex cursor-pointer items-center gap-2 text-slate-700 dark:text-slate-200"
-                                          >
-                                            <input
-                                              type="checkbox"
-                                              checked={selectedInsts.includes(
-                                                inst.id,
-                                              )}
-                                              onChange={() =>
-                                                toggleInstSelection(
-                                                  s.id,
-                                                  inst.id,
-                                                )
-                                              }
-                                              className="accent-[#0B1F3A]"
-                                            />
-                                            <span>
-                                              {inst.name}{" "}
-                                              <span className="font-mono text-[10px] text-slate-500">
-                                                ({inst.instituteCode})
-                                              </span>
-                                            </span>
-                                          </label>
-                                        ))
-                                      )}
-                                    </div>
+                              const visibleInstitutes = hasInterestFilter
+                                ? institutes.filter((inst) =>
+                                    (inst.offeredMasterCourseIds ?? []).some(
+                                      (cid) => interestedIds.has(cid),
+                                    ),
+                                  )
+                                : institutes;
+
+                              const visibleScholarships = hasInterestFilter
+                                ? scholarships.filter((sch) => {
+                                    const coursesList = Array.isArray(
+                                      sch.eligibleMasterCourseIds,
+                                    )
+                                      ? sch.eligibleMasterCourseIds
+                                      : [];
+                                    const instList = Array.isArray(
+                                      sch.eligibleInstituteIds,
+                                    )
+                                      ? sch.eligibleInstituteIds
+                                      : [];
+                                    const matchesCourse =
+                                      coursesList.length === 0 ||
+                                      coursesList.some((cid) =>
+                                        interestedIds.has(cid),
+                                      );
+                                    const matchesInst =
+                                      selectedInsts.length === 0 ||
+                                      instList.length === 0 ||
+                                      selectedInsts.some((iid) =>
+                                        instList.includes(iid),
+                                      );
+                                    return matchesCourse && matchesInst;
+                                  })
+                                : scholarships;
+
+                              return (
+                                <div className="space-y-3 rounded-xl border border-blue-200 bg-white p-4 dark:border-blue-800/60 dark:bg-slate-900">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-slate-200">
+                                      Refer Student to Validated Institute(s) with
+                                      Scholarship
+                                    </p>
+                                    {interested.length > 0 && (
+                                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+                                        <input
+                                          type="checkbox"
+                                          checked={showAll}
+                                          onChange={(e) =>
+                                            setShowAllForStudent((prev) => ({
+                                              ...prev,
+                                              [s.id]: e.target.checked,
+                                            }))
+                                          }
+                                          className="accent-[#0B1F3A]"
+                                        />
+                                        Show all institutes &amp; courses
+                                      </label>
+                                    )}
                                   </div>
 
-                                  <div className="space-y-3">
+                                  {interested.length > 0 && (
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                        Student Interested Courses:
+                                      </span>
+                                      {interested.map((c) => (
+                                        <span
+                                          key={`int-${c.masterCourseId}`}
+                                          className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"
+                                        >
+                                          {c.title}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+
+                                  <div className="grid gap-4 md:grid-cols-2">
                                     <div>
                                       <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                                        Attach Scholarship Scheme
+                                        {hasInterestFilter
+                                          ? `Matching Institutes (${visibleInstitutes.length})`
+                                          : `Select Validated Institutes (${visibleInstitutes.length})`}
                                       </label>
-                                      <select
-                                        value={selectedSchId}
-                                        onChange={(e) =>
-                                          setSelectedScholarshipByStudent(
-                                            (prev) => ({
-                                              ...prev,
-                                              [s.id]: Number(e.target.value),
-                                            }),
-                                          )
-                                        }
-                                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
-                                      >
-                                        <option value={0}>
-                                          No scholarship / Merit Seat Only
-                                        </option>
-                                        {scholarships.map((sch) => (
-                                          <option key={sch.id} value={sch.id}>
-                                            {sch.title} ({sch.percentage}%)
-                                          </option>
-                                        ))}
-                                      </select>
+                                      <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2.5 text-xs dark:border-slate-700">
+                                        {visibleInstitutes.length === 0 ? (
+                                          <p className="text-slate-400">
+                                            {hasInterestFilter
+                                              ? "No validated institutes offer these interested courses yet. Toggle 'Show all institutes & courses' above to view all."
+                                              : "No validated institutes available."}
+                                          </p>
+                                        ) : (
+                                          visibleInstitutes.map((inst) => (
+                                            <label
+                                              key={inst.id}
+                                              className="flex cursor-pointer items-center gap-2 text-slate-700 dark:text-slate-200"
+                                            >
+                                              <input
+                                                type="checkbox"
+                                                checked={selectedInsts.includes(
+                                                  inst.id,
+                                                )}
+                                                onChange={() =>
+                                                  toggleInstSelection(
+                                                    s.id,
+                                                    inst.id,
+                                                  )
+                                                }
+                                                className="accent-[#0B1F3A]"
+                                              />
+                                              <span>
+                                                {inst.name}{" "}
+                                                <span className="font-mono text-[10px] text-slate-500">
+                                                  ({inst.instituteCode})
+                                                </span>
+                                              </span>
+                                            </label>
+                                          ))
+                                        )}
+                                      </div>
                                     </div>
 
-                                    <button
-                                      type="button"
-                                      disabled={
-                                        busyId === s.id ||
-                                        institutes.length === 0 ||
-                                        selectedInsts.length === 0
-                                      }
-                                      onClick={() => handleRefer(s.id)}
-                                      className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-                                    >
-                                      {busyId === s.id
-                                        ? "Referring..."
-                                        : `Refer to ${selectedInsts.length || 0} Institute(s)`}
-                                    </button>
+                                    <div className="space-y-3">
+                                      <div>
+                                        <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                          Attach Scholarship Scheme
+                                        </label>
+                                        <select
+                                          value={selectedSchId}
+                                          onChange={(e) =>
+                                            setSelectedScholarshipByStudent(
+                                              (prev) => ({
+                                                ...prev,
+                                                [s.id]: Number(e.target.value),
+                                              }),
+                                            )
+                                          }
+                                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                                        >
+                                          <option value={0}>
+                                            No scholarship / Merit Seat Only
+                                          </option>
+                                          {visibleScholarships.map((sch) => (
+                                            <option key={sch.id} value={sch.id}>
+                                              {sch.title} ({sch.percentage}%)
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </div>
+
+                                      <button
+                                        type="button"
+                                        disabled={
+                                          busyId === s.id ||
+                                          institutes.length === 0 ||
+                                          selectedInsts.length === 0
+                                        }
+                                        onClick={() => handleRefer(s.id)}
+                                        className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                                      >
+                                        {busyId === s.id
+                                          ? "Referring..."
+                                          : `Refer to ${selectedInsts.length || 0} Institute(s)`}
+                                      </button>
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                            )}
+                              );
+                            })()}
                           </div>
                         ) : undefined
                       }

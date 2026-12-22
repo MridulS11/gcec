@@ -3,10 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/demo-session";
 import { GcecLogo } from "@/components/GcecLogo";
-import { LogoutButton } from "@/components/LogoutButton";
-import { InviteNotifications } from "@/components/InviteNotifications";
+import { PortalHeaderActions } from "@/components/PortalHeaderActions";
 import { InstituteWorkspace } from "@/components/InstituteWorkspace";
-import { ThemeToggle } from "@/components/ThemeToggle";
 
 async function InstituteContent() {
   const session = await getServerSession();
@@ -34,11 +32,13 @@ async function InstituteContent() {
           <Link href="/" className="min-w-0 focus:outline-none">
             <GcecLogo />
           </Link>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <ThemeToggle />
-            <InviteNotifications />
-            <LogoutButton redirectTo="/login" />
-          </div>
+          <PortalHeaderActions
+            name={session.name}
+            email={session.email}
+            role={session.role}
+            portalLabel="Institute Portal"
+            logoutRedirect="/login"
+          />
         </div>
       </header>
 
