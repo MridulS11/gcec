@@ -6,6 +6,7 @@ import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
+  DataListActionsMenu,
   DataListBody,
   DataListCell,
   DataListContainer,
@@ -1473,33 +1474,28 @@ export function A2AStaffSection({
                               }
                             />
                           </div>
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            {(canManageRoles || canManageStaff) && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    isEditing
-                                      ? setEditingStaffId(null)
-                                      : startEditStaff(m)
-                                  }
-                                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                                >
-                                  {isEditing ? "Cancel" : "Access"}
-                                </button>
-                                {!m.isSuperAdmin && (
-                                  <button
-                                    type="button"
-                                    disabled={removingId === m.id}
-                                    onClick={() => setConfirmRemoveStaff(m)}
-                                    className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                                  >
-                                    Remove
-                                  </button>
-                                )}
-                              </>
-                            )}
-                          </div>
+                          <DataListActionsMenu
+                            items={
+                              canManageRoles || canManageStaff
+                                ? [
+                                    {
+                                      label: isEditing ? "Cancel" : "Access",
+                                      onClick: () =>
+                                        isEditing
+                                          ? setEditingStaffId(null)
+                                          : startEditStaff(m),
+                                    },
+                                    {
+                                      label: "Remove",
+                                      tone: "danger",
+                                      disabled: removingId === m.id,
+                                      hidden: Boolean(m.isSuperAdmin),
+                                      onClick: () => setConfirmRemoveStaff(m),
+                                    },
+                                  ]
+                                : []
+                            }
+                          />
                         </DataListRow>
                       );
                     })}
@@ -1681,24 +1677,23 @@ export function A2AStaffSection({
                               label={inv.status}
                             />
                           </div>
-                          <div className="flex justify-end">
-                            {inv.status === "PENDING" &&
-                            (canManageRoles || canManageStaff) ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  isEditing
-                                    ? setEditingInviteId(null)
-                                    : startEditInvite(inv)
-                                }
-                                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                              >
-                                {isEditing ? "Cancel" : "Configure"}
-                              </button>
-                            ) : (
-                              <span className="text-xs text-slate-400">—</span>
-                            )}
-                          </div>
+                          <DataListActionsMenu
+                            emptyLabel="—"
+                            items={
+                              inv.status === "PENDING" &&
+                              (canManageRoles || canManageStaff)
+                                ? [
+                                    {
+                                      label: isEditing ? "Cancel" : "Configure",
+                                      onClick: () =>
+                                        isEditing
+                                          ? setEditingInviteId(null)
+                                          : startEditInvite(inv),
+                                    },
+                                  ]
+                                : []
+                            }
+                          />
                         </DataListRow>
                       );
                     })}
@@ -1862,34 +1857,26 @@ export function A2AStaffSection({
                         <div>
                           <DataListStatusBadge tone="success" label="Active" />
                         </div>
-                        <div className="flex items-center justify-end gap-1.5">
-                          {canManageRoles ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  isEditing
-                                    ? setEditingRoleId(null)
-                                    : startEditRoleDef(role)
-                                }
-                                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                              >
-                                {isEditing ? "Cancel" : "Configure"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteRole(role)}
-                                className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                              >
-                                Delete
-                              </button>
-                            </>
-                          ) : (
-                            <span className="text-xs text-slate-400">
-                              View only
-                            </span>
-                          )}
-                        </div>
+                        <DataListActionsMenu
+                          items={
+                            canManageRoles
+                              ? [
+                                  {
+                                    label: isEditing ? "Cancel" : "Configure",
+                                    onClick: () =>
+                                      isEditing
+                                        ? setEditingRoleId(null)
+                                        : startEditRoleDef(role),
+                                  },
+                                  {
+                                    label: "Delete",
+                                    tone: "danger",
+                                    onClick: () => setConfirmDeleteRole(role),
+                                  },
+                                ]
+                              : []
+                          }
+                        />
                       </DataListRow>
                     );
                   })}
@@ -1982,30 +1969,23 @@ export function A2AStaffSection({
                       <div>
                         <DataListStatusBadge tone="success" label="Active" />
                       </div>
-                      <div className="flex items-center justify-end gap-1.5">
-                        {canManageStaff ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => startEditDept(d)}
-                              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                            >
-                              Configure
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteDept(d)}
-                              className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                            >
-                              Delete
-                            </button>
-                          </>
-                        ) : (
-                          <span className="text-xs text-slate-400">
-                            View only
-                          </span>
-                        )}
-                      </div>
+                      <DataListActionsMenu
+                        items={
+                          canManageStaff
+                            ? [
+                                {
+                                  label: "Configure",
+                                  onClick: () => startEditDept(d),
+                                },
+                                {
+                                  label: "Delete",
+                                  tone: "danger",
+                                  onClick: () => setConfirmDeleteDept(d),
+                                },
+                              ]
+                            : []
+                        }
+                      />
                     </DataListRow>
                   ))}
                 </DataListBody>

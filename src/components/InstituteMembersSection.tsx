@@ -6,6 +6,7 @@ import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
+  DataListActionsMenu,
   DataListBody,
   DataListCell,
   DataListContainer,
@@ -993,36 +994,32 @@ export function InstituteMembersSection({
                           }
                         />
                       </div>
-                      <div className="flex flex-wrap items-center justify-end gap-1.5">
-                        {(canManageRoles || canManageMembers) && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setConfirmRemoveMember(null);
-                                if (isEditing) {
-                                  setEditingMemberId(null);
-                                } else {
-                                  startEditMember(m);
-                                }
-                              }}
-                              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                            >
-                              {isEditing ? "Cancel" : "Access"}
-                            </button>
-                            {!m.isCreator && (
-                              <button
-                                type="button"
-                                disabled={removingMemberId === m.id}
-                                onClick={() => setConfirmRemoveMember(m)}
-                                className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                              >
-                                Remove
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </div>
+                      <DataListActionsMenu
+                        items={
+                          canManageRoles || canManageMembers
+                            ? [
+                                {
+                                  label: isEditing ? "Cancel" : "Access",
+                                  onClick: () => {
+                                    setConfirmRemoveMember(null);
+                                    if (isEditing) {
+                                      setEditingMemberId(null);
+                                    } else {
+                                      startEditMember(m);
+                                    }
+                                  },
+                                },
+                                {
+                                  label: "Remove",
+                                  tone: "danger",
+                                  disabled: removingMemberId === m.id,
+                                  hidden: Boolean(m.isCreator),
+                                  onClick: () => setConfirmRemoveMember(m),
+                                },
+                              ]
+                            : []
+                        }
+                      />
                     </DataListRow>
                   );
                 })}
@@ -1230,24 +1227,23 @@ export function InstituteMembersSection({
                             label={inv.status}
                           />
                         </div>
-                        <div className="flex justify-end">
-                          {inv.status === "PENDING" &&
-                          (canManageRoles || canManageMembers) ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                isEditing
-                                  ? setEditingInviteId(null)
-                                  : startEditInvite(inv)
-                              }
-                              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                            >
-                              {isEditing ? "Cancel" : "Configure"}
-                            </button>
-                          ) : (
-                            <span className="text-xs text-slate-400">—</span>
-                          )}
-                        </div>
+                        <DataListActionsMenu
+                          emptyLabel="—"
+                          items={
+                            inv.status === "PENDING" &&
+                            (canManageRoles || canManageMembers)
+                              ? [
+                                  {
+                                    label: isEditing ? "Cancel" : "Configure",
+                                    onClick: () =>
+                                      isEditing
+                                        ? setEditingInviteId(null)
+                                        : startEditInvite(inv),
+                                  },
+                                ]
+                              : []
+                          }
+                        />
                       </DataListRow>
                     );
                   })}
@@ -1346,30 +1342,28 @@ export function InstituteMembersSection({
                         label={reqRow.status}
                       />
                     </div>
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      {reqRow.status === "PENDING" && canManageMembers ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={processingRequestId === reqRow.id}
-                            onClick={() => openAcceptRequestModal(reqRow)}
-                            className="rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-                          >
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            disabled={processingRequestId === reqRow.id}
-                            onClick={() => void handleRejectJoinRequest(reqRow)}
-                            className="rounded-xl border border-red-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                          >
-                            Reject
-                          </button>
-                        </>
-                      ) : (
-                        <span className="text-xs text-slate-400">—</span>
-                      )}
-                    </div>
+                    <DataListActionsMenu
+                      emptyLabel="—"
+                      items={
+                        reqRow.status === "PENDING" && canManageMembers
+                          ? [
+                              {
+                                label: "Accept",
+                                tone: "primary",
+                                disabled: processingRequestId === reqRow.id,
+                                onClick: () => openAcceptRequestModal(reqRow),
+                              },
+                              {
+                                label: "Reject",
+                                tone: "danger",
+                                disabled: processingRequestId === reqRow.id,
+                                onClick: () =>
+                                  void handleRejectJoinRequest(reqRow),
+                              },
+                            ]
+                          : []
+                      }
+                    />
                   </DataListRow>
                 ))}
               </DataListBody>

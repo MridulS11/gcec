@@ -5,6 +5,7 @@ import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
+  DataListActionsMenu,
   DataListBody,
   DataListCell,
   DataListContainer,
@@ -1048,41 +1049,33 @@ export function AdminStudentsClient({
                           label={s.reviewRequired ? "Under Review" : "Pending"}
                         />
                       </div>
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedPendingId(isOpen ? null : s.id)
-                          }
-                          className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                        >
-                          {isOpen ? "Hide" : "Inspect"}
-                        </button>
-                        {canManage && (
-                          <button
-                            type="button"
-                            disabled={busyId === s.id}
-                            onClick={() => {
+                      <DataListActionsMenu
+                        items={[
+                          {
+                            label: isOpen ? "Hide Details" : "Inspect",
+                            onClick: () =>
+                              setExpandedPendingId(isOpen ? null : s.id),
+                          },
+                          {
+                            label: "Mark as Review",
+                            tone: "warning",
+                            disabled: busyId === s.id,
+                            hidden: !canManage,
+                            onClick: () => {
                               setError(null);
                               setReviewTarget(s);
                               setReviewComment(s.reviewComment || "");
-                            }}
-                            className="rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-                          >
-                            Mark as Review
-                          </button>
-                        )}
-                        {canManage && (
-                          <button
-                            type="button"
-                            disabled={busyId === s.id}
-                            onClick={() => handleValidate(s.id)}
-                            className="rounded-xl bg-[#0B1F3A] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-                          >
-                            {busyId === s.id ? "Approving..." : "Approve"}
-                          </button>
-                        )}
-                      </div>
+                            },
+                          },
+                          {
+                            label: busyId === s.id ? "Approving..." : "Approve",
+                            tone: "primary",
+                            disabled: busyId === s.id,
+                            hidden: !canManage,
+                            onClick: () => handleValidate(s.id),
+                          },
+                        ]}
+                      />
                     </DataListRow>
                   );
                 })}
@@ -1582,17 +1575,16 @@ export function AdminStudentsClient({
                           label={badge.label}
                         />
                       </div>
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedValidatedId(isOpen ? null : s.id)
-                          }
-                          className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                        >
-                          {isOpen ? "Hide Profile" : "Profile & Refer"}
-                        </button>
-                      </div>
+                      <DataListActionsMenu
+                        items={[
+                          {
+                            label: isOpen ? "Hide Profile" : "Profile & Refer",
+                            tone: "primary",
+                            onClick: () =>
+                              setExpandedValidatedId(isOpen ? null : s.id),
+                          },
+                        ]}
+                      />
                     </DataListRow>
                   );
                 })}

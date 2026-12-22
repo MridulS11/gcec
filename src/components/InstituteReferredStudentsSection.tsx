@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
+  DataListActionsMenu,
   DataListBody,
   DataListCell,
   DataListContainer,
@@ -737,34 +738,32 @@ export function InstituteReferredStudentsSection({
                       label={st.referralStatus || "REFERRED"}
                     />
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setExpandedKey(isOpen ? null : rowKey)}
-                      className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                    >
-                      {isOpen ? "Hide Profile" : "Full Profile"}
-                    </button>
-
-                    {st.referralId &&
-                      st.referralId > 0 &&
-                      st.referralStatus === "REFERRED" &&
-                      canManage && (
-                        <button
-                          type="button"
-                          disabled={extendingOfferId === st.referralId}
-                          onClick={async () => {
-                            await onExtendOffer(st.referralId!);
-                            await fetchReferred();
-                          }}
-                          className="rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-                        >
-                          {extendingOfferId === st.referralId
+                  <DataListActionsMenu
+                    items={[
+                      {
+                        label: isOpen ? "Hide Profile" : "Full Profile",
+                        onClick: () => setExpandedKey(isOpen ? null : rowKey),
+                      },
+                      {
+                        label:
+                          extendingOfferId === st.referralId
                             ? "Offering..."
-                            : "Extend Offer"}
-                        </button>
-                      )}
-                  </div>
+                            : "Extend Offer",
+                        tone: "primary",
+                        disabled: extendingOfferId === st.referralId,
+                        hidden: !(
+                          st.referralId &&
+                          st.referralId > 0 &&
+                          st.referralStatus === "REFERRED" &&
+                          canManage
+                        ),
+                        onClick: async () => {
+                          await onExtendOffer(st.referralId!);
+                          await fetchReferred();
+                        },
+                      },
+                    ]}
+                  />
                 </DataListRow>
               );
             })}

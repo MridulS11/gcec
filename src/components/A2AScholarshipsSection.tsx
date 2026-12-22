@@ -6,6 +6,7 @@ import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
+  DataListActionsMenu,
   DataListBody,
   DataListCell,
   DataListContainer,
@@ -477,37 +478,30 @@ export function A2AScholarshipsSection({
                         label={sch.isPublished ? "Published" : "Draft"}
                       />
                     </div>
-                    <div className="flex items-center justify-end gap-1.5">
-                      {canManage ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busyId === sch.id}
-                            onClick={() => handleTogglePublish(sch)}
-                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                          >
-                            {sch.isPublished ? "Unpublish" : "Publish"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => startEdit(sch)}
-                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                          >
-                            Configure
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === sch.id}
-                            onClick={() => setConfirmDeleteSch(sch)}
-                            className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                          >
-                            Delete
-                          </button>
-                        </>
-                      ) : (
-                        <span className="text-xs text-slate-400">View only</span>
-                      )}
-                    </div>
+                    <DataListActionsMenu
+                      items={
+                        canManage
+                          ? [
+                              {
+                                label: sch.isPublished ? "Unpublish" : "Publish",
+                                tone: sch.isPublished ? "warning" : "success",
+                                disabled: busyId === sch.id,
+                                onClick: () => handleTogglePublish(sch),
+                              },
+                              {
+                                label: "Configure",
+                                onClick: () => startEdit(sch),
+                              },
+                              {
+                                label: "Delete",
+                                tone: "danger",
+                                disabled: busyId === sch.id,
+                                onClick: () => setConfirmDeleteSch(sch),
+                              },
+                            ]
+                          : []
+                      }
+                    />
                   </DataListRow>
                 );
               })}

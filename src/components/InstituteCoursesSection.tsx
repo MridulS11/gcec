@@ -7,6 +7,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import { CourseMapperModal } from "./CourseMapperModal";
 import {
+  DataListActionsMenu,
   DataListBody,
   DataListCell,
   DataListContainer,
@@ -1088,39 +1089,31 @@ export function InstituteCoursesSection({
                                             </p>
                                           )}
                                         </div>
-                                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                                          {canManageCourses ? (
-                                            <>
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  openConfigureSubjectModal(
-                                                    sub,
-                                                    c,
-                                                  )
-                                                }
-                                                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                                              >
-                                                Configure
-                                              </button>
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  setConfirmDeleteSubjectItem(
-                                                    sub,
-                                                  )
-                                                }
-                                                className="rounded-xl border border-red-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                                              >
-                                                Remove
-                                              </button>
-                                            </>
-                                          ) : (
-                                            <span className="text-xs text-slate-400">
-                                              —
-                                            </span>
-                                          )}
-                                        </div>
+                                        <DataListActionsMenu
+                                          emptyLabel="—"
+                                          items={
+                                            canManageCourses
+                                              ? [
+                                                  {
+                                                    label: "Configure",
+                                                    onClick: () =>
+                                                      openConfigureSubjectModal(
+                                                        sub,
+                                                        c,
+                                                      ),
+                                                  },
+                                                  {
+                                                    label: "Remove",
+                                                    tone: "danger",
+                                                    onClick: () =>
+                                                      setConfirmDeleteSubjectItem(
+                                                        sub,
+                                                      ),
+                                                  },
+                                                ]
+                                              : []
+                                          }
+                                        />
                                       </DataListRow>
                                     );
                                   })}
@@ -1156,55 +1149,45 @@ export function InstituteCoursesSection({
                         label={isPaused ? "Paused" : "Active"}
                       />
                     </div>
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onError(null);
-                          setMapperCourse(c);
-                        }}
-                        className="rounded-xl bg-[#0B1F3A] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
-                      >
-                        Course Mapper
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleCourseCurriculum(c)}
-                        className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300"
-                      >
-                        {isExpanded ? "Close" : "Subjects"}
-                      </button>
-                      {canManageCourses && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busyCourseId === c.id}
-                            onClick={() => handleTogglePauseCourse(c)}
-                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                          >
-                            {busyCourseId === c.id
+                    <DataListActionsMenu
+                      items={[
+                        {
+                          label: "Course Mapper",
+                          tone: "primary",
+                          onClick: () => {
+                            onError(null);
+                            setMapperCourse(c);
+                          },
+                        },
+                        {
+                          label: isExpanded ? "Close Subjects" : "Subjects",
+                          onClick: () => toggleCourseCurriculum(c),
+                        },
+                        {
+                          label:
+                            busyCourseId === c.id
                               ? "..."
                               : isPaused
                                 ? "Resume"
-                                : "Pause"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openConfigureCourseModal(c)}
-                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                          >
-                            Configure
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteCourse(c)}
-                            className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                          >
-                            Delete
-                          </button>
-                        </>
-                      )}
-                    </div>
+                                : "Pause",
+                          tone: isPaused ? "success" : "warning",
+                          disabled: busyCourseId === c.id,
+                          hidden: !canManageCourses,
+                          onClick: () => handleTogglePauseCourse(c),
+                        },
+                        {
+                          label: "Configure",
+                          hidden: !canManageCourses,
+                          onClick: () => openConfigureCourseModal(c),
+                        },
+                        {
+                          label: "Delete",
+                          tone: "danger",
+                          hidden: !canManageCourses,
+                          onClick: () => setConfirmDeleteCourse(c),
+                        },
+                      ]}
+                    />
                   </DataListRow>
                 );
               })}

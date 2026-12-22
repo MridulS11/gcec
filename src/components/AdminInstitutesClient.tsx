@@ -6,6 +6,7 @@ import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
+  DataListActionsMenu,
   DataListBody,
   DataListCell,
   DataListContainer,
@@ -647,36 +648,30 @@ export function AdminInstitutesClient({
                   <div>
                     <DataListStatusBadge tone="warning" label="Pending" />
                   </div>
-                  <div className="flex items-center justify-end gap-1.5">
-                    {canManage ? (
-                      <>
-                        <button
-                          type="button"
-                          disabled={validatingId === inst.id}
-                          onClick={() => handleValidate(inst.id)}
-                          className="rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-                        >
-                          {validatingId === inst.id ? "..." : "Validate"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => startEditInstitute(inst)}
-                          className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                        >
-                          Configure
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteInst(inst)}
-                          className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                        >
-                          Delete
-                        </button>
-                      </>
-                    ) : (
-                      <span className="text-xs text-slate-400">View only</span>
-                    )}
-                  </div>
+                  <DataListActionsMenu
+                    items={
+                      canManage
+                        ? [
+                            {
+                              label:
+                                validatingId === inst.id ? "..." : "Validate",
+                              tone: "primary",
+                              disabled: validatingId === inst.id,
+                              onClick: () => handleValidate(inst.id),
+                            },
+                            {
+                              label: "Configure",
+                              onClick: () => startEditInstitute(inst),
+                            },
+                            {
+                              label: "Delete",
+                              tone: "danger",
+                              onClick: () => setConfirmDeleteInst(inst),
+                            },
+                          ]
+                        : []
+                    }
+                  />
                 </DataListRow>
               ))}
             </DataListBody>
@@ -784,40 +779,34 @@ export function AdminInstitutesClient({
                         label={isPaused ? "Paused" : "Validated"}
                       />
                     </div>
-                    <div className="flex items-center justify-end gap-1.5">
-                      {canManage ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busyInstId === inst.id}
-                            onClick={() => handleTogglePauseInstitute(inst)}
-                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                          >
-                            {busyInstId === inst.id
-                              ? "..."
-                              : isPaused
-                                ? "Resume"
-                                : "Pause"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => startEditInstitute(inst)}
-                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                          >
-                            Configure
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteInst(inst)}
-                            className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                          >
-                            Delete
-                          </button>
-                        </>
-                      ) : (
-                        <span className="text-xs text-slate-400">View only</span>
-                      )}
-                    </div>
+                    <DataListActionsMenu
+                      items={
+                        canManage
+                          ? [
+                              {
+                                label:
+                                  busyInstId === inst.id
+                                    ? "..."
+                                    : isPaused
+                                      ? "Resume"
+                                      : "Pause",
+                                tone: isPaused ? "success" : "warning",
+                                disabled: busyInstId === inst.id,
+                                onClick: () => handleTogglePauseInstitute(inst),
+                              },
+                              {
+                                label: "Configure",
+                                onClick: () => startEditInstitute(inst),
+                              },
+                              {
+                                label: "Delete",
+                                tone: "danger",
+                                onClick: () => setConfirmDeleteInst(inst),
+                              },
+                            ]
+                          : []
+                      }
+                    />
                   </DataListRow>
                 );
               })}
@@ -903,28 +892,23 @@ export function AdminInstitutesClient({
                   <div>
                     <DataListStatusBadge tone="success" label="Active" />
                   </div>
-                  <div className="flex items-center justify-end gap-1.5">
-                    {canManage ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => startEditMasterCourse(mc)}
-                          className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                        >
-                          Configure
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteCourse(mc)}
-                          className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                        >
-                          Delete
-                        </button>
-                      </>
-                    ) : (
-                      <span className="text-xs text-slate-400">View only</span>
-                    )}
-                  </div>
+                  <DataListActionsMenu
+                    items={
+                      canManage
+                        ? [
+                            {
+                              label: "Configure",
+                              onClick: () => startEditMasterCourse(mc),
+                            },
+                            {
+                              label: "Delete",
+                              tone: "danger",
+                              onClick: () => setConfirmDeleteCourse(mc),
+                            },
+                          ]
+                        : []
+                    }
+                  />
                 </DataListRow>
               ))}
             </DataListBody>

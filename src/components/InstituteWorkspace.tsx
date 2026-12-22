@@ -18,6 +18,7 @@ import {
 } from "./ImageEditorModal";
 import { LocationHierarchyPicker } from "./LocationHierarchyPicker";
 import {
+  DataListActionsMenu,
   DataListBody,
   DataListCell,
   DataListContainer,
@@ -2081,37 +2082,32 @@ export function InstituteWorkspace() {
                                 label="Active"
                               />
                             </div>
-                            <div className="flex flex-wrap items-center justify-end gap-1.5">
-                              {rbac.permissions.departments.manage ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => openSubDeptEditor(parent.id)}
-                                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300"
-                                  >
-                                    {isAddingSub ? "Cancel" : "+ Sub-Depts"}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => startEditDept(parent)}
-                                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                                  >
-                                    Configure
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteDept(parent)}
-                                    className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                                  >
-                                    Delete
-                                  </button>
-                                </>
-                              ) : (
-                                <span className="text-xs text-slate-400">
-                                  View only
-                                </span>
-                              )}
-                            </div>
+                            <DataListActionsMenu
+                              items={
+                                rbac.permissions.departments.manage
+                                  ? [
+                                      {
+                                        label: isAddingSub
+                                          ? "Cancel Sub-Depts"
+                                          : "+ Sub-Depts",
+                                        tone: "primary",
+                                        onClick: () =>
+                                          openSubDeptEditor(parent.id),
+                                      },
+                                      {
+                                        label: "Configure",
+                                        onClick: () => startEditDept(parent),
+                                      },
+                                      {
+                                        label: "Delete",
+                                        tone: "danger",
+                                        onClick: () =>
+                                          setConfirmDeleteDept(parent),
+                                      },
+                                    ]
+                                  : []
+                              }
+                            />
                           </DataListRow>
                         );
                       })}

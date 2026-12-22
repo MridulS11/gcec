@@ -6,6 +6,7 @@ import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
+  DataListActionsMenu,
   DataListBody,
   DataListCell,
   DataListContainer,
@@ -716,34 +717,26 @@ export function InstituteRolesSection({
                           label={`${assignedCount} member${assignedCount === 1 ? "" : "s"}`}
                         />
                       </div>
-                      <div className="flex items-center justify-end gap-1.5">
-                        {canManageRoles ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                isEditing
-                                  ? setEditingRoleId(null)
-                                  : startEditRole(role)
-                              }
-                              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                            >
-                              {isEditing ? "Cancel" : "Configure"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteRole(role)}
-                              className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
-                            >
-                              Delete
-                            </button>
-                          </>
-                        ) : (
-                          <span className="text-xs text-slate-400">
-                            View only
-                          </span>
-                        )}
-                      </div>
+                      <DataListActionsMenu
+                        items={
+                          canManageRoles
+                            ? [
+                                {
+                                  label: isEditing ? "Cancel" : "Configure",
+                                  onClick: () =>
+                                    isEditing
+                                      ? setEditingRoleId(null)
+                                      : startEditRole(role),
+                                },
+                                {
+                                  label: "Delete",
+                                  tone: "danger",
+                                  onClick: () => setConfirmDeleteRole(role),
+                                },
+                              ]
+                            : []
+                        }
+                      />
                     </DataListRow>
                   );
                 })}
@@ -922,25 +915,23 @@ export function InstituteRolesSection({
                         }
                       />
                     </div>
-                    <div className="flex justify-end">
-                      {canManageRoles ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            isEditing
-                              ? setAssignMemberId(null)
-                              : startAssignMember(m)
-                          }
-                          className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                        >
-                          {isEditing ? "Cancel" : "Configure Access"}
-                        </button>
-                      ) : (
-                        <span className="text-xs text-slate-400">
-                          View only
-                        </span>
-                      )}
-                    </div>
+                    <DataListActionsMenu
+                      items={
+                        canManageRoles
+                          ? [
+                              {
+                                label: isEditing
+                                  ? "Cancel"
+                                  : "Configure Access",
+                                onClick: () =>
+                                  isEditing
+                                    ? setAssignMemberId(null)
+                                    : startAssignMember(m),
+                              },
+                            ]
+                          : []
+                      }
+                    />
                   </DataListRow>
                 );
               })}

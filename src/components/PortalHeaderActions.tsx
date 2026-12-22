@@ -34,6 +34,7 @@ export function PortalHeaderActions({
 }: PortalHeaderActionsProps) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [authStatus, setAuthStatus] = useState<
     "loading" | "connected" | "disconnected"
   >("loading");
@@ -56,12 +57,20 @@ export function PortalHeaderActions({
     fetch("/api/auth/authenticator/status", { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) return null;
-        return (await res.json()) as { connected?: boolean };
+        return (await res.json()) as {
+          connected?: boolean;
+          photoUrl?: string | null;
+        };
       })
       .then((data) => {
         if (!active || !data) return;
         const isConnected = Boolean(data.connected);
         setAuthStatus(isConnected ? "connected" : "disconnected");
+        setPhotoUrl(
+          typeof data.photoUrl === "string" && data.photoUrl.trim()
+            ? data.photoUrl.trim()
+            : null,
+        );
         if (!isConnected && wantsOnboard) {
           setOnboardModalOpen(true);
         }
@@ -136,27 +145,18 @@ export function PortalHeaderActions({
           aria-label="Profile menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((prev) => !prev)}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+          className="inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-[#0B1F3A] text-xs font-bold text-amber-300 shadow-2xs transition-colors hover:border-amber-400/70 dark:border-slate-700"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0B1F3A] text-[11px] font-bold text-amber-300">
-            {initials}
-          </span>
-          <span className="hidden max-w-[130px] truncate text-xs font-semibold sm:inline">
-            {name || email}
-          </span>
-          <svg
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            className={`hidden h-4 w-4 text-slate-400 transition-transform sm:inline ${
-              menuOpen ? "rotate-180" : ""
-            }`}
-          >
-            <path
-              fillRule="evenodd"
-              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-              clipRule="evenodd"
+          {photoUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={photoUrl}
+              alt={name || email}
+              className="h-full w-full object-cover"
             />
-          </svg>
+          ) : (
+            <span>{initials}</span>
+          )}
         </button>
 
         {menuOpen && (
@@ -164,8 +164,17 @@ export function PortalHeaderActions({
             <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900">
               {/* Identity Header */}
               <div className="flex items-start gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0B1F3A] text-sm font-bold text-amber-300">
-                  {initials}
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0B1F3A] text-sm font-bold text-amber-300">
+                  {photoUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={photoUrl}
+                      alt={name || email}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    initials
+                  )}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-bold text-[#0B1F3A] dark:text-slate-100">

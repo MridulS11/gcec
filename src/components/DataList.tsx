@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { PaginationMeta } from "@/lib/pagination";
 
 export function DataListShell({
@@ -372,6 +373,178 @@ export function DataListPagination({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+export interface DataListActionItem {
+  label: string;
+  onClick: () => void;
+  tone?: "default" | "primary" | "success" | "warning" | "danger";
+  disabled?: boolean;
+  hidden?: boolean;
+}
+
+const ACTION_TONE_CLASSES: Record<
+  NonNullable<DataListActionItem["tone"]>,
+  string
+> = {
+  default:
+    "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800",
+  primary:
+    "text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/50",
+  success:
+    "text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/50",
+  warning:
+    "text-amber-800 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/50",
+  danger:
+    "text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50",
+};
+
+export function DataListActionsMenu({
+  items,
+  label = "Actions",
+  emptyLabel = "View only",
+}: {
+  items: DataListActionItem[];
+  label?: string;
+  emptyLabel?: string;
+}) {
+  const visibleItems = items.filter((item) => !item.hidden);
+  const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{
+    top: number;
+    left: number;
+    openUp: boolean;
+  }>({ top: 0, left: 0, openUp: false });
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        triggerRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const handleCloseOnScroll = () => setOpen(false);
+
+    window.addEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleKey);
+    window.addEventListener("scroll", handleCloseOnScroll, true);
+    window.addEventListener("resize", handleCloseOnScroll);
+    return () => {
+      window.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleKey);
+      window.removeEventListener("scroll", handleCloseOnScroll, true);
+      window.removeEventListener("resize", handleCloseOnScroll);
+    };
+  }, [open]);
+
+  if (visibleItems.length === 0) {
+    return (
+      <div className="flex justify-end">
+        <span className="text-xs text-slate-400">{emptyLabel}</span>
+      </div>
+    );
+  }
+
+  function handleToggle() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const estimatedHeight = visibleItems.length * 36 + 12;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const openUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+      const menuWidth = 176;
+      const left = Math.max(
+        8,
+        Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8),
+      );
+      setCoords({
+        top: openUp ? rect.top - 6 : rect.bottom + 6,
+        left,
+        openUp,
+      });
+    }
+    setOpen(true);
+  }
+
+  return (
+    <div className="flex justify-end">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          handleToggle();
+        }}
+        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+      >
+        <span>{label}</span>
+        <svg
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        >
+          <path
+            fillRule="evenodd"
+            d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+            clipRule="evenodd"
+          />
+        </svg>
+      </button>
+
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            style={{
+              position: "fixed",
+              top: coords.top,
+              left: coords.left,
+              width: 176,
+              transform: coords.openUp ? "translateY(-100%)" : undefined,
+              zIndex: 60,
+            }}
+            className="overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900"
+          >
+            {visibleItems.map((item, idx) => (
+              <button
+                key={`${item.label}-${idx}`}
+                type="button"
+                role="menuitem"
+                disabled={item.disabled}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  item.onClick();
+                }}
+                className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${ACTION_TONE_CLASSES[item.tone ?? "default"]}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
