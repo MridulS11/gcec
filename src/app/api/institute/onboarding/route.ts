@@ -30,6 +30,7 @@ import {
   extractDepartmentIds,
   generateNextMemberCode,
   isDepartmentScoped,
+  isInstituteTopAdmin,
   normalizePermissions,
   overlapsAccessibleDepartments,
   resolveInstituteContext,
@@ -315,8 +316,7 @@ export async function GET() {
       .orderBy(desc(instituteActivities.createdAt))
       .limit(200);
 
-    const isTopAdmin =
-      ctx.accessLevel === "SUPER_ADMIN" || ctx.accessLevel === "VC_REGISTRAR";
+    const isTopAdmin = isInstituteTopAdmin(ctx);
 
     visibleActivities = isTopAdmin
       ? rawActivities

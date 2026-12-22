@@ -91,6 +91,13 @@ export function A2AActivitySection({
   const [fetchingPage, setFetchingPage] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  const hasHqWide = useMemo(
+    () =>
+      isSuperAdmin ||
+      [...activities, ...pagedActivities].some((a) => a.departmentId === null),
+    [isSuperAdmin, activities, pagedActivities],
+  );
+
   const visibleDepartments = useMemo(() => {
     if (isSuperAdmin || scopedDepartmentIds.length === 0) return departments;
     return departments.filter((d) => scopedDepartmentIds.includes(d.id));
@@ -172,8 +179,8 @@ export function A2AActivitySection({
         </button>
       </div>
 
-      {/* Strict Department-Wise Tabs */}
-      {visibleDepartments.length > 0 && (
+      {/* Department-Wise Tabs (+ HQ / Portal for Super Admin) */}
+      {(visibleDepartments.length > 0 || hasHqWide) && (
         <div className="mb-4 flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -187,8 +194,24 @@ export function A2AActivitySection({
                 : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             }`}
           >
-            All Permitted Depts
+            {hasHqWide ? "All Activities" : "All Permitted Depts"}
           </button>
+          {hasHqWide && (
+            <button
+              type="button"
+              onClick={() => {
+                setDeptFilter("GENERAL");
+                setPage(1);
+              }}
+              className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                deptFilter === "GENERAL"
+                  ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              }`}
+            >
+              HQ / Portal
+            </button>
+          )}
           {visibleDepartments.map((d) => (
             <button
               key={`pill-${d.id}`}
@@ -260,7 +283,10 @@ export function A2AActivitySection({
               }}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
-              <option value="ALL">All Permitted Departments</option>
+              <option value="ALL">
+                {hasHqWide ? "All Activities" : "All Permitted Departments"}
+              </option>
+              {hasHqWide && <option value="GENERAL">HQ / Portal</option>}
               {visibleDepartments.map((d) => (
                 <option key={d.id} value={String(d.id)}>
                   {d.name} ({d.code})

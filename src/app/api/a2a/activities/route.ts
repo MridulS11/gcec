@@ -7,6 +7,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  isNull,
   or,
   type SQL,
 } from "drizzle-orm";
@@ -39,10 +40,13 @@ export async function GET(req: NextRequest) {
   const deptIdParam = sp.get("departmentId");
   const actorEmailParam = sp.get("actorEmail");
 
-  const conditions: SQL[] = [isNotNull(a2aActivities.departmentId)];
+  const isTopAdmin = ctx.isSuperAdmin || ctx.accessLevel === "SUPER_ADMIN";
+  const conditions: SQL[] = [];
 
-  // Enforce strict department-wise RBAC scoping directly in SQL
-  if (!ctx.isSuperAdmin && ctx.accessLevel !== "SUPER_ADMIN") {
+  // Enforce strict department-wise RBAC scoping for non-admin roles;
+  // SUPER_ADMIN sees all A2A activities (including HQ / Portal-wide where departmentId is null).
+  if (!isTopAdmin) {
+    conditions.push(isNotNull(a2aActivities.departmentId));
     if (ctx.scopedDepartmentIds.length === 0) {
       return NextResponse.json({
         activities: [],
@@ -65,9 +69,13 @@ export async function GET(req: NextRequest) {
   }
 
   if (deptIdParam && deptIdParam !== "ALL") {
-    const parsedDept = Number.parseInt(deptIdParam, 10);
-    if (Number.isFinite(parsedDept) && parsedDept > 0) {
-      conditions.push(eq(a2aActivities.departmentId, parsedDept));
+    if (deptIdParam === "GENERAL" && isTopAdmin) {
+      conditions.push(isNull(a2aActivities.departmentId));
+    } else {
+      const parsedDept = Number.parseInt(deptIdParam, 10);
+      if (Number.isFinite(parsedDept) && parsedDept > 0) {
+        conditions.push(eq(a2aActivities.departmentId, parsedDept));
+      }
     }
   }
 

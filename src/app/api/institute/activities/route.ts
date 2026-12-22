@@ -16,6 +16,7 @@ import { instituteActivities, instituteDepartments } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
   canAccessDepartment,
+  isInstituteTopAdmin,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
@@ -49,8 +50,7 @@ export async function GET(req: NextRequest) {
   const deptIdParam = sp.get("departmentId");
   const actorEmailParam = sp.get("actorEmail");
 
-  const isTopAdmin =
-    ctx.accessLevel === "SUPER_ADMIN" || ctx.accessLevel === "VC_REGISTRAR";
+  const isTopAdmin = isInstituteTopAdmin(ctx);
 
   const conditions: SQL[] = [
     eq(instituteActivities.instituteId, ctx.institute.id),

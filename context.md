@@ -189,7 +189,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
   - **Document Sections Privacy:** Document lists/buttons in `AdminInstitutesClient.tsx`, `InstituteWorkspace.tsx`, and `PortalDocumentModal.tsx` hide raw uploaded filenames, showing clean labels (`View Document`, `Document 1`, `Uploaded Document`) while still passing the filename internally to `/api/a2a/document`.
   - **Publish Scholarships** (`A2AScholarshipsSection.tsx`) — Percentage, eligible courses, dynamically filtered eligible institutes (only those offering the selected course), publish/unpublish/configure/delete.
   - **Manage A2A Staff** (`A2AStaffSection.tsx`) → *Staff & Invites* | *Roles & Access* | *Departments*.
-  - **Activity Log** (`A2AActivitySection.tsx`, `/api/a2a/activities`) — **Strictly department-wise** (`isNotNull(departmentId)`, department pill tabs, no HQ-wide bucket).
+  - **Activity Log** (`A2AActivitySection.tsx`, `/api/a2a/activities`) — **Super Admin** sees **all** A2A activities (department-scoped + `HQ / Portal` where `departmentId` is `null`); other staff roles remain strictly department-wise (`isNotNull(departmentId)`, scoped to permitted departments).
 
 ---
 
