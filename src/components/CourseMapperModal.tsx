@@ -265,6 +265,7 @@ export function CourseMapperModal({
     () => new Map(),
   );
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [importPromptOpen, setImportPromptOpen] = useState(false);
   const [confirmDeleteRow, setConfirmDeleteRow] = useState<{
     clientKey: string;
     label: string;
@@ -659,7 +660,7 @@ export function CourseMapperModal({
   function handleDownloadTemplate() {
     const header = [
       "Year",
-      "Term",
+      `Term (${termLabel})`,
       "Subject Code",
       "Subject Name",
       "Credits",
@@ -733,13 +734,16 @@ export function CourseMapperModal({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    setError(null);
 
     const text = await file.text();
     const grid = parseCSV(text).filter((r) =>
       r.some((c) => c.trim().length > 0),
     );
     if (grid.length === 0) {
-      showSnackbar("CSV file is empty.", "error");
+      const msg = "CSV file is empty.";
+      setError(msg);
+      showSnackbar(msg, "error");
       return;
     }
 
@@ -758,34 +762,104 @@ export function CourseMapperModal({
 
     const dataRows = hasHeader ? grid.slice(1) : grid;
     if (dataRows.length === 0) {
-      showSnackbar("No data rows found in CSV.", "error");
+      const msg = "No data rows found in CSV.";
+      setError(msg);
+      showSnackbar(msg, "error");
       return;
     }
 
+    const mismatches: string[] = [];
+    if (hasHeader) {
+      const hasTrimesterHeader = headerLower.some((h) =>
+        h.includes("trimester"),
+      );
+      const hasSemesterHeader = headerLower.some((h) =>
+        h.includes("semester"),
+      );
+      if (
+        course?.termType === "SEMESTER" &&
+        hasTrimesterHeader &&
+        !hasSemesterHeader
+      ) {
+        mismatches.push(
+          `Term system mismatch: CSV uses Trimester, but this course is configured for Semester (${maxTerms} per year).`,
+        );
+      } else if (
+        course?.termType === "TRIMESTER" &&
+        hasSemesterHeader &&
+        !hasTrimesterHeader
+      ) {
+        mismatches.push(
+          `Term system mismatch: CSV uses Semester, but this course is configured for Trimester (${maxTerms} per year).`,
+        );
+      }
+    }
+
+    const yearMismatchRows: string[] = [];
+    const termMismatchRows: string[] = [];
+    const numericMismatchRows: string[] = [];
     const imported: MapperRow[] = [];
-    for (const cols of dataRows) {
+
+    for (let i = 0; i < dataRows.length; i++) {
+      const cols = dataRows[i];
+      const csvLine = i + (hasHeader ? 2 : 1);
       let yr = activeYear;
       let tm = activeTerm;
       let offset = 0;
 
       if (hasYearTerm) {
-        const yMatch = /\d+/.exec(cols[0] ?? "");
-        const tMatch = /\d+/.exec(cols[1] ?? "");
-        const parsedY = yMatch ? Number.parseInt(yMatch[0], 10) : activeYear;
-        const parsedT = tMatch ? Number.parseInt(tMatch[0], 10) : activeTerm;
-        yr = Math.min(Math.max(1, parsedY), durationYears);
-        tm = Math.min(Math.max(1, parsedT), maxTerms);
+        const rawYear = (cols[0] ?? "").trim();
+        const rawTerm = (cols[1] ?? "").trim();
+        const yMatch = /\d+/.exec(rawYear);
+        const tMatch = /\d+/.exec(rawTerm);
+        const parsedY = yMatch ? Number.parseInt(yMatch[0], 10) : Number.NaN;
+        const parsedT = tMatch ? Number.parseInt(tMatch[0], 10) : Number.NaN;
+
+        if (
+          !yMatch ||
+          Number.isNaN(parsedY) ||
+          parsedY < 1 ||
+          parsedY > durationYears
+        ) {
+          yearMismatchRows.push(`Row ${csvLine} ("${rawYear || "blank"}")`);
+        } else {
+          yr = parsedY;
+        }
+
+        if (
+          !tMatch ||
+          Number.isNaN(parsedT) ||
+          parsedT < 1 ||
+          parsedT > maxTerms
+        ) {
+          termMismatchRows.push(`Row ${csvLine} ("${rawTerm || "blank"}")`);
+        } else {
+          tm = parsedT;
+        }
         offset = 2;
       }
 
       const code = (cols[offset] ?? "").trim().toUpperCase().slice(0, 24);
       const name = (cols[offset + 1] ?? "").trim().slice(0, 160);
-      const cred = (cols[offset + 2] ?? "").replace(/[^\d]/g, "") || "4";
-      const theory = (cols[offset + 3] ?? "").replace(/[^\d]/g, "") || "3";
-      const lab = (cols[offset + 4] ?? "").replace(/[^\d]/g, "") || "0";
+      const rawCred = (cols[offset + 2] ?? "").trim();
+      const rawTheory = (cols[offset + 3] ?? "").trim();
+      const rawLab = (cols[offset + 4] ?? "").trim();
       const topics = (cols[offset + 5] ?? "").trim();
 
       if (!code && !name && !topics) continue;
+
+      if (rawCred && !/^\d+$/.test(rawCred)) {
+        numericMismatchRows.push(`Row ${csvLine} Credits ("${rawCred}")`);
+      }
+      if (rawTheory && !/^\d+$/.test(rawTheory)) {
+        numericMismatchRows.push(
+          `Row ${csvLine} Weekly Theory ("${rawTheory}")`,
+        );
+      }
+      if (rawLab && !/^\d+$/.test(rawLab)) {
+        numericMismatchRows.push(`Row ${csvLine} Weekly Labs ("${rawLab}")`);
+      }
+
       imported.push({
         clientKey: nextKey(),
         dbId: null,
@@ -793,15 +867,55 @@ export function CourseMapperModal({
         termNumber: tm,
         subjectCode: code,
         subjectName: name,
-        credits: cred,
-        weeklyTheoryCount: theory,
-        weeklyLabCount: lab,
+        credits: rawCred || "4",
+        weeklyTheoryCount: rawTheory || "3",
+        weeklyLabCount: rawLab || "0",
         topicsText: topics,
       });
     }
 
+    if (yearMismatchRows.length > 0) {
+      const sample = yearMismatchRows.slice(0, 4).join(", ");
+      const more =
+        yearMismatchRows.length > 4
+          ? ` (+${yearMismatchRows.length - 4} more)`
+          : "";
+      mismatches.push(
+        `Year count mismatch (expected 1–${durationYears}): ${sample}${more}.`,
+      );
+    }
+    if (termMismatchRows.length > 0) {
+      const sample = termMismatchRows.slice(0, 4).join(", ");
+      const more =
+        termMismatchRows.length > 4
+          ? ` (+${termMismatchRows.length - 4} more)`
+          : "";
+      mismatches.push(
+        `${termLabel} count mismatch (expected 1–${maxTerms} per year): ${sample}${more}.`,
+      );
+    }
+    if (numericMismatchRows.length > 0) {
+      const sample = numericMismatchRows.slice(0, 4).join(", ");
+      const more =
+        numericMismatchRows.length > 4
+          ? ` (+${numericMismatchRows.length - 4} more)`
+          : "";
+      mismatches.push(
+        `Invalid numeric values (expected non-negative integers): ${sample}${more}.`,
+      );
+    }
+
+    if (mismatches.length > 0) {
+      const msg = `CSV mismatch with course configuration (${durationYears} Year${durationYears === 1 ? "" : "s"}, ${maxTerms} ${termLabel}s/year): ${mismatches.join(" ")}`;
+      setError(msg);
+      showSnackbar(msg, "error");
+      return;
+    }
+
     if (imported.length === 0) {
-      showSnackbar("No valid subject rows found in CSV.", "error");
+      const msg = "No valid subject rows found in CSV.";
+      setError(msg);
+      showSnackbar(msg, "error");
       return;
     }
 
@@ -965,7 +1079,7 @@ export function CourseMapperModal({
               />
               <button
                 type="button"
-                onClick={() => csvInputRef.current?.click()}
+                onClick={() => setImportPromptOpen(true)}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
                 Import CSV
@@ -976,7 +1090,7 @@ export function CourseMapperModal({
                 onClick={handleIngestCurriculum}
                 className="rounded-xl bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
-                {ingesting ? "Ingesting..." : "Ingest Curriculum"}
+                {ingesting ? "Saving..." : "Save Data"}
               </button>
             </>
           )}
@@ -1428,7 +1542,7 @@ export function CourseMapperModal({
             </h3>
             <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
               {diffStats.hasChanges
-                ? `You have ${diffStats.added} new, ${diffStats.edited} edited, and ${diffStats.removed} removed subject(s) that have not been ingested yet.`
+                ? `You have ${diffStats.added} new, ${diffStats.edited} edited, and ${diffStats.removed} removed subject(s) that have not been saved yet.`
                 : "Any unsaved changes in the Curriculum Editor will be lost."}
             </p>
             <div className="mt-4 flex justify-end gap-2">
@@ -1453,6 +1567,65 @@ export function CourseMapperModal({
           </div>
         </div>
       )}
+      {/* Import CSV Template Prompt Modal */}
+      {importPromptOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-[#0b1629]">
+            <h3 className="text-sm font-bold text-[#0B1F3A] dark:text-slate-100">
+              Do you have the CSV template?
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Your CSV must match this course&apos;s configured structure (
+              <strong>
+                {durationYears} Year{durationYears === 1 ? "" : "s"}
+              </strong>{" "}
+              ·{" "}
+              <strong>
+                {maxTerms} {termLabel}s per year
+              </strong>
+              ). If you don&apos;t have the template yet, download it first.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setImportPromptOpen(false)}
+                className="mr-auto rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleDownloadTemplate();
+                  showSnackbar(
+                    "Downloaded CSV template. Fill it in and import when ready.",
+                    "info",
+                  );
+                  setImportPromptOpen(false);
+                }}
+                className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
+              >
+                Import Template
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportPromptOpen(false);
+                  csvInputRef.current?.click();
+                }}
+                className="rounded-xl bg-[#0B1F3A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                I have it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <ConfirmDeleteModal
         open={confirmDeleteRow !== null}
         title="Delete Subject Row"
