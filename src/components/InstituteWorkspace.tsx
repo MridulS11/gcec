@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
 import {
   formatPhoneDigitsForCountry,
   getPhoneRuleForCountry,
@@ -294,7 +295,39 @@ export function InstituteWorkspace() {
   const [institutePhotoUrl, setInstitutePhotoUrl] = useState("");
   const [uploadingInstPhoto, setUploadingInstPhoto] = useState(false);
   const [staffPhotoUrl, setStaffPhotoUrl] = useState("");
-  const [registrarPhoneError, setRegistrarPhoneError] = useState<string | null>(null);
+  const {
+    fieldErrors: onboardingFieldErrors,
+    scheduleValidation: scheduleOnboardingValidation,
+    validateAll: validateOnboardingAll,
+    setFieldError: setOnboardingFieldError,
+  } = useDelayedFieldValidation<
+    "name" | "pincode" | "country" | "state" | "city" | "registrarPhone" | "address"
+  >({
+    name: () =>
+      name.trim().length < 2
+        ? "Please enter the institute name (at least 2 characters)."
+        : undefined,
+    pincode: () =>
+      !pincode.trim() ? "Please enter a pincode / postal code." : undefined,
+    country: () => (!country.trim() ? "Please select a country." : undefined),
+    state: () =>
+      !stateName.trim() ? "Please select a state / province." : undefined,
+    city: () => (!city.trim() ? "Please select a city." : undefined),
+    registrarPhone: () => {
+      if (!registrarPhone.trim()) {
+        return "Please enter the registrar office contact number.";
+      }
+      if (country) {
+        const check = validatePhoneForCountry(registrarPhone, country);
+        if (!check.valid) return check.error || "Invalid phone number.";
+      }
+      return undefined;
+    },
+    address: () =>
+      address.trim().length < 4
+        ? "Please enter the campus address (at least 4 characters)."
+        : undefined,
+  });
   const [uploadingStaffPhoto, setUploadingStaffPhoto] = useState(false);
   const [pendingImageEdit, setPendingImageEdit] = useState<{
     file: File;
@@ -592,6 +625,21 @@ export function InstituteWorkspace() {
   async function handleOnboardingSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const validation = validateOnboardingAll([
+      "name",
+      "pincode",
+      "country",
+      "state",
+      "city",
+      "registrarPhone",
+      "address",
+    ]);
+    if (!validation.valid) {
+      setError(
+        validation.firstError || "Please fix the highlighted fields before submitting.",
+      );
+      return;
+    }
     if (!institutePhotoUrl) {
       setError("Please upload the institute photo / logo (max 5 MB).");
       return;
@@ -1193,13 +1241,7 @@ export function InstituteWorkspace() {
           </button>
         </div>
 
-        {error && (
-          <p className="mt-4 rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
-            {error}
-          </p>
-        )}
-
-        <form onSubmit={handleOnboardingSubmit} className="mt-6 space-y-5">
+        <form onSubmit={handleOnboardingSubmit} noValidate className="mt-6 space-y-5">
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
               Institute Name
@@ -1208,14 +1250,28 @@ export function InstituteWorkspace() {
               type="text"
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (error) setError(null);
+                scheduleOnboardingValidation("name");
+              }}
               placeholder="e.g. Princeton College"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                onboardingFieldErrors.name
+                  ? "border-red-500 ring-1 ring-red-500/30"
+                  : "border-slate-300 focus:border-blue-600"
+              }`}
             />
-            <p className="mt-1 text-[11px] text-slate-500">
-              System automatically generates a unique short tag (max 4 letters)
-              and canonical Institute ID.
-            </p>
+            {onboardingFieldErrors.name ? (
+              <p className="mt-1 text-[11px] font-medium text-red-600">
+                {onboardingFieldErrors.name}
+              </p>
+            ) : (
+              <p className="mt-1 text-[11px] text-slate-500">
+                System automatically generates a unique short tag (max 4 letters)
+                and canonical Institute ID.
+              </p>
+            )}
           </div>
 
           <LocationHierarchyPicker
@@ -1223,10 +1279,32 @@ export function InstituteWorkspace() {
             state={stateName}
             city={city}
             pincode={pincode}
-            onCountryChange={setCountry}
-            onStateChange={setStateName}
-            onCityChange={setCity}
-            onPincodeChange={setPincode}
+            onCountryChange={(val) => {
+              setCountry(val);
+              if (error) setError(null);
+              scheduleOnboardingValidation("country");
+            }}
+            onStateChange={(val) => {
+              setStateName(val);
+              if (error) setError(null);
+              scheduleOnboardingValidation("state");
+            }}
+            onCityChange={(val) => {
+              setCity(val);
+              if (error) setError(null);
+              scheduleOnboardingValidation("city");
+            }}
+            onPincodeChange={(val) => {
+              setPincode(val);
+              if (error) setError(null);
+              scheduleOnboardingValidation("pincode");
+            }}
+            errors={{
+              pincode: onboardingFieldErrors.pincode,
+              country: onboardingFieldErrors.country,
+              state: onboardingFieldErrors.state,
+              city: onboardingFieldErrors.city,
+            }}
             required
           />
 
@@ -1237,7 +1315,7 @@ export function InstituteWorkspace() {
               </label>
               <div
                 className={`mt-1 flex overflow-hidden rounded-lg border focus-within:border-blue-600 ${
-                  registrarPhoneError
+                  onboardingFieldErrors.registrarPhone
                     ? "border-red-500 ring-1 ring-red-500/30"
                     : "border-slate-300"
                 }`}
@@ -1255,7 +1333,8 @@ export function InstituteWorkspace() {
                         ? formatPhoneDigitsForCountry(e.target.value, country)
                         : e.target.value,
                     );
-                    if (registrarPhoneError) setRegistrarPhoneError(null);
+                    if (error) setError(null);
+                    scheduleOnboardingValidation("registrarPhone");
                   }}
                   onBlur={() => {
                     if (country && registrarPhone.trim()) {
@@ -1263,7 +1342,10 @@ export function InstituteWorkspace() {
                         registrarPhone,
                         country,
                       );
-                      setRegistrarPhoneError(check.valid ? null : check.error ?? null);
+                      setOnboardingFieldError(
+                        "registrarPhone",
+                        check.valid ? undefined : check.error,
+                      );
                     }
                   }}
                   placeholder={
@@ -1274,9 +1356,9 @@ export function InstituteWorkspace() {
                   className="w-full px-3 py-2 text-sm focus:outline-none"
                 />
               </div>
-              {registrarPhoneError ? (
+              {onboardingFieldErrors.registrarPhone ? (
                 <p className="mt-1 text-[11px] font-medium text-red-600">
-                  {registrarPhoneError}
+                  {onboardingFieldErrors.registrarPhone}
                 </p>
               ) : (
                 country && (() => {
@@ -1315,10 +1397,23 @@ export function InstituteWorkspace() {
               type="text"
               required
               value={address}
-              onChange={(e) => setAddress(e.target.value)}
+              onChange={(e) => {
+                setAddress(e.target.value);
+                if (error) setError(null);
+                scheduleOnboardingValidation("address");
+              }}
               placeholder="City, State, Country"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                onboardingFieldErrors.address
+                  ? "border-red-500 ring-1 ring-red-500/30"
+                  : "border-slate-300 focus:border-blue-600"
+              }`}
             />
+            {onboardingFieldErrors.address && (
+              <p className="mt-1 text-[11px] font-medium text-red-600">
+                {onboardingFieldErrors.address}
+              </p>
+            )}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -1469,12 +1564,6 @@ export function InstituteWorkspace() {
             )}
           </div>
 
-          {error && (
-            <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
-              {error}
-            </p>
-          )}
-
           <button
             type="submit"
             disabled={submitting || uploading}
@@ -1484,6 +1573,12 @@ export function InstituteWorkspace() {
               ? "Submitting for Validation..."
               : "Submit Institute for Admin Validation"}
           </button>
+
+          {error && (
+            <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+              {error}
+            </p>
+          )}
         </form>
         </div>
 

@@ -95,7 +95,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 ### Auth UI Enhancements
 - **`RevealableInput.tsx`:** Used for all password, confirm-password, OTP, and authenticator disconnect inputs. Features an eye-icon toggle; when open, the iris/pupil dynamically tracks the user's cursor via `atan2` from the SVG center.
 - **`AuthBackground.tsx`:** Layered organic wave SVG background with subtle ambient CSS drift animations.
-- **Inline Validation:** Auth and onboarding forms use `noValidate`, red border highlighting, and inline red warning messages directly beneath invalid fields.
+- **Inline Validation & Delayed Checking (`src/lib/use-delayed-field-validation.ts`):** All auth, onboarding, invite-acceptance, add-course, and authenticator-disconnect forms use `noValidate`, red border highlighting, and inline red warning messages directly beneath invalid fields. Each field is automatically validated **2 seconds after receiving input** (debounced per field via `scheduleValidation`, cancelling stale errors immediately while typing) as well as synchronously on submit via `validateAll`. When a form cannot be submitted due to a validation or server issue, the error message is rendered **directly underneath the submission button**.
 
 ---
 

@@ -14,6 +14,7 @@ import { GcecLogo } from "@/components/GcecLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { validatePasswordStrength } from "@/lib/password-policy";
 import { showSnackbar } from "@/lib/snackbar";
+import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
 
 type AuthMode = "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
 type ResetStep = "CAPTCHA" | "OTP" | "NEW_PASSWORD";
@@ -32,13 +33,57 @@ export default function A2AAdminLoginPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<{
-    fullName?: string;
-    email?: string;
-    password?: string;
-    confirmPassword?: string;
-    captcha?: string;
-  }>({});
+  const {
+    fieldErrors,
+    scheduleValidation,
+    validateAll,
+    setFieldError,
+    clearErrors,
+  } = useDelayedFieldValidation<"fullName" | "email" | "password" | "confirmPassword" | "captcha">({
+    fullName: () => {
+      if (mode !== "SIGNUP") return undefined;
+      if (fullName.trim().length < 2) {
+        return "Please enter your full name (at least 2 characters).";
+      }
+      return undefined;
+    },
+    email: () => {
+      if (!isValidEmail(email.trim())) {
+        return "Please enter a valid official email address.";
+      }
+      return undefined;
+    },
+    password: () => {
+      if (!password) return "Please enter your password.";
+      if (mode === "SIGNUP" || (mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD")) {
+        const strength = validatePasswordStrength(password);
+        if (!strength.valid) {
+          return strength.error || "Password does not meet complexity requirements.";
+        }
+      }
+      return undefined;
+    },
+    confirmPassword: () => {
+      if (mode !== "SIGNUP" && !(mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD")) {
+        return undefined;
+      }
+      if (!confirmPassword) {
+        return mode === "RESET_PASSWORD"
+          ? "Please confirm your new password."
+          : "Please confirm your password.";
+      }
+      if (password !== confirmPassword) {
+        return "Passwords do not match.";
+      }
+      return undefined;
+    },
+    captcha: () => {
+      if (turnstileSiteKey && !turnstileToken) {
+        return "Please complete the CAPTCHA verification to continue.";
+      }
+      return undefined;
+    },
+  });
   const [sendingOtp, setSendingOtp] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
   const [quickLoading, setQuickLoading] = useState(false);
@@ -156,16 +201,9 @@ export default function A2AAdminLoginPage() {
   async function handleCompletePasswordReset(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
-
-    const strength = validatePasswordStrength(password);
-    if (!strength.valid) {
-      setFormError(
-        strength.error || "Password does not meet complexity requirements.",
-      );
-      return;
-    }
-    if (password !== confirmPassword) {
-      setFormError("Passwords do not match.");
+    const result = validateAll(["password", "confirmPassword"]);
+    if (!result.valid) {
+      setFormError(result.firstError || "Please fix highlighted fields.");
       return;
     }
 
@@ -199,43 +237,15 @@ export default function A2AAdminLoginPage() {
   async function handleSubmitCredentials(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
-    const nextErrors: typeof fieldErrors = {};
-
-    if (mode === "SIGNUP" && fullName.trim().length < 2) {
-      nextErrors.fullName = "Please enter your full name (at least 2 characters).";
-    }
-    if (!isValidEmail(email.trim())) {
-      nextErrors.email = "Please enter a valid official email address.";
-    }
-    if (!password) {
-      nextErrors.password = "Please enter your password.";
-    } else if (mode === "SIGNUP") {
-      const strength = validatePasswordStrength(password);
-      if (!strength.valid) {
-        nextErrors.password =
-          strength.error ||
-          "Password does not meet complexity requirements.";
-      }
-    }
-    if (mode === "SIGNUP") {
-      if (!confirmPassword) {
-        nextErrors.confirmPassword = "Please confirm your password.";
-      } else if (password !== confirmPassword) {
-        nextErrors.confirmPassword = "Passwords do not match.";
-      }
-    }
-    if (turnstileSiteKey && !turnstileToken) {
-      nextErrors.captcha = "Please complete the CAPTCHA verification to continue.";
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setFieldErrors(nextErrors);
-      setFormError(
-        Object.values(nextErrors)[0] || "Please fix the highlighted fields.",
-      );
+    const fieldsToCheck: Array<"fullName" | "email" | "password" | "confirmPassword" | "captcha"> =
+      mode === "SIGNUP"
+        ? ["fullName", "email", "password", "confirmPassword", "captcha"]
+        : ["email", "password", "captcha"];
+    const result = validateAll(fieldsToCheck);
+    if (!result.valid) {
+      setFormError(result.firstError || "Please fix the highlighted fields.");
       return;
     }
-    setFieldErrors({});
 
     setSendingOtp(true);
     try {
@@ -411,12 +421,6 @@ export default function A2AAdminLoginPage() {
               }}
               className="mt-6 space-y-4"
             >
-              {formError && (
-                <p className="rounded-md bg-red-950/60 px-3 py-2 text-xs font-medium text-red-300">
-                  {formError}
-                </p>
-              )}
-
               <div className="rounded-md border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-slate-300">
                 <div className="flex items-center justify-between gap-2">
                   <span>
@@ -426,6 +430,7 @@ export default function A2AAdminLoginPage() {
                     type="button"
                     onClick={() => {
                       setFormError(null);
+                      clearErrors();
                       setTurnstileToken("");
                       setMode("LOGIN");
                       setResetStep("CAPTCHA");
@@ -467,15 +472,15 @@ export default function A2AAdminLoginPage() {
               >
                 {sendingOtp ? "Sending OTP..." : "Send Password Reset OTP"}
               </button>
-            </form>
-          ) : mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD" ? (
-            <form onSubmit={handleCompletePasswordReset} className="mt-6 space-y-4">
+
               {formError && (
                 <p className="rounded-md bg-red-950/60 px-3 py-2 text-xs font-medium text-red-300">
                   {formError}
                 </p>
               )}
-
+            </form>
+          ) : mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD" ? (
+            <form onSubmit={handleCompletePasswordReset} noValidate className="mt-6 space-y-4">
               <div className="rounded-md border border-emerald-700/50 bg-emerald-950/40 px-3 py-2.5 text-xs text-emerald-300">
                 OTP verified for <strong>{email.trim()}</strong>. Set your new password below.
               </div>
@@ -491,9 +496,9 @@ export default function A2AAdminLoginPage() {
                     value={password}
                     onChange={(val) => {
                       setPassword(val);
-                      if (fieldErrors.password) {
-                        setFieldErrors((p) => ({ ...p, password: undefined }));
-                      }
+                      setFormError(null);
+                      scheduleValidation("password");
+                      if (confirmPassword) scheduleValidation("confirmPassword");
                     }}
                     placeholder="••••••••"
                     error={fieldErrors.password}
@@ -513,9 +518,8 @@ export default function A2AAdminLoginPage() {
                     value={confirmPassword}
                     onChange={(val) => {
                       setConfirmPassword(val);
-                      if (fieldErrors.confirmPassword) {
-                        setFieldErrors((p) => ({ ...p, confirmPassword: undefined }));
-                      }
+                      setFormError(null);
+                      scheduleValidation("confirmPassword");
                     }}
                     placeholder="••••••••"
                     error={fieldErrors.confirmPassword}
@@ -530,15 +534,15 @@ export default function A2AAdminLoginPage() {
               >
                 {resettingPassword ? "Updating Password..." : "Update Password"}
               </button>
-            </form>
-          ) : (
-            <form onSubmit={handleSubmitCredentials} noValidate className="mt-6 space-y-4">
+
               {formError && (
                 <p className="rounded-md bg-red-950/60 px-3 py-2 text-xs font-medium text-red-300">
                   {formError}
                 </p>
               )}
-
+            </form>
+          ) : (
+            <form onSubmit={handleSubmitCredentials} noValidate className="mt-6 space-y-4">
               {mode === "SIGNUP" && (
                 <>
                   <p className="rounded-md border border-amber-500/30 bg-amber-950/40 px-3 py-2 text-xs text-amber-200">
@@ -555,9 +559,8 @@ export default function A2AAdminLoginPage() {
                       value={fullName}
                       onChange={(e) => {
                         setFullName(e.target.value);
-                        if (fieldErrors.fullName) {
-                          setFieldErrors((p) => ({ ...p, fullName: undefined }));
-                        }
+                        setFormError(null);
+                        scheduleValidation("fullName");
                       }}
                       placeholder="Enter your full name"
                       aria-invalid={Boolean(fieldErrors.fullName)}
@@ -613,9 +616,8 @@ export default function A2AAdminLoginPage() {
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    if (fieldErrors.email) {
-                      setFieldErrors((p) => ({ ...p, email: undefined }));
-                    }
+                    setFormError(null);
+                    scheduleValidation("email");
                   }}
                   placeholder="officer@gcec.gov.in"
                   aria-invalid={Boolean(fieldErrors.email)}
@@ -654,8 +656,10 @@ export default function A2AAdminLoginPage() {
                     value={password}
                     onChange={(val) => {
                       setPassword(val);
-                      if (fieldErrors.password) {
-                        setFieldErrors((p) => ({ ...p, password: undefined }));
+                      setFormError(null);
+                      scheduleValidation("password");
+                      if (mode === "SIGNUP" && confirmPassword) {
+                        scheduleValidation("confirmPassword");
                       }
                     }}
                     placeholder="••••••••"
@@ -679,9 +683,8 @@ export default function A2AAdminLoginPage() {
                       value={confirmPassword}
                       onChange={(val) => {
                         setConfirmPassword(val);
-                        if (fieldErrors.confirmPassword) {
-                          setFieldErrors((p) => ({ ...p, confirmPassword: undefined }));
-                        }
+                        setFormError(null);
+                        scheduleValidation("confirmPassword");
                       }}
                       placeholder="••••••••"
                       error={fieldErrors.confirmPassword}
@@ -700,8 +703,8 @@ export default function A2AAdminLoginPage() {
                   error={fieldErrors.captcha}
                   onTokenChange={(token) => {
                     setTurnstileToken(token);
-                    if (token && fieldErrors.captcha) {
-                      setFieldErrors((p) => ({ ...p, captcha: undefined }));
+                    if (token) {
+                      setFieldError("captcha", undefined);
                     }
                   }}
                 />
@@ -718,6 +721,12 @@ export default function A2AAdminLoginPage() {
                     ? "Login to A2A Admin"
                     : "Sign Up for A2A Admin"}
               </button>
+
+              {formError && (
+                <p className="rounded-md bg-red-950/60 px-3 py-2 text-xs font-medium text-red-300">
+                  {formError}
+                </p>
+              )}
             </form>
           )}
 
@@ -730,6 +739,7 @@ export default function A2AAdminLoginPage() {
                     type="button"
                     onClick={() => {
                       setFormError(null);
+                      clearErrors();
                       setPassword("");
                       setConfirmPassword("");
                       setTurnstileToken("");

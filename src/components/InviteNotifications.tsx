@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { showSnackbar } from "@/lib/snackbar";
+import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
 import { ConfirmDeleteModal } from "./ActionModal";
 import {
   formatPhoneDigitsForCountry,
@@ -128,12 +129,32 @@ export function InviteNotifications() {
   const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
   const [confirmRemovePhoto, setConfirmRemovePhoto] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<{
-    fullName?: string;
-    phone?: string;
-    address?: string;
-    photoUrl?: string;
-  }>({});
+  const {
+    fieldErrors,
+    scheduleValidation,
+    validateAll,
+    clearErrors,
+  } = useDelayedFieldValidation<"fullName" | "phone" | "address" | "photoUrl">({
+    fullName: () => {
+      if (activeInvite?.instituteCode !== "A2A-HQ") return undefined;
+      if (fullName.trim().length < 2) return "Please enter your full name.";
+      return undefined;
+    },
+    phone: () => {
+      const check = validatePhoneForCountry(phone, phoneCountry);
+      if (!check.valid) return check.error || "Please enter a valid contact number.";
+      return undefined;
+    },
+    address: () =>
+      address.trim().length < 4
+        ? "Please enter your address (at least 4 characters)."
+        : undefined,
+    photoUrl: () => {
+      if (!activeInvite || activeInvite.instituteCode === "A2A-HQ") return undefined;
+      if (!photoUrl) return "Please upload your profile photo before joining.";
+      return undefined;
+    },
+  });
   const [submitting, setSubmitting] = useState(false);
 
   const triggerBellAlert = useCallback(() => {
@@ -385,26 +406,15 @@ export function InviteNotifications() {
     const phoneRule = getPhoneRuleForCountry(phoneCountry);
 
     if (action === "ACCEPT") {
-      const nextErrs: typeof fieldErrors = {};
-      if (isA2AInvite && fullName.trim().length < 2) {
-        nextErrs.fullName = "Please enter your full name.";
-      }
-      const phoneCheck = validatePhoneForCountry(phone, phoneCountry);
-      if (!phoneCheck.valid) {
-        nextErrs.phone = phoneCheck.error || "Please enter a valid contact number.";
-      }
-      if (address.trim().length < 4) {
-        nextErrs.address = "Please enter your address (at least 4 characters).";
-      }
-      if (!isA2AInvite && !photoUrl) {
-        nextErrs.photoUrl = "Please upload your profile photo before joining.";
-      }
-      if (Object.keys(nextErrs).length > 0) {
-        setFieldErrors(nextErrs);
-        setFormError(Object.values(nextErrs)[0] || "Please fix highlighted fields.");
+      const result = validateAll(
+        isA2AInvite
+          ? ["fullName", "phone", "address"]
+          : ["phone", "address", "photoUrl"],
+      );
+      if (!result.valid) {
+        setFormError(result.firstError || "Please fix highlighted fields.");
         return;
       }
-      setFieldErrors({});
     }
     setFormError(null);
     setSubmitting(true);
@@ -694,12 +704,6 @@ export function InviteNotifications() {
                   </p>
                 </div>
 
-                {formError && (
-                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
-                    {formError}
-                  </p>
-                )}
-
                 {activeInvite.instituteCode === "A2A-HQ" ? (
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
@@ -712,9 +716,8 @@ export function InviteNotifications() {
                       value={fullName}
                       onChange={(e) => {
                         setFullName(e.target.value);
-                        if (fieldErrors.fullName) {
-                          setFieldErrors((p) => ({ ...p, fullName: undefined }));
-                        }
+                        if (formError) setFormError(null);
+                        scheduleValidation("fullName");
                       }}
                       placeholder="e.g. Dr. Ananya Sharma"
                       className={`mt-1 w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${
@@ -749,9 +752,8 @@ export function InviteNotifications() {
                         setPhone((prev) =>
                           formatPhoneDigitsForCountry(prev, nextCountry),
                         );
-                        if (fieldErrors.phone) {
-                          setFieldErrors((p) => ({ ...p, phone: undefined }));
-                        }
+                        if (formError) setFormError(null);
+                        scheduleValidation("phone");
                       }}
                       className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs focus:border-blue-600 focus:outline-none"
                     >
@@ -772,9 +774,8 @@ export function InviteNotifications() {
                             phoneCountry,
                           ),
                         );
-                        if (fieldErrors.phone) {
-                          setFieldErrors((p) => ({ ...p, phone: undefined }));
-                        }
+                        if (formError) setFormError(null);
+                        scheduleValidation("phone");
                       }}
                       placeholder={getPhoneRuleForCountry(phoneCountry).placeholder}
                       className={`w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${
@@ -802,9 +803,8 @@ export function InviteNotifications() {
                     value={address}
                     onChange={(e) => {
                       setAddress(e.target.value);
-                      if (fieldErrors.address) {
-                        setFieldErrors((p) => ({ ...p, address: undefined }));
-                      }
+                      if (formError) setFormError(null);
+                      scheduleValidation("address");
                     }}
                     placeholder="Residential or office address"
                     className={`mt-1 w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${
@@ -871,6 +871,7 @@ export function InviteNotifications() {
                     disabled={submitting}
                     onClick={() => {
                       setFormError(null);
+                      clearErrors();
                       setAcceptStep("REVIEW");
                     }}
                     className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -885,6 +886,12 @@ export function InviteNotifications() {
                     {submitting ? "Joining..." : "Confirm & Join Institute"}
                   </button>
                 </div>
+
+                {formError && (
+                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                    {formError}
+                  </p>
+                )}
               </form>
             )}
           </div>

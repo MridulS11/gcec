@@ -12,6 +12,7 @@ import {
 import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
 import { ConfirmDeleteModal } from "./ActionModal";
 import {
   deleteUploadedImages,
@@ -417,7 +418,37 @@ export function StudentOnboardingForm() {
   const [studentPhotoUrl, setStudentPhotoUrl] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const {
+    fieldErrors,
+    scheduleValidation,
+    validateAll,
+    setFieldError,
+  } = useDelayedFieldValidation<
+    "fullName" | "dateOfBirth" | "nationality" | "passportNo" | "phone" | "photoUrl"
+  >({
+    fullName: () =>
+      fullName.trim().length < 2 ? "Please enter your full name." : undefined,
+    dateOfBirth: () =>
+      !dateOfBirth ? "Please select your date of birth." : undefined,
+    nationality: () =>
+      !nationality || !phoneDialCode
+        ? "Please select your country / nationality."
+        : undefined,
+    passportNo: () =>
+      passportNo.trim().length < 4
+        ? "Please enter your passport / national ID number."
+        : undefined,
+    phone: () => {
+      const check = validatePhoneForCountry(phone, nationality);
+      return check.valid
+        ? undefined
+        : check.error || "Please enter a valid contact phone number.";
+    },
+    photoUrl: () =>
+      !studentPhotoUrl
+        ? "Please upload your profile photo (JPG / PNG / WEBP, max 5 MB)."
+        : undefined,
+  });
   const [masterCourseOptions, setMasterCourseOptions] = useState<
     { id: number; code: string; name: string; level: string }[]
   >([]);
@@ -1196,38 +1227,21 @@ export function StudentOnboardingForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const nextErrors: Record<string, string> = {};
-
-    if (fullName.trim().length < 2) {
-      nextErrors.fullName = "Please enter your full name.";
-    }
-    if (!dateOfBirth) {
-      nextErrors.dateOfBirth = "Please select your date of birth.";
-    }
-    if (!nationality || !phoneDialCode) {
-      nextErrors.nationality = "Please select your country / nationality.";
-    }
-    if (passportNo.trim().length < 4) {
-      nextErrors.passportNo = "Please enter your passport / national ID number.";
-    }
-    const phoneCheck = validatePhoneForCountry(phone, nationality);
-    if (!phoneCheck.valid) {
-      nextErrors.phone =
-        phoneCheck.error || "Please enter a valid contact phone number.";
-    }
-    if (!studentPhotoUrl) {
-      nextErrors.photoUrl =
-        "Please upload your profile photo (JPG / PNG / WEBP, max 5 MB).";
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setFieldErrors(nextErrors);
+    const validation = validateAll([
+      "fullName",
+      "dateOfBirth",
+      "nationality",
+      "passportNo",
+      "phone",
+      "photoUrl",
+    ]);
+    if (!validation.valid) {
       setError(
-        Object.values(nextErrors)[0] || "Please fix the highlighted fields.",
+        validation.firstError || "Please fix the highlighted fields.",
       );
       return;
     }
-    setFieldErrors({});
+    const phoneCheck = validatePhoneForCountry(phone, nationality);
 
     if (!secOverallCriteria) {
       setError(
@@ -3196,12 +3210,6 @@ export function StudentOnboardingForm() {
         </div>
       )}
 
-      {error && (
-        <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
-          {error}
-        </p>
-      )}
-
       {/* Section 1: Personal */}
       <div className="space-y-4">
         <h3 className="text-sm font-bold uppercase tracking-wider text-[#0B1F3A]">
@@ -3218,9 +3226,8 @@ export function StudentOnboardingForm() {
               value={fullName}
               onChange={(e) => {
                 setFullName(e.target.value);
-                if (fieldErrors.fullName) {
-                  setFieldErrors((p) => ({ ...p, fullName: "" }));
-                }
+                if (error) setError(null);
+                scheduleValidation("fullName");
               }}
               placeholder="As on passport / national ID"
               className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
@@ -3245,9 +3252,8 @@ export function StudentOnboardingForm() {
               value={dateOfBirth}
               onChange={(e) => {
                 setDateOfBirth(e.target.value);
-                if (fieldErrors.dateOfBirth) {
-                  setFieldErrors((p) => ({ ...p, dateOfBirth: "" }));
-                }
+                if (error) setError(null);
+                scheduleValidation("dateOfBirth");
               }}
               className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
                 fieldErrors.dateOfBirth
@@ -3272,7 +3278,10 @@ export function StudentOnboardingForm() {
                 const next = e.target.value;
                 setNationality(next);
                 setPhone((prev) => formatPhoneDigitsForCountry(prev, next));
-                setFieldErrors((p) => ({ ...p, nationality: "", phone: "" }));
+                setFieldError("nationality", undefined);
+                if (error) setError(null);
+                scheduleValidation("nationality");
+                scheduleValidation("phone");
               }}
               className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm focus:outline-none ${
                 fieldErrors.nationality
@@ -3303,9 +3312,8 @@ export function StudentOnboardingForm() {
               value={passportNo}
               onChange={(e) => {
                 setPassportNo(e.target.value);
-                if (fieldErrors.passportNo) {
-                  setFieldErrors((p) => ({ ...p, passportNo: "" }));
-                }
+                if (error) setError(null);
+                scheduleValidation("passportNo");
               }}
               placeholder="e.g. NP-8842109"
               className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
@@ -3343,9 +3351,8 @@ export function StudentOnboardingForm() {
                   setPhone(
                     formatPhoneDigitsForCountry(e.target.value, nationality),
                   );
-                  if (fieldErrors.phone) {
-                    setFieldErrors((p) => ({ ...p, phone: "" }));
-                  }
+                  if (error) setError(null);
+                  scheduleValidation("phone");
                 }}
                 placeholder={
                   nationality
@@ -4228,6 +4235,12 @@ export function StudentOnboardingForm() {
             ? "Re-Submit Application"
             : "Submit Registration Form"}
       </button>
+
+      {error && (
+        <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+          {error}
+        </p>
+      )}
       </form>
 
       <ImageEditorModal

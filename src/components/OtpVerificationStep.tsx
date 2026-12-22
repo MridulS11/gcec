@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
 import { RevealableInput } from "./RevealableInput";
 import { TurnstileWidget } from "./TurnstileWidget";
 
@@ -48,13 +49,25 @@ export function OtpVerificationStep({
   const [resending, setResending] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-  const [fieldErrors, setFieldErrors] = useState<{
-    otp?: string;
-    captcha?: string;
-  }>({});
 
   const requiresCaptcha =
     (purpose === "LOGIN" || purpose === "SIGNUP") && Boolean(turnstileSiteKey);
+
+  const {
+    fieldErrors,
+    scheduleValidation,
+    validateAll,
+    setFieldError,
+  } = useDelayedFieldValidation<"otp" | "captcha">({
+    otp: () =>
+      otp.length !== 6
+        ? "Please enter the complete 6-digit OTP code."
+        : undefined,
+    captcha: () =>
+      requiresCaptcha && !turnstileToken
+        ? "Please complete the CAPTCHA verification to continue."
+        : undefined,
+  });
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -66,22 +79,11 @@ export function OtpVerificationStep({
 
   async function handleVerify(e: React.FormEvent) {
     e.preventDefault();
-    const nextErrors: { otp?: string; captcha?: string } = {};
-    if (otp.length !== 6) {
-      nextErrors.otp = "Please enter the complete 6-digit OTP code.";
-    }
-    if (requiresCaptcha && !turnstileToken) {
-      nextErrors.captcha =
-        "Please complete the CAPTCHA verification to continue.";
-    }
-    if (Object.keys(nextErrors).length > 0) {
-      setFieldErrors(nextErrors);
-      setError(
-        nextErrors.otp || nextErrors.captcha || "Please fix highlighted fields.",
-      );
+    const result = validateAll(["otp", "captcha"]);
+    if (!result.valid) {
+      setError(result.firstError || "Please fix highlighted fields.");
       return;
     }
-    setFieldErrors({});
     setError(null);
     setSubmitting(true);
     try {
@@ -205,11 +207,6 @@ export function OtpVerificationStep({
         minutes. (OTP attempt {triesUsed} of {maxTries})
       </div>
 
-      {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-          {error}
-        </p>
-      )}
       {info && (
         <p className="rounded-md bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
           {info}
@@ -236,9 +233,8 @@ export function OtpVerificationStep({
             value={otp}
             onChange={(val) => {
               setOtp(val.replace(/\D/g, "").slice(0, 6));
-              if (fieldErrors.otp) {
-                setFieldErrors((prev) => ({ ...prev, otp: undefined }));
-              }
+              setError(null);
+              scheduleValidation("otp");
             }}
             placeholder="000000"
             error={fieldErrors.otp}
@@ -255,8 +251,8 @@ export function OtpVerificationStep({
           error={fieldErrors.captcha}
           onTokenChange={(token) => {
             setTurnstileToken(token);
-            if (token && fieldErrors.captcha) {
-              setFieldErrors((prev) => ({ ...prev, captcha: undefined }));
+            if (token) {
+              setFieldError("captcha", undefined);
             }
           }}
         />
@@ -273,6 +269,12 @@ export function OtpVerificationStep({
       >
         {submitting ? "Verifying OTP..." : "Verify OTP & Continue"}
       </button>
+
+      {error && (
+        <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+          {error}
+        </p>
+      )}
 
       <div className="flex items-center justify-between pt-1 text-xs">
         <button

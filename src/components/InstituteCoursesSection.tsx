@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import { CourseMapperModal } from "./CourseMapperModal";
 import {
@@ -119,6 +120,29 @@ export function InstituteCoursesSection({
   const [addFeeAmount, setAddFeeAmount] = useState<string>("");
   const [addFeeCurrency, setAddFeeCurrency] = useState<string>("USD");
   const [addingCourse, setAddingCourse] = useState(false);
+  const [addCourseError, setAddCourseError] = useState<string | null>(null);
+  const {
+    fieldErrors: addCourseFieldErrors,
+    scheduleValidation: scheduleAddCourseValidation,
+    validateAll: validateAddCourseAll,
+    clearErrors: clearAddCourseErrors,
+  } = useDelayedFieldValidation<"specializationName" | "addFeeAmount">({
+    specializationName: () => {
+      if (!hasSpecialization) return undefined;
+      if (specializationName.trim().length < 2) {
+        return "Please enter a specialization name (at least 2 characters).";
+      }
+      return undefined;
+    },
+    addFeeAmount: () => {
+      if (!addFeeAmount.trim()) return undefined;
+      const num = Number(addFeeAmount);
+      if (Number.isNaN(num) || num < 0) {
+        return "Fees must be a valid non-negative number.";
+      }
+      return undefined;
+    },
+  });
 
   // Configure / Pause / Delete Course Modal State
   const [editingCourseModal, setEditingCourseModal] =
@@ -315,17 +339,28 @@ export function InstituteCoursesSection({
   async function handleAddCourse(e: React.FormEvent) {
     e.preventDefault();
     onError(null);
+    setAddCourseError(null);
     setSuccessMsg(null);
     if (!effectiveCourseDeptId) {
-      onError("Please select a department or sub-department first.");
+      const msg = "Please select a department or sub-department first.";
+      setAddCourseError(msg);
+      onError(msg);
       return;
     }
     if (!effectiveMasterCourseId) {
-      onError("Please select a course from the standardized catalog.");
+      const msg = "Please select a course from the standardized catalog.";
+      setAddCourseError(msg);
+      onError(msg);
       return;
     }
-    if (hasSpecialization && specializationName.trim().length < 2) {
-      onError("Please enter a specialization name.");
+    const validation = validateAddCourseAll([
+      "specializationName",
+      "addFeeAmount",
+    ]);
+    if (!validation.valid) {
+      const msg = validation.firstError || "Please fix the highlighted fields.";
+      setAddCourseError(msg);
+      onError(msg);
       return;
     }
     setAddingCourse(true);
@@ -353,6 +388,7 @@ export function InstituteCoursesSection({
       const data = await res.json();
       if (!res.ok) {
         const msg = data.error || "Failed to add course.";
+        setAddCourseError(msg);
         onError(msg);
         showSnackbar(msg, "error");
         return;
@@ -361,6 +397,8 @@ export function InstituteCoursesSection({
       setSpecializationName("");
       setAddFeeAmount("");
       setAddFeeCurrency("USD");
+      setAddCourseError(null);
+      clearAddCourseErrors();
       setShowAddCourseModal(false);
       const courseMsg = `Added course ${data.course?.courseId || ""}.`;
       setSuccessMsg(courseMsg);
@@ -1212,9 +1250,13 @@ export function InstituteCoursesSection({
         title="Add Course to Institute"
         subtitle={`Auto-generates Course ID: ${instituteShortTag}-${previewCourseCode}-${String(startYear).slice(-2)}`}
         maxWidthClass="max-w-2xl"
-        onClose={() => setShowAddCourseModal(false)}
+        onClose={() => {
+          setAddCourseError(null);
+          clearAddCourseErrors();
+          setShowAddCourseModal(false);
+        }}
       >
-        <form onSubmit={handleAddCourse} className="space-y-4">
+        <form onSubmit={handleAddCourse} noValidate className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
@@ -1380,10 +1422,23 @@ export function InstituteCoursesSection({
                 min={0}
                 step="0.01"
                 value={addFeeAmount}
-                onChange={(e) => setAddFeeAmount(e.target.value)}
+                onChange={(e) => {
+                  setAddFeeAmount(e.target.value);
+                  if (addCourseError) setAddCourseError(null);
+                  scheduleAddCourseValidation("addFeeAmount");
+                }}
                 placeholder="e.g. 4500"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className={`w-full rounded-lg border bg-white px-3 py-2 text-xs dark:bg-slate-900 ${
+                  addCourseFieldErrors.addFeeAmount
+                    ? "border-red-500 ring-1 ring-red-500/30"
+                    : "border-slate-300 dark:border-slate-700"
+                }`}
               />
+              {addCourseFieldErrors.addFeeAmount && (
+                <p className="mt-1 text-[11px] font-medium text-red-600">
+                  {addCourseFieldErrors.addFeeAmount}
+                </p>
+              )}
             </div>
           </div>
 
@@ -1411,10 +1466,23 @@ export function InstituteCoursesSection({
                   type="text"
                   required
                   value={specializationName}
-                  onChange={(e) => setSpecializationName(e.target.value)}
+                  onChange={(e) => {
+                    setSpecializationName(e.target.value);
+                    if (addCourseError) setAddCourseError(null);
+                    scheduleAddCourseValidation("specializationName");
+                  }}
                   placeholder="e.g. Artificial Intelligence, Data Science, Organic Chemistry"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  className={`w-full rounded-lg border bg-white px-3 py-2 text-xs dark:bg-slate-900 ${
+                    addCourseFieldErrors.specializationName
+                      ? "border-red-500 ring-1 ring-red-500/30"
+                      : "border-slate-300 dark:border-slate-700"
+                  }`}
                 />
+                {addCourseFieldErrors.specializationName && (
+                  <p className="mt-1 text-[11px] font-medium text-red-600">
+                    {addCourseFieldErrors.specializationName}
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -1435,6 +1503,11 @@ export function InstituteCoursesSection({
               {addingCourse ? "Adding Course..." : "Add Course"}
             </button>
           </div>
+          {addCourseError && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+              {addCourseError}
+            </p>
+          )}
         </form>
       </ActionModal>
 

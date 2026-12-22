@@ -7,6 +7,7 @@ import { InviteNotifications } from "./InviteNotifications";
 import { AuthenticatorOnboardingModal } from "./AuthenticatorOnboardingModal";
 import { RevealableInput } from "./RevealableInput";
 import { showSnackbar } from "@/lib/snackbar";
+import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
 
 interface PortalHeaderActionsProps {
   name: string;
@@ -43,6 +44,20 @@ export function PortalHeaderActions({
   const [disconnectCode, setDisconnectCode] = useState("");
   const [disconnectError, setDisconnectError] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
+  const {
+    fieldErrors: disconnectFieldErrors,
+    scheduleValidation: scheduleDisconnectValidation,
+    validateAll: validateDisconnectAll,
+    clearErrors: clearDisconnectErrors,
+  } = useDelayedFieldValidation<"disconnectCode">({
+    disconnectCode: () => {
+      const cleaned = disconnectCode.replace(/\D/g, "");
+      if (cleaned.length !== 6) {
+        return "Please enter the 6-digit code from your authenticator app.";
+      }
+      return undefined;
+    },
+  });
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
@@ -97,8 +112,12 @@ export function PortalHeaderActions({
   async function handleDisconnectSubmit(e: React.FormEvent) {
     e.preventDefault();
     const cleaned = disconnectCode.replace(/\D/g, "");
-    if (cleaned.length !== 6) {
-      setDisconnectError("Please enter the 6-digit code from your authenticator app.");
+    const result = validateDisconnectAll(["disconnectCode"]);
+    if (!result.valid) {
+      setDisconnectError(
+        result.firstError ||
+          "Please enter the 6-digit code from your authenticator app.",
+      );
       return;
     }
     setDisconnectError(null);
@@ -215,6 +234,7 @@ export function PortalHeaderActions({
                         setMenuOpen(false);
                         setDisconnectCode("");
                         setDisconnectError(null);
+                        clearDisconnectErrors();
                         setDisconnectModalOpen(true);
                       }}
                       className="w-full rounded-lg border border-red-200 bg-red-50/70 px-3 py-1.5 text-center text-[11px] font-semibold text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-950/60"
@@ -314,9 +334,10 @@ export function PortalHeaderActions({
                     onChange={(val) => {
                       setDisconnectCode(val.replace(/\D/g, "").slice(0, 6));
                       if (disconnectError) setDisconnectError(null);
+                      scheduleDisconnectValidation("disconnectCode");
                     }}
                     placeholder="000000"
-                    error={disconnectError}
+                    error={disconnectFieldErrors.disconnectCode}
                   />
                 </div>
               </div>
@@ -327,6 +348,7 @@ export function PortalHeaderActions({
                     setDisconnectModalOpen(false);
                     setDisconnectCode("");
                     setDisconnectError(null);
+                    clearDisconnectErrors();
                   }}
                   className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                 >
@@ -340,6 +362,11 @@ export function PortalHeaderActions({
                   {disconnecting ? "Verifying..." : "Verify & Disconnect"}
                 </button>
               </div>
+              {disconnectError && (
+                <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
+                  {disconnectError}
+                </p>
+              )}
             </form>
           </div>
         </div>
