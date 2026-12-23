@@ -4,7 +4,7 @@
 >
 > - **Repository:** `/Users/m/.gemini/antigravity/scratch/gcec`
 > - **Remote:** `https://github.com/MridulS11/gcec.git` (`main`)
-> - **Latest verified HEAD before this doc:** `5939a03`
+> - **Latest verified HEAD before this doc:** `692c7bb`
 
 ---
 
@@ -27,7 +27,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 
 ### Scripts (`package.json`)
 - `npm run dev` — Local development server
-- `npm run build` — Production build + TypeScript typecheck (`58/58` static/partial routes)
+- `npm run build` — Production build + TypeScript typecheck (`59/59` static/partial routes)
 - `npm run lint` — ESLint (`0` errors / `0` warnings expected)
 - `npm run db:generate` / `db:migrate` / `db:push` / `db:studio` — Drizzle Kit commands
 
@@ -45,9 +45,9 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 | Domain | Tables |
 | --- | --- |
 | **Identity, Auth & Security** | `users` (unique on `(email, user_category)`, stores `password_hash`, `totp_secret_encrypted`, `totp_enabled`, `totp_enrolled_at`), `sessions`, `otp_tokens`, `totp_setup_challenges` (temporary encrypted TOTP secrets purged on use/expiry) |
-| **Core Institutes & Curriculum** | `institutes` (`institute_code`, `short_tag`, `owner_email`, `country`/`state`/`city`/`pincode`, `country_code`/`state_code`/`city_code`, `validation_status`, `documents`, `photo_url`, `description`, `custom_sections`, `is_active`), `institute_departments` (self-referencing `parent_department_id` for sub-departments), `department_memberships`, `master_courses`, `courses` (`course_id`, `course_code`, `master_course_id`, `has_specialization`, `specialization_name`, `start_year`, `duration_years`, `term_type`, `fee_amount`, `fee_currency`, `is_active`), `course_subjects` (`year_number`, `term_number`, `subject_code`, `subject_name`, `credits`, `weekly_theory_count`, `weekly_lab_count`, `topics`), `institute_id_counters` |
+| **Core Institutes & Curriculum** | `institutes` (`institute_code`, `short_tag`, `owner_email`, `country`/`state`/`city`/`pincode`, `country_code`/`state_code`/`city_code`, `validation_status`, `review_required`, `review_comment`, `review_marked_at`, `documents`, `photo_url`, `description`, `custom_sections`, `is_active`), `institute_departments` (self-referencing `parent_department_id` for sub-departments), `department_memberships`, `master_courses`, `courses` (`course_id`, `course_code`, `master_course_id`, `has_specialization`, `specialization_name`, `start_year`, `duration_years`, `term_type`, `fee_amount`, `fee_currency`, `is_active`), `course_subjects` (`year_number`, `term_number`, `subject_code`, `subject_name`, `credits`, `weekly_theory_count`, `weekly_lab_count`, `topics`), `institute_id_counters` |
 | **Institute RBAC, Staff & Activity** | `institute_roles`, `institute_invitations`, `institute_join_requests`, `institute_members` (`member_code`, `photo_url`, `has_custom_access`, `access_level`, `permissions`, `scoped_department_ids`), `institute_activities` (strictly department-scoped via `department_id`) |
-| **Students, Scholarships & Referrals** | `student_submissions` (`applicant_id`, `photo_url`, `is_validated`, `review_required`, `review_comment`, `review_marked_at`, `personal_info`, `merit_credentials`, `educational_info`, `applied_preferences` including `mappings`, `history`, `interestedCourses`), `scholarships` (`percentage`, `eligible_master_course_ids`, `eligible_institute_ids`, `is_published`), `student_referrals` (`status`: `REFERRED` → `OFFERED` → `ACCEPTED`, `scholarship_id`, `referred_at`, `offered_at`, `accepted_at`) |
+| **Students, Scholarships & Referrals** | `student_submissions` (`applicant_id`, `photo_url`, `is_validated`, `review_required`, `review_comment`, `review_marked_at`, `personal_info`, `merit_credentials`, `educational_info`, `applied_preferences` including `mappings`, `history`, `interestedCourses`), `scholarships` (`description`, `sponsor`, `amount_type`: `PERCENTAGE` \| `FLAT`, `percentage`, `flat_amount`, `flat_currency`, `eligible_master_course_ids`, `eligible_institute_ids`, `is_published`), `student_referrals` (`course_id`, `course_code`, `course_title`, `status`: `REFERRED` → `OFFERED` → `ACCEPTED` / `DECLINED`, `scholarship_id`, `referred_at`, `offered_at`, `accepted_at`) |
 | **A2A Admin RBAC & Activity** | `a2a_departments`, `a2a_roles`, `a2a_staff_members` (`staff_code`, `photo_url`, `has_custom_access`, `access_level`, `permissions`, `scoped_department_ids`, `is_super_admin`), `a2a_staff_invitations`, `a2a_activities` (strictly department-scoped via `department_id`) |
 | **Extended Platform / Legacy Domain** | `scholarship_schemes`, `applications`, `application_documents`, `application_status_history`, `acceptances`, `scholar_onboarding`, `alumni_profiles`, `grievances`, `cms_pages`, `audit_logs` |
 
@@ -151,7 +151,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
   - Pre-fills `fullName` from signup account name on fresh forms.
   - Photo upload (4-copy pipeline), country selection auto-applying dial code + phone length/formatting validation, passport/ID, DOB.
   - Secondary school info shown by default; optional Graduation section below.
-  - Scoring criteria selector for overall score + unified Score &/or Grade configuration (with max score / highest grade) applied across all subjects; individual subject grades use a **scale-aware `<select>` dropdown** matched to the selected highest grade scale (clearing incompatible grades if the scale changes, while preserving legacy/draft values during hydration).
+  - Scoring criteria selector for overall score + unified Score &/or Grade configuration (with max score / highest grade) applied across all subjects; individual subject grades use a **scale-aware `<select>` dropdown** matched to the selected highest grade scale (clearing incompatible grades if the scale changes, while preserving legacy/draft values during hydration). **Strict max-score enforcement:** students cannot type an Overall Score higher than the selected criteria max (`PERCENTAGE` → `100`, `GPA_4` → `4`, `CGPA_10` → `10`) or any Subject Score higher than **Highest Score Possible** (inline red warning shown; lowering max score clamps existing subject scores).
   - **Courses of Interest (Required · 1 to 5):** Searchable selector from `/api/master-courses`, enforced on both client (`useDelayedFieldValidation`) and server (`min(1).max(5)` in `/api/student/profile`), saved inside `appliedPreferences.interestedCourses`.
   - When A2A marks a student as **Review Required**, the form re-opens **pre-filled with all previously entered data** (personal, photo, secondary, graduation, transcripts, interested courses) alongside the reviewer comment shown exclusively during re-application.
 - **Approved Student Sidebar (collapsible submenus, `?tab=&sub=` + `sessionStorage` persistence):**
@@ -160,8 +160,8 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
   - **Application History** — Server-paginated preference submission history.
   - **Referrals Received** — Institute referrals and extended admission offers with accept and reject actions (both requiring clean UX; rejecting uses `ConfirmDeleteModal`, and accepting one offer automatically rejects all other pending offers with `autoRejectedCount` reported in the snackbar). Declined offers also appear as `"Offer Rejected"` in the 7-day notification feed.
 - **Institute Detail Page (`/student/institutes/[id]`, `StudentInstituteDetailView.tsx`):**
-  - Natural inline webpage rendering for custom sections (`InstituteSectionRenderer.tsx`).
-  - **Eligible Scholarships** displayed directly below general info.
+  - Natural inline webpage rendering for custom sections (`InstituteSectionRenderer.tsx`), including formatted text (`A-`/`A+`, bold, italic, underline), customizable tables with single-column full-width rows, image grids, and the **Dynamic Annual Expense Calculator** (course + eligible scholarship selectors + live currency conversion via `/api/currency/rates` + flat scholarship excess clamping).
+  - **Eligible Scholarships** displayed directly below general info with a **`Read more`** text button revealing **Sponsor**, **Amount**, and **Description**.
   - 3-level cascading accordions: **Course → Year → Sem/Tri → Subjects & Topics**.
 
 ### B. Institute Portal (`/institute`)
@@ -176,7 +176,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
   - **Referred Students** (`InstituteReferredStudentsSection.tsx`) — View full student profiles, extend admission offers.
   - **Roles & Access** (`InstituteRolesSection.tsx`, `PermissionMatrixEditor.tsx`) — Create/configure reusable roles & granular department/sub-department scopes (role updates reflect live on assigned users).
   - **Institute Page** (`InstituteProfileSection.tsx`, `InstitutePageVisualEditor.tsx`) — Cascading section manager + full-screen **Visual Page Editor** (interleaved/reorderable `PARAGRAPH` & `POINTS` sub-blocks with **`A-`/`A+` font size, Bold, Italic, Underline** formatting toolbar, `TABLE` up to 8×20 with **single-column full-width rows**, `IMAGES` grid up to 8 images with Per-Image/Per-Grid/Both captions, and **Dynamic Annual `EXPENSE_TABLE` (max 1)** with annual basis notice, `Last updated` timestamp, course & eligible scholarship selectors, **live FX currency converter (`/api/currency/rates`)**, automatic annual tuition from `feeAmount × 2/3`, pre- vs post-concession totals, and flat-scholarship excess clamping so tuition never goes negative, Student Preview mode, discard confirmation on close, orphaned upload cleanup). All numeric inputs across the app use plain text decimal/numeric fields (`inputMode="decimal"` / `"numeric"`) with no browser spinner controls.
-  - **Activity Log** (`InstituteActivitySection.tsx`, `/api/institute/activities`) — `SUPER_ADMIN` and `VC_REGISTRAR` see **all** institute activities (department-scoped + `Institute-Wide` where `departmentId` is `null`), synced with the sidebar badge count in `/api/institute/onboarding`. Other roles remain strictly department-wise (`isNotNull(departmentId)`, scoped to permitted departments).
+  - **Activity Log** (`InstituteActivitySection.tsx`, `/api/institute/activities`) — `SUPER_ADMIN` and `VC_REGISTRAR` see **all** institute activities (department-scoped + `Institute-Wide` where `departmentId` is `null`), synced with the sidebar badge count in `/api/institute/onboarding`. Other roles remain strictly department-wise (`isNotNull(departmentId)`, scoped to permitted departments). Refresh button includes a spinning reload icon.
   - **End-to-End Department Scoping (`src/lib/institute-rbac.ts`)** — For any non-`SUPER_ADMIN` / non-`VC_REGISTRAR` role with `scopedDepartmentIds` assigned, **view and management** are strictly scoped to their assigned department(s) and child sub-departments across Departments (no top-level department creation), Courses, Course Subjects, Referred Students (filtered via `courses.instituteDepartmentId` with `OFFER_EXTENDED` logged under the course's department), Members, Invitations, Join Requests, Roles & Access, Activity Logs, and Workspace Bootstrap (`allDepartments` filtered). The **Institute Page** tab and edit endpoint are restricted to `SUPER_ADMIN`, `VC_REGISTRAR`, or unscoped `departments.manage`.
 
 ### C. A2A Admin Portal (`/a2a`, `/a2a/students`, `/a2a/institutes`, `/a2a/staff`)
@@ -189,7 +189,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
   - **Document Sections Privacy:** Document lists/buttons in `AdminInstitutesClient.tsx`, `InstituteWorkspace.tsx`, and `PortalDocumentModal.tsx` hide raw uploaded filenames, showing clean labels (`View Document`, `Document 1`, `Uploaded Document`) while still passing the filename internally to `/api/a2a/document`.
   - **Publish Scholarships** (`A2AScholarshipsSection.tsx`) — Supports **Percentage (per sem/tri)** or **Flat Amount (+ currency)**, optional **Sponsor** and **Description**, eligible courses, dynamically filtered eligible institutes (only those offering the selected course), publish/unpublish/configure/delete. Student institute pages show a **`Read more`** toggle revealing sponsor, amount, and description.
   - **Manage A2A Staff** (`A2AStaffSection.tsx`) → *Staff & Invites* | *Roles & Access* | *Departments*.
-  - **Activity Log** (`A2AActivitySection.tsx`, `/api/a2a/activities`) — **Super Admin** sees **all** A2A activities (department-scoped + `HQ / Portal` where `departmentId` is `null`); other staff roles remain strictly department-wise (`isNotNull(departmentId)`, scoped to permitted departments).
+  - **Activity Log** (`A2AActivitySection.tsx`, `/api/a2a/activities`) — **Super Admin** sees **all** A2A activities (department-scoped + `HQ / Portal` where `departmentId` is `null`); other staff roles remain strictly department-wise (`isNotNull(departmentId)`, scoped to permitted departments). Refresh button includes a spinning reload icon.
 
 ---
 
@@ -220,10 +220,11 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 
 ---
 
-## 8. API Route Index (42 Routes)
+## 8. API Route Index (43 Routes)
 
 - **Auth:** `/api/auth/otp/send`, `/api/auth/otp/verify`, `/api/auth/captcha`, `/api/auth/reset-password`, `/api/auth/quick-login`, `/api/auth/logout`, `/api/auth/public-config`, `/api/auth/google/start`, `/api/auth/google/callback`, `/api/auth/authenticator/setup`, `/api/auth/authenticator/verify`, `/api/auth/authenticator/status`, `/api/auth/authenticator/login-verify`, `/api/auth/authenticator/disconnect`
-- **Shared / Media / Utility:** `/api/health`, `/api/images/upload` (`POST`/`DELETE`), `/api/invitations/my` (`GET`/`PATCH`), `/api/locations/pincode`, `/api/master-courses`, `/api/institutes/validated`
+- **Shared / Media / Utility:** `/api/health`, `/api/currency/rates` (6h cached FX via `open.er-api.com` + fallback), `/api/images/upload` (`POST`/`DELETE`), `/api/invitations/my` (`GET`/`PATCH`), `/api/locations/pincode`, `/api/master-courses`, `/api/institutes/validated`
+- **Shared Helpers (`src/lib/`):** `scholarship-utils.ts` (percentage/flat formatting, annual tuition, clamped concession math), `numeric-input.ts` (plain text decimal/integer sanitizers — zero `type="number"` inputs remain), `currency-rates.ts` (21 currencies + fallback FX rates + `convertCurrency`).
 - **Student:** `/api/student/profile`, `/api/student/upload`, `/api/student/discover`, `/api/student/institutes`, `/api/student/institutes/[id]`
 - **Institute:** `/api/institute/onboarding`, `/api/institute/profile`, `/api/institute/upload`, `/api/institute/departments`, `/api/institute/courses`, `/api/institute/course-subjects`, `/api/institute/members`, `/api/institute/invitations`, `/api/institute/join-requests`, `/api/institute/roles`, `/api/institute/referred-students`, `/api/institute/activities`
 - **A2A Admin:** `/api/a2a/workspace`, `/api/a2a/students`, `/api/a2a/institutes`, `/api/a2a/scholarships`, `/api/a2a/staff`, `/api/a2a/roles`, `/api/a2a/departments`, `/api/a2a/activities`, `/api/a2a/document`
@@ -233,7 +234,8 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 ## 9. Environment Variables (Names Only — Never Commit Values)
 
 - **Database:** `DATABASE_URL`
-- **Auth & Crypto:** `AUTH_SECRET`
+- **Auth & Crypto:** `AUTH_SECRET`, `TOTP_ENCRYPTION_KEY`
+- **Transactional Email (Brevo):** `BREVO_API_KEY`, `EMAIL_FROM`
 - **Google OAuth:** `GOOGLE_OAuth_KEY` / `GOOGLE_CLIENT_ID`, `GOOGLE_Oauth_SECRET` / `GOOGLE_CLIENT_SECRET`
 - **Cloudinary:** `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME`, `API_KEY`/`CLOUDINARY_API_KEY`, `API_SECRET`/`CLOUDINARY_API_SECRET`)
 - **Legacy Turnstile (no longer rendered externally):** `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
