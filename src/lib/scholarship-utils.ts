@@ -23,6 +23,7 @@ export function formatCurrencyAmount(
   })}`;
 }
 
+/** Formats a scholarship value as either `<currency> <amount> Flat` or `<pct>% per sem/tri`. */
 export function formatScholarshipAmount(
   s: ScholarshipAmountFields,
   opts?: { compact?: boolean },
@@ -39,6 +40,10 @@ export function formatScholarshipAmount(
   return `${pct}% per sem/tri`;
 }
 
+/**
+ * Converts a per-term course fee into an annual figure:
+ * 2 terms/year for SEMESTER courses, 3 terms/year for TRIMESTER courses.
+ */
 export function calculateAnnualTuition(
   feeAmount: number | null | undefined,
   termType: string | null | undefined,
@@ -66,6 +71,11 @@ export function calculateAnnualTuition(
   };
 }
 
+/**
+ * Applies a scholarship concession to annual tuition.
+ * Business rule: for FLAT scholarships, if the flat amount exceeds annual tuition,
+ * the excess (`cappedExcess`) is discarded — tuition floors at 0 and never reduces other expenses.
+ */
 export function calculateScholarshipConcession(
   annualTuition: number,
   scholarship: ScholarshipAmountFields | null | undefined,

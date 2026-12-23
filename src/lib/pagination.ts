@@ -1,3 +1,4 @@
+/** Metadata returned by every server-paginated list endpoint. */
 export interface PaginationMeta {
   page: number;
   pageSize: number;
@@ -7,10 +8,15 @@ export interface PaginationMeta {
   hasPrev: boolean;
 }
 
+/** Escapes SQL LIKE/ILIKE wildcards (`\`, `%`, `_`) so user queries match literally. */
 export function escapeLikePattern(input: string): string {
   return input.replace(/[\\%_]/g, "\\$&");
 }
 
+/**
+ * Parses `page`, `pageSize`, and `q` from URL query params with safe bounds.
+ * `isPaginated` stays false for legacy callers that request the full list.
+ */
 export function parsePaginationParams(
   searchParams: URLSearchParams,
   opts: { defaultPageSize?: number; maxPageSize?: number } = {},
@@ -52,6 +58,7 @@ export function parsePaginationParams(
   };
 }
 
+/** Computes `totalPages`, `hasNext`, `hasPrev`, and clamps `page` within bounds. */
 export function buildPaginationMeta(
   page: number,
   pageSize: number,

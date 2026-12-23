@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { FALLBACK_USD_RATES } from "@/lib/currency-rates";
 
+// Cache live FX rates in memory for 6 hours to avoid excessive upstream calls.
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 let cachedRates: {
@@ -9,6 +10,7 @@ let cachedRates: {
   fetchedAtMs: number;
 } | null = null;
 
+/** Returns USD-based FX rates (live from open.er-api.com with bundled reference fallback). */
 export async function GET() {
   if (cachedRates && Date.now() - cachedRates.fetchedAtMs < CACHE_TTL_MS) {
     return NextResponse.json({

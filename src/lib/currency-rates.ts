@@ -49,6 +49,7 @@ export const FALLBACK_USD_RATES: Record<string, number> = {
   MXN: 20.1,
 };
 
+/** Converts an amount between two currencies via USD as the pivot base currency. */
 export function convertCurrency(
   amount: number,
   fromCurrency: string,

@@ -2,6 +2,7 @@ import crypto from "crypto";
 
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
+/** Derives a 256-bit AES key from `TOTP_ENCRYPTION_KEY` (falling back to `AUTH_SECRET`). */
 function getEncryptionKey(): Buffer {
   const raw =
     process.env.TOTP_ENCRYPTION_KEY ||
@@ -51,10 +52,15 @@ export function base32Decode(encoded: string): Buffer {
   return Buffer.from(bytes);
 }
 
+/** Generates a random RFC 4648 Base32 secret suitable for authenticator apps (default 160-bit). */
 export function generateBase32Secret(byteLength = 20): string {
   return base32Encode(crypto.randomBytes(byteLength));
 }
 
+/**
+ * Encrypts a TOTP secret at rest using AES-256-GCM.
+ * Format: `v1:<12-byte iv hex>:<16-byte authTag hex>:<ciphertext hex>`.
+ */
 export function encryptTotpSecret(plaintext: string): string {
   const key = getEncryptionKey();
   const iv = crypto.randomBytes(12);
@@ -67,6 +73,7 @@ export function encryptTotpSecret(plaintext: string): string {
   return `v1:${iv.toString("hex")}:${authTag.toString("hex")}:${ciphertext.toString("hex")}`;
 }
 
+/** Decrypts and authenticates an AES-256-GCM `v1:` TOTP secret. Returns `null` if tampered. */
 export function decryptTotpSecret(encoded: string): string | null {
   const parts = encoded.split(":");
   if (parts.length !== 4 || parts[0] !== "v1") return null;

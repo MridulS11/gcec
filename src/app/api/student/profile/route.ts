@@ -804,7 +804,8 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  // Mark any other offers for this student as DECLINED
+  // Offer acceptance automatically declines all other pending offers for this student
+  // and returns `autoRejectedCount` so the UI can inform the student.
   const declinedOthers = await db
     .update(studentReferrals)
     .set({ status: "DECLINED" })

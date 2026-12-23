@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 
+/** Authenticated session claims encoded inside the signed `gcec_session` cookie. */
 export interface SessionPayload {
   userId: string;
   name: string;
@@ -17,6 +18,10 @@ function getSecret(): string {
   return process.env.AUTH_SECRET || "dev-only-gcec-a2a-secret-change-in-prod";
 }
 
+/**
+ * Creates an HMAC-SHA256 signed session token (`base64url(payload).sig`)
+ * valid for 8 hours. No server-side lookup is required to verify integrity.
+ */
 export function signSessionToken(payload: Omit<SessionPayload, "exp">): string {
   const fullPayload: SessionPayload = {
     ...payload,
@@ -30,6 +35,10 @@ export function signSessionToken(payload: Omit<SessionPayload, "exp">): string {
   return `${data}.${sig}`;
 }
 
+/**
+ * Validates token signature (constant-time) and expiration before decoding claims.
+ * Returns `null` if missing, tampered, malformed, or expired.
+ */
 export function verifySessionToken(token: string | undefined): SessionPayload | null {
   if (!token) return null;
   const parts = token.split(".");
@@ -56,6 +65,7 @@ export function verifySessionToken(token: string | undefined): SessionPayload | 
   }
 }
 
+/** Reads and verifies the current portal session from Next.js request cookies. */
 export async function getServerSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   return verifySessionToken(cookieStore.get(COOKIE_NAME)?.value);
@@ -65,6 +75,7 @@ export const SESSION_COOKIE_NAME = COOKIE_NAME;
 
 export const PASSWORD_RESET_COOKIE_NAME = "gcec_pw_reset";
 
+/** Short-lived (10 min) HMAC-signed cookie proving OTP verification for password reset. */
 export interface PasswordResetPayload {
   purpose: "RESET_PASSWORD";
   email: string;

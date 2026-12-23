@@ -374,6 +374,11 @@ export async function resolveInstituteContext(
   };
 }
 
+/**
+ * Returns true if the caller may access `departmentId`.
+ * Top admins (`SUPER_ADMIN`, `VC_REGISTRAR`) and unscoped roles have full access.
+ * Assigning a parent department automatically grants access to its child sub-departments.
+ */
 export function canAccessDepartment(
   ctx: Pick<
     ResolvedInstituteContext,
@@ -402,12 +407,14 @@ export function canAccessDepartment(
   return false;
 }
 
+/** Top admins bypass all department-level scoping and see institute-wide data/logs. */
 export function isInstituteTopAdmin(
   ctx: Pick<ResolvedInstituteContext, "accessLevel">,
 ): boolean {
   return ctx.accessLevel === "SUPER_ADMIN" || ctx.accessLevel === "VC_REGISTRAR";
 }
 
+/** True for custom roles that are restricted to one or more assigned departments. */
 export function isDepartmentScoped(
   ctx: Pick<
     ResolvedInstituteContext,
@@ -435,6 +442,7 @@ export function getAccessibleDepartmentIds(
     .map((d) => d.id);
 }
 
+/** Strict management check: ALL departments assigned to a target must be inside the actor's scope. */
 export function isScopedTargetWithinAccess(
   ctx: Pick<
     ResolvedInstituteContext,
@@ -459,6 +467,7 @@ export function isScopedTargetWithinAccess(
   );
 }
 
+/** View check: returns true if the target shares at least one department with the actor's scope. */
 export function overlapsAccessibleDepartments(
   ctx: Pick<
     ResolvedInstituteContext,

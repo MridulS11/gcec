@@ -637,6 +637,8 @@ export async function PATCH(req: NextRequest) {
     plannedReferrals.push({ inst, chosenCourse });
   }
 
+// Validates duplicate referrals against exact (institute, course, scholarship) mapping
+// or any prior ACCEPTED offer before applying writes, so a 409 never leaves partial rows.
   if (duplicateMappings.length > 0 && !parsed.data.confirmDuplicateMapping) {
     return NextResponse.json(
       {
@@ -649,6 +651,8 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  // Upsert resets status/timestamps so a re-referred student reappears as a fresh
+  // REFERRED row at the top of the institute's Referred Students list.
   const now = new Date();
   for (const { inst, chosenCourse } of plannedReferrals) {
     await db

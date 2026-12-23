@@ -4,6 +4,7 @@ const DEFAULT_DIFFICULTY = 3; // hex digest starts with "000" (~30-100ms in brow
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const VERIFIED_TTL_MS = 3 * 60 * 1000;
 
+// In-memory replay guard storing consumed nonces until their expiry timestamp.
 const usedNonces = new Map<string, number>();
 
 function getCaptchaSecret(): string {
@@ -56,6 +57,10 @@ function pruneUsedNonces(now: number) {
   }
 }
 
+/**
+ * Issues a signed SHA-256 Proof-of-Work challenge for the custom automatic CAPTCHA.
+ * Clients find a `solution` such that `sha256(nonce + ":" + solution)` starts with `difficulty` zeros.
+ */
 export function createCustomCaptchaChallenge(params?: { action?: string }) {
   const nonce = crypto.randomBytes(12).toString("hex");
   const action = (params?.action || "login").trim().toLowerCase();
@@ -78,6 +83,10 @@ export function createCustomCaptchaChallenge(params?: { action?: string }) {
   };
 }
 
+/**
+ * Verifies the client's PoW solution against the signed challenge and mints
+ * a short-lived, single-use `verifiedToken` consumed by `/api/auth/otp/{send,verify}`.
+ */
 export function verifyCustomCaptchaSolution(params: {
   challengeToken: string;
   solution: string;

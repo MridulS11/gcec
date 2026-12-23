@@ -28,6 +28,7 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  // Only top admins or unscoped department managers may edit the institute-wide landing page.
   const canEdit =
     ctx.isSuperAdmin ||
     ctx.accessLevel === "VC_REGISTRAR" ||
@@ -57,6 +58,7 @@ export async function PATCH(req: NextRequest) {
       .filter(Boolean),
   );
 
+  // Re-stamp `expenseTable.updatedAt` whenever an EXPENSE_TABLE's content changes.
   const existingSections = normalizeCustomSections(ctx.institute.customSections);
   const existingExpenseById = new Map(
     existingSections

@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
 
+// Reuse the pg Pool across hot reloads in dev so Next.js doesn't leak connections.
 const globalForDb = globalThis as unknown as {
   pool: Pool | undefined;
 };
@@ -9,6 +10,8 @@ const globalForDb = globalThis as unknown as {
 const connectionString = process.env.DATABASE_URL;
 const isSupabase = connectionString?.includes("supabase") ?? false;
 
+// Supabase Session Pooler enforces a strict client cap in session mode,
+// so keep max=1 per serverless/worker instance and recycle idle sockets quickly.
 const pool =
   globalForDb.pool ??
   new Pool({
@@ -28,8 +31,10 @@ if (!globalForDb.pool) {
 
 globalForDb.pool = pool;
 
+// PostgreSQL error codes for connection exhaustion, drops, and server restarts.
 const TRANSIENT_DB_CODES = new Set(["53300", "08006", "08001", "57P01"]);
 
+/** Checks whether an error (or its nested cause) is a retryable pooler/network fault. */
 function isTransientDbError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const e = err as { code?: unknown; message?: unknown; cause?: unknown };
@@ -53,6 +58,7 @@ function isTransientDbError(err: unknown): boolean {
   return false;
 }
 
+/** Retries a database operation with linear backoff + jitter on transient pooler errors. */
 export async function withDbRetry<T>(
   fn: () => Promise<T>,
   maxAttempts = 3,

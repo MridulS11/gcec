@@ -25,6 +25,7 @@ const DataListResizeContext = createContext<DataListResizeContextValue | null>(
   null,
 );
 
+// Lower bounds keep every column readable and ensure the trailing Actions menu stays visible.
 const MIN_COLUMN_WIDTH = 80;
 const MIN_LAST_COLUMN_WIDTH = 96;
 
@@ -32,6 +33,7 @@ function getMinColumnWidth(index: number, totalCols: number): number {
   return index === totalCols - 1 ? MIN_LAST_COLUMN_WIDTH : MIN_COLUMN_WIDTH;
 }
 
+/** Converts measured pixel ratios into bounded `minmax(<min>px, <w>fr)` grid tracks. */
 function buildGridTemplateColumns(columnWidths: number[]): string {
   return columnWidths
     .map(
@@ -120,6 +122,8 @@ export function DataListContainer({
       document.body.style.cursor = "col-resize";
       document.body.style.userSelect = "none";
 
+      // In-place neighbor-borrowing resize: total table width stays constant so
+      // dragging a divider never pushes trailing columns off-screen.
       const handleMouseMove = (ev: MouseEvent) => {
         const rawDelta = Math.round(ev.clientX - startClientX);
         const next = [...measured];
