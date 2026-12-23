@@ -244,9 +244,29 @@ export function InstituteProfileSection({
           blocks: cleanedBlocks && cleanedBlocks.length > 0 ? cleanedBlocks : undefined,
           table: type === "TABLE" ? s.table : undefined,
           images: type === "IMAGES" ? s.images : undefined,
+          expenseTable:
+            type === "EXPENSE_TABLE"
+              ? {
+                  currency: (s.expenseTable?.currency || "USD")
+                    .trim()
+                    .toUpperCase(),
+                  rows: (s.expenseTable?.rows ?? []).map((r) => ({
+                    id: r.id,
+                    label: r.label.trim(),
+                    amount: Number.isFinite(Number(r.amount))
+                      ? Math.max(0, Number(r.amount))
+                      : 0,
+                    notes: (r.notes ?? "").trim(),
+                  })),
+                  updatedAt:
+                    s.expenseTable?.updatedAt || new Date().toISOString(),
+                  note: (s.expenseTable?.note ?? "").trim(),
+                }
+              : undefined,
         };
       })
       .filter((s) => {
+        if (s.type === "EXPENSE_TABLE") return true;
         if (s.title) return true;
         if (s.type === "TABLE") return Boolean(s.table?.headers.length);
         if (s.type === "IMAGES") return Boolean(s.images?.items.length);
@@ -307,7 +327,11 @@ export function InstituteProfileSection({
         showSnackbar(msg, "error");
         return { ok: false, error: msg };
       }
-      setSections(cleanedSections);
+      setSections(
+        data.institute?.customSections
+          ? normalizeCustomSections(data.institute.customSections)
+          : cleanedSections,
+      );
       setSuccessMsg("Institute page updated successfully.");
       showSnackbar("Institute page updated successfully.");
       await onReload();
@@ -605,7 +629,11 @@ export function InstituteProfileSection({
                           </>
                         ) : (
                           <div className="space-y-3">
-                            <InstituteSectionContent section={sec} />
+                            <InstituteSectionContent
+                              section={sec}
+                              courses={courses}
+                              scholarships={scholarships}
+                            />
                             {canEdit && (
                               <button
                                 type="button"
