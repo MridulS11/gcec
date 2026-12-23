@@ -3,8 +3,8 @@
 > **Living technical reference** for the Global Cultural Exchange Council (GCEC) A2A Scholarship Portal repository. Keep this file updated whenever architecture, database schema, API routes, security mechanisms, or major UI flows change.
 >
 > - **Repository:** `/Users/m/.gemini/antigravity/scratch/gcec`
-> - **Remote:** `https://github.com/MridulS11/gcec.git` (`main`)
-> - **Latest verified HEAD before this doc:** `692c7bb`
+> - **Remotes:** `origin` (`https://github.com/MridulS11/gcec.git`), `marshmallow` (`git@github-marshmallow:MarshmallowMushroom11/gcec.git`, tracked by `main`)
+> - **Latest verified HEAD before this doc:** `660c5f9`
 
 ---
 
@@ -210,7 +210,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
   - Collapsible sidebar submenus across all 3 portals use smooth CSS Grid accordion transitions (`grid-rows-[0fr]` ↔ `grid-rows-[1fr]`, opacity + subtle vertical slide, `duration-300 ease-out`) and automatically **retract any other expanded menu** when opening a new one.
   - Responsive across mobile, tablet, and desktop (`overflow-x-clip`, `dvh`-safe modals, `touch-pan-x` tables).
 - **Data Lists (`DataList.tsx`):**
-  - Standardized search-highlighted, server-paginated tables with **horizontally resizable columns** (drag header edge dividers, live-synced across `DataListHeader` and `DataListRow`, `72px` minimum width, double-click divider to reset).
+  - Standardized search-highlighted, server-paginated tables with **bounded, in-place horizontally resizable columns** (drag header edge dividers; growing borrows space from columns to the right while shrinking gives space to the adjacent column; `80px` min width on regular columns, `96px` min width on the last `Actions` column; `minmax(<min>px, <w>fr)` tracks keep header and body aligned within the viewport; double-click divider to reset).
   - All 19 `Actions` columns across both Institute and A2A portals use portal-rendered **`DataListActionsMenu`** (`createPortal` to `document.body`, auto-flipping upward near viewport bottom, never clipped by horizontal scroll).
 - **Confirmations & Feedback:**
   - Every remove/delete/withdraw action requires `ConfirmDeleteModal` (`ActionModal.tsx`).
