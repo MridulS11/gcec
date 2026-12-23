@@ -412,6 +412,7 @@ export function InstituteSectionContent({
   if (type === "TABLE") {
     const headers = section.table?.headers ?? [];
     const rows = section.table?.rows ?? [];
+    const fullWidthSet = new Set(section.table?.fullWidthRows ?? []);
     if (headers.length === 0) {
       return (
         <p className="text-xs text-slate-500">No table columns configured.</p>
@@ -450,21 +451,32 @@ export function InstituteSectionContent({
                   </td>
                 </tr>
               ) : (
-                rows.map((row, rowIdx) => (
-                  <tr
-                    key={rowIdx}
-                    className="odd:bg-white even:bg-slate-50/70 dark:odd:bg-slate-900 dark:even:bg-slate-900/50"
-                  >
-                    {headers.map((_, colIdx) => (
+                rows.map((row, rowIdx) =>
+                  fullWidthSet.has(rowIdx) ? (
+                    <tr key={rowIdx}>
                       <td
-                        key={colIdx}
-                        className="border-b border-r border-slate-200 px-3.5 py-2.5 text-slate-700 last:border-r-0 dark:border-slate-700 dark:text-slate-300"
+                        colSpan={headers.length}
+                        className="border-b border-slate-200 bg-slate-100/80 px-3.5 py-2.5 font-semibold text-[#0B1F3A] dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100"
                       >
-                        {row[colIdx] ?? ""}
+                        {renderFormattedText(row[0] ?? "")}
                       </td>
-                    ))}
-                  </tr>
-                ))
+                    </tr>
+                  ) : (
+                    <tr
+                      key={rowIdx}
+                      className="odd:bg-white even:bg-slate-50/70 dark:odd:bg-slate-900 dark:even:bg-slate-900/50"
+                    >
+                      {headers.map((_, colIdx) => (
+                        <td
+                          key={colIdx}
+                          className="border-b border-r border-slate-200 px-3.5 py-2.5 text-slate-700 last:border-r-0 dark:border-slate-700 dark:text-slate-300"
+                        >
+                          {row[colIdx] ?? ""}
+                        </td>
+                      ))}
+                    </tr>
+                  ),
+                )
               )}
             </tbody>
           </table>

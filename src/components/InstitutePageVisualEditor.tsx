@@ -1324,6 +1324,8 @@ export function InstitutePageVisualEditor({
                           "Column 2",
                         ];
                         const rows = sec.table?.rows ?? [["" , ""]];
+                        const fullWidthRows = sec.table?.fullWidthRows ?? [];
+                        const fullWidthSet = new Set(fullWidthRows);
 
                         return (
                           <div className="space-y-3">
@@ -1340,6 +1342,7 @@ export function InstitutePageVisualEditor({
                                     return {
                                       ...s,
                                       table: {
+                                        ...cur,
                                         headers: [
                                           ...cur.headers,
                                           `Column ${cur.headers.length + 1}`,
@@ -1365,6 +1368,7 @@ export function InstitutePageVisualEditor({
                                     return {
                                       ...s,
                                       table: {
+                                        ...cur,
                                         headers: cur.headers,
                                         rows: [
                                           ...cur.rows,
@@ -1377,6 +1381,35 @@ export function InstitutePageVisualEditor({
                                 className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-40"
                               >
                                 + Add Row ({rows.length}/{MAX_TABLE_ROWS})
+                              </button>
+                              <button
+                                type="button"
+                                disabled={rows.length >= MAX_TABLE_ROWS}
+                                onClick={() =>
+                                  updateSection(sec.id, (s) => {
+                                    const cur = s.table ?? {
+                                      headers: ["Column 1", "Column 2"],
+                                      rows: [],
+                                    };
+                                    const newRowIdx = cur.rows.length;
+                                    const prevFw = cur.fullWidthRows ?? [];
+                                    return {
+                                      ...s,
+                                      table: {
+                                        ...cur,
+                                        headers: cur.headers,
+                                        rows: [
+                                          ...cur.rows,
+                                          cur.headers.map(() => ""),
+                                        ],
+                                        fullWidthRows: [...prevFw, newRowIdx],
+                                      },
+                                    };
+                                  })
+                                }
+                                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-40 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                              >
+                                + Add Single-Column Row
                               </button>
                             </div>
 
@@ -1406,6 +1439,7 @@ export function InstitutePageVisualEditor({
                                                 return {
                                                   ...s,
                                                   table: {
+                                                    ...cur,
                                                     headers: nextHeaders,
                                                     rows: cur.rows,
                                                   },
@@ -1437,6 +1471,7 @@ export function InstitutePageVisualEditor({
                                                         return {
                                                           ...s,
                                                           table: {
+                                                            ...cur,
                                                             headers:
                                                               cur.headers.filter(
                                                                 (_, i) =>
@@ -1468,9 +1503,57 @@ export function InstitutePageVisualEditor({
                                   </tr>
                                 </thead>
                                 <tbody>
-                                  {rows.map((row, rowIdx) => (
+                                  {rows.map((row, rowIdx) => {
+                                    const isFullWidth = fullWidthSet.has(rowIdx);
+                                    return (
                                     <tr key={rowIdx}>
-                                      {headers.map((_, colIdx) => (
+                                      {isFullWidth ? (
+                                        <td
+                                          colSpan={headers.length}
+                                          className="border-b border-r border-slate-200 bg-amber-50/40 p-1.5 dark:border-slate-700 dark:bg-amber-950/20"
+                                        >
+                                          <div className="flex items-center gap-2">
+                                            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">
+                                              1-Col
+                                            </span>
+                                            <input
+                                              type="text"
+                                              maxLength={500}
+                                              value={row[0] ?? ""}
+                                              onChange={(e) =>
+                                                updateSection(sec.id, (s) => {
+                                                  const cur = s.table ?? {
+                                                    headers,
+                                                    rows,
+                                                  };
+                                                  const nextRows = cur.rows.map(
+                                                    (r, ri) =>
+                                                      ri === rowIdx
+                                                        ? headers.map(
+                                                            (__, ci) =>
+                                                              ci === 0
+                                                                ? e.target.value
+                                                                : "",
+                                                          )
+                                                        : r,
+                                                  );
+                                                  return {
+                                                    ...s,
+                                                    table: {
+                                                      ...cur,
+                                                      headers: cur.headers,
+                                                      rows: nextRows,
+                                                    },
+                                                  };
+                                                })
+                                              }
+                                              placeholder="Single-column row (e.g. category header or full-width note)..."
+                                              className="w-full rounded-md border border-amber-200 bg-white px-2.5 py-1 font-semibold text-[#0B1F3A] focus:border-blue-600 focus:outline-none dark:border-amber-800 dark:bg-slate-900 dark:text-slate-100"
+                                            />
+                                          </div>
+                                        </td>
+                                      ) : (
+                                      headers.map((_, colIdx) => (
                                         <td
                                           key={colIdx}
                                           className="border-b border-r border-slate-200 p-1.5 dark:border-slate-700"
@@ -1498,6 +1581,7 @@ export function InstitutePageVisualEditor({
                                                 return {
                                                   ...s,
                                                   table: {
+                                                    ...cur,
                                                     headers: cur.headers,
                                                     rows: nextRows,
                                                   },
@@ -1508,7 +1592,8 @@ export function InstitutePageVisualEditor({
                                             className="w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-800 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                                           />
                                         </td>
-                                      ))}
+                                      ))
+                                      )}
                                       <td className="border-b border-slate-200 p-1.5 text-center dark:border-slate-700">
                                         {rows.length > 1 && (
                                           <button
@@ -1525,6 +1610,15 @@ export function InstitutePageVisualEditor({
                                                       headers,
                                                       rows,
                                                     };
+                                                    const nextFw = (
+                                                      cur.fullWidthRows ?? []
+                                                    )
+                                                      .filter(
+                                                        (i) => i !== rowIdx,
+                                                      )
+                                                      .map((i) =>
+                                                        i > rowIdx ? i - 1 : i,
+                                                      );
                                                     return {
                                                       ...s,
                                                       table: {
@@ -1533,6 +1627,12 @@ export function InstitutePageVisualEditor({
                                                           (_, ri) =>
                                                             ri !== rowIdx,
                                                         ),
+                                                        ...(nextFw.length > 0
+                                                          ? {
+                                                              fullWidthRows:
+                                                                nextFw,
+                                                            }
+                                                          : {}),
                                                       },
                                                     };
                                                   }),
@@ -1545,7 +1645,8 @@ export function InstitutePageVisualEditor({
                                         )}
                                       </td>
                                     </tr>
-                                  ))}
+                                    );
+                                  })}
                                 </tbody>
                               </table>
                             </div>

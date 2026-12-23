@@ -14,6 +14,7 @@ export interface TextFormattingStyle {
 export interface TableBlockData {
   headers: string[];
   rows: string[][];
+  fullWidthRows?: number[];
 }
 
 export interface ExpenseRowItem {
@@ -79,6 +80,7 @@ const TableBlockSchema = z.object({
   rows: z
     .array(z.array(z.string().max(500)).min(1).max(MAX_TABLE_COLUMNS))
     .max(MAX_TABLE_ROWS),
+  fullWidthRows: z.array(z.number().int().min(0)).max(MAX_TABLE_ROWS).optional(),
 });
 
 const ExpenseRowSchema = z.object({
@@ -240,7 +242,26 @@ export function normalizeCustomSection(raw: unknown): InstituteCustomSection | n
           .map((r) => r.map((c) => (typeof c === "string" ? c : "")))
       : [];
     if (headers.length > 0) {
-      table = { headers, rows };
+      const fullWidthRows = Array.isArray(t.fullWidthRows)
+        ? Array.from(
+            new Set(
+              t.fullWidthRows.filter(
+                (idx): idx is number =>
+                  typeof idx === "number" &&
+                  Number.isInteger(idx) &&
+                  idx >= 0 &&
+                  idx < rows.length,
+              ),
+            ),
+          )
+        : undefined;
+      table = {
+        headers,
+        rows,
+        ...(fullWidthRows && fullWidthRows.length > 0
+          ? { fullWidthRows }
+          : {}),
+      };
     }
   }
 
