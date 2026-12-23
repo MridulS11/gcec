@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { sanitizeDecimalInput } from "@/lib/numeric-input";
 import { ConfirmDeleteModal } from "./ActionModal";
 
 export interface MapperCourseSummary {
@@ -1361,16 +1362,15 @@ export function CourseMapperModal({
                           ref={(el) => {
                             cellRefs.current[`${rowIdx}:credits`] = el;
                           }}
-                          type="number"
-                          min={0}
-                          max={30}
+                          type="text"
+                          inputMode="decimal"
                           disabled={!canManage}
                           value={row.credits}
                           onChange={(e) =>
                             handleCellChange(
                               row.clientKey,
                               "credits",
-                              e.target.value,
+                              sanitizeDecimalInput(e.target.value),
                             )
                           }
                           onKeyDown={(e) => handleCellKeyDown(e, rowIdx, 2)}
@@ -1386,16 +1386,15 @@ export function CourseMapperModal({
                             cellRefs.current[`${rowIdx}:weeklyTheoryCount`] =
                               el;
                           }}
-                          type="number"
-                          min={0}
-                          max={40}
+                          type="text"
+                          inputMode="decimal"
                           disabled={!canManage}
                           value={row.weeklyTheoryCount}
                           onChange={(e) =>
                             handleCellChange(
                               row.clientKey,
                               "weeklyTheoryCount",
-                              e.target.value,
+                              sanitizeDecimalInput(e.target.value),
                             )
                           }
                           onKeyDown={(e) => handleCellKeyDown(e, rowIdx, 3)}
@@ -1410,16 +1409,15 @@ export function CourseMapperModal({
                           ref={(el) => {
                             cellRefs.current[`${rowIdx}:weeklyLabCount`] = el;
                           }}
-                          type="number"
-                          min={0}
-                          max={40}
+                          type="text"
+                          inputMode="decimal"
                           disabled={!canManage}
                           value={row.weeklyLabCount}
                           onChange={(e) =>
                             handleCellChange(
                               row.clientKey,
                               "weeklyLabCount",
-                              e.target.value,
+                              sanitizeDecimalInput(e.target.value),
                             )
                           }
                           onKeyDown={(e) => handleCellKeyDown(e, rowIdx, 4)}

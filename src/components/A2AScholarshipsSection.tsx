@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import {
+  clampNumericString,
+  sanitizeDecimalInput,
+} from "@/lib/numeric-input";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import {
   COMMON_CURRENCIES,
@@ -647,12 +651,15 @@ export function A2AScholarshipsSection({
                   Scholarship Percentage (% per sem/tri)
                 </label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
                   required
-                  min={1}
-                  max={100}
-                  value={percentage}
-                  onChange={(e) => setPercentage(Number(e.target.value))}
+                  value={percentage === 0 ? "" : String(percentage)}
+                  onChange={(e) => {
+                    const { value } = clampNumericString(e.target.value, 100);
+                    setPercentage(value === "" ? 0 : Number(value));
+                  }}
+                  placeholder="e.g. 50"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
@@ -663,12 +670,13 @@ export function A2AScholarshipsSection({
                     Flat Amount
                   </label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     required
-                    min={1}
-                    step="any"
                     value={flatAmount}
-                    onChange={(e) => setFlatAmount(e.target.value)}
+                    onChange={(e) =>
+                      setFlatAmount(sanitizeDecimalInput(e.target.value))
+                    }
                     placeholder="e.g. 5000"
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                   />
@@ -921,12 +929,15 @@ export function A2AScholarshipsSection({
                     Percentage (% per sem/tri)
                   </label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     required
-                    min={1}
-                    max={100}
-                    value={editPercentage}
-                    onChange={(e) => setEditPercentage(Number(e.target.value))}
+                    value={editPercentage === 0 ? "" : String(editPercentage)}
+                    onChange={(e) => {
+                      const { value } = clampNumericString(e.target.value, 100);
+                      setEditPercentage(value === "" ? 0 : Number(value));
+                    }}
+                    placeholder="e.g. 50"
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                   />
                 </div>
@@ -937,12 +948,14 @@ export function A2AScholarshipsSection({
                       Flat Amount
                     </label>
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="decimal"
                       required
-                      min={1}
-                      step="any"
                       value={editFlatAmount}
-                      onChange={(e) => setEditFlatAmount(e.target.value)}
+                      onChange={(e) =>
+                        setEditFlatAmount(sanitizeDecimalInput(e.target.value))
+                      }
+                      placeholder="e.g. 5000"
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                     />
                   </div>

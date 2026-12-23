@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import {
+  sanitizeDecimalInput,
+  sanitizeIntegerInput,
+} from "@/lib/numeric-input";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
@@ -982,14 +986,15 @@ export function InstituteCoursesSection({
                                     Credits
                                   </label>
                                   <input
-                                    type="number"
-                                    min={0}
-                                    max={30}
+                                    type="text"
+                                    inputMode="decimal"
                                     required
-                                    value={credits}
-                                    onChange={(e) =>
-                                      setCredits(Number(e.target.value))
-                                    }
+                                    value={credits === 0 ? "" : String(credits)}
+                                    onChange={(e) => {
+                                      const v = sanitizeDecimalInput(e.target.value);
+                                      setCredits(v === "" ? 0 : Number(v));
+                                    }}
+                                    placeholder="0"
                                     className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
                                   />
                                 </div>
@@ -998,16 +1003,21 @@ export function InstituteCoursesSection({
                                     Weekly Theory Classes
                                   </label>
                                   <input
-                                    type="number"
-                                    min={0}
-                                    max={40}
+                                    type="text"
+                                    inputMode="decimal"
                                     required
-                                    value={weeklyTheoryCount}
-                                    onChange={(e) =>
-                                      setWeeklyTheoryCount(
-                                        Number(e.target.value),
-                                      )
+                                    value={
+                                      weeklyTheoryCount === 0
+                                        ? ""
+                                        : String(weeklyTheoryCount)
                                     }
+                                    onChange={(e) => {
+                                      const v = sanitizeDecimalInput(e.target.value);
+                                      setWeeklyTheoryCount(
+                                        v === "" ? 0 : Number(v),
+                                      );
+                                    }}
+                                    placeholder="0"
                                     className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
                                   />
                                 </div>
@@ -1016,14 +1026,21 @@ export function InstituteCoursesSection({
                                     Weekly Labs Count
                                   </label>
                                   <input
-                                    type="number"
-                                    min={0}
-                                    max={40}
+                                    type="text"
+                                    inputMode="decimal"
                                     required
-                                    value={weeklyLabCount}
-                                    onChange={(e) =>
-                                      setWeeklyLabCount(Number(e.target.value))
+                                    value={
+                                      weeklyLabCount === 0
+                                        ? ""
+                                        : String(weeklyLabCount)
                                     }
+                                    onChange={(e) => {
+                                      const v = sanitizeDecimalInput(e.target.value);
+                                      setWeeklyLabCount(
+                                        v === "" ? 0 : Number(v),
+                                      );
+                                    }}
+                                    placeholder="0"
                                     className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
                                   />
                                 </div>
@@ -1351,12 +1368,16 @@ export function InstituteCoursesSection({
                 Start Year
               </label>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
                 required
-                min={2000}
-                max={2100}
-                value={startYear}
-                onChange={(e) => setStartYear(Number(e.target.value))}
+                maxLength={4}
+                value={startYear === 0 ? "" : String(startYear)}
+                onChange={(e) => {
+                  const v = sanitizeIntegerInput(e.target.value).slice(0, 4);
+                  setStartYear(v === "" ? 0 : Number(v));
+                }}
+                placeholder="e.g. 2026"
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
               />
             </div>
@@ -1418,12 +1439,11 @@ export function InstituteCoursesSection({
                 Fees per {termType === "TRIMESTER" ? "Trimester" : "Semester"} (Optional)
               </label>
               <input
-                type="number"
-                min={0}
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 value={addFeeAmount}
                 onChange={(e) => {
-                  setAddFeeAmount(e.target.value);
+                  setAddFeeAmount(sanitizeDecimalInput(e.target.value));
                   if (addCourseError) setAddCourseError(null);
                   scheduleAddCourseValidation("addFeeAmount");
                 }}
@@ -1564,12 +1584,16 @@ export function InstituteCoursesSection({
                   Start Year
                 </label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
                   required
-                  min={2000}
-                  max={2100}
-                  value={modalStartYear}
-                  onChange={(e) => setModalStartYear(Number(e.target.value))}
+                  maxLength={4}
+                  value={modalStartYear === 0 ? "" : String(modalStartYear)}
+                  onChange={(e) => {
+                    const v = sanitizeIntegerInput(e.target.value).slice(0, 4);
+                    setModalStartYear(v === "" ? 0 : Number(v));
+                  }}
+                  placeholder="e.g. 2026"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
@@ -1642,11 +1666,12 @@ export function InstituteCoursesSection({
                     {modalTermType === "TRIMESTER" ? "Trimester" : "Semester"}
                   </label>
                   <input
-                    type="number"
-                    min={0}
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
                     value={modalFeeAmount}
-                    onChange={(e) => setModalFeeAmount(e.target.value)}
+                    onChange={(e) =>
+                      setModalFeeAmount(sanitizeDecimalInput(e.target.value))
+                    }
                     placeholder={`e.g. 4500 (${modalFeeCurrency})`}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                   />
@@ -1835,12 +1860,15 @@ export function InstituteCoursesSection({
                   Credits
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  max={30}
+                  type="text"
+                  inputMode="decimal"
                   required
-                  value={editSubCredits}
-                  onChange={(e) => setEditSubCredits(Number(e.target.value))}
+                  value={editSubCredits === 0 ? "" : String(editSubCredits)}
+                  onChange={(e) => {
+                    const v = sanitizeDecimalInput(e.target.value);
+                    setEditSubCredits(v === "" ? 0 : Number(v));
+                  }}
+                  placeholder="0"
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
@@ -1849,12 +1877,15 @@ export function InstituteCoursesSection({
                   Weekly Theory Classes
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  max={40}
+                  type="text"
+                  inputMode="decimal"
                   required
-                  value={editSubTheory}
-                  onChange={(e) => setEditSubTheory(Number(e.target.value))}
+                  value={editSubTheory === 0 ? "" : String(editSubTheory)}
+                  onChange={(e) => {
+                    const v = sanitizeDecimalInput(e.target.value);
+                    setEditSubTheory(v === "" ? 0 : Number(v));
+                  }}
+                  placeholder="0"
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
@@ -1863,12 +1894,15 @@ export function InstituteCoursesSection({
                   Weekly Lab Classes
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  max={40}
+                  type="text"
+                  inputMode="decimal"
                   required
-                  value={editSubLab}
-                  onChange={(e) => setEditSubLab(Number(e.target.value))}
+                  value={editSubLab === 0 ? "" : String(editSubLab)}
+                  onChange={(e) => {
+                    const v = sanitizeDecimalInput(e.target.value);
+                    setEditSubLab(v === "" ? 0 : Number(v));
+                  }}
+                  placeholder="0"
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>

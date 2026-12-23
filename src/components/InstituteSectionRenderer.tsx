@@ -1,6 +1,11 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  EXPENSE_CURRENCIES,
+  FALLBACK_USD_RATES,
+  convertCurrency,
+} from "@/lib/currency-rates";
 import {
   getParagraphBlocks,
   type ExpenseTableBlockData,
@@ -100,6 +105,34 @@ function DynamicExpenseTable({
     courses[0]?.id ?? 0,
   );
   const [selectedScholarshipId, setSelectedScholarshipId] = useState<number>(0);
+  const [displayCurrency, setDisplayCurrency] = useState<string>(
+    (courses[0]?.feeCurrency || expenseTable.currency || "USD").toUpperCase(),
+  );
+  const [fxRates, setFxRates] =
+    useState<Record<string, number>>(FALLBACK_USD_RATES);
+  const [fxSource, setFxSource] = useState<"live" | "fallback">("fallback");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/currency/rates")
+      .then((res) => res.json())
+      .then(
+        (data: {
+          rates?: Record<string, number>;
+          source?: "live" | "fallback";
+        }) => {
+          if (!active || !data?.rates) return;
+          setFxRates(data.rates);
+          setFxSource(data.source === "live" ? "live" : "fallback");
+        },
+      )
+      .catch(() => {
+        // Keep fallback rates
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const activeCourse = useMemo(
     () => courses.find((c) => c.id === selectedCourseId) ?? courses[0] ?? null,
@@ -124,28 +157,81 @@ function DynamicExpenseTable({
     [validScholarships, selectedScholarshipId],
   );
 
-  const currency = (
+  const courseCurrency = (
     activeCourse?.feeCurrency ||
     expenseTable.currency ||
     "USD"
   ).toUpperCase();
-  const expenseCurrency = (expenseTable.currency || currency).toUpperCase();
+  const expenseCurrency = (expenseTable.currency || courseCurrency).toUpperCase();
+  const targetCurrency = (displayCurrency || courseCurrency).toUpperCase();
+
   const tuitionInfo = calculateAnnualTuition(
     activeCourse?.feeAmount,
     activeCourse?.termType,
   );
+  const convertedPerTermFee = tuitionInfo.hasFee
+    ? convertCurrency(
+        Number(activeCourse?.feeAmount ?? 0),
+        courseCurrency,
+        targetCurrency,
+        fxRates,
+      )
+    : 0;
+  const convertedAnnualTuition = tuitionInfo.hasFee
+    ? convertCurrency(
+        tuitionInfo.annualTuition,
+        courseCurrency,
+        targetCurrency,
+        fxRates,
+      )
+    : 0;
+
+  const convertedScholarship = activeScholarship
+    ? normalizeAmountType(activeScholarship.amountType) === "FLAT"
+      ? {
+          ...activeScholarship,
+          flatAmount: convertCurrency(
+            Number(activeScholarship.flatAmount ?? 0),
+            activeScholarship.flatCurrency || courseCurrency,
+            targetCurrency,
+            fxRates,
+          ),
+          flatCurrency: targetCurrency,
+        }
+      : activeScholarship
+    : null;
+
   const concessionInfo = calculateScholarshipConcession(
-    tuitionInfo.annualTuition,
-    activeScholarship,
+    convertedAnnualTuition,
+    convertedScholarship,
   );
 
-  const extraExpensesTotal = expenseTable.rows.reduce(
-    (sum, row) => sum + (Number.isFinite(Number(row.amount)) ? Number(row.amount) : 0),
+  const convertedRows = expenseTable.rows.map((row) => ({
+    ...row,
+    convertedAmount: convertCurrency(
+      Number.isFinite(Number(row.amount)) ? Number(row.amount) : 0,
+      expenseCurrency,
+      targetCurrency,
+      fxRates,
+    ),
+  }));
+
+  const extraExpensesTotal = convertedRows.reduce(
+    (sum, row) => sum + row.convertedAmount,
     0,
   );
-  const preTotal = tuitionInfo.annualTuition + extraExpensesTotal;
+  const preTotal = convertedAnnualTuition + extraExpensesTotal;
   const postTotal = concessionInfo.postTuition + extraExpensesTotal;
   const totalSavings = Math.max(0, preTotal - postTotal);
+  const hasConversion =
+    (tuitionInfo.hasFee && courseCurrency !== targetCurrency) ||
+    (expenseTable.rows.length > 0 && expenseCurrency !== targetCurrency) ||
+    Boolean(
+      activeScholarship &&
+        normalizeAmountType(activeScholarship.amountType) === "FLAT" &&
+        (activeScholarship.flatCurrency || courseCurrency).toUpperCase() !==
+          targetCurrency,
+    );
 
   const formattedUpdatedAt = expenseTable.updatedAt
     ? (() => {
@@ -191,7 +277,7 @@ function DynamicExpenseTable({
         </div>
 
         {/* Dynamic Selectors */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
               Select Course
@@ -234,6 +320,29 @@ function DynamicExpenseTable({
               ))}
             </select>
           </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Convert Currency
+            </label>
+            <select
+              value={targetCurrency}
+              onChange={(e) => setDisplayCurrency(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              {Array.from(
+                new Set([
+                  courseCurrency,
+                  expenseCurrency,
+                  ...EXPENSE_CURRENCIES,
+                ]),
+              ).map((cur) => (
+                <option key={cur} value={cur}>
+                  {cur}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {/* Cost Breakdown Table */}
@@ -262,24 +371,24 @@ function DynamicExpenseTable({
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     {tuitionInfo.hasFee
-                      ? `${formatCurrencyAmount(Number(activeCourse?.feeAmount ?? 0), currency)} / ${tuitionInfo.termLabel} × ${tuitionInfo.termsPerYear} ${tuitionInfo.termLabel}s`
+                      ? `${formatCurrencyAmount(convertedPerTermFee, targetCurrency)} / ${tuitionInfo.termLabel} × ${tuitionInfo.termsPerYear} ${tuitionInfo.termLabel}s${courseCurrency !== targetCurrency ? ` (from ${formatCurrencyAmount(Number(activeCourse?.feeAmount ?? 0), courseCurrency)})` : ""}`
                       : "Course fee not configured by institute"}
                   </p>
                 </td>
                 <td className="border-b border-r border-slate-200 px-3.5 py-2.5 text-right font-semibold text-slate-800 dark:border-slate-700 dark:text-slate-200">
                   {tuitionInfo.hasFee
-                    ? formatCurrencyAmount(tuitionInfo.annualTuition, currency)
+                    ? formatCurrencyAmount(convertedAnnualTuition, targetCurrency)
                     : "—"}
                 </td>
                 <td className="border-b border-slate-200 px-3.5 py-2.5 text-right font-bold text-emerald-700 dark:border-slate-700 dark:text-emerald-300">
                   {tuitionInfo.hasFee
-                    ? formatCurrencyAmount(concessionInfo.postTuition, currency)
+                    ? formatCurrencyAmount(concessionInfo.postTuition, targetCurrency)
                     : "—"}
                 </td>
               </tr>
 
               {/* Institute-configured annual expense rows */}
-              {expenseTable.rows.map((row) => (
+              {convertedRows.map((row) => (
                 <tr
                   key={row.id}
                   className="odd:bg-white even:bg-slate-50/60 dark:odd:bg-slate-900 dark:even:bg-slate-900/50"
@@ -295,10 +404,10 @@ function DynamicExpenseTable({
                     )}
                   </td>
                   <td className="border-b border-r border-slate-200 px-3.5 py-2.5 text-right text-slate-700 dark:border-slate-700 dark:text-slate-300">
-                    {formatCurrencyAmount(Number(row.amount || 0), expenseCurrency)}
+                    {formatCurrencyAmount(row.convertedAmount, targetCurrency)}
                   </td>
                   <td className="border-b border-slate-200 px-3.5 py-2.5 text-right text-slate-700 dark:border-slate-700 dark:text-slate-300">
-                    {formatCurrencyAmount(Number(row.amount || 0), expenseCurrency)}
+                    {formatCurrencyAmount(row.convertedAmount, targetCurrency)}
                   </td>
                 </tr>
               ))}
@@ -323,7 +432,7 @@ function DynamicExpenseTable({
                           Scholarship exceeds annual tuition by{" "}
                           {formatCurrencyAmount(
                             concessionInfo.cappedExcess,
-                            activeScholarship.flatCurrency || currency,
+                            targetCurrency,
                           )}
                           . The excess amount is removed and not applied to your
                           balance or other expenses.
@@ -337,7 +446,7 @@ function DynamicExpenseTable({
                     −{" "}
                     {formatCurrencyAmount(
                       concessionInfo.concession,
-                      activeScholarship.flatCurrency || currency,
+                      targetCurrency,
                     )}
                   </td>
                 </tr>
@@ -349,15 +458,15 @@ function DynamicExpenseTable({
                   Final Estimated Annual Cost (1 Year)
                   {totalSavings > 0 && (
                     <span className="ml-2 inline-block rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
-                      Saves {formatCurrencyAmount(totalSavings, currency)}/yr
+                      Saves {formatCurrencyAmount(totalSavings, targetCurrency)}/yr
                     </span>
                   )}
                 </td>
                 <td className="px-3.5 py-3 text-right font-semibold">
-                  {formatCurrencyAmount(preTotal, currency)}
+                  {formatCurrencyAmount(preTotal, targetCurrency)}
                 </td>
                 <td className="px-3.5 py-3 text-right text-sm font-bold text-emerald-300">
-                  {formatCurrencyAmount(postTotal, currency)}
+                  {formatCurrencyAmount(postTotal, targetCurrency)}
                 </td>
               </tr>
             </tfoot>
@@ -369,11 +478,13 @@ function DynamicExpenseTable({
             {expenseTable.note}
           </p>
         )}
-        {expenseCurrency !== currency && extraExpensesTotal > 0 && (
-          <p className="mt-2 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-            Note: Course tuition is listed in {currency} and additional expenses
-            are configured in {expenseCurrency}. Totals above are summed directly
-            for quick reference.
+        {hasConversion && (
+          <p className="mt-2 text-[11px] font-medium text-blue-700 dark:text-blue-300">
+            Converted to {targetCurrency} using{" "}
+            {fxSource === "live"
+              ? "live exchange rates"
+              : "reference exchange rates"}
+            . Actual bank/tuition conversion rates may vary slightly.
           </p>
         )}
       </div>
