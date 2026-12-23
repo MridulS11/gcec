@@ -21,7 +21,6 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 | Database & ORM | PostgreSQL (Supabase Session Pooler) + Drizzle ORM / `pg` | `drizzle-orm ^0.45.4`, `pg ^8.23.1` |
 | Validation | Zod | `^4.6.7` |
 | Media Storage | Cloudinary SDK (`cloudinary ^2.11.0`) — 4-copy WebP image pipeline + signed doc downloads | `gcec/<scope>/<uploaderId>/` |
-| Legacy/Aux Storage | AWS S3 SDK (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`) | Installed dependency |
 | MFA / QR | Node `crypto` (AES-256-GCM + TOTP RFC 6238) + `qrcode` | `^1.5.4` |
 | Linting | ESLint + `eslint-config-next` | `^10` |
 
