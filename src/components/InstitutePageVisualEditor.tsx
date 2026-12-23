@@ -1225,25 +1225,33 @@ export function InstitutePageVisualEditor({
                                         className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
                                       />
                                       <input
-                                        type="number"
-                                        min={0}
-                                        step="any"
-                                        value={row.amount}
-                                        onChange={(e) =>
+                                        type="text"
+                                        inputMode="decimal"
+                                        value={
+                                          row.amount === 0
+                                            ? ""
+                                            : String(row.amount)
+                                        }
+                                        onChange={(e) => {
+                                          const cleaned = e.target.value
+                                            .replace(/[^0-9.]/g, "")
+                                            .replace(/(\..*)\./g, "$1");
+                                          const parsed = Number(cleaned);
                                           updateExpense({
                                             rows: et.rows.map((item, i) =>
                                               i === rIdx
                                                 ? {
                                                     ...item,
-                                                    amount: Math.max(
-                                                      0,
-                                                      Number(e.target.value) || 0,
-                                                    ),
+                                                    amount:
+                                                      cleaned === "" ||
+                                                      !Number.isFinite(parsed)
+                                                        ? 0
+                                                        : Math.max(0, parsed),
                                                   }
                                                 : item,
                                             ),
-                                          })
-                                        }
+                                          });
+                                        }}
                                         placeholder="Annual cost"
                                         className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
                                       />
