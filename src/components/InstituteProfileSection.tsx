@@ -17,7 +17,10 @@ import {
   type EditedImagePayload,
 } from "./ImageEditorModal";
 import { InstitutePageVisualEditor } from "./InstitutePageVisualEditor";
-import { InstituteSectionContent } from "./InstituteSectionRenderer";
+import {
+  InstituteSectionContent,
+  type ExpenseScholarshipOption,
+} from "./InstituteSectionRenderer";
 
 export type { InstituteCustomSection };
 
@@ -25,6 +28,7 @@ interface CoursePreviewItem {
   id: number;
   courseId?: string;
   title: string;
+  masterCourseId?: number | null;
   durationYears?: number;
   termType?: string;
   feeAmount?: number | null;
@@ -48,6 +52,7 @@ interface InstituteProfileSectionProps {
     customSections?: InstituteCustomSection[];
   };
   courses?: CoursePreviewItem[];
+  scholarships?: ExpenseScholarshipOption[];
   canEdit: boolean;
   onReload: () => Promise<void>;
   onError: (msg: string | null) => void;
@@ -58,6 +63,7 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export function InstituteProfileSection({
   institute,
   courses = [],
+  scholarships = [],
   canEdit,
   onReload,
   onError,
@@ -647,6 +653,7 @@ export function InstituteProfileSection({
         open={visualEditorOpen}
         institute={institute}
         courses={courses}
+        scholarships={scholarships}
         photoUrl={photoUrl}
         description={description}
         sections={sections}

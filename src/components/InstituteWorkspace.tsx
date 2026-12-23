@@ -152,6 +152,19 @@ export function InstituteWorkspace() {
     [],
   );
   const [masterCourses, setMasterCourses] = useState<MasterCourseItem[]>([]);
+  const [scholarships, setScholarships] = useState<
+    {
+      id: number;
+      title: string;
+      description?: string | null;
+      sponsor?: string | null;
+      amountType?: string | null;
+      percentage?: number | null;
+      flatAmount?: number | null;
+      flatCurrency?: string | null;
+      eligibleMasterCourseIds?: number[];
+    }[]
+  >([]);
   const [invitations, setInvitations] = useState<InvitationRecord[]>([]);
   const [joinRequests, setJoinRequests] = useState<JoinRequestRecord[]>([]);
   const [myJoinRequests, setMyJoinRequests] = useState<MyJoinRequestRecord[]>(
@@ -412,6 +425,7 @@ export function InstituteWorkspace() {
         setCourses(data.courses || []);
         setCourseSubjects(data.courseSubjects || []);
         setMasterCourses(data.masterCourses || []);
+        setScholarships(data.scholarships || []);
         setInvitations(data.invitations || []);
         setJoinRequests(data.joinRequests || []);
         setMyJoinRequests(data.myJoinRequests || []);
@@ -2564,6 +2578,7 @@ export function InstituteWorkspace() {
             <InstituteProfileSection
               institute={institute}
               courses={courses}
+              scholarships={scholarships}
               canEdit={
                 rbac.isSuperAdmin ||
                 rbac.accessLevel === "VC_REGISTRAR" ||

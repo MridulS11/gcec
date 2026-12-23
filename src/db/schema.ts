@@ -664,7 +664,12 @@ export const scholarships = pgTable(
   {
     id: serial("id").primaryKey(),
     title: text("title").notNull(),
-    percentage: integer("percentage").notNull(), // 1 .. 100
+    description: text("description"),
+    sponsor: text("sponsor"),
+    amountType: text("amount_type").notNull().default("PERCENTAGE"), // PERCENTAGE | FLAT
+    percentage: integer("percentage").notNull().default(0), // 1..100 for PERCENTAGE, 0 for FLAT
+    flatAmount: doublePrecision("flat_amount"),
+    flatCurrency: text("flat_currency").notNull().default("USD"),
     eligibleMasterCourseIds: jsonb("eligible_master_course_ids")
       .notNull()
       .default([]),

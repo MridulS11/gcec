@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
+import {
+  COMMON_CURRENCIES,
+  formatScholarshipAmount,
+  normalizeAmountType,
+  type ScholarshipAmountType,
+} from "@/lib/scholarship-utils";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
 import {
@@ -23,7 +29,12 @@ import {
 export interface ScholarshipRecord {
   id: number;
   title: string;
+  description?: string | null;
+  sponsor?: string | null;
+  amountType?: ScholarshipAmountType | string | null;
   percentage: number;
+  flatAmount?: number | null;
+  flatCurrency?: string | null;
   eligibleMasterCourseIds: number[];
   eligibleInstituteIds: number[];
   isPublished: boolean;
@@ -92,7 +103,12 @@ export function A2AScholarshipsSection({
   onError: (msg: string | null) => void;
 }) {
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [sponsor, setSponsor] = useState("");
+  const [amountType, setAmountType] = useState<ScholarshipAmountType>("PERCENTAGE");
   const [percentage, setPercentage] = useState<number>(50);
+  const [flatAmount, setFlatAmount] = useState<string>("5000");
+  const [flatCurrency, setFlatCurrency] = useState("USD");
   const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
   const [selectedInstIds, setSelectedInstIds] = useState<number[]>([]);
   const [isPublished, setIsPublished] = useState(true);
@@ -114,7 +130,13 @@ export function A2AScholarshipsSection({
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editSponsor, setEditSponsor] = useState("");
+  const [editAmountType, setEditAmountType] =
+    useState<ScholarshipAmountType>("PERCENTAGE");
   const [editPercentage, setEditPercentage] = useState<number>(50);
+  const [editFlatAmount, setEditFlatAmount] = useState<string>("5000");
+  const [editFlatCurrency, setEditFlatCurrency] = useState("USD");
   const [editCourseIds, setEditCourseIds] = useState<number[]>([]);
   const [editInstIds, setEditInstIds] = useState<number[]>([]);
   const [editPublished, setEditPublished] = useState(true);
@@ -217,7 +239,12 @@ export function A2AScholarshipsSection({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          percentage: Number(percentage),
+          description: description.trim() || null,
+          sponsor: sponsor.trim() || null,
+          amountType,
+          percentage: amountType === "PERCENTAGE" ? Number(percentage) : 0,
+          flatAmount: amountType === "FLAT" ? Number(flatAmount) : null,
+          flatCurrency,
           eligibleMasterCourseIds: selectedCourseIds,
           eligibleInstituteIds: selectedInstIds,
           isPublished,
@@ -230,13 +257,23 @@ export function A2AScholarshipsSection({
         showSnackbar(msg, "error");
         return;
       }
+      const createdAmountLabel = data.scholarship
+        ? formatScholarshipAmount(data.scholarship)
+        : amountType === "FLAT"
+          ? `${flatCurrency} ${flatAmount} Flat`
+          : `${percentage}%`;
       setTitle("");
+      setDescription("");
+      setSponsor("");
+      setAmountType("PERCENTAGE");
       setPercentage(50);
+      setFlatAmount("5000");
+      setFlatCurrency("USD");
       setSelectedCourseIds([]);
       setSelectedInstIds([]);
       setIsPublished(true);
       setShowCreateModal(false);
-      const savedMsg = `Scholarship "${data.scholarship?.title || title}" (${percentage}%) saved.`;
+      const savedMsg = `Scholarship "${data.scholarship?.title || title}" (${createdAmountLabel}) saved.`;
       setSuccessMsg(savedMsg);
       showSnackbar(savedMsg);
       await Promise.all([fetchScholarships(), onReload()]);
@@ -250,7 +287,17 @@ export function A2AScholarshipsSection({
     setSuccessMsg(null);
     setEditingId(sch.id);
     setEditTitle(sch.title);
-    setEditPercentage(sch.percentage);
+    setEditDescription(sch.description ?? "");
+    setEditSponsor(sch.sponsor ?? "");
+    const normalizedType = normalizeAmountType(sch.amountType);
+    setEditAmountType(normalizedType);
+    setEditPercentage(sch.percentage || 50);
+    setEditFlatAmount(
+      sch.flatAmount != null && Number.isFinite(Number(sch.flatAmount))
+        ? String(sch.flatAmount)
+        : "",
+    );
+    setEditFlatCurrency((sch.flatCurrency || "USD").toUpperCase());
     const initialCourseIds = Array.isArray(sch.eligibleMasterCourseIds)
       ? sch.eligibleMasterCourseIds
       : [];
@@ -279,7 +326,14 @@ export function A2AScholarshipsSection({
         body: JSON.stringify({
           scholarshipId,
           title: editTitle,
-          percentage: Number(editPercentage),
+          description: editDescription.trim() || null,
+          sponsor: editSponsor.trim() || null,
+          amountType: editAmountType,
+          percentage:
+            editAmountType === "PERCENTAGE" ? Number(editPercentage) : 0,
+          flatAmount:
+            editAmountType === "FLAT" ? Number(editFlatAmount) : null,
+          flatCurrency: editFlatCurrency,
           eligibleMasterCourseIds: editCourseIds,
           eligibleInstituteIds: editInstIds,
           isPublished: editPublished,
@@ -446,19 +500,32 @@ export function A2AScholarshipsSection({
                 return (
                   <DataListRow
                     key={sch.id}
-                    columnsClass="grid-cols-[minmax(190px,2fr)_120px_minmax(200px,1.8fr)_130px_220px]"
+                    columnsClass="grid-cols-[minmax(190px,2fr)_150px_minmax(200px,1.8fr)_130px_220px]"
                   >
                     <DataListCell
                       primary={sch.title}
                       secondary={
-                        sch.createdByEmail
+                        [
+                          sch.sponsor ? `Sponsor: ${sch.sponsor}` : null,
+                          sch.description
+                            ? sch.description.slice(0, 72) +
+                              (sch.description.length > 72 ? "…" : "")
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") ||
+                        (sch.createdByEmail
                           ? `Created by ${sch.createdByEmail}`
-                          : "A2A Scholarship Scheme"
+                          : "A2A Scholarship Scheme")
                       }
                     />
                     <DataListCell
-                      primary={`${sch.percentage}%`}
-                      secondary="Tuition waiver"
+                      primary={formatScholarshipAmount(sch, { compact: true })}
+                      secondary={
+                        normalizeAmountType(sch.amountType) === "FLAT"
+                          ? "Flat amount (annual)"
+                          : "Per sem / tri waiver"
+                      }
                     />
                     <DataListCell
                       primary={
@@ -529,8 +596,8 @@ export function A2AScholarshipsSection({
         onClose={() => setShowCreateModal(false)}
       >
         <form onSubmit={handleCreate} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="sm:col-span-2">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
               <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                 Scholarship Title
               </label>
@@ -545,18 +612,99 @@ export function A2AScholarshipsSection({
             </div>
             <div>
               <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                Scholarship Percentage (%)
+                Sponsor (Optional)
               </label>
               <input
-                type="number"
-                required
-                min={1}
-                max={100}
-                value={percentage}
-                onChange={(e) => setPercentage(Number(e.target.value))}
+                type="text"
+                maxLength={160}
+                value={sponsor}
+                onChange={(e) => setSponsor(e.target.value)}
+                placeholder="e.g. GCEC Foundation / Partner Trust"
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
               />
             </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Amount Type
+              </label>
+              <select
+                value={amountType}
+                onChange={(e) =>
+                  setAmountType(e.target.value as ScholarshipAmountType)
+                }
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value="PERCENTAGE">Percentage (per sem/tri)</option>
+                <option value="FLAT">Flat Amount</option>
+              </select>
+            </div>
+            {amountType === "PERCENTAGE" ? (
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Scholarship Percentage (% per sem/tri)
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={100}
+                  value={percentage}
+                  onChange={(e) => setPercentage(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Flat Amount
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    step="any"
+                    value={flatAmount}
+                    onChange={(e) => setFlatAmount(e.target.value)}
+                    placeholder="e.g. 5000"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Currency
+                  </label>
+                  <select
+                    value={flatCurrency}
+                    onChange={(e) => setFlatCurrency(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    {COMMON_CURRENCIES.map((cur) => (
+                      <option key={cur} value={cur}>
+                        {cur}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Description (Optional)
+            </label>
+            <textarea
+              rows={3}
+              maxLength={2000}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe eligibility criteria, renewal terms, and what this scholarship covers..."
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed dark:border-slate-700 dark:bg-slate-900"
+            />
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -723,8 +871,8 @@ export function A2AScholarshipsSection({
             onSubmit={(e) => handleSaveEdit(e, editingId)}
             className="space-y-4"
           >
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="sm:col-span-2">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
                 <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                   Title
                 </label>
@@ -738,18 +886,98 @@ export function A2AScholarshipsSection({
               </div>
               <div>
                 <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                  Percentage (%)
+                  Sponsor (Optional)
                 </label>
                 <input
-                  type="number"
-                  required
-                  min={1}
-                  max={100}
-                  value={editPercentage}
-                  onChange={(e) => setEditPercentage(Number(e.target.value))}
+                  type="text"
+                  maxLength={160}
+                  value={editSponsor}
+                  onChange={(e) => setEditSponsor(e.target.value)}
+                  placeholder="e.g. GCEC Foundation"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Amount Type
+                </label>
+                <select
+                  value={editAmountType}
+                  onChange={(e) =>
+                    setEditAmountType(e.target.value as ScholarshipAmountType)
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <option value="PERCENTAGE">Percentage (per sem/tri)</option>
+                  <option value="FLAT">Flat Amount</option>
+                </select>
+              </div>
+              {editAmountType === "PERCENTAGE" ? (
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Percentage (% per sem/tri)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={100}
+                    value={editPercentage}
+                    onChange={(e) => setEditPercentage(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                      Flat Amount
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      step="any"
+                      value={editFlatAmount}
+                      onChange={(e) => setEditFlatAmount(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                      Currency
+                    </label>
+                    <select
+                      value={editFlatCurrency}
+                      onChange={(e) => setEditFlatCurrency(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      {COMMON_CURRENCIES.map((cur) => (
+                        <option key={cur} value={cur}>
+                          {cur}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Description (Optional)
+              </label>
+              <textarea
+                rows={3}
+                maxLength={2000}
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                placeholder="Describe eligibility criteria, renewal terms, and what this scholarship covers..."
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed dark:border-slate-700 dark:bg-slate-900"
+              />
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">

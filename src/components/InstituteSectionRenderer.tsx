@@ -1,16 +1,413 @@
 "use client";
 
+import { useMemo, useState, type ReactNode } from "react";
 import {
   getParagraphBlocks,
+  type ExpenseTableBlockData,
   type InstituteCustomSection,
+  type TextFormattingStyle,
 } from "@/lib/institute-sections";
+import {
+  calculateAnnualTuition,
+  calculateScholarshipConcession,
+  formatCurrencyAmount,
+  formatScholarshipAmount,
+  normalizeAmountType,
+} from "@/lib/scholarship-utils";
+
+export interface ExpenseCourseOption {
+  id: number;
+  courseId?: string;
+  title: string;
+  masterCourseId?: number | null;
+  termType?: string;
+  feeAmount?: number | null;
+  feeCurrency?: string | null;
+}
+
+export interface ExpenseScholarshipOption {
+  id: number;
+  title: string;
+  description?: string | null;
+  sponsor?: string | null;
+  amountType?: string | null;
+  percentage?: number | null;
+  flatAmount?: number | null;
+  flatCurrency?: string | null;
+  eligibleMasterCourseIds?: number[];
+}
+
+function getFontSizeClass(size?: TextFormattingStyle["fontSize"]): string {
+  switch (size) {
+    case "base":
+      return "text-base";
+    case "lg":
+      return "text-lg";
+    case "xl":
+      return "text-xl";
+    default:
+      return "text-sm";
+  }
+}
+
+function getBlockStyleClasses(style?: TextFormattingStyle): string {
+  return [
+    getFontSizeClass(style?.fontSize),
+    style?.bold ? "font-bold" : "",
+    style?.italic ? "italic" : "",
+    style?.underline ? "underline underline-offset-2" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/**
+ * Safely renders inline **bold**, __underline__, and *italic* markup
+ * using React nodes (no dangerouslySetInnerHTML).
+ */
+export function renderFormattedText(text: string): ReactNode {
+  const tokens = text.split(/(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*)/g);
+  return tokens.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("__") && part.endsWith("__") && part.length > 4) {
+      return (
+        <span key={idx} className="underline underline-offset-2">
+          {part.slice(2, -2)}
+        </span>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={idx}>{part.slice(1, -1)}</em>;
+    }
+    return part;
+  });
+}
+
+function DynamicExpenseTable({
+  expenseTable,
+  courses,
+  scholarships,
+  introText,
+}: {
+  expenseTable: ExpenseTableBlockData;
+  courses: ExpenseCourseOption[];
+  scholarships: ExpenseScholarshipOption[];
+  introText?: string;
+}) {
+  const [selectedCourseId, setSelectedCourseId] = useState<number>(
+    courses[0]?.id ?? 0,
+  );
+  const [selectedScholarshipId, setSelectedScholarshipId] = useState<number>(0);
+
+  const activeCourse = useMemo(
+    () => courses.find((c) => c.id === selectedCourseId) ?? courses[0] ?? null,
+    [courses, selectedCourseId],
+  );
+
+  const validScholarships = useMemo(() => {
+    if (!activeCourse) return scholarships;
+    return scholarships.filter((sch) => {
+      const eligibleIds = Array.isArray(sch.eligibleMasterCourseIds)
+        ? sch.eligibleMasterCourseIds
+        : [];
+      if (eligibleIds.length === 0) return true;
+      if (!activeCourse.masterCourseId) return false;
+      return eligibleIds.includes(activeCourse.masterCourseId);
+    });
+  }, [activeCourse, scholarships]);
+
+  const activeScholarship = useMemo(
+    () =>
+      validScholarships.find((s) => s.id === selectedScholarshipId) ?? null,
+    [validScholarships, selectedScholarshipId],
+  );
+
+  const currency = (
+    activeCourse?.feeCurrency ||
+    expenseTable.currency ||
+    "USD"
+  ).toUpperCase();
+  const expenseCurrency = (expenseTable.currency || currency).toUpperCase();
+  const tuitionInfo = calculateAnnualTuition(
+    activeCourse?.feeAmount,
+    activeCourse?.termType,
+  );
+  const concessionInfo = calculateScholarshipConcession(
+    tuitionInfo.annualTuition,
+    activeScholarship,
+  );
+
+  const extraExpensesTotal = expenseTable.rows.reduce(
+    (sum, row) => sum + (Number.isFinite(Number(row.amount)) ? Number(row.amount) : 0),
+    0,
+  );
+  const preTotal = tuitionInfo.annualTuition + extraExpensesTotal;
+  const postTotal = concessionInfo.postTuition + extraExpensesTotal;
+  const totalSavings = Math.max(0, preTotal - postTotal);
+
+  const formattedUpdatedAt = expenseTable.updatedAt
+    ? (() => {
+        const dt = new Date(expenseTable.updatedAt);
+        return Number.isNaN(dt.getTime())
+          ? expenseTable.updatedAt
+          : dt.toLocaleString(undefined, {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+      })()
+    : null;
+
+  return (
+    <div className="space-y-4">
+      {introText?.trim() && (
+        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          {renderFormattedText(introText)}
+        </p>
+      )}
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5 dark:border-slate-700 dark:bg-[#0b1629]">
+        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3.5 dark:border-slate-800">
+          <div>
+            <p className="text-sm font-bold text-[#0B1F3A] dark:text-slate-100">
+              Annual Cost Calculator (1 Academic Year)
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              All costs listed below are considered for <strong>1 full year</strong>.
+              Tuition is automatically calculated from the selected course&apos;s per-
+              {tuitionInfo.termLabel} fee ({tuitionInfo.termsPerYear}{" "}
+              {tuitionInfo.termLabel}s/year).
+            </p>
+          </div>
+          {formattedUpdatedAt && (
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              Last updated: {formattedUpdatedAt}
+            </span>
+          )}
+        </div>
+
+        {/* Dynamic Selectors */}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Select Course
+            </label>
+            <select
+              value={activeCourse?.id ?? 0}
+              onChange={(e) => {
+                setSelectedCourseId(Number(e.target.value));
+                setSelectedScholarshipId(0);
+              }}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              {courses.length === 0 ? (
+                <option value={0}>No active courses available</option>
+              ) : (
+                courses.map((course) => (
+                  <option key={course.id} value={course.id}>
+                    {course.title}
+                    {course.courseId ? ` (${course.courseId})` : ""}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Select Eligible Scholarship
+            </label>
+            <select
+              value={activeScholarship?.id ?? 0}
+              onChange={(e) => setSelectedScholarshipId(Number(e.target.value))}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              <option value={0}>No Scholarship (Standard Fee)</option>
+              {validScholarships.map((sch) => (
+                <option key={sch.id} value={sch.id}>
+                  {sch.title} ({formatScholarshipAmount(sch)})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Cost Breakdown Table */}
+        <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="bg-slate-100 text-[#0B1F3A] dark:bg-slate-800 dark:text-slate-100">
+                <th className="border-b border-r border-slate-200 px-3.5 py-2.5 font-bold dark:border-slate-700">
+                  Expense Item (Per Year)
+                </th>
+                <th className="border-b border-r border-slate-200 px-3.5 py-2.5 text-right font-bold dark:border-slate-700">
+                  Pre-Concession
+                </th>
+                <th className="border-b border-slate-200 px-3.5 py-2.5 text-right font-bold dark:border-slate-700">
+                  Post-Concession
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {/* Annual Course Tuition Row */}
+              <tr className="bg-blue-50/40 dark:bg-blue-950/20">
+                <td className="border-b border-r border-slate-200 px-3.5 py-2.5 dark:border-slate-700">
+                  <p className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                    Annual Tuition Fee
+                    {activeCourse ? ` — ${activeCourse.title}` : ""}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {tuitionInfo.hasFee
+                      ? `${formatCurrencyAmount(Number(activeCourse?.feeAmount ?? 0), currency)} / ${tuitionInfo.termLabel} × ${tuitionInfo.termsPerYear} ${tuitionInfo.termLabel}s`
+                      : "Course fee not configured by institute"}
+                  </p>
+                </td>
+                <td className="border-b border-r border-slate-200 px-3.5 py-2.5 text-right font-semibold text-slate-800 dark:border-slate-700 dark:text-slate-200">
+                  {tuitionInfo.hasFee
+                    ? formatCurrencyAmount(tuitionInfo.annualTuition, currency)
+                    : "—"}
+                </td>
+                <td className="border-b border-slate-200 px-3.5 py-2.5 text-right font-bold text-emerald-700 dark:border-slate-700 dark:text-emerald-300">
+                  {tuitionInfo.hasFee
+                    ? formatCurrencyAmount(concessionInfo.postTuition, currency)
+                    : "—"}
+                </td>
+              </tr>
+
+              {/* Institute-configured annual expense rows */}
+              {expenseTable.rows.map((row) => (
+                <tr
+                  key={row.id}
+                  className="odd:bg-white even:bg-slate-50/60 dark:odd:bg-slate-900 dark:even:bg-slate-900/50"
+                >
+                  <td className="border-b border-r border-slate-200 px-3.5 py-2.5 dark:border-slate-700">
+                    <p className="font-medium text-slate-800 dark:text-slate-200">
+                      {row.label || "Annual Expense"}
+                    </p>
+                    {row.notes?.trim() && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {row.notes}
+                      </p>
+                    )}
+                  </td>
+                  <td className="border-b border-r border-slate-200 px-3.5 py-2.5 text-right text-slate-700 dark:border-slate-700 dark:text-slate-300">
+                    {formatCurrencyAmount(Number(row.amount || 0), expenseCurrency)}
+                  </td>
+                  <td className="border-b border-slate-200 px-3.5 py-2.5 text-right text-slate-700 dark:border-slate-700 dark:text-slate-300">
+                    {formatCurrencyAmount(Number(row.amount || 0), expenseCurrency)}
+                  </td>
+                </tr>
+              ))}
+
+              {/* Scholarship Concession Row */}
+              {activeScholarship && (
+                <tr className="bg-amber-50/70 dark:bg-amber-950/25">
+                  <td className="border-b border-r border-slate-200 px-3.5 py-2.5 dark:border-slate-700">
+                    <p className="font-semibold text-amber-900 dark:text-amber-200">
+                      Scholarship Applied: {activeScholarship.title}
+                    </p>
+                    <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
+                      {formatScholarshipAmount(activeScholarship)}
+                      {activeScholarship.sponsor
+                        ? ` · Sponsor: ${activeScholarship.sponsor}`
+                        : ""}
+                    </p>
+                    {concessionInfo.cappedExcess > 0 &&
+                      normalizeAmountType(activeScholarship.amountType) ===
+                        "FLAT" && (
+                        <p className="mt-1 text-[11px] font-semibold text-red-700 dark:text-red-300">
+                          Scholarship exceeds annual tuition by{" "}
+                          {formatCurrencyAmount(
+                            concessionInfo.cappedExcess,
+                            activeScholarship.flatCurrency || currency,
+                          )}
+                          . The excess amount is removed and not applied to your
+                          balance or other expenses.
+                        </p>
+                      )}
+                  </td>
+                  <td className="border-b border-r border-slate-200 px-3.5 py-2.5 text-right text-slate-400 dark:border-slate-700">
+                    —
+                  </td>
+                  <td className="border-b border-slate-200 px-3.5 py-2.5 text-right font-bold text-amber-900 dark:border-slate-700 dark:text-amber-200">
+                    −{" "}
+                    {formatCurrencyAmount(
+                      concessionInfo.concession,
+                      activeScholarship.flatCurrency || currency,
+                    )}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+            <tfoot>
+              <tr className="bg-[#0B1F3A] text-white dark:bg-slate-800">
+                <td className="px-3.5 py-3 font-bold">
+                  Final Estimated Annual Cost (1 Year)
+                  {totalSavings > 0 && (
+                    <span className="ml-2 inline-block rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                      Saves {formatCurrencyAmount(totalSavings, currency)}/yr
+                    </span>
+                  )}
+                </td>
+                <td className="px-3.5 py-3 text-right font-semibold">
+                  {formatCurrencyAmount(preTotal, currency)}
+                </td>
+                <td className="px-3.5 py-3 text-right text-sm font-bold text-emerald-300">
+                  {formatCurrencyAmount(postTotal, currency)}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        {expenseTable.note?.trim() && (
+          <p className="mt-3 text-[11px] italic text-slate-500 dark:text-slate-400">
+            {expenseTable.note}
+          </p>
+        )}
+        {expenseCurrency !== currency && extraExpensesTotal > 0 && (
+          <p className="mt-2 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+            Note: Course tuition is listed in {currency} and additional expenses
+            are configured in {expenseCurrency}. Totals above are summed directly
+            for quick reference.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function InstituteSectionContent({
   section,
+  courses = [],
+  scholarships = [],
 }: {
   section: InstituteCustomSection;
+  courses?: ExpenseCourseOption[];
+  scholarships?: ExpenseScholarshipOption[];
 }) {
   const type = section.type ?? "PARAGRAPH";
+
+  if (type === "EXPENSE_TABLE") {
+    const expenseTable: ExpenseTableBlockData = section.expenseTable ?? {
+      currency: "USD",
+      rows: [],
+      updatedAt: "",
+      note: "",
+    };
+    return (
+      <DynamicExpenseTable
+        expenseTable={expenseTable}
+        courses={courses}
+        scholarships={scholarships}
+        introText={section.content}
+      />
+    );
+  }
 
   if (type === "TABLE") {
     const headers = section.table?.headers ?? [];
@@ -25,7 +422,7 @@ export function InstituteSectionContent({
       <div className="space-y-3">
         {section.content?.trim() && (
           <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            {section.content}
+            {renderFormattedText(section.content)}
           </p>
         )}
         <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
@@ -109,7 +506,7 @@ export function InstituteSectionContent({
       <div className="space-y-3">
         {section.content?.trim() && (
           <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            {section.content}
+            {renderFormattedText(section.content)}
           </p>
         )}
         <div className={`grid gap-3.5 ${gridColsClass}`}>
@@ -148,16 +545,17 @@ export function InstituteSectionContent({
   return (
     <div className="space-y-3">
       {blocks.map((block) => {
+        const styleClasses = getBlockStyleClasses(block.style);
         if (block.kind === "POINTS") {
           const points = block.items.map((p) => p.trim()).filter(Boolean);
           if (points.length === 0) return null;
           return (
             <ul
               key={block.id}
-              className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300"
+              className={`list-disc space-y-1.5 pl-5 leading-relaxed text-slate-600 dark:text-slate-300 ${styleClasses}`}
             >
               {points.map((point, idx) => (
-                <li key={idx}>{point}</li>
+                <li key={idx}>{renderFormattedText(point)}</li>
               ))}
             </ul>
           );
@@ -167,9 +565,9 @@ export function InstituteSectionContent({
         return (
           <p
             key={block.id}
-            className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300"
+            className={`whitespace-pre-line leading-relaxed text-slate-600 dark:text-slate-300 ${styleClasses}`}
           >
-            {block.text}
+            {renderFormattedText(block.text)}
           </p>
         );
       })}

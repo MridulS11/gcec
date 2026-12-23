@@ -107,7 +107,12 @@ export async function GET(
         .select({
           id: scholarships.id,
           title: scholarships.title,
+          description: scholarships.description,
+          sponsor: scholarships.sponsor,
+          amountType: scholarships.amountType,
           percentage: scholarships.percentage,
+          flatAmount: scholarships.flatAmount,
+          flatCurrency: scholarships.flatCurrency,
           eligibleInstituteIds: scholarships.eligibleInstituteIds,
           eligibleMasterCourseIds: scholarships.eligibleMasterCourseIds,
         })

@@ -14,6 +14,7 @@ import {
   instituteMembers,
   instituteRoles,
   institutes,
+  scholarships,
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
@@ -426,6 +427,48 @@ export async function GET() {
       )
     : joinRequests;
 
+  const allPublishedScholarships =
+    ctx.institute.validationStatus === "VALIDATED"
+      ? await db
+          .select({
+            id: scholarships.id,
+            title: scholarships.title,
+            description: scholarships.description,
+            sponsor: scholarships.sponsor,
+            amountType: scholarships.amountType,
+            percentage: scholarships.percentage,
+            flatAmount: scholarships.flatAmount,
+            flatCurrency: scholarships.flatCurrency,
+            eligibleInstituteIds: scholarships.eligibleInstituteIds,
+            eligibleMasterCourseIds: scholarships.eligibleMasterCourseIds,
+          })
+          .from(scholarships)
+          .where(eq(scholarships.isPublished, true))
+      : [];
+
+  const instituteScholarships = allPublishedScholarships
+    .filter((s) => {
+      const ids = Array.isArray(s.eligibleInstituteIds)
+        ? (s.eligibleInstituteIds as unknown[])
+        : [];
+      return ids.includes(ctx.institute.id);
+    })
+    .map((s) => ({
+      id: s.id,
+      title: s.title,
+      description: s.description,
+      sponsor: s.sponsor,
+      amountType: s.amountType,
+      percentage: s.percentage,
+      flatAmount: s.flatAmount,
+      flatCurrency: s.flatCurrency,
+      eligibleMasterCourseIds: Array.isArray(s.eligibleMasterCourseIds)
+        ? (s.eligibleMasterCourseIds as unknown[]).filter(
+            (x): x is number => typeof x === "number",
+          )
+        : [],
+    }));
+
   return NextResponse.json({
     institute: {
       ...ctx.institute,
@@ -439,6 +482,7 @@ export async function GET() {
     courses: visibleCourses,
     courseSubjects: visibleSubjects,
     masterCourses: allMasterCourses,
+    scholarships: instituteScholarships,
     invitations: visibleInvites,
     joinRequests: visibleJoinRequests,
     myJoinRequests: [],

@@ -7,6 +7,7 @@ import {
   type InstituteCustomSection,
 } from "@/lib/institute-sections";
 import { InstituteSectionContent } from "./InstituteSectionRenderer";
+import { formatScholarshipAmount } from "@/lib/scholarship-utils";
 
 interface InstituteDetail {
   id: number;
@@ -30,6 +31,7 @@ interface CourseDetail {
   courseId: string;
   courseCode: string;
   title: string;
+  masterCourseId?: number | null;
   hasSpecialization: boolean;
   specializationName?: string | null;
   startYear: number;
@@ -56,7 +58,13 @@ interface SubjectDetail {
 interface ScholarshipDetail {
   id: number;
   title: string;
+  description?: string | null;
+  sponsor?: string | null;
+  amountType?: string | null;
   percentage: number;
+  flatAmount?: number | null;
+  flatCurrency?: string | null;
+  eligibleMasterCourseIds?: number[];
 }
 
 export function StudentInstituteDetailView({
@@ -70,6 +78,9 @@ export function StudentInstituteDetailView({
   const [courses, setCourses] = useState<CourseDetail[]>([]);
   const [subjects, setSubjects] = useState<SubjectDetail[]>([]);
   const [scholarships, setScholarships] = useState<ScholarshipDetail[]>([]);
+  const [expandedScholarshipIds, setExpandedScholarshipIds] = useState<
+    number[]
+  >([]);
   const [expandedCourseIds, setExpandedCourseIds] = useState<number[]>([]);
   const [expandedYearKeys, setExpandedYearKeys] = useState<string[]>([]);
   const [expandedTermKeys, setExpandedTermKeys] = useState<string[]>([]);
@@ -311,20 +322,65 @@ export function StudentInstituteDetailView({
             No scholarships are currently listed for this institute.
           </p>
         ) : (
-          <div className="mt-3 flex flex-wrap gap-2.5">
-            {scholarships.map((s) => (
-              <div
-                key={s.id}
-                className="rounded-xl border border-amber-300 bg-white px-4 py-2 text-xs shadow-2xs dark:border-amber-800 dark:bg-slate-900"
-              >
-                <span className="font-bold text-[#0B1F3A] dark:text-slate-100">
-                  {s.title}
-                </span>
-                <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
-                  {s.percentage}% Coverage
-                </span>
-              </div>
-            ))}
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {scholarships.map((s) => {
+              const isOpen = expandedScholarshipIds.includes(s.id);
+              return (
+                <div
+                  key={s.id}
+                  className="rounded-xl border border-amber-300 bg-white px-4 py-3 text-xs shadow-2xs dark:border-amber-800 dark:bg-slate-900"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <span className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                      {s.title}
+                    </span>
+                    <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
+                      {formatScholarshipAmount(s)}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      toggleNumberKey(setExpandedScholarshipIds, s.id)
+                    }
+                    className="mt-2 text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                  >
+                    {isOpen ? "Hide details" : "Read more"}
+                  </button>
+
+                  {isOpen && (
+                    <dl className="mt-2.5 space-y-1.5 border-t border-amber-100 pt-2.5 text-[11px] dark:border-slate-800">
+                      <div className="flex justify-between gap-3">
+                        <dt className="font-medium text-slate-500 dark:text-slate-400">
+                          Sponsor
+                        </dt>
+                        <dd className="text-right font-semibold text-slate-800 dark:text-slate-200">
+                          {s.sponsor?.trim() || "A2A / Partner Institute"}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="font-medium text-slate-500 dark:text-slate-400">
+                          Amount
+                        </dt>
+                        <dd className="text-right font-semibold text-amber-900 dark:text-amber-200">
+                          {formatScholarshipAmount(s)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-medium text-slate-500 dark:text-slate-400">
+                          Description
+                        </dt>
+                        <dd className="mt-0.5 whitespace-pre-line leading-relaxed text-slate-700 dark:text-slate-300">
+                          {s.description?.trim() ||
+                            "No additional description provided for this scholarship."}
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -340,7 +396,11 @@ export function StudentInstituteDetailView({
               <h2 className="font-display text-2xl font-semibold tracking-tight text-[#0B1F3A] dark:text-slate-100">
                 {sec.title}
               </h2>
-              <InstituteSectionContent section={sec} />
+              <InstituteSectionContent
+                section={sec}
+                courses={courses}
+                scholarships={scholarships}
+              />
             </section>
           ))}
         </div>

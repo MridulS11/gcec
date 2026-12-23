@@ -5,6 +5,7 @@ import { showSnackbar } from "@/lib/snackbar";
 import { ConfirmDeleteModal } from "./ActionModal";
 import {
   MAX_CUSTOM_SECTIONS,
+  MAX_EXPENSE_ROWS,
   MAX_GRID_IMAGES,
   MAX_TABLE_COLUMNS,
   MAX_TABLE_ROWS,
@@ -15,24 +16,39 @@ import {
   type InstituteCustomSection,
   type ParagraphSubBlock,
   type SectionBlockType,
+  type TextFormattingStyle,
+  type TextSizeScale,
 } from "@/lib/institute-sections";
+import { COMMON_CURRENCIES } from "@/lib/scholarship-utils";
 import {
   deleteUploadedImages,
   ImageEditorModal,
   uploadEditedImage,
   type EditedImagePayload,
 } from "./ImageEditorModal";
-import { InstituteSectionContent } from "./InstituteSectionRenderer";
+import {
+  InstituteSectionContent,
+  type ExpenseScholarshipOption,
+} from "./InstituteSectionRenderer";
 
 interface CoursePreviewItem {
   id: number;
   courseId?: string;
   title: string;
+  masterCourseId?: number | null;
   durationYears?: number;
   termType?: string;
   feeAmount?: number | null;
   feeCurrency?: string | null;
 }
+
+const FONT_SIZE_ORDER: TextSizeScale[] = ["sm", "base", "lg", "xl"];
+const FONT_SIZE_LABELS: Record<TextSizeScale, string> = {
+  sm: "S",
+  base: "M",
+  lg: "L",
+  xl: "XL",
+};
 
 interface InstitutePageVisualEditorProps {
   open: boolean;
@@ -49,6 +65,7 @@ interface InstitutePageVisualEditorProps {
     pincode?: string | null;
   };
   courses?: CoursePreviewItem[];
+  scholarships?: ExpenseScholarshipOption[];
   photoUrl: string;
   description: string;
   sections: InstituteCustomSection[];
@@ -70,6 +87,7 @@ export function InstitutePageVisualEditor({
   open,
   institute,
   courses = [],
+  scholarships = [],
   photoUrl,
   description,
   sections,
@@ -98,8 +116,11 @@ export function InstitutePageVisualEditor({
     target: "BANNER" | { sectionId: string };
   } | null>(null);
 
+  const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+
   if (!open) return null;
 
+  const hasExpenseTable = sections.some((s) => s.type === "EXPENSE_TABLE");
   const locationStr = [institute.city, institute.state, institute.country]
     .filter(Boolean)
     .join(", ");
@@ -109,9 +130,40 @@ export function InstitutePageVisualEditor({
       setEditorError(`You can add up to ${MAX_CUSTOM_SECTIONS} sections.`);
       return;
     }
+    if (type === "EXPENSE_TABLE" && hasExpenseTable) {
+      setEditorError(
+        "Only 1 Expense Table section is allowed per institute page.",
+      );
+      return;
+    }
     setEditorError(null);
     const id = makeId("sec");
-    if (type === "TABLE") {
+    if (type === "EXPENSE_TABLE") {
+      const defaultCurrency =
+        courses.find((c) => c.feeCurrency)?.feeCurrency?.toUpperCase() || "USD";
+      onChangeSections([
+        ...sections,
+        {
+          id,
+          type: "EXPENSE_TABLE",
+          title: "Estimated Annual Expenses",
+          content: "",
+          expenseTable: {
+            currency: defaultCurrency,
+            rows: [
+              {
+                id: makeId("exp"),
+                label: "Hostel & Accommodation",
+                amount: 0,
+                notes: "Annual estimate (1 year)",
+              },
+            ],
+            updatedAt: new Date().toISOString(),
+            note: "All figures are estimates for 1 academic year. Tuition is synced automatically from Courses Offered.",
+          },
+        },
+      ]);
+    } else if (type === "TABLE") {
       onChangeSections([
         ...sections,
         {
@@ -522,7 +574,11 @@ export function InstitutePageVisualEditor({
                       <h3 className="font-display text-2xl font-semibold tracking-tight text-[#0B1F3A] dark:text-slate-100">
                         {sec.title.trim() || `Untitled Section ${idx + 1}`}
                       </h3>
-                      <InstituteSectionContent section={sec} />
+                      <InstituteSectionContent
+                        section={sec}
+                        courses={courses}
+                        scholarships={scholarships}
+                      />
                     </section>
                   );
                 }
@@ -631,13 +687,176 @@ export function InstitutePageVisualEditor({
                                 key={block.id}
                                 className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/40"
                               >
-                                <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-2 dark:border-slate-800">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-2 dark:border-slate-800">
                                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                                     {block.kind === "POINTS"
                                       ? `Bullet Points (${block.items.length})`
                                       : "Paragraph"}
                                   </span>
-                                  <div className="flex items-center gap-1">
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    {(() => {
+                                      const curStyle: TextFormattingStyle =
+                                        block.style ?? {};
+                                      const curSize: TextSizeScale =
+                                        curStyle.fontSize ?? "sm";
+                                      const sizeIdx =
+                                        FONT_SIZE_ORDER.indexOf(curSize);
+
+                                      const updateStyle = (
+                                        patch: Partial<TextFormattingStyle>,
+                                      ) => {
+                                        applyBlocks(
+                                          blocks.map((b, i) =>
+                                            i === bIdx
+                                              ? {
+                                                  ...b,
+                                                  style: {
+                                                    ...(b.style ?? {}),
+                                                    ...patch,
+                                                  },
+                                                }
+                                              : b,
+                                          ),
+                                        );
+                                      };
+
+                                      const applyInlineOrBlockFormat = (
+                                        marker: "**" | "*" | "__",
+                                        styleKey: "bold" | "italic" | "underline",
+                                      ) => {
+                                        if (block.kind === "PARAGRAPH") {
+                                          const el =
+                                            textareaRefs.current[block.id];
+                                          if (
+                                            el &&
+                                            el.selectionStart !== el.selectionEnd
+                                          ) {
+                                            const start = el.selectionStart;
+                                            const end = el.selectionEnd;
+                                            const selected = block.text.slice(
+                                              start,
+                                              end,
+                                            );
+                                            const nextText =
+                                              block.text.slice(0, start) +
+                                              marker +
+                                              selected +
+                                              marker +
+                                              block.text.slice(end);
+                                            applyBlocks(
+                                              blocks.map((b, i) =>
+                                                i === bIdx &&
+                                                b.kind === "PARAGRAPH"
+                                                  ? { ...b, text: nextText }
+                                                  : b,
+                                              ),
+                                            );
+                                            return;
+                                          }
+                                        }
+                                        updateStyle({
+                                          [styleKey]: !curStyle[styleKey],
+                                        });
+                                      };
+
+                                      return (
+                                        <div className="mr-1.5 inline-flex items-center gap-0.5 rounded-md border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                                          <button
+                                            type="button"
+                                            title="Decrease font size"
+                                            disabled={sizeIdx <= 0}
+                                            onClick={() =>
+                                              updateStyle({
+                                                fontSize:
+                                                  FONT_SIZE_ORDER[
+                                                    Math.max(0, sizeIdx - 1)
+                                                  ],
+                                              })
+                                            }
+                                            className="rounded px-1.5 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-200 dark:hover:bg-slate-700"
+                                          >
+                                            A-
+                                          </button>
+                                          <span className="px-1 text-[9px] font-bold text-slate-400">
+                                            {FONT_SIZE_LABELS[curSize]}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            title="Increase font size"
+                                            disabled={
+                                              sizeIdx >=
+                                              FONT_SIZE_ORDER.length - 1
+                                            }
+                                            onClick={() =>
+                                              updateStyle({
+                                                fontSize:
+                                                  FONT_SIZE_ORDER[
+                                                    Math.min(
+                                                      FONT_SIZE_ORDER.length - 1,
+                                                      sizeIdx + 1,
+                                                    )
+                                                  ],
+                                              })
+                                            }
+                                            className="rounded px-1.5 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-200 dark:hover:bg-slate-700"
+                                          >
+                                            A+
+                                          </button>
+                                          <span className="mx-0.5 h-3 w-px bg-slate-200 dark:bg-slate-700" />
+                                          <button
+                                            type="button"
+                                            title="Bold (select text or toggle block)"
+                                            onClick={() =>
+                                              applyInlineOrBlockFormat(
+                                                "**",
+                                                "bold",
+                                              )
+                                            }
+                                            className={`rounded px-1.5 py-0.5 text-[10px] font-black transition-colors ${
+                                              curStyle.bold
+                                                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                                                : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                                            }`}
+                                          >
+                                            B
+                                          </button>
+                                          <button
+                                            type="button"
+                                            title="Italic (select text or toggle block)"
+                                            onClick={() =>
+                                              applyInlineOrBlockFormat(
+                                                "*",
+                                                "italic",
+                                              )
+                                            }
+                                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold italic transition-colors ${
+                                              curStyle.italic
+                                                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                                                : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                                            }`}
+                                          >
+                                            I
+                                          </button>
+                                          <button
+                                            type="button"
+                                            title="Underline (select text or toggle block)"
+                                            onClick={() =>
+                                              applyInlineOrBlockFormat(
+                                                "__",
+                                                "underline",
+                                              )
+                                            }
+                                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold underline transition-colors ${
+                                              curStyle.underline
+                                                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                                                : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                                            }`}
+                                          >
+                                            U
+                                          </button>
+                                        </div>
+                                      );
+                                    })()}
                                     <button
                                       type="button"
                                       disabled={bIdx === 0}
@@ -701,6 +920,9 @@ export function InstitutePageVisualEditor({
                                 <div className="p-3">
                                   {block.kind === "PARAGRAPH" ? (
                                     <textarea
+                                      ref={(el) => {
+                                        textareaRefs.current[block.id] = el;
+                                      }}
                                       rows={3}
                                       maxLength={5000}
                                       value={block.text}
@@ -714,8 +936,16 @@ export function InstitutePageVisualEditor({
                                           ),
                                         )
                                       }
-                                      placeholder="Write paragraph text..."
-                                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                      placeholder="Write paragraph text... (Tip: highlight text and click B / I / U to format inline)"
+                                      className={`w-full rounded-lg border border-slate-300 bg-white px-3 py-2 leading-relaxed text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${
+                                        block.style?.fontSize === "xl"
+                                          ? "text-lg"
+                                          : block.style?.fontSize === "lg"
+                                            ? "text-base"
+                                            : block.style?.fontSize === "base"
+                                              ? "text-sm"
+                                              : "text-xs"
+                                      } ${block.style?.bold ? "font-bold" : ""} ${block.style?.italic ? "italic" : ""} ${block.style?.underline ? "underline underline-offset-2" : ""}`}
                                     />
                                   ) : (
                                     <div className="space-y-2">
@@ -850,6 +1080,230 @@ export function InstitutePageVisualEditor({
                               >
                                 + Add Points
                               </button>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {/* EXPENSE TABLE EDITOR (MAX 1) */}
+                      {secType === "EXPENSE_TABLE" && (() => {
+                        const et = sec.expenseTable ?? {
+                          currency: "USD",
+                          rows: [],
+                          updatedAt: new Date().toISOString(),
+                          note: "",
+                        };
+                        const updateExpense = (
+                          next: Partial<typeof et>,
+                        ) => {
+                          updateSection(sec.id, (s) => ({
+                            ...s,
+                            expenseTable: {
+                              ...et,
+                              ...next,
+                              updatedAt: new Date().toISOString(),
+                            },
+                          }));
+                        };
+                        const updatedLabel = et.updatedAt
+                          ? (() => {
+                              const dt = new Date(et.updatedAt);
+                              return Number.isNaN(dt.getTime())
+                                ? et.updatedAt
+                                : dt.toLocaleString();
+                            })()
+                          : "Not saved yet";
+
+                        return (
+                          <div className="space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                              <span>
+                                <strong>Important:</strong> All expense amounts
+                                below should be considered for{" "}
+                                <strong>1 full academic year</strong>. Annual
+                                tuition is calculated automatically from each
+                                course&apos;s per-sem/tri fee.
+                              </span>
+                              <span className="shrink-0 rounded-full bg-white/80 px-2.5 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                                Last updated: {updatedLabel}
+                              </span>
+                            </div>
+
+                            <div className="grid gap-3 sm:grid-cols-3">
+                              <div>
+                                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                  Expense Currency
+                                </label>
+                                <select
+                                  value={et.currency || "USD"}
+                                  onChange={(e) =>
+                                    updateExpense({ currency: e.target.value })
+                                  }
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                >
+                                  {COMMON_CURRENCIES.map((cur) => (
+                                    <option key={cur} value={cur}>
+                                      {cur}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div className="sm:col-span-2">
+                                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                  Optional Intro Text
+                                </label>
+                                <input
+                                  type="text"
+                                  maxLength={400}
+                                  value={sec.content}
+                                  onChange={(e) =>
+                                    updateSection(sec.id, (s) => ({
+                                      ...s,
+                                      content: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="e.g. Compare your annual living and tuition expenses before and after scholarship..."
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/40">
+                              <div className="flex items-center justify-between">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                  Annual Expense Items ({et.rows.length}/
+                                  {MAX_EXPENSE_ROWS})
+                                </p>
+                                <button
+                                  type="button"
+                                  disabled={et.rows.length >= MAX_EXPENSE_ROWS}
+                                  onClick={() =>
+                                    updateExpense({
+                                      rows: [
+                                        ...et.rows,
+                                        {
+                                          id: makeId("exp"),
+                                          label: "",
+                                          amount: 0,
+                                          notes: "",
+                                        },
+                                      ],
+                                    })
+                                  }
+                                  className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:bg-slate-800 dark:text-blue-300"
+                                >
+                                  + Add Expense Row
+                                </button>
+                              </div>
+
+                              {et.rows.length === 0 ? (
+                                <p className="py-3 text-center text-xs text-slate-500">
+                                  No extra annual expenses added yet. Only course
+                                  tuition will be shown in the calculator.
+                                </p>
+                              ) : (
+                                <div className="space-y-2">
+                                  {et.rows.map((row, rIdx) => (
+                                    <div
+                                      key={row.id}
+                                      className="grid gap-2 rounded-lg border border-slate-200 bg-white p-2.5 sm:grid-cols-[1.5fr_140px_1.5fr_auto] dark:border-slate-700 dark:bg-slate-900"
+                                    >
+                                      <input
+                                        type="text"
+                                        maxLength={160}
+                                        value={row.label}
+                                        onChange={(e) =>
+                                          updateExpense({
+                                            rows: et.rows.map((item, i) =>
+                                              i === rIdx
+                                                ? { ...item, label: e.target.value }
+                                                : item,
+                                            ),
+                                          })
+                                        }
+                                        placeholder="Expense name (e.g. Hostel)"
+                                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                                      />
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        step="any"
+                                        value={row.amount}
+                                        onChange={(e) =>
+                                          updateExpense({
+                                            rows: et.rows.map((item, i) =>
+                                              i === rIdx
+                                                ? {
+                                                    ...item,
+                                                    amount: Math.max(
+                                                      0,
+                                                      Number(e.target.value) || 0,
+                                                    ),
+                                                  }
+                                                : item,
+                                            ),
+                                          })
+                                        }
+                                        placeholder="Annual cost"
+                                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                                      />
+                                      <input
+                                        type="text"
+                                        maxLength={300}
+                                        value={row.notes ?? ""}
+                                        onChange={(e) =>
+                                          updateExpense({
+                                            rows: et.rows.map((item, i) =>
+                                              i === rIdx
+                                                ? { ...item, notes: e.target.value }
+                                                : item,
+                                            ),
+                                          })
+                                        }
+                                        placeholder="Notes (optional)"
+                                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setPendingConfirm({
+                                            title: "Remove Expense Row",
+                                            itemName:
+                                              row.label.trim() ||
+                                              `Expense row ${rIdx + 1}`,
+                                            confirmLabel: "Remove Row",
+                                            onConfirm: () =>
+                                              updateExpense({
+                                                rows: et.rows.filter(
+                                                  (_, i) => i !== rIdx,
+                                                ),
+                                              }),
+                                          })
+                                        }
+                                        className="rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-800 dark:text-red-400"
+                                      >
+                                        ✕
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <div>
+                              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                Footer Note (Optional)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={500}
+                                value={et.note ?? ""}
+                                onChange={(e) =>
+                                  updateExpense({ note: e.target.value })
+                                }
+                                placeholder="e.g. Estimates exclude optional travel and personal expenses."
+                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
                             </div>
                           </div>
                         );
@@ -1401,6 +1855,18 @@ export function InstitutePageVisualEditor({
                   className="rounded-xl border border-blue-200 bg-white px-4 py-2 text-xs font-semibold text-[#0B1F3A] shadow-2xs hover:bg-blue-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 >
                   + Image / Grid (max {MAX_GRID_IMAGES})
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    sections.length >= MAX_CUSTOM_SECTIONS || hasExpenseTable
+                  }
+                  onClick={() => addSection("EXPENSE_TABLE")}
+                  className="rounded-xl border border-emerald-300 bg-white px-4 py-2 text-xs font-semibold text-emerald-800 shadow-2xs hover:bg-emerald-50 disabled:opacity-40 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
+                >
+                  {hasExpenseTable
+                    ? "Expense Table (Max 1 added)"
+                    : "+ Expense Table (Annual, max 1)"}
                 </button>
               </div>
             </div>

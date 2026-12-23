@@ -1,11 +1,33 @@
 import { z } from "zod";
 
-export type SectionBlockType = "PARAGRAPH" | "TABLE" | "IMAGES";
+export type SectionBlockType = "PARAGRAPH" | "TABLE" | "IMAGES" | "EXPENSE_TABLE";
 export type ImageCaptionMode = "PER_IMAGE" | "PER_GRID" | "BOTH";
+export type TextSizeScale = "sm" | "base" | "lg" | "xl";
+
+export interface TextFormattingStyle {
+  fontSize?: TextSizeScale;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+}
 
 export interface TableBlockData {
   headers: string[];
   rows: string[][];
+}
+
+export interface ExpenseRowItem {
+  id: string;
+  label: string;
+  amount: number;
+  notes?: string;
+}
+
+export interface ExpenseTableBlockData {
+  currency: string;
+  rows: ExpenseRowItem[];
+  updatedAt: string;
+  note?: string;
 }
 
 export interface ImageItemData {
@@ -22,8 +44,8 @@ export interface ImagesBlockData {
 }
 
 export type ParagraphSubBlock =
-  | { id: string; kind: "PARAGRAPH"; text: string }
-  | { id: string; kind: "POINTS"; items: string[] };
+  | { id: string; kind: "PARAGRAPH"; text: string; style?: TextFormattingStyle }
+  | { id: string; kind: "POINTS"; items: string[]; style?: TextFormattingStyle };
 
 export interface InstituteCustomSection {
   id: string;
@@ -34,16 +56,43 @@ export interface InstituteCustomSection {
   blocks?: ParagraphSubBlock[];
   table?: TableBlockData;
   images?: ImagesBlockData;
+  expenseTable?: ExpenseTableBlockData;
 }
 
 export const MAX_CUSTOM_SECTIONS = 20;
 export const MAX_TABLE_COLUMNS = 8;
 export const MAX_TABLE_ROWS = 20;
+export const MAX_EXPENSE_ROWS = 30;
 export const MAX_GRID_IMAGES = 8;
+
+const TextFormattingStyleSchema = z
+  .object({
+    fontSize: z.enum(["sm", "base", "lg", "xl"]).optional(),
+    bold: z.boolean().optional(),
+    italic: z.boolean().optional(),
+    underline: z.boolean().optional(),
+  })
+  .optional();
 
 const TableBlockSchema = z.object({
   headers: z.array(z.string().max(120)).min(1).max(MAX_TABLE_COLUMNS),
-  rows: z.array(z.array(z.string().max(500)).min(1).max(MAX_TABLE_COLUMNS)).max(MAX_TABLE_ROWS),
+  rows: z
+    .array(z.array(z.string().max(500)).min(1).max(MAX_TABLE_COLUMNS))
+    .max(MAX_TABLE_ROWS),
+});
+
+const ExpenseRowSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  label: z.string().max(160),
+  amount: z.number().finite().min(0).max(100000000),
+  notes: z.string().max(300).optional().default(""),
+});
+
+const ExpenseTableBlockSchema = z.object({
+  currency: z.string().trim().min(3).max(8).default("USD"),
+  rows: z.array(ExpenseRowSchema).max(MAX_EXPENSE_ROWS),
+  updatedAt: z.string().max(64).optional().default(""),
+  note: z.string().max(500).optional().default(""),
 });
 
 const ImageItemSchema = z.object({
@@ -64,30 +113,64 @@ const ParagraphSubBlockSchema = z.discriminatedUnion("kind", [
     id: z.string().trim().min(1).max(80),
     kind: z.literal("PARAGRAPH"),
     text: z.string().max(5000),
+    style: TextFormattingStyleSchema,
   }),
   z.object({
     id: z.string().trim().min(1).max(80),
     kind: z.literal("POINTS"),
     items: z.array(z.string().max(500)).max(30),
+    style: TextFormattingStyleSchema,
   }),
 ]);
 
 export const CustomSectionSchema = z.object({
   id: z.string().trim().min(1).max(80),
   title: z.string().trim().min(1, "Section title is required").max(120),
-  type: z.enum(["PARAGRAPH", "TABLE", "IMAGES"]).optional().default("PARAGRAPH"),
+  type: z
+    .enum(["PARAGRAPH", "TABLE", "IMAGES", "EXPENSE_TABLE"])
+    .optional()
+    .default("PARAGRAPH"),
   content: z.string().max(5000).optional().default(""),
   bulletPoints: z.array(z.string().max(500)).max(30).optional(),
   blocks: z.array(ParagraphSubBlockSchema).max(30).optional(),
   table: TableBlockSchema.optional(),
   images: ImagesBlockSchema.optional(),
+  expenseTable: ExpenseTableBlockSchema.optional(),
 });
 
 export const UpdateInstituteProfileSchema = z.object({
   description: z.string().trim().max(4000).nullable().optional(),
   photoUrl: z.string().trim().max(1000).nullable().optional(),
-  customSections: z.array(CustomSectionSchema).max(MAX_CUSTOM_SECTIONS).optional(),
+  customSections: z
+    .array(CustomSectionSchema)
+    .max(MAX_CUSTOM_SECTIONS)
+    .refine(
+      (sections) =>
+        sections.filter((s) => s.type === "EXPENSE_TABLE").length <= 1,
+      {
+        message: "Only 1 Expense Table section is allowed per institute page.",
+      },
+    )
+    .optional(),
 });
+
+function normalizeTextStyle(raw: unknown): TextFormattingStyle | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const s = raw as Record<string, unknown>;
+  const style: TextFormattingStyle = {};
+  if (
+    s.fontSize === "sm" ||
+    s.fontSize === "base" ||
+    s.fontSize === "lg" ||
+    s.fontSize === "xl"
+  ) {
+    style.fontSize = s.fontSize;
+  }
+  if (s.bold === true) style.bold = true;
+  if (s.italic === true) style.italic = true;
+  if (s.underline === true) style.underline = true;
+  return Object.keys(style).length > 0 ? style : undefined;
+}
 
 export function normalizeCustomSection(raw: unknown): InstituteCustomSection | null {
   if (!raw || typeof raw !== "object") return null;
@@ -98,7 +181,11 @@ export function normalizeCustomSection(raw: unknown): InstituteCustomSection | n
 
   const rawType = obj.type;
   const type: SectionBlockType =
-    rawType === "TABLE" || rawType === "IMAGES" ? rawType : "PARAGRAPH";
+    rawType === "TABLE" ||
+    rawType === "IMAGES" ||
+    rawType === "EXPENSE_TABLE"
+      ? rawType
+      : "PARAGRAPH";
 
   const content = typeof obj.content === "string" ? obj.content : "";
   const bulletPoints = Array.isArray(obj.bulletPoints)
@@ -115,14 +202,25 @@ export function normalizeCustomSection(raw: unknown): InstituteCustomSection | n
         typeof b.id === "string" && b.id.trim()
           ? b.id.trim()
           : `${id}-blk-${idx}`;
+      const style = normalizeTextStyle(b.style);
       if (b.kind === "POINTS") {
         const items = Array.isArray(b.items)
           ? b.items.filter((it): it is string => typeof it === "string")
           : [];
-        parsedBlocks.push({ id: bid, kind: "POINTS", items });
+        parsedBlocks.push({
+          id: bid,
+          kind: "POINTS",
+          items,
+          ...(style ? { style } : {}),
+        });
       } else {
         const text = typeof b.text === "string" ? b.text : "";
-        parsedBlocks.push({ id: bid, kind: "PARAGRAPH", text });
+        parsedBlocks.push({
+          id: bid,
+          kind: "PARAGRAPH",
+          text,
+          ...(style ? { style } : {}),
+        });
       }
     });
     if (parsedBlocks.length > 0) {
@@ -144,6 +242,35 @@ export function normalizeCustomSection(raw: unknown): InstituteCustomSection | n
     if (headers.length > 0) {
       table = { headers, rows };
     }
+  }
+
+  let expenseTable: ExpenseTableBlockData | undefined;
+  if (obj.expenseTable && typeof obj.expenseTable === "object") {
+    const et = obj.expenseTable as Record<string, unknown>;
+    const currency =
+      typeof et.currency === "string" && et.currency.trim()
+        ? et.currency.trim().toUpperCase().slice(0, 8)
+        : "USD";
+    const updatedAt = typeof et.updatedAt === "string" ? et.updatedAt : "";
+    const note = typeof et.note === "string" ? et.note : "";
+    const rows: ExpenseRowItem[] = Array.isArray(et.rows)
+      ? et.rows
+          .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === "object"))
+          .map((r, idx) => ({
+            id:
+              typeof r.id === "string" && r.id.trim()
+                ? r.id.trim()
+                : `${id}-exp-${idx}`,
+            label: typeof r.label === "string" ? r.label : "",
+            amount:
+              typeof r.amount === "number" && Number.isFinite(r.amount) && r.amount >= 0
+                ? r.amount
+                : Math.max(0, Number(r.amount) || 0),
+            notes: typeof r.notes === "string" ? r.notes : "",
+          }))
+          .slice(0, MAX_EXPENSE_ROWS)
+      : [];
+    expenseTable = { currency, rows, updatedAt, note };
   }
 
   let images: ImagesBlockData | undefined;
@@ -180,6 +307,7 @@ export function normalizeCustomSection(raw: unknown): InstituteCustomSection | n
     blocks,
     table,
     images,
+    expenseTable,
   };
 }
 
@@ -232,6 +360,7 @@ export function extractSectionImageUrls(rawSections: unknown): string[] {
 
 export function getSectionTypeLabel(sec: InstituteCustomSection): string {
   const type = sec.type ?? "PARAGRAPH";
+  if (type === "EXPENSE_TABLE") return "Expense Table (Annual)";
   if (type === "TABLE") return "Table";
   if (type === "IMAGES") {
     const count = sec.images?.items?.length ?? 0;

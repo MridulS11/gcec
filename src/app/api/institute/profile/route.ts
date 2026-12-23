@@ -9,6 +9,7 @@ import {
 } from "@/lib/institute-rbac";
 import {
   extractSectionImageUrls,
+  normalizeCustomSections,
   UpdateInstituteProfileSchema,
 } from "@/lib/institute-sections";
 import { deleteProcessedImageSetsByUrls } from "@/lib/cloudinary";
@@ -56,6 +57,38 @@ export async function PATCH(req: NextRequest) {
       .filter(Boolean),
   );
 
+  const existingSections = normalizeCustomSections(ctx.institute.customSections);
+  const existingExpenseById = new Map(
+    existingSections
+      .filter((s) => s.type === "EXPENSE_TABLE" && s.expenseTable)
+      .map((s) => [s.id, s.expenseTable!]),
+  );
+  const nowIso = new Date().toISOString();
+  const nextSections =
+    parsed.data.customSections !== undefined
+      ? parsed.data.customSections.map((sec) => {
+          if (sec.type !== "EXPENSE_TABLE" || !sec.expenseTable) {
+            return sec;
+          }
+          const prev = existingExpenseById.get(sec.id);
+          const contentChanged =
+            !prev ||
+            prev.currency !== sec.expenseTable.currency ||
+            (prev.note ?? "") !== (sec.expenseTable.note ?? "") ||
+            JSON.stringify(prev.rows) !== JSON.stringify(sec.expenseTable.rows);
+          return {
+            ...sec,
+            expenseTable: {
+              ...sec.expenseTable,
+              updatedAt:
+                contentChanged || !sec.expenseTable.updatedAt
+                  ? nowIso
+                  : sec.expenseTable.updatedAt,
+            },
+          };
+        })
+      : undefined;
+
   const [updated] = await db
     .update(institutes)
     .set({
@@ -68,9 +101,7 @@ export async function PATCH(req: NextRequest) {
           ? parsed.data.photoUrl || null
           : ctx.institute.photoUrl,
       customSections:
-        parsed.data.customSections !== undefined
-          ? parsed.data.customSections
-          : ctx.institute.customSections,
+        nextSections !== undefined ? nextSections : ctx.institute.customSections,
     })
     .where(eq(institutes.id, ctx.institute.id))
     .returning();
