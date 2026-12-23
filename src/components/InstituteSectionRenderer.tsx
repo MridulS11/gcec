@@ -223,15 +223,30 @@ function DynamicExpenseTable({
   const preTotal = convertedAnnualTuition + extraExpensesTotal;
   const postTotal = concessionInfo.postTuition + extraExpensesTotal;
   const totalSavings = Math.max(0, preTotal - postTotal);
-  const hasConversion =
-    (tuitionInfo.hasFee && courseCurrency !== targetCurrency) ||
-    (expenseTable.rows.length > 0 && expenseCurrency !== targetCurrency) ||
-    Boolean(
-      activeScholarship &&
-        normalizeAmountType(activeScholarship.amountType) === "FLAT" &&
-        (activeScholarship.flatCurrency || courseCurrency).toUpperCase() !==
-          targetCurrency,
-    );
+  const convertedSources = new Set<string>();
+  if (tuitionInfo.hasFee && courseCurrency !== targetCurrency) {
+    convertedSources.add(courseCurrency);
+  }
+  if (expenseTable.rows.length > 0 && expenseCurrency !== targetCurrency) {
+    convertedSources.add(expenseCurrency);
+  }
+  if (
+    activeScholarship &&
+    normalizeAmountType(activeScholarship.amountType) === "FLAT"
+  ) {
+    const schCurrency = (
+      activeScholarship.flatCurrency || courseCurrency
+    ).toUpperCase();
+    if (schCurrency !== targetCurrency) {
+      convertedSources.add(schCurrency);
+    }
+  }
+  const conversionRateLabels = Array.from(convertedSources).map((src) => {
+    const rate = convertCurrency(1, src, targetCurrency, fxRates);
+    const formattedRate = rate >= 1 ? rate.toFixed(2) : rate.toFixed(4);
+    return `1 ${src} = ${formattedRate} ${targetCurrency}`;
+  });
+  const hasConversion = conversionRateLabels.length > 0;
 
   const formattedUpdatedAt = expenseTable.updatedAt
     ? (() => {
@@ -483,8 +498,9 @@ function DynamicExpenseTable({
             Converted to {targetCurrency} using{" "}
             {fxSource === "live"
               ? "live exchange rates"
-              : "reference exchange rates"}
-            . Actual bank/tuition conversion rates may vary slightly.
+              : "reference exchange rates"}{" "}
+            ({conversionRateLabels.join(" · ")}). Actual bank/tuition conversion
+            rates may vary slightly.
           </p>
         )}
       </div>
