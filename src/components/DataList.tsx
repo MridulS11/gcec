@@ -25,7 +25,21 @@ const DataListResizeContext = createContext<DataListResizeContextValue | null>(
   null,
 );
 
-const MIN_COLUMN_WIDTH = 72;
+const MIN_COLUMN_WIDTH = 80;
+const MIN_LAST_COLUMN_WIDTH = 96;
+
+function getMinColumnWidth(index: number, totalCols: number): number {
+  return index === totalCols - 1 ? MIN_LAST_COLUMN_WIDTH : MIN_COLUMN_WIDTH;
+}
+
+function buildGridTemplateColumns(columnWidths: number[]): string {
+  return columnWidths
+    .map(
+      (w, idx) =>
+        `minmax(${getMinColumnWidth(idx, columnWidths.length)}px, ${w}fr)`,
+    )
+    .join(" ");
+}
 
 export function DataListShell({
   children,
@@ -79,18 +93,20 @@ export function DataListContainer({
       const headerEl = headerElRef.current;
       if (!headerEl) return;
 
+      const totalCols = headerEl.children.length;
       const measured =
-        columnWidths && columnWidths.length === headerEl.children.length
-          ? [...columnWidths]
-          : Array.from(headerEl.children).map((child) =>
+        columnWidths && columnWidths.length === totalCols
+          ? columnWidths.map((w, i) =>
+              Math.max(getMinColumnWidth(i, totalCols), Math.round(w)),
+            )
+          : Array.from(headerEl.children).map((child, i) =>
               Math.max(
-                MIN_COLUMN_WIDTH,
+                getMinColumnWidth(i, totalCols),
                 Math.round(child.getBoundingClientRect().width),
               ),
             );
 
-      if (colIndex < 0 || colIndex >= measured.length) return;
-      const startWidth = measured[colIndex];
+      if (colIndex < 0 || colIndex >= measured.length - 1) return;
 
       if (cleanupDragRef.current) {
         cleanupDragRef.current();
@@ -105,15 +121,37 @@ export function DataListContainer({
       document.body.style.userSelect = "none";
 
       const handleMouseMove = (ev: MouseEvent) => {
-        const nextWidth = Math.max(
-          MIN_COLUMN_WIDTH,
-          Math.round(startWidth + (ev.clientX - startClientX)),
-        );
-        setColumnWidths((prev) => {
-          const base = prev ? [...prev] : [...measured];
-          base[colIndex] = nextWidth;
-          return base;
-        });
+        const rawDelta = Math.round(ev.clientX - startClientX);
+        const next = [...measured];
+
+        if (rawDelta > 0) {
+          let maxGrow = 0;
+          for (let j = colIndex + 1; j < totalCols; j++) {
+            maxGrow += Math.max(
+              0,
+              measured[j] - getMinColumnWidth(j, totalCols),
+            );
+          }
+          const delta = Math.min(rawDelta, maxGrow);
+          next[colIndex] = measured[colIndex] + delta;
+
+          let remaining = delta;
+          for (let j = colIndex + 1; j < totalCols && remaining > 0; j++) {
+            const minJ = getMinColumnWidth(j, totalCols);
+            const canShrink = Math.max(0, measured[j] - minJ);
+            const take = Math.min(remaining, canShrink);
+            next[j] = measured[j] - take;
+            remaining -= take;
+          }
+        } else if (rawDelta < 0) {
+          const minCur = getMinColumnWidth(colIndex, totalCols);
+          const maxShrink = Math.max(0, measured[colIndex] - minCur);
+          const delta = Math.max(rawDelta, -maxShrink);
+          next[colIndex] = measured[colIndex] + delta;
+          next[colIndex + 1] = measured[colIndex + 1] - delta;
+        }
+
+        setColumnWidths(next);
       };
 
       const cleanup = () => {
@@ -132,16 +170,6 @@ export function DataListContainer({
     [columnWidths],
   );
 
-  const innerStyle = columnWidths
-    ? {
-        minWidth: `${
-          columnWidths.reduce((sum, w) => sum + w, 0) +
-          Math.max(0, columnWidths.length - 1) * 16 +
-          32
-        }px`,
-      }
-    : undefined;
-
   return (
     <DataListResizeContext.Provider
       value={{
@@ -153,9 +181,7 @@ export function DataListContainer({
       }}
     >
       <div className={`overflow-x-auto touch-pan-x ${className}`}>
-        <div className={minWidthClass} style={innerStyle}>
-          {children}
-        </div>
+        <div className={minWidthClass}>{children}</div>
       </div>
     </DataListResizeContext.Provider>
   );
@@ -174,9 +200,7 @@ export function DataListHeader({
   const items = Children.toArray(children);
   const gridStyle = resizeCtx?.columnWidths
     ? {
-        gridTemplateColumns: resizeCtx.columnWidths
-          .map((w) => `${w}px`)
-          .join(" "),
+        gridTemplateColumns: buildGridTemplateColumns(resizeCtx.columnWidths),
       }
     : undefined;
 
@@ -293,9 +317,7 @@ export function DataListRow({
   const resizeCtx = useContext(DataListResizeContext);
   const gridStyle = resizeCtx?.columnWidths
     ? {
-        gridTemplateColumns: resizeCtx.columnWidths
-          .map((w) => `${w}px`)
-          .join(" "),
+        gridTemplateColumns: buildGridTemplateColumns(resizeCtx.columnWidths),
       }
     : undefined;
 
