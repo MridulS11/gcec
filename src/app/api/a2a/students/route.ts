@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { db } from "@/db";
 import {
+  a2aDepartments,
   courses,
   institutes,
   scholarships,
@@ -37,6 +38,43 @@ export async function GET(req: NextRequest) {
   if (!ctx.isSuperAdmin && !ctx.permissions.students.view) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  // Enforce geographic/country scoping for non-Super-Admin officers assigned to
+  // departments with a specific `regionOrCountryScope` (e.g., Mission / Zonal desks).
+  let allowedRegionTokens: string[] = [];
+  if (!ctx.isSuperAdmin && ctx.scopedDepartmentIds.length > 0) {
+    const deptRows = await db
+      .select({ regionOrCountryScope: a2aDepartments.regionOrCountryScope })
+      .from(a2aDepartments)
+      .where(inArray(a2aDepartments.id, ctx.scopedDepartmentIds));
+    const tokens = new Set<string>();
+    for (const row of deptRows) {
+      const raw = row.regionOrCountryScope?.trim();
+      if (!raw) continue;
+      for (const part of raw.split(",")) {
+        const cleaned = part.trim().toLowerCase();
+        if (cleaned && cleaned !== "all" && cleaned !== "global") {
+          tokens.add(cleaned);
+        }
+      }
+    }
+    allowedRegionTokens = Array.from(tokens);
+  }
+
+  const matchesRegionScope = (personalInfo: unknown): boolean => {
+    if (allowedRegionTokens.length === 0) return true;
+    const info =
+      personalInfo && typeof personalInfo === "object"
+        ? (personalInfo as Record<string, unknown>)
+        : {};
+    const nationality = String(info.nationality ?? "").trim().toLowerCase();
+    const country = String(info.country ?? "").trim().toLowerCase();
+    return allowedRegionTokens.some(
+      (token) =>
+        (nationality && nationality.includes(token)) ||
+        (country && country.includes(token)),
+    );
+  };
 
   const statusParam = req.nextUrl.searchParams.get("status")?.toUpperCase();
   const usePaginatedMode =
@@ -346,7 +384,9 @@ export async function GET(req: NextRequest) {
     .innerJoin(institutes, eq(studentReferrals.instituteId, institutes.id))
     .orderBy(desc(studentReferrals.referredAt));
 
-  const enriched = enrichStudents(allStudents, allReferrals);
+  const enriched = enrichStudents(allStudents, allReferrals).filter((s) =>
+    matchesRegionScope(s.personalInfo),
+  );
   return NextResponse.json({
     pending: enriched.filter((s) => !s.isValidated),
     validated: enriched.filter((s) => s.isValidated),

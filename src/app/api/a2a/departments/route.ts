@@ -17,6 +17,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isAuthorized) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   await ensureA2ASeedData();
 
   const { page, pageSize, offset, pattern, isPaginated } =

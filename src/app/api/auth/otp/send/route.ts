@@ -207,11 +207,6 @@ export async function POST(req: NextRequest) {
         );
       }
       await clearRateLimit(loginFailKey);
-    } else if (!existingUser || !existingUser.isActive) {
-      return NextResponse.json(
-        { error: "Invalid email or password." },
-        { status: 401 },
-      );
     }
   } else if (purpose === "RESET_PASSWORD") {
     if (!existingUser || !existingUser.isActive) {
@@ -307,9 +302,11 @@ export async function POST(req: NextRequest) {
   }
 
   if (!result.emailSent) {
+    console.error("OTP email delivery failed:", result.mailNote);
     return NextResponse.json(
       {
-        error: `Email delivery failed. ${result.mailNote || "Check BREVO_KEY and EMAIL_FROM."}`,
+        error:
+          "Unable to send verification email right now. Please try again later.",
       },
       { status: 502 },
     );

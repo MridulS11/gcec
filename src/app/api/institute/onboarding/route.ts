@@ -56,7 +56,23 @@ const OnboardingSchema = z.object({
         name: z.string().min(1),
         sizeBytes: z.number().int().positive().max(MAX_FILE_BYTES),
         mimeType: z.string().min(1),
-        url: z.string().min(1),
+        url: z
+          .string()
+          .min(1)
+          .refine((val) => {
+            try {
+              const parsed = new URL(val);
+              return (
+                parsed.protocol === "https:" &&
+                parsed.hostname === "res.cloudinary.com" &&
+                /\/(image|raw)\/upload\/.*\/gcec\/institute\//i.test(
+                  parsed.pathname,
+                )
+              );
+            } catch {
+              return false;
+            }
+          }, "Document URL must be a trusted uploaded institute asset."),
       }),
     )
     .min(1, "At least one verification document is required"),
@@ -659,12 +675,13 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, institute: created });
   } catch (err) {
-    const causeMsg = (err as { cause?: { message?: string } })?.cause?.message;
-    const message = causeMsg
-      ? `${causeMsg}`
-      : err instanceof Error
-        ? err.message
-        : "Database error while onboarding institute.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Institute onboarding error:", err);
+    return NextResponse.json(
+      {
+        error:
+          "Unable to complete institute onboarding. Please verify your details and try again.",
+      },
+      { status: 500 },
+    );
   }
 }

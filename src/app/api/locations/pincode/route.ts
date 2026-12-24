@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCountryCodeByName, lookupSeededPincode } from "@/lib/locations";
+import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 
 interface IndiaPostResponse {
   Status?: string;
@@ -35,6 +36,27 @@ export async function GET(req: NextRequest) {
       source: "seeded",
       ...seeded,
     });
+  }
+
+  // Rate-limit outbound postal API lookups to prevent abuse.
+  const clientIp = getClientIp(req);
+  const ipLimit = await consumeRateLimit({
+    key: `ip:pincode:${clientIp}`,
+    maxAttempts: 40,
+    windowSec: 300,
+    lockoutSec: 300,
+  });
+  if (!ipLimit.allowed) {
+    return NextResponse.json(
+      {
+        found: false,
+        error: "Too many pincode lookups. Please try again shortly.",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(ipLimit.retryAfterSec) },
+      },
+    );
   }
 
   // 2. India Post API for 6-digit Indian PIN codes

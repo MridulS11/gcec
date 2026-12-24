@@ -118,7 +118,16 @@ export async function PATCH(req: NextRequest) {
   );
   const removedUrls = [...oldUrls].filter((url) => !newUrls.has(url));
   if (removedUrls.length > 0) {
-    await deleteProcessedImageSetsByUrls(removedUrls, ["gcec/institute/"]);
+    const instCode = ctx.institute.instituteCode
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64);
+    if (instCode) {
+      await deleteProcessedImageSetsByUrls(removedUrls, [
+        `gcec/institute/${instCode}/`,
+      ]);
+    }
   }
 
   await recordInstituteActivity({

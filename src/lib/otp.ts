@@ -71,7 +71,7 @@ export async function sendBrevoOtpEmail(
   },
 ) {
   const apiKey = process.env.BREVO_KEY || process.env.BREVO_API_KEY;
-  const senderEmail = process.env.EMAIL_FROM || "mridulsharma119@gmail.com";
+  const senderEmail = process.env.EMAIL_FROM || "noreply@gcec-a2a.example.org";
 
   if (!apiKey) {
     return { sent: false, reason: "BREVO_KEY not configured" };
@@ -107,6 +107,7 @@ export async function sendBrevoOtpEmail(
         htmlContent,
         textContent,
       }),
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!res.ok) {

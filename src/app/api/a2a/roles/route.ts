@@ -92,6 +92,20 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (
+    !ctx.isAuthorized ||
+    (!ctx.isSuperAdmin &&
+      !ctx.permissions.rolesAccess.view &&
+      !ctx.permissions.staff.view)
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const { page, pageSize, offset, pattern, isPaginated } =
     parsePaginationParams(req.nextUrl.searchParams, { defaultPageSize: 10 });
 

@@ -40,6 +40,26 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const clientIp = getClientIp(req);
+  const ipLimit = await consumeRateLimit({
+    key: `ip:captcha-verify:${clientIp}`,
+    maxAttempts: 60,
+    windowSec: 300,
+    lockoutSec: 300,
+  });
+  if (!ipLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many verification attempts. Please try again shortly.",
+        retryAfterSec: ipLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(ipLimit.retryAfterSec) },
+      },
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = VerifySolutionSchema.safeParse(body);
   if (!parsed.success) {

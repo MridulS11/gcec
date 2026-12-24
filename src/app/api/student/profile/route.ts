@@ -23,7 +23,21 @@ const TranscriptSchema = z.object({
   name: z.string().min(1),
   sizeBytes: z.number().int().positive().max(MAX_FILE_BYTES),
   mimeType: z.string().min(1),
-  url: z.string().min(1),
+  url: z
+    .string()
+    .min(1)
+    .refine((val) => {
+      try {
+        const parsed = new URL(val);
+        return (
+          parsed.protocol === "https:" &&
+          parsed.hostname === "res.cloudinary.com" &&
+          /\/(image|raw)\/upload\/.*\/gcec\/student\//i.test(parsed.pathname)
+        );
+      } catch {
+        return false;
+      }
+    }, "Document URL must be a trusted uploaded student asset."),
 });
 
 const SubjectScoringSchema = z.object({
@@ -305,14 +319,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const [{ count }] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(studentSubmissions);
+  const seqRes = await db.execute(
+    sql`SELECT nextval('student_applicant_id_seq')::int AS seq`,
+  );
+  const globalSequence = Number(
+    (seqRes.rows?.[0] as { seq?: number } | undefined)?.seq ?? 1,
+  );
 
   const applicantId = formatApplicantId({
     year: 2026,
     courseCode: "GEN",
-    globalSequence: (count ?? 0) + 1,
+    globalSequence,
   });
 
   const { personal, secondarySchool, graduation, interestedCourses } = parsed.data;

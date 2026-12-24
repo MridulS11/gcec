@@ -122,9 +122,15 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    let upstream = await fetch(signed.primaryUrl, { cache: "no-store" });
+    let upstream = await fetch(signed.primaryUrl, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
     if (!upstream.ok && signed.fallbackUrl) {
-      upstream = await fetch(signed.fallbackUrl, { cache: "no-store" });
+      upstream = await fetch(signed.fallbackUrl, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
     }
     if (!upstream.ok) {
       return NextResponse.json(
