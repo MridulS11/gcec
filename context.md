@@ -223,7 +223,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 
 - **Auth:** `/api/auth/otp/send`, `/api/auth/otp/verify`, `/api/auth/captcha`, `/api/auth/reset-password`, `/api/auth/quick-login`, `/api/auth/logout`, `/api/auth/public-config`, `/api/auth/google/start`, `/api/auth/google/callback`, `/api/auth/authenticator/setup`, `/api/auth/authenticator/verify`, `/api/auth/authenticator/status`, `/api/auth/authenticator/login-verify`, `/api/auth/authenticator/disconnect`
 - **Shared / Media / Utility:** `/api/health`, `/api/currency/rates` (6h cached FX via `open.er-api.com` + fallback), `/api/images/upload` (`POST`/`DELETE`), `/api/invitations/my` (`GET`/`PATCH`), `/api/locations/pincode`, `/api/master-courses`, `/api/institutes/validated`
-- **Shared Helpers (`src/lib/`):** `scholarship-utils.ts` (percentage/flat formatting, annual tuition, clamped concession math), `numeric-input.ts` (plain text decimal/integer sanitizers — zero `type="number"` inputs remain), `currency-rates.ts` (21 currencies + fallback FX rates + `convertCurrency`).
+- **Shared Helpers (`src/lib/`):** `scholarship-utils.ts` (percentage/flat formatting, annual tuition, clamped concession math), `numeric-input.ts` (plain text decimal/integer sanitizers — zero `type="number"` inputs remain), `currency-rates.ts` (21 currencies + fallback FX rates + `convertCurrency`), `quick-login.ts` (fail-closed `ENVIRONMENT=test` gate for quick demo logins).
 - **Student:** `/api/student/profile`, `/api/student/upload`, `/api/student/discover`, `/api/student/institutes`, `/api/student/institutes/[id]`
 - **Institute:** `/api/institute/onboarding`, `/api/institute/profile`, `/api/institute/upload`, `/api/institute/departments`, `/api/institute/courses`, `/api/institute/course-subjects`, `/api/institute/members`, `/api/institute/invitations`, `/api/institute/join-requests`, `/api/institute/roles`, `/api/institute/referred-students`, `/api/institute/activities`
 - **A2A Admin:** `/api/a2a/workspace`, `/api/a2a/students`, `/api/a2a/institutes`, `/api/a2a/scholarships`, `/api/a2a/staff`, `/api/a2a/roles`, `/api/a2a/departments`, `/api/a2a/activities`, `/api/a2a/document`
@@ -232,6 +232,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 
 ## 9. Environment Variables (Names Only — Never Commit Values)
 
+- **Runtime Environment:** `ENVIRONMENT` (`"test"` enables quick demo logins; `"prod"` or unset disables `/api/auth/quick-login` with `403` and hides quick-login UI via `/api/auth/public-config`)
 - **Database:** `DATABASE_URL`
 - **Auth & Crypto:** `AUTH_SECRET`, `TOTP_ENCRYPTION_KEY`
 - **Transactional Email (Brevo):** `BREVO_API_KEY`, `EMAIL_FROM`
@@ -247,3 +248,4 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 2. **Never run `git add -A`:** Unrelated local files exist (`.gitignore`, `eslint.config.mjs`, `tsconfig.json`, `performance-testing/`, `security-audit/`). Always stage only the specific files changed for the task.
 3. **Never call `setState` synchronously inside `useEffect`:** ESLint `react-hooks/set-state-in-effect` is active — use lazy `useState(() => ...)` initializers, `useMemo`, or async callbacks.
 4. **Update `context.md`** after architectural, schema, API, or major feature changes so context stays accurate across sessions.
+5. **Active branch:** Push updates to the `preview` branch only (do not push directly to `main`).

@@ -98,6 +98,7 @@ export default function A2AAdminLoginPage() {
   const [turnstileSiteKey, setTurnstileSiteKey] = useState<string>("");
   const [turnstileToken, setTurnstileToken] = useState<string>("");
   const [turnstileResetKey, setTurnstileResetKey] = useState<number>(0);
+  const [quickLoginEnabled, setQuickLoginEnabled] = useState<boolean>(false);
   const [pendingPortalRedirect, setPendingPortalRedirect] = useState<string | null>(null);
   const [totpChallengeActive, setTotpChallengeActive] = useState<boolean>(false);
 
@@ -105,10 +106,16 @@ export default function A2AAdminLoginPage() {
     let active = true;
     fetch("/api/auth/public-config", { cache: "no-store" })
       .then((r) => r.json())
-      .then((data: { turnstileSiteKey?: string | null }) => {
-        if (!active) return;
-        if (data.turnstileSiteKey) setTurnstileSiteKey(data.turnstileSiteKey);
-      })
+      .then(
+        (data: {
+          turnstileSiteKey?: string | null;
+          quickLoginEnabled?: boolean;
+        }) => {
+          if (!active) return;
+          if (data.turnstileSiteKey) setTurnstileSiteKey(data.turnstileSiteKey);
+          setQuickLoginEnabled(Boolean(data.quickLoginEnabled));
+        },
+      )
       .catch(() => {});
     return () => {
       active = false;
@@ -116,6 +123,7 @@ export default function A2AAdminLoginPage() {
   }, []);
 
   async function handleQuickLogin() {
+    if (!quickLoginEnabled) return;
     setQuickLoading(true);
     try {
       const res = await fetch("/api/auth/quick-login", {
@@ -772,19 +780,21 @@ export default function A2AAdminLoginPage() {
             </div>
           )}
 
-          <div className="mt-5 border-t border-slate-800 pt-4">
-            <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Quick Demo Login
-            </p>
-            <button
-              type="button"
-              disabled={quickLoading}
-              onClick={handleQuickLogin}
-              className="mt-2.5 w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
-            >
-              {quickLoading ? "Signing in..." : "Super-Admin (A2A Portal)"}
-            </button>
-          </div>
+          {quickLoginEnabled && (
+            <div className="mt-5 border-t border-slate-800 pt-4">
+              <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Quick Demo Login
+              </p>
+              <button
+                type="button"
+                disabled={quickLoading}
+                onClick={handleQuickLogin}
+                className="mt-2.5 w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+              >
+                {quickLoading ? "Signing in..." : "Super-Admin (A2A Portal)"}
+              </button>
+            </div>
+          )}
         </div>
       </main>
       <AuthenticatorOnboardingModal

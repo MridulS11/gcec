@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 import { getTurnstileSiteKey } from "@/lib/turnstile";
+import { isQuickLoginEnabled } from "@/lib/quick-login";
 
 export async function GET() {
   await connection();
@@ -19,6 +20,7 @@ export async function GET() {
     {
       turnstileSiteKey,
       googleOAuthEnabled: Boolean(googleClientId && googleClientSecret),
+      quickLoginEnabled: isQuickLoginEnabled(),
     },
     { headers: { "Cache-Control": "no-store" } },
   );

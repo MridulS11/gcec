@@ -8,6 +8,7 @@ import {
   signSessionToken,
   type SessionPayload,
 } from "@/lib/demo-session";
+import { isQuickLoginEnabled } from "@/lib/quick-login";
 
 const APPROVED_STUDENT_EMAIL = "approved-student@demo.gcec.org";
 const APPROVED_STUDENT_APPLICANT_ID = "26-DEMO-000001";
@@ -122,6 +123,13 @@ async function ensureApprovedDemoStudent() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isQuickLoginEnabled()) {
+    return NextResponse.json(
+      { error: "Quick login is disabled in this environment." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = QuickLoginSchema.safeParse(body);
   if (!parsed.success) {

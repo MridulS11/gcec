@@ -112,6 +112,7 @@ export default function LoginPage() {
   const [turnstileToken, setTurnstileToken] = useState<string>("");
   const [turnstileResetKey, setTurnstileResetKey] = useState<number>(0);
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState<boolean>(false);
+  const [quickLoginEnabled, setQuickLoginEnabled] = useState<boolean>(false);
   const [pendingPortalRedirect, setPendingPortalRedirect] = useState<string | null>(null);
   const [totpChallengeActive, setTotpChallengeActive] = useState<boolean>(false);
 
@@ -119,11 +120,18 @@ export default function LoginPage() {
     let active = true;
     fetch("/api/auth/public-config", { cache: "no-store" })
       .then((r) => r.json())
-      .then((data: { turnstileSiteKey?: string | null; googleOAuthEnabled?: boolean }) => {
-        if (!active) return;
-        if (data.turnstileSiteKey) setTurnstileSiteKey(data.turnstileSiteKey);
-        if (data.googleOAuthEnabled) setGoogleOAuthEnabled(true);
-      })
+      .then(
+        (data: {
+          turnstileSiteKey?: string | null;
+          googleOAuthEnabled?: boolean;
+          quickLoginEnabled?: boolean;
+        }) => {
+          if (!active) return;
+          if (data.turnstileSiteKey) setTurnstileSiteKey(data.turnstileSiteKey);
+          if (data.googleOAuthEnabled) setGoogleOAuthEnabled(true);
+          setQuickLoginEnabled(Boolean(data.quickLoginEnabled));
+        },
+      )
       .catch(() => {});
 
     const url = new URL(window.location.href);
@@ -161,6 +169,7 @@ export default function LoginPage() {
   async function handleQuickLogin(
     preset: "STUDENT" | "APPROVED_STUDENT" | "VICE_CHANCELLOR",
   ) {
+    if (!quickLoginEnabled) return;
     setQuickLoading(preset);
     try {
       const trimmedEmail = email.trim();
@@ -818,41 +827,43 @@ export default function LoginPage() {
             </div>
           )}
 
-          <div className="mt-5 border-t border-slate-200 pt-4">
-            <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Quick Demo Login
-            </p>
-            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <button
-                type="button"
-                disabled={quickLoading !== null}
-                onClick={() => handleQuickLogin("STUDENT")}
-                className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-              >
-                {quickLoading === "STUDENT" ? "Signing in..." : "Student"}
-              </button>
-              <button
-                type="button"
-                disabled={quickLoading !== null}
-                onClick={() => handleQuickLogin("APPROVED_STUDENT")}
-                className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
-              >
-                {quickLoading === "APPROVED_STUDENT"
-                  ? "Signing in..."
-                  : "Approved Student"}
-              </button>
-              <button
-                type="button"
-                disabled={quickLoading !== null}
-                onClick={() => handleQuickLogin("VICE_CHANCELLOR")}
-                className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-              >
-                {quickLoading === "VICE_CHANCELLOR"
-                  ? "Signing in..."
-                  : "Vice-Chancellor"}
-              </button>
+          {quickLoginEnabled && (
+            <div className="mt-5 border-t border-slate-200 pt-4">
+              <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Quick Demo Login
+              </p>
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <button
+                  type="button"
+                  disabled={quickLoading !== null}
+                  onClick={() => handleQuickLogin("STUDENT")}
+                  className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                >
+                  {quickLoading === "STUDENT" ? "Signing in..." : "Student"}
+                </button>
+                <button
+                  type="button"
+                  disabled={quickLoading !== null}
+                  onClick={() => handleQuickLogin("APPROVED_STUDENT")}
+                  className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                >
+                  {quickLoading === "APPROVED_STUDENT"
+                    ? "Signing in..."
+                    : "Approved Student"}
+                </button>
+                <button
+                  type="button"
+                  disabled={quickLoading !== null}
+                  onClick={() => handleQuickLogin("VICE_CHANCELLOR")}
+                  className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                >
+                  {quickLoading === "VICE_CHANCELLOR"
+                    ? "Signing in..."
+                    : "Vice-Chancellor"}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </main>
       <AuthenticatorOnboardingModal
