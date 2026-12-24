@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { resolveScriptDbSsl } from "./db-ssl.mjs";
 
 async function main() {
   const connectionString = process.env.DATABASE_URL;
@@ -6,7 +7,10 @@ async function main() {
     throw new Error("DATABASE_URL is not set");
   }
 
-  const pool = new Pool({ connectionString });
+  const pool = new Pool({
+    connectionString,
+    ssl: resolveScriptDbSsl(connectionString),
+  });
   const client = await pool.connect();
 
   try {

@@ -466,6 +466,10 @@ export async function PATCH(req: NextRequest) {
     }
 
     const nextName = parsed.data.name || existingRole.name;
+    const nextDescription =
+      parsed.data.description !== undefined
+        ? parsed.data.description || null
+        : existingRole.description;
     const normalizedPerms = normalizeA2APermissions(
       "CUSTOM",
       parsed.data.permissions,
@@ -473,75 +477,76 @@ export async function PATCH(req: NextRequest) {
     const scopedIds = parsed.data.scopedDepartmentIds;
 
     try {
-      const [updatedRole] = await db
-        .update(a2aRoles)
-        .set({
-          name: nextName,
-          description:
-            parsed.data.description !== undefined
-              ? parsed.data.description || null
-              : existingRole.description,
-          accessLevel: "CUSTOM",
-          permissions: normalizedPerms,
-          scopedDepartmentIds: scopedIds,
-          updatedAt: new Date(),
-        })
-        .where(eq(a2aRoles.id, existingRole.id))
-        .returning();
+      const updatedRole = await db.transaction(async (tx) => {
+        const [roleRow] = await tx
+          .update(a2aRoles)
+          .set({
+            name: nextName,
+            description: nextDescription,
+            accessLevel: "CUSTOM",
+            permissions: normalizedPerms,
+            scopedDepartmentIds: scopedIds,
+            updatedAt: new Date(),
+          })
+          .where(eq(a2aRoles.id, existingRole.id))
+          .returning();
 
-      await db
-        .update(a2aStaffMembers)
-        .set({
-          roleName: nextName,
-          accessLevel: "CUSTOM",
-          isSuperAdmin: false,
-          permissions: normalizedPerms,
-          scopedDepartmentIds: scopedIds,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(a2aStaffMembers.roleId, existingRole.id),
-            eq(a2aStaffMembers.hasCustomAccess, false),
-          ),
-        );
+        await tx
+          .update(a2aStaffMembers)
+          .set({
+            roleName: nextName,
+            accessLevel: "CUSTOM",
+            isSuperAdmin: false,
+            permissions: normalizedPerms,
+            scopedDepartmentIds: scopedIds,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(a2aStaffMembers.roleId, existingRole.id),
+              eq(a2aStaffMembers.hasCustomAccess, false),
+            ),
+          );
 
-      await db
-        .update(a2aStaffMembers)
-        .set({ roleName: nextName, updatedAt: new Date() })
-        .where(
-          and(
-            eq(a2aStaffMembers.roleId, existingRole.id),
-            eq(a2aStaffMembers.hasCustomAccess, true),
-          ),
-        );
+        await tx
+          .update(a2aStaffMembers)
+          .set({ roleName: nextName, updatedAt: new Date() })
+          .where(
+            and(
+              eq(a2aStaffMembers.roleId, existingRole.id),
+              eq(a2aStaffMembers.hasCustomAccess, true),
+            ),
+          );
 
-      await db
-        .update(a2aStaffInvitations)
-        .set({
-          roleName: nextName,
-          accessLevel: parsed.data.accessLevel,
-          permissions: normalizedPerms,
-          scopedDepartmentIds: scopedIds,
-        })
-        .where(
-          and(
-            eq(a2aStaffInvitations.roleId, existingRole.id),
-            eq(a2aStaffInvitations.status, "PENDING"),
-            eq(a2aStaffInvitations.hasCustomAccess, false),
-          ),
-        );
+        await tx
+          .update(a2aStaffInvitations)
+          .set({
+            roleName: nextName,
+            accessLevel: "CUSTOM",
+            permissions: normalizedPerms,
+            scopedDepartmentIds: scopedIds,
+          })
+          .where(
+            and(
+              eq(a2aStaffInvitations.roleId, existingRole.id),
+              eq(a2aStaffInvitations.status, "PENDING"),
+              eq(a2aStaffInvitations.hasCustomAccess, false),
+            ),
+          );
 
-      await db
-        .update(a2aStaffInvitations)
-        .set({ roleName: nextName })
-        .where(
-          and(
-            eq(a2aStaffInvitations.roleId, existingRole.id),
-            eq(a2aStaffInvitations.status, "PENDING"),
-            eq(a2aStaffInvitations.hasCustomAccess, true),
-          ),
-        );
+        await tx
+          .update(a2aStaffInvitations)
+          .set({ roleName: nextName })
+          .where(
+            and(
+              eq(a2aStaffInvitations.roleId, existingRole.id),
+              eq(a2aStaffInvitations.status, "PENDING"),
+              eq(a2aStaffInvitations.hasCustomAccess, true),
+            ),
+          );
+
+        return roleRow;
+      });
 
       await recordA2AActivity({
         actorEmail: session.email,

@@ -3,7 +3,7 @@ import { lt } from "drizzle-orm";
 import { db } from "@/db";
 import { captchaUsedNonces } from "@/db/schema";
 
-const DEFAULT_DIFFICULTY = 3; // hex digest starts with "000" (~30-100ms in browser WebCrypto)
+const DEFAULT_DIFFICULTY = 4; // hex digest starts with "0000" (~65,536 hashes)
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const VERIFIED_TTL_MS = 3 * 60 * 1000;
 

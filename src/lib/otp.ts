@@ -226,7 +226,10 @@ export async function requestOtp(params: {
     existingMeta?.lockedUntil && now >= existingMeta.lockedUntil,
   );
   const hasActiveRow = Boolean(
-    existingRow && !existingRow.used && !isExpiredLockout,
+    existingRow &&
+      !existingRow.used &&
+      !isExpiredLockout &&
+      existingRow.expiresAt.getTime() > now,
   );
 
   // Universal cooldown applies to BOTH resend and fresh non-resend requests

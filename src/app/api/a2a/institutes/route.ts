@@ -14,61 +14,6 @@ import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 import { deleteProcessedImageSetsByUrls } from "@/lib/cloudinary";
 import { extractSectionImageUrls } from "@/lib/institute-sections";
 
-async function ensureSeedInstitutes() {
-  const existing = await db.select().from(institutes).limit(1);
-  if (existing.length > 0) return;
-
-  await db.insert(institutes).values([
-    {
-      instituteCode: "PC-USCASA-26",
-      shortTag: "PC",
-      name: "Princeton College",
-      ownerEmail: "vc@pc-uscasa-26.edu",
-      officialName: "Dr. Elena Vance",
-      website: "https://princetoncollege.example.edu",
-      address: "100 Capitol Mall, Sacramento, CA",
-      countryCode: "US",
-      stateCode: "CA",
-      cityCode: "SA",
-      academicYear: 26,
-      validationStatus: "VALIDATED",
-      documents: [
-        {
-          name: "State_Charter_Accreditation.pdf",
-          sizeBytes: 1245000,
-          mimeType: "application/pdf",
-          url: "verified://gcec/institutes/State_Charter_Accreditation.pdf",
-        },
-      ],
-      validatedAt: new Date(),
-      isActive: true,
-    },
-    {
-      instituteCode: "IITD-INDLDL-26",
-      shortTag: "IITD",
-      name: "Delhi Institute of Technology",
-      ownerEmail: "registrar@dit.example.ac.in",
-      officialName: "Prof. R. K. Verma",
-      website: "https://dit.example.ac.in",
-      address: "Hauz Khas, New Delhi",
-      countryCode: "IN",
-      stateCode: "DL",
-      cityCode: "DL",
-      academicYear: 26,
-      validationStatus: "PENDING_VALIDATION",
-      documents: [
-        {
-          name: "UGC_Recognition_Certificate.pdf",
-          sizeBytes: 2150000,
-          mimeType: "application/pdf",
-          url: "pending-storage://gcec/institutes/UGC_Recognition_Certificate.pdf",
-        },
-      ],
-      isActive: false,
-    },
-  ]);
-}
-
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
   if (!session || session.portal !== "A2A") {
@@ -83,8 +28,6 @@ export async function GET(req: NextRequest) {
   if (!ctx.isSuperAdmin && !ctx.permissions.institutes.view) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-
-  await ensureSeedInstitutes();
 
   const statusParam = req.nextUrl.searchParams.get("status")?.toUpperCase();
   if (statusParam === "PENDING" || statusParam === "VALIDATED") {

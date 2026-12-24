@@ -11,9 +11,23 @@ export interface RateLimitResult {
 }
 
 /**
- * Extracts the best-effort client IP from Vercel/Cloudflare/proxy headers.
+ * Extracts the client IP from trusted proxy headers only.
+ * On Vercel, only `x-vercel-forwarded-for` (set by Vercel Edge) is trusted.
+ * Outside Vercel, honours `TRUSTED_PROXY_HEADER` if configured, or the
+ * rightmost hop of `x-forwarded-for` (closest proxy, not client-spoofable).
  */
 export function getClientIp(req: NextRequest): string {
+  if (process.env.VERCEL === "1") {
+    const vercelIp = req.headers.get("x-vercel-forwarded-for");
+    return vercelIp ? vercelIp.split(",")[0]!.trim() : "unknown";
+  }
+
+  const customHeader = process.env.TRUSTED_PROXY_HEADER?.trim().toLowerCase();
+  if (customHeader) {
+    const val = req.headers.get(customHeader);
+    if (val) return val.split(",")[0]!.trim();
+  }
+
   const vercelIp = req.headers.get("x-vercel-forwarded-for");
   if (vercelIp) return vercelIp.split(",")[0]!.trim();
 
@@ -21,7 +35,10 @@ export function getClientIp(req: NextRequest): string {
   if (cfIp) return cfIp.trim();
 
   const xff = req.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0]!.trim();
+  if (xff) {
+    const parts = xff.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1]!;
+  }
 
   const realIp = req.headers.get("x-real-ip");
   if (realIp) return realIp.trim();

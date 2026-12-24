@@ -13,6 +13,7 @@ import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createTotpLoginChallenge } from "@/lib/totp-challenge";
 import { createDbSession } from "@/lib/session-store";
 import {
+  OTP_RESEND_COOKIE_NAME,
   PASSWORD_RESET_COOKIE_NAME,
   SESSION_COOKIE_NAME,
   TOTP_LOGIN_COOKIE_NAME,
@@ -301,6 +302,13 @@ export async function POST(req: NextRequest) {
     },
     { headers: { "Cache-Control": "no-store" } },
   );
+  res.cookies.set(OTP_RESEND_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
   res.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",

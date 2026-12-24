@@ -10,6 +10,11 @@ import {
 import { requestOtp } from "@/lib/otp";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { validatePasswordStrength } from "@/lib/password-policy";
+import {
+  OTP_RESEND_COOKIE_NAME,
+  signOtpResendToken,
+  verifyOtpResendToken,
+} from "@/lib/demo-session";
 import { getTurnstileSiteKey, verifyTurnstileToken } from "@/lib/turnstile";
 import {
   clearRateLimit,
@@ -112,12 +117,29 @@ export async function POST(req: NextRequest) {
   const userCategory = PORTAL_TO_CATEGORY[portal];
   const portalLabel = PORTAL_LABEL[portal];
 
-  // Cloudflare Turnstile bot protection applies to all non-resend OTP requests when configured
+  // Bind OTP resends to the browser that initiated the original OTP request
+  if (isResend) {
+    const resendToken = verifyOtpResendToken(
+      req.cookies.get(OTP_RESEND_COOKIE_NAME)?.value,
+    );
+    if (
+      !resendToken ||
+      resendToken.email !== email ||
+      resendToken.portal !== portal ||
+      resendToken.purpose !== purpose
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "No active verification session in this browser. Please restart sign-in.",
+        },
+        { status: 400 },
+      );
+    }
+  }
+
+  // Cloudflare Turnstile / PoW CAPTCHA applies to all non-resend OTP requests
   if (!isResend && getTurnstileSiteKey()) {
-    const remoteIp =
-      req.headers.get("cf-connecting-ip") ??
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      null;
     const expectedAction =
       purpose === "SIGNUP"
         ? "signup"
@@ -126,7 +148,7 @@ export async function POST(req: NextRequest) {
           : "login";
     const captchaCheck = await verifyTurnstileToken({
       token: turnstileToken,
-      remoteIp,
+      remoteIp: clientIp,
       expectedAction,
     });
     if (!captchaCheck.ok) {
@@ -160,12 +182,15 @@ export async function POST(req: NextRequest) {
   let passwordHashForPending: string | undefined;
 
   if (purpose === "LOGIN") {
-    const loginFailKey = `login-fail:${portal}:${email}`;
-    const lockState = await isRateLimited(loginFailKey);
+    // Combine IP+account hard limit with a soft per-account progressive delay
+    // so distributed attackers cannot lock out a legitimate user's IP.
+    const ipAcctKey = `login-fail:${portal}:${clientIp}:${email}`;
+    const acctSoftKey = `acct-fail:${portal}:${email}`;
+    const lockState = await isRateLimited(ipAcctKey);
     if (lockState.locked) {
       return NextResponse.json(
         {
-          error: "Too many failed login attempts. Please try again later.",
+          error: "Too many failed login attempts from this network. Please try again later.",
           retryAfterSec: lockState.retryAfterSec,
         },
         {
@@ -183,21 +208,33 @@ export async function POST(req: NextRequest) {
         existingUser ? existingUser.passwordHash : dummyHash!,
       );
       if (!existingUser || !existingUser.isActive || !password || !passwordValid) {
-        const failLimit = await consumeRateLimit({
-          key: loginFailKey,
-          maxAttempts: 5,
-          windowSec: 900,
-          lockoutSec: 900,
-        });
-        if (!failLimit.allowed) {
+        const [ipAcctFail, acctFail] = await Promise.all([
+          consumeRateLimit({
+            key: ipAcctKey,
+            maxAttempts: 5,
+            windowSec: 900,
+            lockoutSec: 900,
+          }),
+          consumeRateLimit({
+            key: acctSoftKey,
+            maxAttempts: 50,
+            windowSec: 900,
+            lockoutSec: 300,
+          }),
+        ]);
+        const delayMs = Math.min(2500, Math.max(0, acctFail.count - 2) * 400);
+        if (delayMs > 0) {
+          await new Promise((r) => setTimeout(r, delayMs));
+        }
+        if (!ipAcctFail.allowed) {
           return NextResponse.json(
             {
-              error: "Too many failed login attempts. Please try again later.",
-              retryAfterSec: failLimit.retryAfterSec,
+              error: "Too many failed login attempts from this network. Please try again later.",
+              retryAfterSec: ipAcctFail.retryAfterSec,
             },
             {
               status: 429,
-              headers: { "Retry-After": String(failLimit.retryAfterSec) },
+              headers: { "Retry-After": String(ipAcctFail.retryAfterSec) },
             },
           );
         }
@@ -206,7 +243,10 @@ export async function POST(req: NextRequest) {
           { status: 401 },
         );
       }
-      await clearRateLimit(loginFailKey);
+      await Promise.all([
+        clearRateLimit(ipAcctKey),
+        clearRateLimit(acctSoftKey),
+      ]);
     }
   } else if (purpose === "RESET_PASSWORD") {
     if (!existingUser || !existingUser.isActive) {
@@ -312,7 +352,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  return NextResponse.json({
+  const res = NextResponse.json({
     ok: true,
     cooldownSec: result.cooldownSec,
     triesUsed: result.triesUsed,
@@ -320,4 +360,16 @@ export async function POST(req: NextRequest) {
     expiresInSec: result.expiresInSec,
     emailSent: result.emailSent,
   });
+  res.cookies.set(
+    OTP_RESEND_COOKIE_NAME,
+    signOtpResendToken({ email, portal, purpose }),
+    {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 600,
+    },
+  );
+  return res;
 }

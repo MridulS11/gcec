@@ -694,25 +694,29 @@ export async function PATCH(req: NextRequest) {
   // Upsert resets status/timestamps so a re-referred student reappears as a fresh
   // REFERRED row at the top of the institute's Referred Students list.
   const now = new Date();
-  for (const { inst, chosenCourse } of plannedReferrals) {
-    await db
-      .insert(studentReferrals)
-      .values({
-        studentId: student.id,
-        instituteId: inst.id,
-        courseId: chosenCourse?.id ?? null,
-        courseCode: chosenCourse?.courseId ?? null,
-        courseTitle: chosenCourse?.title ?? null,
-        scholarshipId: scholarshipRow?.id ?? null,
-        scholarshipTitle: scholarshipRow?.title ?? null,
-        scholarshipPercentage: scholarshipRow?.percentage ?? null,
-        status: "REFERRED",
-        referredByEmail: session.email,
+  const updated = await db.transaction(async (tx) => {
+    const [updatedStudent] = await tx
+      .update(studentSubmissions)
+      .set({
+        referredInstituteId: targetInsts[0].id,
         referredAt: now,
       })
-      .onConflictDoUpdate({
-        target: [studentReferrals.studentId, studentReferrals.instituteId],
-        set: {
+      .where(
+        and(
+          eq(studentSubmissions.id, student.id),
+          eq(studentSubmissions.isValidated, true),
+        ),
+      )
+      .returning();
+
+    if (!updatedStudent) return null;
+
+    for (const { inst, chosenCourse } of plannedReferrals) {
+      await tx
+        .insert(studentReferrals)
+        .values({
+          studentId: student.id,
+          instituteId: inst.id,
           courseId: chosenCourse?.id ?? null,
           courseCode: chosenCourse?.courseId ?? null,
           courseTitle: chosenCourse?.title ?? null,
@@ -722,20 +726,34 @@ export async function PATCH(req: NextRequest) {
           status: "REFERRED",
           referredByEmail: session.email,
           referredAt: now,
-          offeredAt: null,
-          acceptedAt: null,
-        },
-      });
-  }
+        })
+        .onConflictDoUpdate({
+          target: [studentReferrals.studentId, studentReferrals.instituteId],
+          set: {
+            courseId: chosenCourse?.id ?? null,
+            courseCode: chosenCourse?.courseId ?? null,
+            courseTitle: chosenCourse?.title ?? null,
+            scholarshipId: scholarshipRow?.id ?? null,
+            scholarshipTitle: scholarshipRow?.title ?? null,
+            scholarshipPercentage: scholarshipRow?.percentage ?? null,
+            status: "REFERRED",
+            referredByEmail: session.email,
+            referredAt: now,
+            offeredAt: null,
+            acceptedAt: null,
+          },
+        });
+    }
 
-  const [updated] = await db
-    .update(studentSubmissions)
-    .set({
-      referredInstituteId: targetInsts[0].id,
-      referredAt: new Date(),
-    })
-    .where(eq(studentSubmissions.id, student.id))
-    .returning();
+    return updatedStudent;
+  });
+
+  if (!updated) {
+    return NextResponse.json(
+      { error: "Student is no longer validated and cannot be referred." },
+      { status: 409 },
+    );
+  }
 
   await recordA2AActivity({
     actorEmail: session.email,

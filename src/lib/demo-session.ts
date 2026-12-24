@@ -220,3 +220,62 @@ export function verifyTotpLoginToken(
     return null;
   }
 }
+
+export const OTP_RESEND_COOKIE_NAME = "gcec_otp_resend";
+
+export interface OtpResendPayload {
+  purpose: "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
+  portal: "STUDENT" | "INSTITUTE" | "A2A";
+  email: string;
+  exp: number;
+}
+
+/** Signs a short-lived cookie binding OTP resends to the initiating browser. */
+export function signOtpResendToken(params: {
+  email: string;
+  portal: "STUDENT" | "INSTITUTE" | "A2A";
+  purpose: "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
+}): string {
+  const payload: OtpResendPayload = {
+    email: params.email.trim().toLowerCase(),
+    portal: params.portal,
+    purpose: params.purpose,
+    exp: Date.now() + 10 * 60 * 1000,
+  };
+  const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getSecret())
+    .update(`otpresend:${data}`)
+    .digest("base64url");
+  return `${data}.${sig}`;
+}
+
+/** Verifies the browser-bound OTP resend cookie. */
+export function verifyOtpResendToken(
+  token: string | undefined,
+): OtpResendPayload | null {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [data, sig] = parts;
+  const expectedSig = crypto
+    .createHmac("sha256", getSecret())
+    .update(`otpresend:${data}`)
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sig);
+  const expectedBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(data, "base64url").toString("utf8"),
+    ) as OtpResendPayload;
+    if (!parsed.email || !parsed.portal || !parsed.purpose) return null;
+    if (Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}

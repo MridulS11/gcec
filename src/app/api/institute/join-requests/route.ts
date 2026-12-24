@@ -556,49 +556,68 @@ export async function PATCH(req: NextRequest) {
 
   const designation = parsed.data.designation?.trim() || role.name;
 
-  await db
-    .insert(instituteMembers)
-    .values({
-      instituteId: ctx.institute.id,
-      memberCode,
-      roleId: role.id,
-      roleName: role.name,
-      hasCustomAccess: false,
-      email: applicantEmail,
-      fullName: reqRow.applicantName,
-      designation,
-      accessLevel,
-      permissions: effectivePermissions,
-      scopedDepartmentIds: effectiveScopeIds,
-      isCreator: false,
-    })
-    .onConflictDoUpdate({
-      target: [instituteMembers.instituteId, instituteMembers.email],
-      set: {
+  const accepted = await db.transaction(async (tx) => {
+    const [updatedReq] = await tx
+      .update(instituteJoinRequests)
+      .set({
+        status: "ACCEPTED",
+        assignedDepartmentId: dept.id,
+        assignedRoleId: role.id,
+        assignedRoleName: role.name,
+        respondedByEmail: email,
+        respondedAt: now,
+      })
+      .where(
+        and(
+          eq(instituteJoinRequests.id, reqRow.id),
+          eq(instituteJoinRequests.status, "PENDING"),
+        ),
+      )
+      .returning({ id: instituteJoinRequests.id });
+
+    if (!updatedReq) return null;
+
+    await tx
+      .insert(instituteMembers)
+      .values({
+        instituteId: ctx.institute.id,
         memberCode,
         roleId: role.id,
         roleName: role.name,
         hasCustomAccess: false,
+        email: applicantEmail,
         fullName: reqRow.applicantName,
         designation,
         accessLevel,
         permissions: effectivePermissions,
         scopedDepartmentIds: effectiveScopeIds,
-        updatedAt: now,
-      },
-    });
+        isCreator: false,
+      })
+      .onConflictDoUpdate({
+        target: [instituteMembers.instituteId, instituteMembers.email],
+        set: {
+          memberCode,
+          roleId: role.id,
+          roleName: role.name,
+          hasCustomAccess: false,
+          fullName: reqRow.applicantName,
+          designation,
+          accessLevel,
+          permissions: effectivePermissions,
+          scopedDepartmentIds: effectiveScopeIds,
+          updatedAt: now,
+        },
+      });
 
-  await db
-    .update(instituteJoinRequests)
-    .set({
-      status: "ACCEPTED",
-      assignedDepartmentId: dept.id,
-      assignedRoleId: role.id,
-      assignedRoleName: role.name,
-      respondedByEmail: email,
-      respondedAt: now,
-    })
-    .where(eq(instituteJoinRequests.id, reqRow.id));
+    return updatedReq;
+  });
+
+  if (!accepted) {
+    return NextResponse.json(
+      { error: "Joining request was already processed." },
+      { status: 409 },
+    );
+  }
 
   await recordInstituteActivity({
     instituteId: ctx.institute.id,

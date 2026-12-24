@@ -10,6 +10,20 @@ const globalForDb = globalThis as unknown as {
 const connectionString = process.env.DATABASE_URL;
 const isSupabase = connectionString?.includes("supabase") ?? false;
 
+function isLocalPostgresUrl(url?: string): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.hostname === "localhost" ||
+      parsed.hostname === "127.0.0.1" ||
+      parsed.hostname === "::1"
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Accepts PEM (with literal or escaped newlines), base64-encoded PEM, or bare DER base64. */
 function normalizeCaCert(raw?: string): string | undefined {
   const trimmed = raw?.trim();
@@ -27,10 +41,12 @@ function normalizeCaCert(raw?: string): string | undefined {
   return `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----\n`;
 }
 
-const supabaseCaCert = normalizeCaCert(process.env.DATABASE_CA_CERT);
+const databaseCaCert = normalizeCaCert(process.env.DATABASE_CA_CERT);
+const isLocalDb = isLocalPostgresUrl(connectionString);
 
 // Supabase Session Pooler enforces a strict client cap in session mode,
 // so keep max=1 per serverless/worker instance and recycle idle sockets quickly.
+// Verify TLS certificates for every non-local Postgres connection.
 const pool =
   globalForDb.pool ??
   new Pool({
@@ -39,12 +55,12 @@ const pool =
     idleTimeoutMillis: 1000,
     connectionTimeoutMillis: 10000,
     allowExitOnIdle: true,
-    ssl: isSupabase
-      ? {
+    ssl: isLocalDb
+      ? undefined
+      : {
           rejectUnauthorized: true,
-          ...(supabaseCaCert ? { ca: supabaseCaCert } : {}),
-        }
-      : undefined,
+          ...(databaseCaCert ? { ca: databaseCaCert } : {}),
+        },
   });
 
 if (!globalForDb.pool) {

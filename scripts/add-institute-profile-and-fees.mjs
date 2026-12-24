@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { resolveScriptDbSsl } from "./db-ssl.mjs";
 
 async function main() {
   try {
@@ -12,10 +13,9 @@ async function main() {
     throw new Error("DATABASE_URL is not set");
   }
 
-  const isSupabase = connectionString.includes("supabase");
   const pool = new Pool({
     connectionString,
-    ssl: isSupabase ? { rejectUnauthorized: false } : undefined,
+    ssl: resolveScriptDbSsl(connectionString),
   });
   const client = await pool.connect();
 
