@@ -9,7 +9,7 @@ export async function verifyTurnstileToken(params: {
   remoteIp?: string | null;
   expectedAction?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
-  return verifyCustomCaptchaToken({
+  return await verifyCustomCaptchaToken({
     token: params.token,
     expectedAction: params.expectedAction,
   });

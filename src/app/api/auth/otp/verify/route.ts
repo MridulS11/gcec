@@ -11,6 +11,7 @@ import { verifyOtp } from "@/lib/otp";
 import { getTurnstileSiteKey, verifyTurnstileToken } from "@/lib/turnstile";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createTotpLoginChallenge } from "@/lib/totp-challenge";
+import { createDbSession } from "@/lib/session-store";
 import {
   PASSWORD_RESET_COOKIE_NAME,
   SESSION_COOKIE_NAME,
@@ -276,8 +277,14 @@ export async function POST(req: NextRequest) {
     return res;
   }
 
+  const sid = await createDbSession({
+    dbUserId: dbUser.id,
+    portal: pendingSession.portal,
+    role: pendingSession.role,
+  });
   const token = signSessionToken({
     userId: `user-${dbUser.id}`,
+    sid,
     name: dbUser.fullName,
     email,
     portal: pendingSession.portal,

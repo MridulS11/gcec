@@ -1,11 +1,11 @@
 import crypto from "crypto";
+import { lt } from "drizzle-orm";
+import { db } from "@/db";
+import { captchaUsedNonces } from "@/db/schema";
 
 const DEFAULT_DIFFICULTY = 3; // hex digest starts with "000" (~30-100ms in browser WebCrypto)
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const VERIFIED_TTL_MS = 3 * 60 * 1000;
-
-// In-memory replay guard storing consumed nonces until their expiry timestamp.
-const usedNonces = new Map<string, number>();
 
 function getCaptchaSecret(): string {
   const secret = process.env.AUTH_SECRET?.trim();
@@ -48,12 +48,6 @@ function verifySignedPayload(token: unknown): Record<string, unknown> | null {
     return parsed && typeof parsed === "object" ? parsed : null;
   } catch {
     return null;
-  }
-}
-
-function pruneUsedNonces(now: number) {
-  for (const [nonce, exp] of usedNonces.entries()) {
-    if (exp <= now) usedNonces.delete(nonce);
   }
 }
 
@@ -140,13 +134,11 @@ export function verifyCustomCaptchaSolution(params: {
   return { ok: true, verifiedToken };
 }
 
-export function verifyCustomCaptchaToken(params: {
+export async function verifyCustomCaptchaToken(params: {
   token: unknown;
   expectedAction?: string;
-}): { ok: true } | { ok: false; error: string } {
+}): Promise<{ ok: true } | { ok: false; error: string }> {
   const now = Date.now();
-  pruneUsedNonces(now);
-
   const payload = verifySignedPayload(params.token);
   if (!payload || payload.kind !== "verified") {
     return {
@@ -171,13 +163,6 @@ export function verifyCustomCaptchaToken(params: {
     };
   }
 
-  if (usedNonces.has(nonce)) {
-    return {
-      ok: false,
-      error: "Verification token already used. Please retry.",
-    };
-  }
-
   if (
     params.expectedAction &&
     typeof payload.action === "string" &&
@@ -189,6 +174,24 @@ export function verifyCustomCaptchaToken(params: {
     };
   }
 
-  usedNonces.set(nonce, exp);
+  // Purge expired nonces and atomically claim this nonce in Postgres so
+  // replay protection holds across all serverless instances.
+  await db
+    .delete(captchaUsedNonces)
+    .where(lt(captchaUsedNonces.expiresAt, new Date(now)));
+
+  const [claimed] = await db
+    .insert(captchaUsedNonces)
+    .values({ nonce, expiresAt: new Date(exp) })
+    .onConflictDoNothing()
+    .returning({ nonce: captchaUsedNonces.nonce });
+
+  if (!claimed) {
+    return {
+      ok: false,
+      error: "Verification token already used. Please retry.",
+    };
+  }
+
   return { ok: true };
 }

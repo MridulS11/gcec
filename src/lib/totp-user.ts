@@ -45,11 +45,12 @@ export async function resolveSessionDbUser(
   if (!opts?.createIfDemoMissing) return null;
 
   const randomPassword = crypto.randomBytes(24).toString("hex");
+  const passwordHash = await hashPassword(randomPassword);
   const [inserted] = await db
     .insert(users)
     .values({
       email,
-      passwordHash: hashPassword(randomPassword),
+      passwordHash,
       fullName: session.name || email.split("@")[0] || "User",
       userCategory,
       isEmailVerified: true,

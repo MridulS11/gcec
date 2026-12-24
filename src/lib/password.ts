@@ -1,20 +1,27 @@
 import crypto from "crypto";
+import { promisify } from "util";
+
+const scryptAsync = promisify(crypto.scrypt);
 
 /**
- * Hashes a plaintext password using Node's built-in scrypt KDF with a unique
- * 16-byte random salt. Stored as `<saltHex>:<derivedKeyHex>`.
+ * Hashes a plaintext password asynchronously using Node's built-in scrypt KDF
+ * with a unique 16-byte random salt so the event loop is never blocked.
+ * Stored as `<saltHex>:<derivedKeyHex>`.
  */
-export function hashPassword(password: string): string {
+export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${derived}`;
+  const derived = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${salt}:${derived.toString("hex")}`;
 }
 
 /**
- * Verifies a plaintext password against a `<salt>:<hash>` string using
- * constant-time comparison (`timingSafeEqual`) to prevent timing attacks.
+ * Verifies a plaintext password asynchronously against a `<salt>:<hash>` string
+ * using constant-time comparison (`timingSafeEqual`) to prevent timing attacks.
  */
-export function verifyPassword(password: string, storedHash: string): boolean {
+export async function verifyPassword(
+  password: string,
+  storedHash: string,
+): Promise<boolean> {
   const parts = storedHash.split(":");
   if (parts.length !== 2) return false;
   const [salt, keyHex] = parts;
@@ -22,7 +29,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 
   try {
     const keyBuf = Buffer.from(keyHex, "hex");
-    const derivedBuf = crypto.scryptSync(password, salt, 64);
+    const derivedBuf = (await scryptAsync(password, salt, 64)) as Buffer;
     if (keyBuf.length !== derivedBuf.length) return false;
     return crypto.timingSafeEqual(keyBuf, derivedBuf);
   } catch {

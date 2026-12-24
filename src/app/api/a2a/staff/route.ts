@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revokeSessionsByEmail } from "@/lib/session-store";
 import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -352,6 +353,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   await db.delete(a2aStaffMembers).where(eq(a2aStaffMembers.id, target.id));
+  await revokeSessionsByEmail(targetEmail, "A2A_STAFF");
 
   await db
     .update(a2aStaffInvitations)

@@ -4,6 +4,8 @@ import {
   getMissingCloudinaryVars,
   uploadToGcecCloudinary,
 } from "@/lib/cloudinary";
+import { detectFileMimeFromMagicBytes } from "@/lib/file-magic";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_TYPES = new Set([
@@ -17,6 +19,25 @@ export async function POST(req: NextRequest) {
   const session = await getServerSession();
   if (!session || session.portal !== "INSTITUTE") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const uploadLimit = await consumeRateLimit({
+    key: `user:inst-upload:${session.userId}`,
+    maxAttempts: 30,
+    windowSec: 900,
+    lockoutSec: 900,
+  });
+  if (!uploadLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many file uploads. Please try again later.",
+        retryAfterSec: uploadLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(uploadLimit.retryAfterSec) },
+      },
+    );
   }
 
   const formData = await req.formData().catch(() => null);
@@ -33,9 +54,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!ALLOWED_TYPES.has(file.type)) {
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const detectedMime = detectFileMimeFromMagicBytes(buffer);
+  if (!detectedMime || !ALLOWED_TYPES.has(detectedMime)) {
     return NextResponse.json(
-      { error: "Only PDF, JPG, PNG, or WEBP documents are allowed." },
+      { error: "Only real PDF, JPG, PNG, or WEBP documents are allowed." },
       { status: 400 },
     );
   }
@@ -52,9 +75,8 @@ export async function POST(req: NextRequest) {
 
   let url: string;
   try {
-    const arrayBuf = await file.arrayBuffer();
-    const base64 = Buffer.from(arrayBuf).toString("base64");
-    const dataUri = `data:${file.type};base64,${base64}`;
+    const base64 = buffer.toString("base64");
+    const dataUri = `data:${detectedMime};base64,${base64}`;
     const uploaded = await uploadToGcecCloudinary(dataUri, {
       subFolder: "institute",
       resourceType: "auto",
@@ -75,7 +97,7 @@ export async function POST(req: NextRequest) {
     document: {
       name: file.name,
       sizeBytes: file.size,
-      mimeType: file.type,
+      mimeType: detectedMime,
       url,
     },
   });

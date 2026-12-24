@@ -18,8 +18,14 @@ import {
   isRateLimited,
 } from "@/lib/rate-limit";
 
-// Constant dummy hash used to equalize scrypt timing when an email doesn't exist.
-const DUMMY_PASSWORD_HASH = hashPassword("dummy-timing-equalizer-password");
+// Cached lazy dummy hash used to equalize async scrypt timing when an email doesn't exist.
+let dummyPasswordHashPromise: Promise<string> | null = null;
+function getDummyPasswordHash(): Promise<string> {
+  if (!dummyPasswordHashPromise) {
+    dummyPasswordHashPromise = hashPassword("dummy-timing-equalizer-password");
+  }
+  return dummyPasswordHashPromise;
+}
 
 const SendOtpSchema = z.object({
   email: z.string().email(),
@@ -170,10 +176,11 @@ export async function POST(req: NextRequest) {
     }
 
     if (!isResend) {
-      // Always execute scrypt verification to prevent timing-based email enumeration.
-      const passwordValid = verifyPassword(
+      // Always execute async scrypt verification to prevent timing-based email enumeration.
+      const dummyHash = existingUser ? null : await getDummyPasswordHash();
+      const passwordValid = await verifyPassword(
         password ?? "",
-        existingUser ? existingUser.passwordHash : DUMMY_PASSWORD_HASH,
+        existingUser ? existingUser.passwordHash : dummyHash!,
       );
       if (!existingUser || !existingUser.isActive || !password || !passwordValid) {
         const failLimit = await consumeRateLimit({
@@ -254,16 +261,18 @@ export async function POST(req: NextRequest) {
           { status: 400 },
         );
       }
-      passwordHashForPending = hashPassword(password!);
+      passwordHashForPending = await hashPassword(password!);
     }
   }
 
+  // Always assign fixed non-privileged portal role defaults. Actual A2A/Institute
+  // roles and permissions are resolved strictly from DB records, never client input.
   const role =
     portal === "STUDENT"
       ? "APPLICANT"
       : portal === "INSTITUTE"
-        ? department || "INSTITUTE_STAFF"
-        : department || "A2A_STAFF";
+        ? "INSTITUTE_STAFF"
+        : "A2A_STAFF";
 
   const organizationLabel =
     portal === "STUDENT"

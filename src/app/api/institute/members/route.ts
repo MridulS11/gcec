@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revokeSessionsByEmail } from "@/lib/session-store";
 import {
   and,
   count,
@@ -299,6 +300,7 @@ export async function DELETE(req: NextRequest) {
         eq(instituteMembers.instituteId, ctx.institute.id),
       ),
     );
+  await revokeSessionsByEmail(targetEmail, "INSTITUTE_STAFF");
 
   // Mark ACCEPTED/PENDING invitations for this email as REMOVED so sync won't re-add them
   await db

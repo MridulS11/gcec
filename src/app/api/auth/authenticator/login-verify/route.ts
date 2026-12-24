@@ -17,6 +17,7 @@ import {
   isRateLimited,
 } from "@/lib/rate-limit";
 import { claimTotpTimeStep } from "@/lib/totp-challenge";
+import { createDbSession } from "@/lib/session-store";
 
 const MAX_TOTP_CHALLENGE_ATTEMPTS = 5;
 
@@ -226,8 +227,14 @@ export async function POST(req: NextRequest) {
 
   await clearRateLimit(userFailKey);
 
+  const sid = await createDbSession({
+    dbUserId: dbUser.id,
+    portal: payload.portal,
+    role: payload.role,
+  });
   const sessionToken = signSessionToken({
     userId: `user-${dbUser.id}`,
+    sid,
     name: dbUser.fullName,
     email: payload.email,
     portal: payload.portal,

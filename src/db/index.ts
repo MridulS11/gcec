@@ -20,7 +20,14 @@ const pool =
     idleTimeoutMillis: 1000,
     connectionTimeoutMillis: 10000,
     allowExitOnIdle: true,
-    ssl: isSupabase ? { rejectUnauthorized: false } : undefined,
+    ssl: isSupabase
+      ? {
+          rejectUnauthorized: true,
+          ...(process.env.DATABASE_CA_CERT
+            ? { ca: process.env.DATABASE_CA_CERT.replace(/\\n/g, "\n") }
+            : {}),
+        }
+      : undefined,
   });
 
 if (!globalForDb.pool) {

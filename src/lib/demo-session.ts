@@ -1,9 +1,11 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { isDbSessionActive } from "./session-store";
 
 /** Authenticated session claims encoded inside the signed `gcec_session` cookie. */
 export interface SessionPayload {
   userId: string;
+  sid?: string;
   name: string;
   email: string;
   portal: "STUDENT" | "INSTITUTE" | "A2A";
@@ -69,10 +71,26 @@ export function verifySessionToken(token: string | undefined): SessionPayload | 
   }
 }
 
-/** Reads and verifies the current portal session from Next.js request cookies. */
+/**
+ * Reads and verifies the current portal session from Next.js request cookies.
+ * For real DB-backed users (`user-<id>`), also verifies the session row is still
+ * active and unrevoked in Postgres and the user has not been deactivated.
+ */
 export async function getServerSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
-  return verifySessionToken(cookieStore.get(COOKIE_NAME)?.value);
+  const payload = verifySessionToken(cookieStore.get(COOKIE_NAME)?.value);
+  if (!payload) return null;
+
+  if (payload.userId.startsWith("user-")) {
+    const dbUserId = Number(payload.userId.slice(5));
+    if (!Number.isInteger(dbUserId) || dbUserId <= 0 || !payload.sid) {
+      return null;
+    }
+    const active = await isDbSessionActive(payload.sid, dbUserId);
+    if (!active) return null;
+  }
+
+  return payload;
 }
 
 export const SESSION_COOKIE_NAME = COOKIE_NAME;

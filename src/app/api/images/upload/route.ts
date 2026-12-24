@@ -13,6 +13,9 @@ import {
   getMissingCloudinaryVars,
   uploadProcessedImageSet,
 } from "@/lib/cloudinary";
+import { isInstituteTopAdmin, resolveInstituteContext } from "@/lib/institute-rbac";
+import { detectFileMimeFromMagicBytes } from "@/lib/file-magic";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -128,9 +131,7 @@ async function resolveUploaderIdentity(
   }
 }
 
-async function fileToDataUri(file: File | Blob, fallbackMime: string): Promise<string> {
-  const buf = Buffer.from(await file.arrayBuffer());
-  const mime = file.type && ALLOWED_IMAGE_TYPES.has(file.type) ? file.type : fallbackMime;
+async function bufferToDataUri(buf: Buffer, mime: string): Promise<string> {
   return `data:${mime};base64,${buf.toString("base64")}`;
 }
 
@@ -138,6 +139,25 @@ export async function POST(req: NextRequest) {
   const session = await getServerSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const uploadLimit = await consumeRateLimit({
+    key: `user:img-upload:${session.userId}`,
+    maxAttempts: 40,
+    windowSec: 900,
+    lockoutSec: 900,
+  });
+  if (!uploadLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many image uploads. Please try again later.",
+        retryAfterSec: uploadLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(uploadLimit.retryAfterSec) },
+      },
+    );
   }
 
   const formData = await req.formData().catch(() => null);
@@ -190,6 +210,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const [originalBuf, processedBuf] = await Promise.all([
+    original.arrayBuffer().then((b) => Buffer.from(b)),
+    processed.arrayBuffer().then((b) => Buffer.from(b)),
+  ]);
+  const detectedOriginalMime = detectFileMimeFromMagicBytes(originalBuf);
+  const detectedProcessedMime = detectFileMimeFromMagicBytes(processedBuf);
+  if (
+    !detectedOriginalMime ||
+    !ALLOWED_IMAGE_TYPES.has(detectedOriginalMime) ||
+    !detectedProcessedMime ||
+    !ALLOWED_IMAGE_TYPES.has(detectedProcessedMime)
+  ) {
+    return NextResponse.json(
+      { error: "Invalid image file content. Only real JPG, PNG, or WEBP files are allowed." },
+      { status: 400 },
+    );
+  }
+
   const missing = getMissingCloudinaryVars();
   if (missing.length > 0) {
     return NextResponse.json(
@@ -204,8 +242,8 @@ export async function POST(req: NextRequest) {
     const [{ scope, uploaderId }, originalDataUri, processedDataUri] =
       await Promise.all([
         resolveUploaderIdentity(session.portal, slot, session.email, session.userId),
-        fileToDataUri(original, original.type),
-        fileToDataUri(processed, "image/webp"),
+        bufferToDataUri(originalBuf, detectedOriginalMime),
+        bufferToDataUri(processedBuf, detectedProcessedMime),
       ]);
 
     const result = await uploadProcessedImageSet({
@@ -271,13 +309,58 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ ok: true, deleted: [], skipped: true });
   }
 
-  const allowedByPortal: Record<string, string[]> = {
-    STUDENT: ["gcec/student/"],
-    INSTITUTE: ["gcec/institute/", "gcec/staff/"],
-    A2A: ["gcec/"],
-  };
-  const allowedPrefixes = allowedByPortal[session.portal];
-  if (!allowedPrefixes) {
+  // Scope deletion strictly to the authenticated caller's own folder prefix(es)
+  // so users cannot delete other students', institutes', or staff members' assets.
+  const fallbackId = sanitizeFolderId(
+    session.userId || session.email.trim().toLowerCase().split("@")[0] || "user",
+  );
+  const allowedPrefixes: string[] = [];
+
+  if (session.portal === "STUDENT") {
+    const identity = await resolveUploaderIdentity(
+      "STUDENT",
+      "student_photo",
+      session.email,
+      session.userId,
+    );
+    allowedPrefixes.push(`gcec/student/${identity.uploaderId}/`);
+    if (fallbackId !== identity.uploaderId) {
+      allowedPrefixes.push(`gcec/student/${fallbackId}/`);
+    }
+  } else if (session.portal === "INSTITUTE") {
+    const staffIdentity = await resolveUploaderIdentity(
+      "INSTITUTE",
+      "staff_photo",
+      session.email,
+      session.userId,
+    );
+    allowedPrefixes.push(`gcec/staff/${staffIdentity.uploaderId}/`);
+    if (fallbackId !== staffIdentity.uploaderId) {
+      allowedPrefixes.push(`gcec/staff/${fallbackId}/`);
+    }
+
+    const instCtx = await resolveInstituteContext(session.email).catch(() => null);
+    if (
+      instCtx &&
+      (isInstituteTopAdmin(instCtx) ||
+        instCtx.isSuperAdmin ||
+        instCtx.permissions.courses.manage)
+    ) {
+      const instCode = sanitizeFolderId(instCtx.institute.instituteCode);
+      allowedPrefixes.push(`gcec/institute/${instCode}/`);
+    }
+  } else if (session.portal === "A2A") {
+    const staffIdentity = await resolveUploaderIdentity(
+      "A2A",
+      "staff_photo",
+      session.email,
+      session.userId,
+    );
+    allowedPrefixes.push(`gcec/staff/${staffIdentity.uploaderId}/`);
+    if (fallbackId !== staffIdentity.uploaderId) {
+      allowedPrefixes.push(`gcec/staff/${fallbackId}/`);
+    }
+  } else {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

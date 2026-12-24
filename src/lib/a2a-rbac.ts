@@ -327,9 +327,9 @@ export async function resolveA2AContext(
     };
   }
 
-  // Auto-provision primary A2A Super-Admin login or session super-admin
-  const isDefaultSuperAdmin =
-    email === "superadmin@gcec.gov.in" || sessionRole === "SUPER_ADMIN";
+  // Auto-provision primary A2A Super-Admin login strictly by canonical DB email
+  // (never trust a client-supplied or session-embedded role claim).
+  const isDefaultSuperAdmin = email === "superadmin@gcec.gov.in";
 
   if (isDefaultSuperAdmin) {
     const staffCode = await generateNextA2AStaffCode();

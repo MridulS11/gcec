@@ -120,6 +120,18 @@ export const authRateLimits = pgTable(
   (t) => [index("auth_rate_limits_updated_idx").on(t.updatedAt)],
 );
 
+export const captchaUsedNonces = pgTable(
+  "captcha_used_nonces",
+  {
+    nonce: text("nonce").primaryKey(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("captcha_used_nonces_expires_idx").on(t.expiresAt)],
+);
+
 export const a2aDepartments = pgTable(
   "a2a_departments",
   {

@@ -10,6 +10,7 @@ import {
 import { hashPassword } from "@/lib/password";
 import { validatePasswordStrength } from "@/lib/password-policy";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
+import { revokeAllUserSessions } from "@/lib/session-store";
 
 const ResetPasswordSchema = z.object({
   newPassword: z.string().min(1),
@@ -66,10 +67,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const passwordHash = await hashPassword(parsed.data.newPassword);
   const [updatedUser] = await db
     .update(users)
     .set({
-      passwordHash: hashPassword(parsed.data.newPassword),
+      passwordHash,
       isEmailVerified: true,
       updatedAt: new Date(),
     })
@@ -88,6 +90,9 @@ export async function POST(req: NextRequest) {
       { status: 403 },
     );
   }
+
+  // Immediately revoke all existing sessions after a password reset.
+  await revokeAllUserSessions(updatedUser.id);
 
   const res = NextResponse.json(
     { ok: true },

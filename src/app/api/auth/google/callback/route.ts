@@ -11,6 +11,7 @@ import {
   signTotpLoginToken,
 } from "@/lib/demo-session";
 import { createTotpLoginChallenge } from "@/lib/totp-challenge";
+import { createDbSession } from "@/lib/session-store";
 
 const OAUTH_STATE_COOKIE = "gcec_google_oauth_state";
 
@@ -156,7 +157,7 @@ export async function GET(req: NextRequest) {
       .insert(users)
       .values({
         email,
-        passwordHash: hashPassword(randomPassword),
+        passwordHash: await hashPassword(randomPassword),
         fullName,
         userCategory: "APPLICANT",
         isEmailVerified: true,
@@ -204,8 +205,14 @@ export async function GET(req: NextRequest) {
     return mfaRes;
   }
 
+  const sid = await createDbSession({
+    dbUserId: dbUser.id,
+    portal: "STUDENT",
+    role: "APPLICANT",
+  });
   const sessionToken = signSessionToken({
     userId: `user-${dbUser.id}`,
+    sid,
     name: dbUser.fullName,
     email,
     portal: "STUDENT",

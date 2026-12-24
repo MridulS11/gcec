@@ -1,8 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { studentReferrals, studentSubmissions } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { resolveA2AContext } from "@/lib/a2a-rbac";
 import { resolveInstituteContext } from "@/lib/institute-rbac";
 import { getSignedCloudinaryDownloadUrl } from "@/lib/cloudinary";
+
+function normalizeAssetUrl(url: string): string {
+  return url.trim().split("?")[0]!.split("#")[0]!;
+}
+
+function collectUrlsFromValue(value: unknown, out: Set<string>): void {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+      out.add(normalizeAssetUrl(trimmed));
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectUrlsFromValue(item, out);
+    return;
+  }
+  if (value && typeof value === "object") {
+    for (const v of Object.values(value as Record<string, unknown>)) {
+      collectUrlsFromValue(v, out);
+    }
+  }
+}
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
@@ -40,6 +66,48 @@ export async function GET(req: NextRequest) {
       if (!/\/gcec\/student\//i.test(rawUrl)) {
         return NextResponse.json(
           { error: "Institutes may only access student academic documents." },
+          { status: 403 },
+        );
+      }
+
+      // Enforce referral ownership: an institute may only proxy documents
+      // belonging to students actually referred to that institute.
+      const [referredRows, legacyRows] = await Promise.all([
+        db
+          .select({
+            photoUrl: studentSubmissions.photoUrl,
+            personalInfo: studentSubmissions.personalInfo,
+            meritCredentials: studentSubmissions.meritCredentials,
+            educationalInfo: studentSubmissions.educationalInfo,
+          })
+          .from(studentReferrals)
+          .innerJoin(
+            studentSubmissions,
+            eq(studentReferrals.studentId, studentSubmissions.id),
+          )
+          .where(eq(studentReferrals.instituteId, instCtx.institute.id)),
+        db
+          .select({
+            photoUrl: studentSubmissions.photoUrl,
+            personalInfo: studentSubmissions.personalInfo,
+            meritCredentials: studentSubmissions.meritCredentials,
+            educationalInfo: studentSubmissions.educationalInfo,
+          })
+          .from(studentSubmissions)
+          .where(eq(studentSubmissions.referredInstituteId, instCtx.institute.id)),
+      ]);
+
+      const allowedUrls = new Set<string>();
+      for (const row of [...referredRows, ...legacyRows]) {
+        collectUrlsFromValue(row.photoUrl, allowedUrls);
+        collectUrlsFromValue(row.personalInfo, allowedUrls);
+        collectUrlsFromValue(row.meritCredentials, allowedUrls);
+        collectUrlsFromValue(row.educationalInfo, allowedUrls);
+      }
+
+      if (!allowedUrls.has(normalizeAssetUrl(rawUrl))) {
+        return NextResponse.json(
+          { error: "You may only access documents of students referred to your institute." },
           { status: 403 },
         );
       }
