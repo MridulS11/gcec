@@ -8,11 +8,11 @@ const VERIFIED_TTL_MS = 3 * 60 * 1000;
 const usedNonces = new Map<string, number>();
 
 function getCaptchaSecret(): string {
-  return (
-    process.env.AUTH_SECRET ||
-    process.env.TURNSTILE_SECRET_KEY ||
-    "dev-only-gcec-a2a-secret-change-in-prod"
-  );
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (!secret) {
+    throw new Error("AUTH_SECRET environment variable is required.");
+  }
+  return secret;
 }
 
 function signPayload(payload: Record<string, unknown>): string {

@@ -15,7 +15,11 @@ export interface SessionPayload {
 const COOKIE_NAME = "gcec_session";
 
 function getSecret(): string {
-  return process.env.AUTH_SECRET || "dev-only-gcec-a2a-secret-change-in-prod";
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (!secret) {
+    throw new Error("AUTH_SECRET environment variable is required.");
+  }
+  return secret;
 }
 
 /**

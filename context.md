@@ -234,7 +234,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 
 - **Runtime Environment:** `ENVIRONMENT` (`"test"` enables quick demo logins; `"prod"` or unset disables `/api/auth/quick-login` with `403` and hides quick-login UI via `/api/auth/public-config`)
 - **Database:** `DATABASE_URL`
-- **Auth & Crypto:** `AUTH_SECRET`, `TOTP_ENCRYPTION_KEY`
+- **Auth & Crypto (fail-closed — no hardcoded fallbacks):** `AUTH_SECRET`, `TOTP_ENCRYPTION_KEY`
 - **Transactional Email (Brevo):** `BREVO_API_KEY`, `EMAIL_FROM`
 - **Google OAuth:** `GOOGLE_OAuth_KEY` / `GOOGLE_CLIENT_ID`, `GOOGLE_Oauth_SECRET` / `GOOGLE_CLIENT_SECRET`
 - **Cloudinary:** `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME`, `API_KEY`/`CLOUDINARY_API_KEY`, `API_SECRET`/`CLOUDINARY_API_SECRET`)

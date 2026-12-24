@@ -4,10 +4,16 @@ const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 /** Derives a 256-bit AES key from `TOTP_ENCRYPTION_KEY` (falling back to `AUTH_SECRET`). */
 function getEncryptionKey(): Buffer {
-  const raw =
+  const raw = (
     process.env.TOTP_ENCRYPTION_KEY ||
     process.env.AUTH_SECRET ||
-    "dev-only-gcec-a2a-secret-change-in-prod";
+    ""
+  ).trim();
+  if (!raw) {
+    throw new Error(
+      "TOTP_ENCRYPTION_KEY or AUTH_SECRET environment variable is required.",
+    );
+  }
   return crypto.createHash("sha256").update(raw, "utf8").digest();
 }
 
