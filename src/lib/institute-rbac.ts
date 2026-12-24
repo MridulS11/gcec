@@ -134,7 +134,7 @@ export function formatRoleTag(opts: {
   if (opts.roleName) {
     return `${opts.roleName}${opts.hasCustomAccess ? " (custom)" : ""}`;
   }
-  if (opts.isCreator || opts.accessLevel === "SUPER_ADMIN") {
+  if (opts.accessLevel === "SUPER_ADMIN") {
     return "Institute Super-Admin";
   }
   if (opts.accessLevel === "VC_REGISTRAR") {
@@ -202,6 +202,17 @@ export async function resolveInstituteContext(
 
     let creatorMember = existingCreator ?? null;
     if (!creatorMember) {
+      const [existingSuperAdmin] = await db
+        .select({ id: instituteMembers.id })
+        .from(instituteMembers)
+        .where(
+          and(
+            eq(instituteMembers.instituteId, ownedInstitute.id),
+            eq(instituteMembers.accessLevel, "SUPER_ADMIN"),
+          ),
+        )
+        .limit(1);
+
       const memberCode = await generateNextMemberCode(
         ownedInstitute.id,
         ownedInstitute.shortTag,
@@ -215,32 +226,44 @@ export async function resolveInstituteContext(
               memberCode,
               email,
               fullName: ownedInstitute.officialName ?? null,
-              designation: "Institute Super-Admin (Creator)",
-              accessLevel: "SUPER_ADMIN",
+              designation: existingSuperAdmin
+                ? "VC / Registrar"
+                : "Institute Super-Admin (Creator)",
+              accessLevel: existingSuperAdmin ? "VC_REGISTRAR" : "SUPER_ADMIN",
               permissions: FULL_PERMISSIONS,
               scopedDepartmentIds: [],
-              isCreator: true,
+              isCreator: !existingSuperAdmin,
             })
-            .onConflictDoUpdate({
-              target: [instituteMembers.instituteId, instituteMembers.email],
-              set: {
-                accessLevel: "SUPER_ADMIN",
-                permissions: FULL_PERMISSIONS,
-                isCreator: true,
-                updatedAt: new Date(),
-              },
-            })
+            .onConflictDoNothing()
             .returning()
         )[0] ?? null;
     }
 
+    const ownerLevel: InstituteAccessLevel =
+      creatorMember?.accessLevel === "SUPER_ADMIN" || !creatorMember
+        ? "SUPER_ADMIN"
+        : creatorMember.accessLevel === "VC_REGISTRAR"
+          ? "VC_REGISTRAR"
+          : "CUSTOM";
+    const ownerScoped = Array.isArray(creatorMember?.scopedDepartmentIds)
+      ? (creatorMember.scopedDepartmentIds as unknown[]).filter(
+          (id): id is number => typeof id === "number",
+        )
+      : [];
+
     return {
       institute: ownedInstitute,
       member: creatorMember ?? null,
-      isSuperAdmin: true,
-      accessLevel: "SUPER_ADMIN",
-      permissions: FULL_PERMISSIONS,
-      scopedDepartmentIds: [],
+      isSuperAdmin: ownerLevel === "SUPER_ADMIN",
+      accessLevel: ownerLevel,
+      permissions: normalizePermissions(
+        ownerLevel,
+        creatorMember?.permissions ?? FULL_PERMISSIONS,
+      ),
+      scopedDepartmentIds:
+        ownerLevel === "SUPER_ADMIN" || ownerLevel === "VC_REGISTRAR"
+          ? []
+          : ownerScoped,
     };
   }
 
@@ -260,7 +283,7 @@ export async function resolveInstituteContext(
 
     if (inst) {
       const level = (
-        memberRow.isCreator || memberRow.accessLevel === "SUPER_ADMIN"
+        memberRow.accessLevel === "SUPER_ADMIN"
           ? "SUPER_ADMIN"
           : memberRow.accessLevel === "VC_REGISTRAR"
             ? "VC_REGISTRAR"
@@ -276,7 +299,7 @@ export async function resolveInstituteContext(
       return {
         institute: inst,
         member: memberRow,
-        isSuperAdmin: memberRow.isCreator || level === "SUPER_ADMIN",
+        isSuperAdmin: level === "SUPER_ADMIN",
         accessLevel: level,
         permissions: normalizePermissions(level, memberRow.permissions),
         scopedDepartmentIds:

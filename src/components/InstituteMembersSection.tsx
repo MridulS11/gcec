@@ -59,6 +59,7 @@ export function InstituteMembersSection({
   allDepartments,
   canManageMembers,
   canManageRoles,
+  isSuperAdmin = false,
   onReload,
   onError,
   onNavigateToRoles,
@@ -72,6 +73,7 @@ export function InstituteMembersSection({
   allDepartments: DeptScopeItem[];
   canManageMembers: boolean;
   canManageRoles: boolean;
+  isSuperAdmin?: boolean;
   onReload: () => Promise<void>;
   onError: (msg: string | null) => void;
   onNavigateToRoles: () => void;
@@ -81,6 +83,42 @@ export function InstituteMembersSection({
   const [localDivision, setLocalDivision] = useState<
     "VIEW_MEMBERS" | "SEND_INVITES" | "REQUESTS"
   >("VIEW_MEMBERS");
+  const [confirmTransferMember, setConfirmTransferMember] =
+    useState<MemberRecord | null>(null);
+  const [transferringSuperAdmin, setTransferringSuperAdmin] = useState(false);
+
+  async function handleTransferSuperAdmin(target: MemberRecord) {
+    setTransferringSuperAdmin(true);
+    onError(null);
+    try {
+      const res = await fetch("/api/institute/members", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "TRANSFER_SUPER_ADMIN",
+          targetMemberId: target.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data.error || "Unable to transfer Super-Admin privileges.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setConfirmTransferMember(null);
+      showSnackbar(
+        `Super-Admin privileges transferred to ${target.fullName || target.email}.`,
+      );
+      await onReload();
+    } catch {
+      const msg = "Network error while transferring Super-Admin privileges.";
+      onError(msg);
+      showSnackbar(msg, "error");
+    } finally {
+      setTransferringSuperAdmin(false);
+    }
+  }
   const division = controlledDivision ?? localDivision;
   const setDivision = (div: "VIEW_MEMBERS" | "SEND_INVITES" | "REQUESTS") => {
     setLocalDivision(div);
@@ -979,15 +1017,15 @@ export function InstituteMembersSection({
                       <div>
                         <DataListStatusBadge
                           tone={
-                            m.isCreator || m.accessLevel === "SUPER_ADMIN"
+                            m.accessLevel === "SUPER_ADMIN"
                               ? "info"
                               : m.hasCustomAccess
                                 ? "warning"
                                 : "success"
                           }
                           label={
-                            m.isCreator || m.accessLevel === "SUPER_ADMIN"
-                              ? "Creator"
+                            m.accessLevel === "SUPER_ADMIN"
+                              ? "Super-Admin"
                               : m.hasCustomAccess
                                 ? "Custom"
                                 : "Active"
@@ -996,10 +1034,13 @@ export function InstituteMembersSection({
                       </div>
                       <DataListActionsMenu
                         items={
-                          canManageRoles || canManageMembers
+                          canManageRoles || canManageMembers || isSuperAdmin
                             ? [
                                 {
                                   label: isEditing ? "Cancel" : "Access",
+                                  hidden:
+                                    (!canManageRoles && !canManageMembers) ||
+                                    m.accessLevel === "SUPER_ADMIN",
                                   onClick: () => {
                                     setConfirmRemoveMember(null);
                                     if (isEditing) {
@@ -1010,10 +1051,20 @@ export function InstituteMembersSection({
                                   },
                                 },
                                 {
+                                  label: "Transfer Super-Admin",
+                                  hidden:
+                                    !isSuperAdmin ||
+                                    m.accessLevel === "SUPER_ADMIN",
+                                  disabled: transferringSuperAdmin,
+                                  onClick: () => setConfirmTransferMember(m),
+                                },
+                                {
                                   label: "Remove",
                                   tone: "danger",
                                   disabled: removingMemberId === m.id,
-                                  hidden: Boolean(m.isCreator),
+                                  hidden:
+                                    (!canManageRoles && !canManageMembers) ||
+                                    m.accessLevel === "SUPER_ADMIN",
                                   onClick: () => setConfirmRemoveMember(m),
                                 },
                               ]
@@ -1696,6 +1747,50 @@ export function InstituteMembersSection({
           if (confirmRemoveMember) void handleRemoveMember(confirmRemoveMember);
         }}
       />
+
+      <ActionModal
+        open={confirmTransferMember !== null}
+        title="Transfer Institute Super-Admin"
+        subtitle="Super-Admin privileges are exclusive to a single user and can only be transferred."
+        maxWidthClass="max-w-lg"
+        onClose={() => {
+          if (!transferringSuperAdmin) setConfirmTransferMember(null);
+        }}
+      >
+        {confirmTransferMember && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              You are about to transfer exclusive{" "}
+              <strong>Institute Super-Admin</strong> privileges to{" "}
+              <strong>
+                {confirmTransferMember.fullName || confirmTransferMember.email}
+              </strong>{" "}
+              ({confirmTransferMember.email}). Your account will automatically
+              be changed to <strong>VC / Registrar</strong>.
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={transferringSuperAdmin}
+                onClick={() => setConfirmTransferMember(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={transferringSuperAdmin}
+                onClick={() => void handleTransferSuperAdmin(confirmTransferMember)}
+                className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                {transferringSuperAdmin
+                  ? "Transferring..."
+                  : "Confirm Transfer"}
+              </button>
+            </div>
+          </div>
+        )}
+      </ActionModal>
     </div>
   );
 }

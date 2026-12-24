@@ -2535,6 +2535,7 @@ export function InstituteWorkspace() {
               roles={roles}
               allDepartments={allDepartments}
               canManageMembers={rbac.permissions.members.manage}
+              isSuperAdmin={rbac.isSuperAdmin && rbac.accessLevel === "SUPER_ADMIN"}
               canManageRoles={
                 rbac.isSuperAdmin ||
                 rbac.accessLevel === "VC_REGISTRAR" ||

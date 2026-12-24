@@ -94,7 +94,7 @@ export function formatMemberRoleTag(opts: {
   if (opts.roleName) {
     return `${opts.roleName}${opts.hasCustomAccess ? " (custom)" : ""}`;
   }
-  if (opts.isCreator || opts.accessLevel === "SUPER_ADMIN") {
+  if (opts.accessLevel === "SUPER_ADMIN") {
     return "Institute Super-Admin";
   }
   if (opts.accessLevel === "VC_REGISTRAR") {
@@ -900,15 +900,15 @@ export function InstituteRolesSection({
                     <div>
                       <DataListStatusBadge
                         tone={
-                          m.isCreator || m.accessLevel === "SUPER_ADMIN"
+                          m.accessLevel === "SUPER_ADMIN"
                             ? "info"
                             : m.hasCustomAccess
                               ? "warning"
                               : "success"
                         }
                         label={
-                          m.isCreator || m.accessLevel === "SUPER_ADMIN"
-                            ? "Creator"
+                          m.accessLevel === "SUPER_ADMIN"
+                            ? "Super-Admin"
                             : m.hasCustomAccess
                               ? "Custom"
                               : "Assigned"
@@ -923,6 +923,7 @@ export function InstituteRolesSection({
                                 label: isEditing
                                   ? "Cancel"
                                   : "Configure Access",
+                                hidden: m.accessLevel === "SUPER_ADMIN",
                                 onClick: () =>
                                   isEditing
                                     ? setAssignMemberId(null)

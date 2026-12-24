@@ -3,7 +3,6 @@ import { revokeSessionsByEmail } from "@/lib/session-store";
 import {
   and,
   count,
-  desc,
   eq,
   ilike,
   inArray,
@@ -16,9 +15,12 @@ import {
   instituteDepartments,
   instituteInvitations,
   instituteMembers,
+  institutes,
 } from "@/db/schema";
+import { z } from "zod";
 import { getServerSession } from "@/lib/demo-session";
 import {
+  FULL_PERMISSIONS,
   extractDepartmentIds,
   getAccessibleDepartmentIds,
   isDepartmentScoped,
@@ -101,16 +103,11 @@ export async function GET(req: NextRequest) {
 
   if (roleIdParam && roleIdParam !== "ALL") {
     if (roleIdParam === "SUPER_ADMIN") {
-      const saCond = or(
-        eq(instituteMembers.isCreator, true),
-        eq(instituteMembers.accessLevel, "SUPER_ADMIN"),
-      );
-      if (saCond) conditions.push(saCond);
+      conditions.push(eq(instituteMembers.accessLevel, "SUPER_ADMIN"));
     } else if (roleIdParam === "NONE" || roleIdParam === "UNASSIGNED") {
       conditions.push(
         and(
           sql`${instituteMembers.roleId} IS NULL`,
-          eq(instituteMembers.isCreator, false),
           sql`${instituteMembers.accessLevel} <> 'SUPER_ADMIN'`,
         )!,
       );
@@ -177,7 +174,7 @@ export async function GET(req: NextRequest) {
       .from(instituteMembers)
       .where(whereClause)
       .orderBy(
-        desc(instituteMembers.isCreator),
+        sql`CASE WHEN ${instituteMembers.accessLevel} = 'SUPER_ADMIN' THEN 0 ELSE 1 END`,
         instituteMembers.createdAt,
         instituteMembers.id,
       )
@@ -251,9 +248,12 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Member not found." }, { status: 404 });
   }
 
-  if (target.isCreator) {
+  if (target.accessLevel === "SUPER_ADMIN") {
     return NextResponse.json(
-      { error: "The institute creator (Super-Admin) cannot be removed." },
+      {
+        error:
+          "The current Institute Super-Admin cannot be removed. Transfer Super-Admin privileges to another member first.",
+      },
       { status: 403 },
     );
   }
@@ -333,4 +333,132 @@ export async function DELETE(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true });
+}
+
+const TransferSuperAdminSchema = z.object({
+  action: z.literal("TRANSFER_SUPER_ADMIN"),
+  targetMemberId: z.number().int().positive(),
+});
+
+export async function PATCH(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "INSTITUTE") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveInstituteContext(session.email);
+  if (!ctx || ctx.institute.validationStatus !== "VALIDATED") {
+    return NextResponse.json(
+      { error: "Institute must be validated to transfer Super-Admin privileges." },
+      { status: 403 },
+    );
+  }
+
+  if (!ctx.isSuperAdmin || ctx.accessLevel !== "SUPER_ADMIN") {
+    return NextResponse.json(
+      {
+        error:
+          "Only the current Institute Super-Admin can transfer Super-Admin privileges.",
+      },
+      { status: 403 },
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = TransferSuperAdminSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid transfer request." },
+      { status: 400 },
+    );
+  }
+
+  const [target] = await db
+    .select()
+    .from(instituteMembers)
+    .where(
+      and(
+        eq(instituteMembers.id, parsed.data.targetMemberId),
+        eq(instituteMembers.instituteId, ctx.institute.id),
+      ),
+    )
+    .limit(1);
+
+  if (!target) {
+    return NextResponse.json({ error: "Member not found." }, { status: 404 });
+  }
+
+  if (target.id === ctx.member?.id || target.accessLevel === "SUPER_ADMIN") {
+    return NextResponse.json(
+      { error: "This member is already the Institute Super-Admin." },
+      { status: 400 },
+    );
+  }
+
+  const now = new Date();
+  const nextOwnerEmail = target.email.trim().toLowerCase();
+
+  await db.transaction(async (tx) => {
+    // 1. Demote the outgoing Super-Admin first so the partial unique index stays satisfied.
+    await tx
+      .update(instituteMembers)
+      .set({
+        accessLevel: "VC_REGISTRAR",
+        roleId: null,
+        roleName: "VC / Registrar",
+        hasCustomAccess: false,
+        permissions: FULL_PERMISSIONS,
+        scopedDepartmentIds: [],
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(instituteMembers.instituteId, ctx.institute.id),
+          eq(instituteMembers.accessLevel, "SUPER_ADMIN"),
+        ),
+      );
+
+    // 2. Promote the selected member to be the sole Institute Super-Admin.
+    await tx
+      .update(instituteMembers)
+      .set({
+        accessLevel: "SUPER_ADMIN",
+        roleId: null,
+        roleName: null,
+        hasCustomAccess: false,
+        permissions: FULL_PERMISSIONS,
+        scopedDepartmentIds: [],
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(instituteMembers.id, target.id),
+          eq(instituteMembers.instituteId, ctx.institute.id),
+        ),
+      );
+
+    // 3. Move institute ownership email to the new Super-Admin.
+    await tx
+      .update(institutes)
+      .set({ ownerEmail: nextOwnerEmail })
+      .where(eq(institutes.id, ctx.institute.id));
+  });
+
+  await recordInstituteActivity({
+    instituteId: ctx.institute.id,
+    actorEmail: session.email,
+    actorName: ctx.member?.fullName ?? session.name,
+    actorMemberCode: ctx.member?.memberCode ?? null,
+    action: "SUPER_ADMIN_TRANSFERRED",
+    entityType: "MEMBER",
+    entityLabel: `${target.fullName || target.email}${target.memberCode ? ` (${target.memberCode})` : ""}`,
+    departmentId: null,
+    details: `Transferred Institute Super-Admin from ${session.email} to ${nextOwnerEmail}`,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    newSuperAdminEmail: nextOwnerEmail,
+    newSuperAdminMemberId: target.id,
+  });
 }

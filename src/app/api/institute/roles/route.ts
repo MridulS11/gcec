@@ -56,7 +56,7 @@ const UpdateRoleDefinitionSchema = z.object({
 const UpdateMemberAccessSchema = z.object({
   memberId: z.number().int().positive(),
   roleId: z.number().int().positive().nullable().optional(),
-  accessLevel: z.enum(["SUPER_ADMIN", "VC_REGISTRAR", "CUSTOM"]),
+  accessLevel: z.enum(["VC_REGISTRAR", "CUSTOM"]),
   designation: z.string().min(2).max(80).optional(),
   permissions: PermissionsSchema,
   scopedDepartmentIds: z.array(z.number().int().positive()),
@@ -500,16 +500,14 @@ export async function PATCH(req: NextRequest) {
     hasExtraAccess?: boolean,
   ) {
     if (!roleId) {
-      const normalized = normalizePermissions(requestedLevel, requestedPerms);
-      const scoped =
-        requestedLevel === "SUPER_ADMIN" || requestedLevel === "VC_REGISTRAR"
-          ? []
-          : requestedScope;
+      const safeLevel = requestedLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM";
+      const normalized = normalizePermissions(safeLevel, requestedPerms);
+      const scoped = safeLevel === "VC_REGISTRAR" ? [] : requestedScope;
       return {
         roleId: null as number | null,
         roleName: null as string | null,
         hasCustomAccess: false,
-        accessLevel: requestedLevel,
+        accessLevel: safeLevel,
         permissions: normalized,
         scopedDepartmentIds: scoped,
       };
@@ -546,13 +544,11 @@ export async function PATCH(req: NextRequest) {
       };
     }
 
-    const effectivePerms = normalizePermissions(requestedLevel, requestedPerms);
-    const effectiveScope =
-      requestedLevel === "SUPER_ADMIN" || requestedLevel === "VC_REGISTRAR"
-        ? []
-        : requestedScope;
+    const safeLevel = requestedLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM";
+    const effectivePerms = normalizePermissions(safeLevel, requestedPerms);
+    const effectiveScope = safeLevel === "VC_REGISTRAR" ? [] : requestedScope;
     const differs = permissionsDiffer(
-      requestedLevel,
+      safeLevel,
       effectivePerms,
       effectiveScope,
       baseLevel,
@@ -564,7 +560,7 @@ export async function PATCH(req: NextRequest) {
       roleId: role.id,
       roleName: role.name,
       hasCustomAccess: differs,
-      accessLevel: requestedLevel,
+      accessLevel: safeLevel,
       permissions: effectivePerms,
       scopedDepartmentIds: effectiveScope,
     };
@@ -669,7 +665,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true, invitation: updatedInv });
   }
 
-  // 3. Update an Institute Member (all members including creator remain configurable)
+  // 3. Update an Institute Member (Super-Admin privileges can only be transferred, never edited directly)
   if ("memberId" in parsed.data) {
     const [target] = await db
       .select()
@@ -684,6 +680,16 @@ export async function PATCH(req: NextRequest) {
 
     if (!target) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 });
+    }
+
+    if (target.accessLevel === "SUPER_ADMIN") {
+      return NextResponse.json(
+        {
+          error:
+            "Super-Admin privileges cannot be edited directly. Use Transfer Super-Admin instead.",
+        },
+        { status: 403 },
+      );
     }
 
     const resolved = await resolveRoleAssignment(
