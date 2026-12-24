@@ -14,7 +14,13 @@ export async function verifyTurnstileToken(params: {
   const secretKey = process.env.TURNSTILE_SECRET_KEY?.trim();
   const tokenStr = typeof params.token === "string" ? params.token.trim() : "";
 
-  if (secretKey && tokenStr && !tokenStr.includes(".")) {
+  if (secretKey) {
+    if (!tokenStr) {
+      return {
+        ok: false,
+        error: "Please complete human verification.",
+      };
+    }
     try {
       const form = new URLSearchParams({
         secret: secretKey,

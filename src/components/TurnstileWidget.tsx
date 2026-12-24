@@ -20,6 +20,64 @@ function bufferToHex(buf: ArrayBuffer): string {
   return out;
 }
 
+interface TurnstileApi {
+  render: (
+    container: HTMLElement,
+    options: {
+      sitekey: string;
+      action?: string;
+      theme?: "light" | "dark" | "auto";
+      callback: (token: string) => void;
+      "expired-callback": () => void;
+      "error-callback": () => void;
+    },
+  ) => string;
+  remove: (widgetId: string) => void;
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+const TURNSTILE_SCRIPT_SRC =
+  "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+function ensureTurnstileScript(): Promise<TurnstileApi> {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("Window unavailable"));
+  }
+  if (window.turnstile) {
+    return Promise.resolve(window.turnstile);
+  }
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${TURNSTILE_SCRIPT_SRC}"]`,
+    );
+    const onLoad = () => {
+      if (window.turnstile) resolve(window.turnstile);
+      else reject(new Error("Cloudflare Turnstile failed to initialize."));
+    };
+    const onError = () =>
+      reject(new Error("Unable to load Cloudflare Turnstile."));
+
+    if (existing) {
+      existing.addEventListener("load", onLoad, { once: true });
+      existing.addEventListener("error", onError, { once: true });
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = TURNSTILE_SCRIPT_SRC;
+    script.async = true;
+    script.defer = true;
+    script.addEventListener("load", onLoad, { once: true });
+    script.addEventListener("error", onError, { once: true });
+    document.head.appendChild(script);
+  });
+}
+
 async function solvePowChallenge(
   nonce: string,
   difficulty: number,
@@ -28,7 +86,7 @@ async function solvePowChallenge(
   const prefix = "0".repeat(Math.max(1, Math.min(difficulty, 5)));
   const encoder = new TextEncoder();
 
-  for (let i = 0; i < 200_000; i++) {
+  for (let i = 0; i < 1_000_000; i++) {
     if (isCancelled()) return null;
     const candidate = String(i);
     const data = encoder.encode(`${nonce}:${candidate}`);
@@ -56,6 +114,10 @@ export function TurnstileWidget({
   );
   const [localError, setLocalError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const isCloudflareTurnstile =
+    Boolean(siteKey) && siteKey !== "gcec-custom-captcha";
+  const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
   const onTokenChangeRef = useRef(onTokenChange);
 
   useEffect(() => {
@@ -146,6 +208,79 @@ export function TurnstileWidget({
 
   useEffect(() => {
     if (!siteKey) return;
+
+    if (isCloudflareTurnstile) {
+      let cancelled = false;
+      const timer = setTimeout(() => {
+        if (cancelled) return;
+        setStatus("verifying");
+        setLocalError(null);
+        onTokenChangeRef.current("");
+
+        ensureTurnstileScript()
+          .then((turnstile) => {
+            if (cancelled || !turnstileContainerRef.current) return;
+            if (turnstileWidgetIdRef.current) {
+              try {
+                turnstile.remove(turnstileWidgetIdRef.current);
+              } catch {
+                // ignore cleanup errors
+              }
+              turnstileWidgetIdRef.current = null;
+            }
+            turnstileWidgetIdRef.current = turnstile.render(
+              turnstileContainerRef.current,
+              {
+                sitekey: siteKey,
+                action,
+                theme: dark ? "dark" : "light",
+                callback: (token: string) => {
+                  if (cancelled) return;
+                  setStatus("verified");
+                  setLocalError(null);
+                  onTokenChangeRef.current(token);
+                },
+                "expired-callback": () => {
+                  if (cancelled) return;
+                  setStatus("error");
+                  setLocalError("Verification expired. Please retry.");
+                  onTokenChangeRef.current("");
+                },
+                "error-callback": () => {
+                  if (cancelled) return;
+                  setStatus("error");
+                  setLocalError("Human verification failed. Please retry.");
+                  onTokenChangeRef.current("");
+                },
+              },
+            );
+          })
+          .catch((err) => {
+            if (cancelled) return;
+            setStatus("error");
+            setLocalError(
+              err instanceof Error
+                ? err.message
+                : "Unable to load Cloudflare Turnstile.",
+            );
+            onTokenChangeRef.current("");
+          });
+      }, 0);
+
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+        if (turnstileWidgetIdRef.current && window.turnstile) {
+          try {
+            window.turnstile.remove(turnstileWidgetIdRef.current);
+          } catch {
+            // ignore cleanup errors
+          }
+          turnstileWidgetIdRef.current = null;
+        }
+      };
+    }
+
     let cancelled = false;
     const t = setTimeout(() => {
       if (!cancelled) {
@@ -156,11 +291,32 @@ export function TurnstileWidget({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [siteKey, resetKey, retryCount, runVerification]);
+  }, [
+    siteKey,
+    isCloudflareTurnstile,
+    action,
+    dark,
+    resetKey,
+    retryCount,
+    runVerification,
+  ]);
 
   if (!siteKey) return null;
 
   const displayError = localError || error || null;
+
+  if (isCloudflareTurnstile) {
+    return (
+      <div className="pt-1">
+        <div ref={turnstileContainerRef} className="min-h-[65px]" />
+        {displayError && (
+          <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+            {displayError}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="pt-1">
