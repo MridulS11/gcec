@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { v2 as cloudinary } from "cloudinary";
 
 const ROOT_FOLDER = "gcec";
@@ -93,6 +94,7 @@ export async function uploadToGcecCloudinary(
     subFolder?: string;
     publicId?: string;
     resourceType?: "auto" | "image" | "video" | "raw";
+    type?: "upload" | "authenticated" | "private";
     format?: string;
     overwrite?: boolean;
     uniqueFilename?: boolean;
@@ -126,6 +128,7 @@ export async function uploadToGcecCloudinary(
     format: options?.format,
     transformation: options?.transformation,
     resource_type: options?.resourceType ?? "auto",
+    type: options?.type ?? "upload",
   });
 }
 
@@ -170,15 +173,20 @@ export async function uploadProcessedImageSet(params: {
     params.slot === "institute_section_image";
   const thumbWidth = isBanner ? 400 : 160;
   const thumbHeight = isBanner ? 250 : 160;
+  const deliveryType: "upload" | "authenticated" =
+    params.scope === "student" ? "authenticated" : "upload";
   const assetPrefix =
     params.slot === "institute_section_image"
       ? `section-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-      : params.slot;
+      : params.slot === "student_photo"
+        ? `student_photo-${crypto.randomBytes(8).toString("hex")}`
+        : params.slot;
 
   const original = await uploadToGcecCloudinary(params.originalDataUri, {
     subFolder,
     publicId: `${assetPrefix}-original`,
     resourceType: "image",
+    type: deliveryType,
     overwrite: true,
     useFilename: false,
     uniqueFilename: false,
@@ -188,6 +196,7 @@ export async function uploadProcessedImageSet(params: {
     subFolder,
     publicId: `${assetPrefix}-processed`,
     resourceType: "image",
+    type: deliveryType,
     overwrite: true,
     useFilename: false,
     uniqueFilename: false,
@@ -197,6 +206,7 @@ export async function uploadProcessedImageSet(params: {
     subFolder,
     publicId: `${assetPrefix}-webp`,
     resourceType: "image",
+    type: deliveryType,
     format: "webp",
     overwrite: true,
     useFilename: false,
@@ -208,6 +218,7 @@ export async function uploadProcessedImageSet(params: {
     subFolder,
     publicId: `${assetPrefix}-thumbnail`,
     resourceType: "image",
+    type: deliveryType,
     format: "webp",
     overwrite: true,
     useFilename: false,
@@ -304,7 +315,7 @@ export function getSignedCloudinaryDownloadUrl(rawUrl: string): {
       type: deliveryType,
       expires_at: expiresAt,
     });
-    return { primaryUrl, fallbackUrl: rawUrl, ext };
+    return { primaryUrl, ext };
   }
 
   const primaryUrl = cloudinary.utils.private_download_url(baseId, ext, {
@@ -325,12 +336,29 @@ export function getSignedCloudinaryDownloadUrl(rawUrl: string): {
 const IMAGE_SET_SUFFIX_RE = /-(original|processed|webp|thumbnail)$/i;
 
 /**
- * Extracts a `gcec/...` Cloudinary `image` public_id from a stored URL,
- * validating that it belongs to our configured cloud and `gcec/` folder.
+ * Converts a stored Cloudinary student asset URL into our authenticated proxy URL.
+ * Non-student or non-Cloudinary URLs are returned unchanged.
  */
-export function extractGcecCloudinaryImagePublicId(
-  rawUrl: string,
+export function toProxiedStudentAssetUrl(
+  url: string | null | undefined,
 ): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^https:\/\/res\.cloudinary\.com\/.+\/gcec\/student\//i.test(trimmed)) {
+    return `/api/a2a/document?url=${encodeURIComponent(trimmed)}`;
+  }
+  return trimmed;
+}
+
+/**
+ * Extracts a `gcec/...` Cloudinary `image` public_id and delivery type from a
+ * stored URL, validating that it belongs to our configured cloud and `gcec/` folder.
+ */
+export function extractGcecCloudinaryImageAsset(rawUrl: string): {
+  publicId: string;
+  deliveryType: "upload" | "authenticated" | "private";
+} | null {
   const missing = getMissingCloudinaryVars();
   if (missing.length > 0) return null;
 
@@ -360,7 +388,11 @@ export function extractGcecCloudinaryImagePublicId(
 
   if (cloudName !== creds.cloudName) return null;
   if (resourceType !== "image") return null;
-  if (!["upload", "authenticated", "private"].includes(deliveryType)) {
+  if (
+    deliveryType !== "upload" &&
+    deliveryType !== "authenticated" &&
+    deliveryType !== "private"
+  ) {
     return null;
   }
 
@@ -372,7 +404,18 @@ export function extractGcecCloudinaryImagePublicId(
   const lastDot = fullPath.lastIndexOf(".");
   const lastSlash = fullPath.lastIndexOf("/");
   const publicId = lastDot > lastSlash ? fullPath.slice(0, lastDot) : fullPath;
-  return publicId || null;
+  if (!publicId) return null;
+  return { publicId, deliveryType };
+}
+
+/**
+ * Extracts a `gcec/...` Cloudinary `image` public_id from a stored URL,
+ * validating that it belongs to our configured cloud and `gcec/` folder.
+ */
+export function extractGcecCloudinaryImagePublicId(
+  rawUrl: string,
+): string | null {
+  return extractGcecCloudinaryImageAsset(rawUrl)?.publicId ?? null;
 }
 
 /**
@@ -401,10 +444,11 @@ export async function deleteProcessedImageSetByUrl(
   rawUrl: string,
   allowedPrefixes?: string[],
 ): Promise<{ deleted: string[]; skipped: boolean }> {
-  const publicId = extractGcecCloudinaryImagePublicId(rawUrl);
-  if (!publicId) {
+  const asset = extractGcecCloudinaryImageAsset(rawUrl);
+  if (!asset) {
     return { deleted: [], skipped: true };
   }
+  const { publicId, deliveryType } = asset;
 
   if (allowedPrefixes && allowedPrefixes.length > 0) {
     const lowerId = publicId.toLowerCase();
@@ -429,6 +473,7 @@ export async function deleteProcessedImageSetByUrl(
     publicIds.map((pid) =>
       cloudinary.uploader.destroy(pid, {
         resource_type: "image",
+        type: deliveryType,
         invalidate: true,
       }),
     ),

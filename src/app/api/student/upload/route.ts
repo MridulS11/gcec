@@ -80,6 +80,7 @@ export async function POST(req: NextRequest) {
     const uploaded = await uploadToGcecCloudinary(dataUri, {
       subFolder: "student",
       resourceType: "auto",
+      type: "authenticated",
     });
     url = uploaded.secure_url;
   } catch (err) {

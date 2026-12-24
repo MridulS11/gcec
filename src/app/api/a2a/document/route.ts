@@ -5,7 +5,20 @@ import { studentReferrals, studentSubmissions } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { resolveA2AContext } from "@/lib/a2a-rbac";
 import { resolveInstituteContext } from "@/lib/institute-rbac";
-import { getSignedCloudinaryDownloadUrl } from "@/lib/cloudinary";
+import {
+  extractGcecCloudinaryImagePublicId,
+  getSignedCloudinaryDownloadUrl,
+} from "@/lib/cloudinary";
+
+function sanitizeFolderId(raw: string): string {
+  return (
+    raw
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64) || "user"
+  );
+}
 
 function normalizeAssetUrl(url: string): string {
   return url.trim().split("?")[0]!.split("#")[0]!;
@@ -32,7 +45,12 @@ function collectUrlsFromValue(value: unknown, out: Set<string>): void {
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
-  if (!session || (session.portal !== "A2A" && session.portal !== "INSTITUTE")) {
+  if (
+    !session ||
+    (session.portal !== "A2A" &&
+      session.portal !== "INSTITUTE" &&
+      session.portal !== "STUDENT")
+  ) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -40,7 +58,58 @@ export async function GET(req: NextRequest) {
     const rawUrl = req.nextUrl.searchParams.get("url") || "";
     const rawName = req.nextUrl.searchParams.get("name") || "document";
 
-    if (session.portal === "A2A") {
+    if (session.portal === "STUDENT") {
+      if (!/\/gcec\/student\//i.test(rawUrl)) {
+        return NextResponse.json(
+          { error: "Students may only access their own uploaded files." },
+          { status: 403 },
+        );
+      }
+      const normalizedEmail = session.email.trim().toLowerCase();
+      const [student] = await db
+        .select({
+          applicantId: studentSubmissions.applicantId,
+          photoUrl: studentSubmissions.photoUrl,
+          personalInfo: studentSubmissions.personalInfo,
+          meritCredentials: studentSubmissions.meritCredentials,
+          educationalInfo: studentSubmissions.educationalInfo,
+        })
+        .from(studentSubmissions)
+        .where(eq(studentSubmissions.email, normalizedEmail))
+        .limit(1);
+
+      const allowedUrls = new Set<string>();
+      if (student) {
+        collectUrlsFromValue(student.photoUrl, allowedUrls);
+        collectUrlsFromValue(student.personalInfo, allowedUrls);
+        collectUrlsFromValue(student.meritCredentials, allowedUrls);
+        collectUrlsFromValue(student.educationalInfo, allowedUrls);
+      }
+
+      const fallbackId = sanitizeFolderId(
+        session.userId || normalizedEmail.split("@")[0] || "user",
+      );
+      const allowedPrefixes = [`gcec/student/${fallbackId}/`];
+      if (student?.applicantId) {
+        allowedPrefixes.push(
+          `gcec/student/${sanitizeFolderId(student.applicantId)}/`,
+        );
+      }
+
+      const publicId = extractGcecCloudinaryImagePublicId(rawUrl);
+      const matchesPrefix =
+        publicId !== null &&
+        allowedPrefixes.some((p) =>
+          publicId.toLowerCase().startsWith(p.toLowerCase()),
+        );
+
+      if (!allowedUrls.has(normalizeAssetUrl(rawUrl)) && !matchesPrefix) {
+        return NextResponse.json(
+          { error: "You may only access your own files." },
+          { status: 403 },
+        );
+      }
+    } else if (session.portal === "A2A") {
       const ctx = await resolveA2AContext(
         session.email,
         session.role,

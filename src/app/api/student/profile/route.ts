@@ -7,6 +7,7 @@ import {
   studentReferrals,
   studentSubmissions,
 } from "@/db/schema";
+import { extractGcecCloudinaryImagePublicId } from "@/lib/cloudinary";
 import { getServerSession } from "@/lib/demo-session";
 import { formatApplicantId } from "@/lib/id-generator";
 import { validatePhoneForCountry } from "@/lib/locations";
@@ -18,6 +19,16 @@ const SubjectRowSchema = z.object({
   subject: z.string().min(1),
   score: z.string().min(1),
 });
+
+function sanitizeFolderId(raw: string): string {
+  return (
+    raw
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64) || "user"
+  );
+}
 
 const TranscriptSchema = z.object({
   name: z.string().min(1),
@@ -32,7 +43,9 @@ const TranscriptSchema = z.object({
         return (
           parsed.protocol === "https:" &&
           parsed.hostname === "res.cloudinary.com" &&
-          /\/(image|raw)\/upload\/.*\/gcec\/student\//i.test(parsed.pathname)
+          /\/(image|raw)\/(upload|authenticated)\/.*\/gcec\/student\//i.test(
+            parsed.pathname,
+          )
         );
       } catch {
         return false;
@@ -333,6 +346,30 @@ export async function POST(req: NextRequest) {
   });
 
   const { personal, secondarySchool, graduation, interestedCourses } = parsed.data;
+  const normalizedEmail = session.email.trim().toLowerCase();
+  const fallbackId = sanitizeFolderId(
+    session.userId || normalizedEmail.split("@")[0] || "user",
+  );
+  const allowedStudentPhotoPrefixes = [`gcec/student/${fallbackId}/`];
+  if (resubmittingRecord?.applicantId) {
+    allowedStudentPhotoPrefixes.push(
+      `gcec/student/${sanitizeFolderId(resubmittingRecord.applicantId)}/`,
+    );
+  }
+  const photoPublicId = extractGcecCloudinaryImagePublicId(
+    personal.photoUrl.trim(),
+  );
+  if (
+    !photoPublicId ||
+    !allowedStudentPhotoPrefixes.some((p) =>
+      photoPublicId.toLowerCase().startsWith(p.toLowerCase()),
+    )
+  ) {
+    return NextResponse.json(
+      { error: "Profile photo must belong to your own upload folder." },
+      { status: 400 },
+    );
+  }
   const phoneCheck = validatePhoneForCountry(personal.phone, personal.nationality);
   if (!phoneCheck.valid) {
     return NextResponse.json(

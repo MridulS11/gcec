@@ -1787,7 +1787,13 @@ export function StudentOnboardingForm() {
               {profile.photoUrl && (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  src={profile.photoUrl}
+                  src={
+                    /^https:\/\/res\.cloudinary\.com\/.+\/gcec\/student\//i.test(
+                      profile.photoUrl,
+                    )
+                      ? `/api/a2a/document?url=${encodeURIComponent(profile.photoUrl)}`
+                      : profile.photoUrl
+                  }
                   alt={profile.fullName}
                   className="h-11 w-11 shrink-0 rounded-full border border-slate-200 object-cover"
                 />
@@ -3788,7 +3794,13 @@ export function StudentOnboardingForm() {
               {studentPhotoUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  src={studentPhotoUrl}
+                  src={
+                    /^https:\/\/res\.cloudinary\.com\/.+\/gcec\/student\//i.test(
+                      studentPhotoUrl,
+                    )
+                      ? `/api/a2a/document?url=${encodeURIComponent(studentPhotoUrl)}`
+                      : studentPhotoUrl
+                  }
                   alt="Student preview"
                   className="h-16 w-16 shrink-0 rounded-full border border-slate-300 object-cover shadow-2xs"
                 />

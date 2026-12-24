@@ -3,7 +3,10 @@ import { asc, desc, eq } from "drizzle-orm";
 import { and } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { deleteProcessedImageSetsByUrls } from "@/lib/cloudinary";
+import {
+  deleteProcessedImageSetsByUrls,
+  extractGcecCloudinaryImagePublicId,
+} from "@/lib/cloudinary";
 import {
   courses,
   courseSubjects,
@@ -39,6 +42,42 @@ import {
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
+function sanitizeFolderId(raw: string): string {
+  return (
+    raw
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64) || "user"
+  );
+}
+
+function isTrustedCloudinaryImageUrl(
+  val: string,
+  scope: "institute" | "staff",
+): boolean {
+  try {
+    const parsed = new URL(val);
+    const re =
+      scope === "institute"
+        ? /\/image\/(upload|authenticated)\/.*\/gcec\/institute\//i
+        : /\/image\/(upload|authenticated)\/.*\/gcec\/staff\//i;
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname === "res.cloudinary.com" &&
+      re.test(parsed.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function matchesAnyPrefix(publicId: string | null, prefixes: string[]): boolean {
+  if (!publicId) return false;
+  const lower = publicId.toLowerCase();
+  return prefixes.some((p) => lower.startsWith(p.toLowerCase()));
+}
+
 const OnboardingSchema = z.object({
   name: z.string().min(2),
   country: z.string().min(2, "Country is required"),
@@ -48,8 +87,20 @@ const OnboardingSchema = z.object({
   website: z.string().optional(),
   registrarPhone: z.string().min(6, "Registrar office contact number is required"),
   address: z.string().min(4),
-  institutePhotoUrl: z.string().min(1, "Institute photo is required"),
-  staffPhotoUrl: z.string().min(1, "Onboarding staff photo is required"),
+  institutePhotoUrl: z
+    .string()
+    .min(1, "Institute photo is required")
+    .refine(
+      (val) => isTrustedCloudinaryImageUrl(val, "institute"),
+      "Institute photo URL must be a trusted uploaded institute asset.",
+    ),
+  staffPhotoUrl: z
+    .string()
+    .min(1, "Onboarding staff photo is required")
+    .refine(
+      (val) => isTrustedCloudinaryImageUrl(val, "staff"),
+      "Onboarding staff photo URL must be a trusted uploaded staff asset.",
+    ),
   documents: z
     .array(
       z.object({
@@ -551,12 +602,26 @@ export async function POST(req: NextRequest) {
     const stateCode = generateTwoLetterCode(parsed.data.state);
     const cityCode = generateTwoLetterCode(parsed.data.city);
 
-    if (reviewTarget) {
-      const nextInstPhoto = parsed.data.institutePhotoUrl.trim();
-      const nextStaffPhoto = parsed.data.staffPhotoUrl.trim();
+    const fallbackId = sanitizeFolderId(
+      session.userId || email.split("@")[0] || "user",
+    );
+    const allowedInstPrefixes = [`gcec/institute/${fallbackId}/`];
+    if (reviewTarget?.instituteCode) {
+      allowedInstPrefixes.push(
+        `gcec/institute/${sanitizeFolderId(reviewTarget.instituteCode)}/`,
+      );
+    }
 
+    const nextInstPhoto = parsed.data.institutePhotoUrl.trim();
+    const nextStaffPhoto = parsed.data.staffPhotoUrl.trim();
+
+    if (reviewTarget) {
       const [existingCreator] = await db
-        .select({ id: instituteMembers.id, photoUrl: instituteMembers.photoUrl })
+        .select({
+          id: instituteMembers.id,
+          memberCode: instituteMembers.memberCode,
+          photoUrl: instituteMembers.photoUrl,
+        })
         .from(instituteMembers)
         .where(
           and(
@@ -565,6 +630,36 @@ export async function POST(req: NextRequest) {
           ),
         )
         .limit(1);
+
+      const allowedStaffPrefixes = [`gcec/staff/${fallbackId}/`];
+      if (existingCreator?.memberCode) {
+        allowedStaffPrefixes.push(
+          `gcec/staff/${sanitizeFolderId(existingCreator.memberCode)}/`,
+        );
+      }
+
+      if (
+        !matchesAnyPrefix(
+          extractGcecCloudinaryImagePublicId(nextInstPhoto),
+          allowedInstPrefixes,
+        )
+      ) {
+        return NextResponse.json(
+          { error: "Institute photo must belong to your own upload folder." },
+          { status: 400 },
+        );
+      }
+      if (
+        !matchesAnyPrefix(
+          extractGcecCloudinaryImagePublicId(nextStaffPhoto),
+          allowedStaffPrefixes,
+        )
+      ) {
+        return NextResponse.json(
+          { error: "Onboarding staff photo must belong to your own upload folder." },
+          { status: 400 },
+        );
+      }
 
       const [updated] = await db
         .update(institutes)
@@ -598,18 +693,20 @@ export async function POST(req: NextRequest) {
           .where(eq(instituteMembers.id, existingCreator.id));
       }
 
-      const staleUrls: string[] = [];
       if (reviewTarget.photoUrl && reviewTarget.photoUrl !== nextInstPhoto) {
-        staleUrls.push(reviewTarget.photoUrl);
+        void deleteProcessedImageSetsByUrls(
+          [reviewTarget.photoUrl],
+          allowedInstPrefixes,
+        ).catch(() => {});
       }
       if (
         existingCreator?.photoUrl &&
         existingCreator.photoUrl !== nextStaffPhoto
       ) {
-        staleUrls.push(existingCreator.photoUrl);
-      }
-      if (staleUrls.length > 0) {
-        void deleteProcessedImageSetsByUrls(staleUrls).catch(() => {});
+        void deleteProcessedImageSetsByUrls(
+          [existingCreator.photoUrl],
+          allowedStaffPrefixes,
+        ).catch(() => {});
       }
 
       return NextResponse.json({
@@ -617,6 +714,30 @@ export async function POST(req: NextRequest) {
         institute: { ...updated, reviewComment: null },
         resubmitted: true,
       });
+    }
+
+    const allowedStaffPrefixes = [`gcec/staff/${fallbackId}/`];
+    if (
+      !matchesAnyPrefix(
+        extractGcecCloudinaryImagePublicId(nextInstPhoto),
+        allowedInstPrefixes,
+      )
+    ) {
+      return NextResponse.json(
+        { error: "Institute photo must belong to your own upload folder." },
+        { status: 400 },
+      );
+    }
+    if (
+      !matchesAnyPrefix(
+        extractGcecCloudinaryImagePublicId(nextStaffPhoto),
+        allowedStaffPrefixes,
+      )
+    ) {
+      return NextResponse.json(
+        { error: "Onboarding staff photo must belong to your own upload folder." },
+        { status: 400 },
+      );
     }
 
     const year = 2026;

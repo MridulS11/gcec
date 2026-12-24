@@ -8,6 +8,7 @@ import {
   studentSubmissions,
   totpSetupChallenges,
 } from "@/db/schema";
+import { toProxiedStudentAssetUrl } from "@/lib/cloudinary";
 import { getServerSession } from "@/lib/demo-session";
 import { resolveSessionDbUser } from "@/lib/totp-user";
 
@@ -43,7 +44,9 @@ export async function GET() {
       const pInfo = student?.personalInfo as Record<string, unknown> | null;
       const fromPersonal =
         typeof pInfo?.photoUrl === "string" ? pInfo.photoUrl.trim() : "";
-      photoUrl = student?.photoUrl?.trim() || fromPersonal || null;
+      photoUrl = toProxiedStudentAssetUrl(
+        student?.photoUrl?.trim() || fromPersonal || null,
+      );
     } else if (session.portal === "INSTITUTE") {
       const [member] = await db
         .select({ photoUrl: instituteMembers.photoUrl })
