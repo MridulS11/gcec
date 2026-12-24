@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   serial,
@@ -183,6 +184,9 @@ export const institutes = pgTable(
   (t) => [
     uniqueIndex("institutes_code_idx").on(t.instituteCode),
     uniqueIndex("institutes_tag_year_idx").on(t.shortTag, t.academicYear),
+    uniqueIndex("institutes_owner_email_unique_idx")
+      .on(t.ownerEmail)
+      .where(sql`${t.ownerEmail} IS NOT NULL`),
     index("institutes_status_active_created_idx").on(
       t.validationStatus,
       t.isActive,
@@ -545,7 +549,7 @@ export const studentSubmissions = pgTable(
       t.createdAt,
       t.id,
     ),
-    index("student_sub_email_idx").on(t.email),
+    uniqueIndex("student_sub_email_unique_idx").on(t.email),
   ],
 );
 
@@ -759,6 +763,9 @@ export const studentReferrals = pgTable(
   },
   (t) => [
     uniqueIndex("student_referrals_unique_idx").on(t.studentId, t.instituteId),
+    uniqueIndex("student_referrals_single_accepted_idx")
+      .on(t.studentId)
+      .where(sql`${t.status} = 'ACCEPTED'`),
     index("student_referrals_inst_idx").on(t.instituteId),
     index("student_ref_inst_referred_idx").on(t.instituteId, t.referredAt, t.id),
     index("student_ref_student_referred_idx").on(

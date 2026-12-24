@@ -20,6 +20,11 @@ const SubjectRowSchema = z.object({
   score: z.string().min(1),
 });
 
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === "23505" || e?.cause?.code === "23505";
+}
+
 function sanitizeFolderId(raw: string): string {
   return (
     raw
@@ -112,10 +117,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const email = session.email.trim().toLowerCase();
   const [profile] = await db
     .select()
     .from(studentSubmissions)
-    .where(eq(studentSubmissions.email, session.email))
+    .where(eq(studentSubmissions.email, email))
     .limit(1);
 
   if (!profile) {
@@ -307,10 +313,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const normalizedEmail = session.email.trim().toLowerCase();
   const existing = await db
     .select()
     .from(studentSubmissions)
-    .where(eq(studentSubmissions.email, session.email))
+    .where(eq(studentSubmissions.email, normalizedEmail))
     .limit(1);
 
   const resubmittingRecord =
@@ -346,7 +353,6 @@ export async function POST(req: NextRequest) {
   });
 
   const { personal, secondarySchool, graduation, interestedCourses } = parsed.data;
-  const normalizedEmail = session.email.trim().toLowerCase();
   const fallbackId = sanitizeFolderId(
     session.userId || normalizedEmail.split("@")[0] || "user",
   );
@@ -434,99 +440,132 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (resubmittingRecord) {
-    const prevApplied = (resubmittingRecord.appliedPreferences ?? {}) as Record<
-      string,
-      unknown
-    >;
-    const nextAppliedPreferences = {
-      ...prevApplied,
-      mappings: Array.isArray(prevApplied.mappings) ? prevApplied.mappings : [],
-      institutes: Array.isArray(prevApplied.institutes)
-        ? prevApplied.institutes
-        : [],
-      courses: Array.isArray(prevApplied.courses) ? prevApplied.courses : [],
-      scholarships: Array.isArray(prevApplied.scholarships)
-        ? prevApplied.scholarships
-        : [],
-      history: Array.isArray(prevApplied.history) ? prevApplied.history : [],
-      appliedAt:
-        typeof prevApplied.appliedAt === "string"
-          ? prevApplied.appliedAt
-          : null,
-      interestedCourses: cleanedInterested,
-    };
+  try {
+    const txResult = await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select()
+        .from(studentSubmissions)
+        .where(eq(studentSubmissions.email, normalizedEmail))
+        .limit(1);
 
-    const [updated] = await db
-      .update(studentSubmissions)
-      .set({
-        fullName: personal.fullName.trim(),
-        photoUrl: personal.photoUrl.trim(),
-        isValidated: false,
-        validatedAt: null,
-        reviewRequired: false,
-        reviewComment: null,
-        reviewMarkedAt: null,
-        personalInfo: {
-          nationality: personal.nationality.trim(),
-          passportNo: personal.passportNo.trim(),
-          dateOfBirth: personal.dateOfBirth,
-          phone: normalizedPhone,
+      if (current && !current.reviewRequired) {
+        return { status: "EXISTS" as const };
+      }
+
+      if (current) {
+        const prevApplied = (current.appliedPreferences ?? {}) as Record<
+          string,
+          unknown
+        >;
+        const nextAppliedPreferences = {
+          ...prevApplied,
+          mappings: Array.isArray(prevApplied.mappings)
+            ? prevApplied.mappings
+            : [],
+          institutes: Array.isArray(prevApplied.institutes)
+            ? prevApplied.institutes
+            : [],
+          courses: Array.isArray(prevApplied.courses) ? prevApplied.courses : [],
+          scholarships: Array.isArray(prevApplied.scholarships)
+            ? prevApplied.scholarships
+            : [],
+          history: Array.isArray(prevApplied.history) ? prevApplied.history : [],
+          appliedAt:
+            typeof prevApplied.appliedAt === "string"
+              ? prevApplied.appliedAt
+              : null,
+          interestedCourses: cleanedInterested,
+        };
+
+        const [updated] = await tx
+          .update(studentSubmissions)
+          .set({
+            fullName: personal.fullName.trim(),
+            photoUrl: personal.photoUrl.trim(),
+            isValidated: false,
+            validatedAt: null,
+            reviewRequired: false,
+            reviewComment: null,
+            reviewMarkedAt: null,
+            personalInfo: {
+              nationality: personal.nationality.trim(),
+              passportNo: personal.passportNo.trim(),
+              dateOfBirth: personal.dateOfBirth,
+              phone: normalizedPhone,
+              photoUrl: personal.photoUrl.trim(),
+            },
+            meritCredentials,
+            educationalInfo,
+            coursePreference:
+              cleanedInterested.length > 0
+                ? cleanedInterested.map((c) => c.title).join(", ")
+                : current.coursePreference,
+            appliedPreferences: nextAppliedPreferences,
+          })
+          .where(eq(studentSubmissions.id, current.id))
+          .returning();
+
+        return {
+          status: "UPDATED" as const,
+          profile: { ...updated, reviewComment: null },
+        };
+      }
+
+      const [created] = await tx
+        .insert(studentSubmissions)
+        .values({
+          applicantId,
+          fullName: personal.fullName.trim(),
+          email: normalizedEmail,
           photoUrl: personal.photoUrl.trim(),
-        },
-        meritCredentials,
-        educationalInfo,
-        coursePreference:
-          cleanedInterested.length > 0
-            ? cleanedInterested.map((c) => c.title).join(", ")
-            : resubmittingRecord.coursePreference,
-        appliedPreferences: nextAppliedPreferences,
-      })
-      .where(eq(studentSubmissions.id, resubmittingRecord.id))
-      .returning();
+          isValidated: false,
+          reviewRequired: false,
+          reviewComment: null,
+          reviewMarkedAt: null,
+          personalInfo: {
+            nationality: personal.nationality.trim(),
+            passportNo: personal.passportNo.trim(),
+            dateOfBirth: personal.dateOfBirth,
+            phone: normalizedPhone,
+            photoUrl: personal.photoUrl.trim(),
+          },
+          meritCredentials,
+          educationalInfo,
+          coursePreference: cleanedInterested.map((c) => c.title).join(", "),
+          subjectPreferences: [],
+          institutePreferences: [],
+          appliedPreferences: {
+            mappings: [],
+            institutes: [],
+            courses: [],
+            scholarships: [],
+            interestedCourses: cleanedInterested,
+            history: [],
+            appliedAt: null,
+          },
+        })
+        .returning();
 
-    return NextResponse.json({
-      ok: true,
-      profile: { ...updated, reviewComment: null },
+      return { status: "CREATED" as const, profile: created };
     });
+
+    if (txResult.status === "EXISTS") {
+      return NextResponse.json(
+        { error: "Student profile already submitted." },
+        { status: 409 },
+      );
+    }
+
+    return NextResponse.json({ ok: true, profile: txResult.profile });
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      return NextResponse.json(
+        { error: "Student profile already submitted." },
+        { status: 409 },
+      );
+    }
+    throw err;
   }
-
-  const [created] = await db
-    .insert(studentSubmissions)
-    .values({
-      applicantId,
-      fullName: personal.fullName.trim(),
-      email: session.email,
-      photoUrl: personal.photoUrl.trim(),
-      isValidated: false,
-      reviewRequired: false,
-      reviewComment: null,
-      reviewMarkedAt: null,
-      personalInfo: {
-        nationality: personal.nationality.trim(),
-        passportNo: personal.passportNo.trim(),
-        dateOfBirth: personal.dateOfBirth,
-        phone: normalizedPhone,
-        photoUrl: personal.photoUrl.trim(),
-      },
-      meritCredentials,
-      educationalInfo,
-      coursePreference: cleanedInterested.map((c) => c.title).join(", "),
-      subjectPreferences: [],
-      institutePreferences: [],
-      appliedPreferences: {
-        mappings: [],
-        institutes: [],
-        courses: [],
-        scholarships: [],
-        interestedCourses: cleanedInterested,
-        history: [],
-        appliedAt: null,
-      },
-    })
-    .returning();
-
-  return NextResponse.json({ ok: true, profile: created });
 }
 
 const AppliedMappingSchema = z.object({
@@ -603,10 +642,11 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  const email = session.email.trim().toLowerCase();
   const [profile] = await db
     .select()
     .from(studentSubmissions)
-    .where(eq(studentSubmissions.email, session.email))
+    .where(eq(studentSubmissions.email, email))
     .limit(1);
 
   if (!profile) {
@@ -836,45 +876,90 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true, referral: rejected });
   }
 
-  const [accepted] = await db
-    .update(studentReferrals)
-    .set({
-      status: "ACCEPTED",
-      acceptedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(studentReferrals.id, parsed.data.referralId),
-        eq(studentReferrals.studentId, profile.id),
-        eq(studentReferrals.status, "OFFERED"),
-      ),
-    )
-    .returning();
+  const { referralId } = parsed.data;
+  try {
+    const acceptResult = await db.transaction(async (tx) => {
+      const [alreadyAccepted] = await tx
+        .select({ id: studentReferrals.id })
+        .from(studentReferrals)
+        .where(
+          and(
+            eq(studentReferrals.studentId, profile.id),
+            eq(studentReferrals.status, "ACCEPTED"),
+          ),
+        )
+        .limit(1);
 
-  if (!accepted) {
-    return NextResponse.json(
-      { error: "No pending admission offer found to accept." },
-      { status: 404 },
-    );
+      if (alreadyAccepted) {
+        return { status: "ALREADY_ACCEPTED" as const };
+      }
+
+      const [accepted] = await tx
+        .update(studentReferrals)
+        .set({
+          status: "ACCEPTED",
+          acceptedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(studentReferrals.id, referralId),
+            eq(studentReferrals.studentId, profile.id),
+            eq(studentReferrals.status, "OFFERED"),
+          ),
+        )
+        .returning();
+
+      if (!accepted) {
+        return { status: "NOT_FOUND" as const };
+      }
+
+      // Offer acceptance automatically declines all other pending offers for this student
+      // and returns `autoRejectedCount` so the UI can inform the student.
+      const declinedOthers = await tx
+        .update(studentReferrals)
+        .set({ status: "DECLINED" })
+        .where(
+          and(
+            eq(studentReferrals.studentId, profile.id),
+            eq(studentReferrals.status, "OFFERED"),
+            ne(studentReferrals.id, accepted.id),
+          ),
+        )
+        .returning({ id: studentReferrals.id });
+
+      return {
+        status: "ACCEPTED" as const,
+        referral: accepted,
+        autoRejectedCount: declinedOthers.length,
+      };
+    });
+
+    if (acceptResult.status === "ALREADY_ACCEPTED") {
+      return NextResponse.json(
+        { error: "You have already accepted an admission offer." },
+        { status: 409 },
+      );
+    }
+
+    if (acceptResult.status === "NOT_FOUND") {
+      return NextResponse.json(
+        { error: "No pending admission offer found to accept." },
+        { status: 404 },
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      referral: acceptResult.referral,
+      autoRejectedCount: acceptResult.autoRejectedCount,
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      return NextResponse.json(
+        { error: "You have already accepted an admission offer." },
+        { status: 409 },
+      );
+    }
+    throw err;
   }
-
-  // Offer acceptance automatically declines all other pending offers for this student
-  // and returns `autoRejectedCount` so the UI can inform the student.
-  const declinedOthers = await db
-    .update(studentReferrals)
-    .set({ status: "DECLINED" })
-    .where(
-      and(
-        eq(studentReferrals.studentId, profile.id),
-        eq(studentReferrals.status, "OFFERED"),
-        ne(studentReferrals.id, accepted.id),
-      ),
-    )
-    .returning({ id: studentReferrals.id });
-
-  return NextResponse.json({
-    ok: true,
-    referral: accepted,
-    autoRejectedCount: declinedOthers.length,
-  });
 }

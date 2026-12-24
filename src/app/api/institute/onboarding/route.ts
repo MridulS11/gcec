@@ -42,6 +42,11 @@ import {
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === "23505" || e?.cause?.code === "23505";
+}
+
 function sanitizeFolderId(raw: string): string {
   return (
     raw
@@ -661,36 +666,54 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const [updated] = await db
-        .update(institutes)
-        .set({
-          name: parsed.data.name.trim(),
-          registrarPhone: parsed.data.registrarPhone.trim(),
-          website: parsed.data.website?.trim() || null,
-          address: parsed.data.address.trim(),
-          country: parsed.data.country.trim(),
-          state: parsed.data.state.trim(),
-          city: parsed.data.city.trim(),
-          pincode: parsed.data.pincode.trim(),
-          countryCode,
-          stateCode,
-          cityCode,
-          photoUrl: nextInstPhoto,
-          documents: parsed.data.documents,
-          validationStatus: "PENDING_VALIDATION",
-          isActive: false,
-          reviewRequired: false,
-          reviewComment: null,
-          reviewMarkedAt: null,
-        })
-        .where(eq(institutes.id, reviewTarget.id))
-        .returning();
+      const updated = await db.transaction(async (tx) => {
+        const [instRow] = await tx
+          .update(institutes)
+          .set({
+            name: parsed.data.name.trim(),
+            registrarPhone: parsed.data.registrarPhone.trim(),
+            website: parsed.data.website?.trim() || null,
+            address: parsed.data.address.trim(),
+            country: parsed.data.country.trim(),
+            state: parsed.data.state.trim(),
+            city: parsed.data.city.trim(),
+            pincode: parsed.data.pincode.trim(),
+            countryCode,
+            stateCode,
+            cityCode,
+            photoUrl: nextInstPhoto,
+            documents: parsed.data.documents,
+            validationStatus: "PENDING_VALIDATION",
+            isActive: false,
+            reviewRequired: false,
+            reviewComment: null,
+            reviewMarkedAt: null,
+          })
+          .where(
+            and(
+              eq(institutes.id, reviewTarget.id),
+              eq(institutes.reviewRequired, true),
+            ),
+          )
+          .returning();
 
-      if (existingCreator) {
-        await db
-          .update(instituteMembers)
-          .set({ photoUrl: nextStaffPhoto })
-          .where(eq(instituteMembers.id, existingCreator.id));
+        if (!instRow) return null;
+
+        if (existingCreator) {
+          await tx
+            .update(instituteMembers)
+            .set({ photoUrl: nextStaffPhoto })
+            .where(eq(instituteMembers.id, existingCreator.id));
+        }
+
+        return instRow;
+      });
+
+      if (!updated) {
+        return NextResponse.json(
+          { error: "Onboarding form already submitted for this account." },
+          { status: 409 },
+        );
       }
 
       if (reviewTarget.photoUrl && reviewTarget.photoUrl !== nextInstPhoto) {
@@ -751,51 +774,76 @@ export async function POST(req: NextRequest) {
       year,
     });
 
-    const [created] = await db
-      .insert(institutes)
-      .values({
-        instituteCode,
-        shortTag,
-        name: parsed.data.name.trim(),
-        ownerEmail: email,
-        officialName: session.name,
-        registrarPhone: parsed.data.registrarPhone.trim(),
-        website: parsed.data.website?.trim() || null,
-        address: parsed.data.address.trim(),
-        country: parsed.data.country.trim(),
-        state: parsed.data.state.trim(),
-        city: parsed.data.city.trim(),
-        pincode: parsed.data.pincode.trim(),
-        countryCode,
-        stateCode,
-        cityCode,
-        academicYear,
-        validationStatus: "PENDING_VALIDATION",
-        photoUrl: parsed.data.institutePhotoUrl.trim(),
-        documents: parsed.data.documents,
-        isActive: false,
-      })
-      .returning();
+    const created = await db.transaction(async (tx) => {
+      const [already] = await tx
+        .select({ id: institutes.id })
+        .from(institutes)
+        .where(eq(institutes.ownerEmail, email))
+        .limit(1);
 
-    // Assign Super-Admin privileges to the institute creator
-    await db
-      .insert(instituteMembers)
-      .values({
-        instituteId: created.id,
-        memberCode: formatMemberId({ instituteTag: shortTag, sequence: 1 }),
-        email,
-        fullName: session.name,
-        photoUrl: parsed.data.staffPhotoUrl.trim(),
-        designation: "Institute Super-Admin (Creator)",
-        accessLevel: "SUPER_ADMIN",
-        permissions: FULL_PERMISSIONS,
-        scopedDepartmentIds: [],
-        isCreator: true,
-      })
-      .onConflictDoNothing();
+      if (already) return null;
+
+      const [instRow] = await tx
+        .insert(institutes)
+        .values({
+          instituteCode,
+          shortTag,
+          name: parsed.data.name.trim(),
+          ownerEmail: email,
+          officialName: session.name,
+          registrarPhone: parsed.data.registrarPhone.trim(),
+          website: parsed.data.website?.trim() || null,
+          address: parsed.data.address.trim(),
+          country: parsed.data.country.trim(),
+          state: parsed.data.state.trim(),
+          city: parsed.data.city.trim(),
+          pincode: parsed.data.pincode.trim(),
+          countryCode,
+          stateCode,
+          cityCode,
+          academicYear,
+          validationStatus: "PENDING_VALIDATION",
+          photoUrl: nextInstPhoto,
+          documents: parsed.data.documents,
+          isActive: false,
+        })
+        .returning();
+
+      // Assign Super-Admin privileges to the institute creator
+      await tx
+        .insert(instituteMembers)
+        .values({
+          instituteId: instRow.id,
+          memberCode: formatMemberId({ instituteTag: shortTag, sequence: 1 }),
+          email,
+          fullName: session.name,
+          photoUrl: nextStaffPhoto,
+          designation: "Institute Super-Admin (Creator)",
+          accessLevel: "SUPER_ADMIN",
+          permissions: FULL_PERMISSIONS,
+          scopedDepartmentIds: [],
+          isCreator: true,
+        })
+        .onConflictDoNothing();
+
+      return instRow;
+    });
+
+    if (!created) {
+      return NextResponse.json(
+        { error: "Onboarding form already submitted for this account." },
+        { status: 409 },
+      );
+    }
 
     return NextResponse.json({ ok: true, institute: created });
   } catch (err) {
+    if (isUniqueViolation(err)) {
+      return NextResponse.json(
+        { error: "Onboarding form already submitted for this account." },
+        { status: 409 },
+      );
+    }
     console.error("Institute onboarding error:", err);
     return NextResponse.json(
       {
