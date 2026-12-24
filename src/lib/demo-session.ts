@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { isDbSessionActive } from "./session-store";
+import { isQuickLoginEnabled } from "./quick-login";
 
 /** Authenticated session claims encoded inside the signed `gcec_session` cookie. */
 export interface SessionPayload {
@@ -65,6 +66,12 @@ export function verifySessionToken(token: string | undefined): SessionPayload | 
       Buffer.from(data, "base64url").toString("utf8"),
     ) as SessionPayload;
     if (Date.now() > parsed.exp) return null;
+    if (typeof parsed.userId !== "string") return null;
+    if (!parsed.userId.startsWith("user-")) {
+      if (!parsed.userId.startsWith("demo-") || !isQuickLoginEnabled()) {
+        return null;
+      }
+    }
     return parsed;
   } catch {
     return null;
@@ -88,6 +95,8 @@ export async function getServerSession(): Promise<SessionPayload | null> {
     }
     const active = await isDbSessionActive(payload.sid, dbUserId);
     if (!active) return null;
+  } else if (!payload.userId.startsWith("demo-") || !isQuickLoginEnabled()) {
+    return null;
   }
 
   return payload;
