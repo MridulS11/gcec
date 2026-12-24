@@ -103,10 +103,6 @@ export function OtpVerificationStep({
         const msg = data.error || "Invalid or expired OTP.";
         setError(msg);
         showSnackbar(msg, "error");
-        if (requiresCaptcha) {
-          setTurnstileResetKey((k) => k + 1);
-          setTurnstileToken("");
-        }
         return;
       }
       setOtp("");
@@ -143,7 +139,15 @@ export function OtpVerificationStep({
       showSnackbar("Verification successful.");
       onVerified?.({ redirectTo: data.redirectTo });
       window.location.replace(data.redirectTo);
+    } catch {
+      const msg = "Network error while verifying OTP. Please try again.";
+      setError(msg);
+      showSnackbar(msg, "error");
     } finally {
+      if (requiresCaptcha) {
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
+      }
       setSubmitting(false);
     }
   }

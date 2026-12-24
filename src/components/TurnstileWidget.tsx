@@ -32,6 +32,7 @@ interface TurnstileApi {
       "error-callback": () => void;
     },
   ) => string;
+  reset: (widgetId: string) => void;
   remove: (widgetId: string) => void;
 }
 
@@ -207,80 +208,7 @@ export function TurnstileWidget({
   );
 
   useEffect(() => {
-    if (!siteKey) return;
-
-    if (isCloudflareTurnstile) {
-      let cancelled = false;
-      const timer = setTimeout(() => {
-        if (cancelled) return;
-        setStatus("verifying");
-        setLocalError(null);
-        onTokenChangeRef.current("");
-
-        ensureTurnstileScript()
-          .then((turnstile) => {
-            if (cancelled || !turnstileContainerRef.current) return;
-            if (turnstileWidgetIdRef.current) {
-              try {
-                turnstile.remove(turnstileWidgetIdRef.current);
-              } catch {
-                // ignore cleanup errors
-              }
-              turnstileWidgetIdRef.current = null;
-            }
-            turnstileWidgetIdRef.current = turnstile.render(
-              turnstileContainerRef.current,
-              {
-                sitekey: siteKey,
-                action,
-                theme: dark ? "dark" : "light",
-                callback: (token: string) => {
-                  if (cancelled) return;
-                  setStatus("verified");
-                  setLocalError(null);
-                  onTokenChangeRef.current(token);
-                },
-                "expired-callback": () => {
-                  if (cancelled) return;
-                  setStatus("error");
-                  setLocalError("Verification expired. Please retry.");
-                  onTokenChangeRef.current("");
-                },
-                "error-callback": () => {
-                  if (cancelled) return;
-                  setStatus("error");
-                  setLocalError("Human verification failed. Please retry.");
-                  onTokenChangeRef.current("");
-                },
-              },
-            );
-          })
-          .catch((err) => {
-            if (cancelled) return;
-            setStatus("error");
-            setLocalError(
-              err instanceof Error
-                ? err.message
-                : "Unable to load Cloudflare Turnstile.",
-            );
-            onTokenChangeRef.current("");
-          });
-      }, 0);
-
-      return () => {
-        cancelled = true;
-        clearTimeout(timer);
-        if (turnstileWidgetIdRef.current && window.turnstile) {
-          try {
-            window.turnstile.remove(turnstileWidgetIdRef.current);
-          } catch {
-            // ignore cleanup errors
-          }
-          turnstileWidgetIdRef.current = null;
-        }
-      };
-    }
-
+    if (!siteKey || isCloudflareTurnstile) return;
     let cancelled = false;
     const t = setTimeout(() => {
       if (!cancelled) {
@@ -291,15 +219,91 @@ export function TurnstileWidget({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [
-    siteKey,
-    isCloudflareTurnstile,
-    action,
-    dark,
-    resetKey,
-    retryCount,
-    runVerification,
-  ]);
+  }, [siteKey, isCloudflareTurnstile, resetKey, retryCount, runVerification]);
+
+  useEffect(() => {
+    if (!siteKey || !isCloudflareTurnstile) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      setStatus("verifying");
+      setLocalError(null);
+      onTokenChangeRef.current("");
+
+      ensureTurnstileScript()
+        .then((turnstile) => {
+          if (cancelled || !turnstileContainerRef.current) return;
+          if (turnstileWidgetIdRef.current) {
+            try {
+              turnstile.remove(turnstileWidgetIdRef.current);
+            } catch {
+              // ignore cleanup errors
+            }
+            turnstileWidgetIdRef.current = null;
+          }
+          turnstileWidgetIdRef.current = turnstile.render(
+            turnstileContainerRef.current,
+            {
+              sitekey: siteKey,
+              action,
+              theme: dark ? "dark" : "light",
+              callback: (token: string) => {
+                if (cancelled) return;
+                setStatus("verified");
+                setLocalError(null);
+                onTokenChangeRef.current(token);
+              },
+              "expired-callback": () => {
+                if (cancelled) return;
+                setStatus("error");
+                setLocalError("Verification expired. Please retry.");
+                onTokenChangeRef.current("");
+              },
+              "error-callback": () => {
+                if (cancelled) return;
+                setStatus("error");
+                setLocalError("Human verification failed. Please retry.");
+                onTokenChangeRef.current("");
+              },
+            },
+          );
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setStatus("error");
+          setLocalError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load Cloudflare Turnstile.",
+          );
+          onTokenChangeRef.current("");
+        });
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (turnstileWidgetIdRef.current && window.turnstile) {
+        try {
+          window.turnstile.remove(turnstileWidgetIdRef.current);
+        } catch {
+          // ignore cleanup errors
+        }
+        turnstileWidgetIdRef.current = null;
+      }
+    };
+  }, [siteKey, isCloudflareTurnstile, action, dark]);
+
+  useEffect(() => {
+    if (!isCloudflareTurnstile || resetKey <= 0) return;
+    if (!turnstileWidgetIdRef.current || !window.turnstile) return;
+    try {
+      window.turnstile.reset(turnstileWidgetIdRef.current);
+    } catch {
+      // ignore reset errors
+    }
+    onTokenChangeRef.current("");
+  }, [isCloudflareTurnstile, resetKey]);
 
   if (!siteKey) return null;
 

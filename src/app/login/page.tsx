@@ -324,8 +324,6 @@ export default function LoginPage() {
         const msg = data.error || "Failed to send OTP.";
         setFormError(msg);
         showSnackbar(msg, "error");
-        setTurnstileResetKey((k) => k + 1);
-        setTurnstileToken("");
         return;
       }
       showSnackbar(`Verification code sent to ${email.trim()}.`, "info");
@@ -334,7 +332,13 @@ export default function LoginPage() {
         triesUsed: data.triesUsed,
         maxTries: data.maxTries,
       });
+    } catch {
+      const msg = "Network error while sending OTP. Please try again.";
+      setFormError(msg);
+      showSnackbar(msg, "error");
     } finally {
+      setTurnstileResetKey((k) => k + 1);
+      setTurnstileToken("");
       setSendingOtp(false);
     }
   }
