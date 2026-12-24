@@ -813,6 +813,16 @@ export async function PATCH(req: NextRequest) {
         ? (profile.meritCredentials as Record<string, unknown>)
         : {};
 
+    const prevCerts = Array.isArray(existingMerit.certifications)
+      ? existingMerit.certifications
+      : [];
+    const prevExtras = Array.isArray(existingMerit.extracurriculars)
+      ? existingMerit.extracurriculars
+      : [];
+    const credentialsChanged =
+      JSON.stringify(prevCerts) !== JSON.stringify(parsed.data.certifications) ||
+      JSON.stringify(prevExtras) !== JSON.stringify(parsed.data.extracurriculars);
+
     const nextMerit = {
       ...existingMerit,
       certifications: parsed.data.certifications,
@@ -829,9 +839,16 @@ export async function PATCH(req: NextRequest) {
       meritCredentials: Record<string, unknown>;
       appliedPreferences?: Record<string, unknown>;
       coursePreference?: string;
+      isValidated?: boolean;
+      validatedAt?: Date | null;
     } = {
       meritCredentials: nextMerit,
     };
+
+    if (profile.isValidated && credentialsChanged) {
+      updatePayload.isValidated = false;
+      updatePayload.validatedAt = null;
+    }
 
     if (parsed.data.interestedCourses) {
       const cleaned = parsed.data.interestedCourses.slice(0, 5);
@@ -848,7 +865,11 @@ export async function PATCH(req: NextRequest) {
       .where(eq(studentSubmissions.id, profile.id))
       .returning();
 
-    return NextResponse.json({ ok: true, profile: updated });
+    return NextResponse.json({
+      ok: true,
+      profile: updated,
+      approvalReset: Boolean(profile.isValidated && credentialsChanged),
+    });
   }
 
   if (parsed.data.action === "REJECT_OFFER") {

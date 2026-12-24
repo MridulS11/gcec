@@ -182,6 +182,39 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (
+    session.portal === "INSTITUTE" &&
+    (slot === "institute_banner" || slot === "institute_section_image")
+  ) {
+    const instCtx = await resolveInstituteContext(session.email).catch(
+      () => null,
+    );
+    if (instCtx) {
+      const canEditInstitutePage =
+        instCtx.isSuperAdmin ||
+        isInstituteTopAdmin(instCtx) ||
+        (instCtx.permissions.departments.manage &&
+          instCtx.scopedDepartmentIds.length === 0);
+      if (!canEditInstitutePage) {
+        return NextResponse.json(
+          {
+            error:
+              "You do not have permission to upload or overwrite institute images.",
+          },
+          { status: 403 },
+        );
+      }
+    } else if (slot === "institute_section_image") {
+      return NextResponse.json(
+        {
+          error:
+            "You do not have permission to upload institute page section images before onboarding.",
+        },
+        { status: 403 },
+      );
+    }
+  }
+
   if (!(original instanceof File) || !(processed instanceof Blob)) {
     return NextResponse.json(
       { error: "Both original and processed images are required." },
@@ -344,7 +377,8 @@ export async function DELETE(req: NextRequest) {
       instCtx &&
       (isInstituteTopAdmin(instCtx) ||
         instCtx.isSuperAdmin ||
-        instCtx.permissions.courses.manage)
+        (instCtx.permissions.departments.manage &&
+          instCtx.scopedDepartmentIds.length === 0))
     ) {
       const instCode = sanitizeFolderId(instCtx.institute.instituteCode);
       allowedPrefixes.push(`gcec/institute/${instCode}/`);
