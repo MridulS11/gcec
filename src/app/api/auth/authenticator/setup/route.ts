@@ -66,6 +66,9 @@ export async function POST() {
       manualKey: secret,
       expiresAt: expiresAt.toISOString(),
       expiresInSec: CHALLENGE_TTL_MS / 1000,
+      alreadyConnected: Boolean(
+        dbUser.totpEnabled && dbUser.totpSecretEncrypted,
+      ),
     },
     { headers: { "Cache-Control": "no-store" } },
   );

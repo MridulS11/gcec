@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/demo-session";
+import { resolveSessionDbUser } from "@/lib/totp-user";
 import { GcecLogo } from "./GcecLogo";
 import { PortalHeaderActions } from "./PortalHeaderActions";
+import { A2AMfaGate } from "./A2AMfaGate";
 import { A2AWorkspace, type A2ASidebarTab } from "./A2AWorkspace";
 
 export async function A2ASubpageShell({
@@ -18,6 +20,8 @@ export async function A2ASubpageShell({
   if (!session || session.portal !== "A2A") {
     redirect("/a2a-admin/login");
   }
+  const dbUser = await resolveSessionDbUser(session);
+  const hasMfa = Boolean(dbUser?.totpEnabled && dbUser?.totpSecretEncrypted);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
@@ -45,19 +49,26 @@ export async function A2ASubpageShell({
             role={session.role}
             portalLabel="A2A Portal"
             logoutRedirect="/a2a-admin/login"
+            requireMfa
           />
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <h1 className="font-display text-2xl font-semibold text-[#0B1F3A]">
-            {title}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
-        </div>
+        {!hasMfa ? (
+          <A2AMfaGate />
+        ) : (
+          <>
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+              <h1 className="font-display text-2xl font-semibold text-[#0B1F3A]">
+                {title}
+              </h1>
+              <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
+            </div>
 
-        {children && <div className="mt-6">{children}</div>}
+            {children && <div className="mt-6">{children}</div>}
+          </>
+        )}
       </main>
     </div>
   );
@@ -72,6 +83,8 @@ export async function A2ASidebarShell({
   if (!session || session.portal !== "A2A") {
     redirect("/a2a-admin/login");
   }
+  const dbUser = await resolveSessionDbUser(session);
+  const hasMfa = Boolean(dbUser?.totpEnabled && dbUser?.totpSecretEncrypted);
 
   return (
     <div className="min-h-screen lg:h-dvh lg:overflow-hidden flex flex-col bg-slate-50 text-slate-900 font-sans">
@@ -99,12 +112,13 @@ export async function A2ASidebarShell({
             role={session.role}
             portalLabel="A2A Portal"
             logoutRedirect="/a2a-admin/login"
+            requireMfa
           />
         </div>
       </header>
 
       <main className="flex w-full flex-1 min-h-0 flex-col lg:overflow-y-auto">
-        <A2AWorkspace initialTab={initialTab} />
+        {!hasMfa ? <A2AMfaGate /> : <A2AWorkspace initialTab={initialTab} />}
       </main>
     </div>
   );

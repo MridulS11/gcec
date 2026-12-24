@@ -270,3 +270,116 @@ export function buildOtpEmailContent(params: {
 
   return { subject, htmlContent, textContent };
 }
+
+export function buildMfaChangeEmailContent(params: {
+  action: "ENROLLED" | "REPLACED" | "DISCONNECTED";
+  portal?: EmailPortalType;
+  recipientName?: string;
+  recipientEmail: string;
+  sessionsRevoked?: boolean;
+}): BuiltEmailContent {
+  const portalLabel = getPortalLabel(params.portal);
+  const greeting = resolveGreeting(params.recipientName, params.recipientEmail);
+  const occurredAt = formatUtcTimestamp(new Date());
+
+  const eyebrow = "SECURITY ALERT";
+  let heading = "Authenticator app updated";
+  let subject = "[GCEC A2A Portal] Security Alert: Authenticator App Updated";
+  let summary =
+    "The two-factor authentication (TOTP) settings on your account were changed.";
+
+  if (params.action === "ENROLLED") {
+    heading = "Authenticator app connected";
+    subject = "[GCEC A2A Portal] Authenticator App Connected";
+    summary = `An authenticator app has been connected to your GCEC A2A Scholarship Portal account (${portalLabel}).`;
+  } else if (params.action === "REPLACED") {
+    heading = "Authenticator app replaced";
+    subject = "[GCEC A2A Portal] Security Alert: Authenticator App Replaced";
+    summary = `The authenticator app linked to your GCEC A2A Scholarship Portal account (${portalLabel}) has been replaced with a new device.`;
+  } else {
+    heading = "Authenticator app disconnected";
+    subject = "[GCEC A2A Portal] Security Alert: Authenticator App Disconnected";
+    summary = `The authenticator app linked to your GCEC A2A Scholarship Portal account (${portalLabel}) has been disconnected.`;
+  }
+
+  const sessionNote = params.sessionsRevoked
+    ? "For your protection, all other active sessions for this account have been signed out."
+    : "";
+
+  const htmlContent = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f1f5f9;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 4px 12px rgba(11,31,58,0.06);">
+          <tr>
+            <td style="background-color:#0B1F3A;padding:24px 32px;border-bottom:3px solid #d97706;">
+              <p style="margin:0;font-size:18px;font-weight:700;letter-spacing:0.06em;color:#ffffff;">GCEC</p>
+              <p style="margin:4px 0 0;font-size:11px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#fcd34d;">${escapeHtml(eyebrow)} · ${escapeHtml(portalLabel)}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px;">
+              <h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#0B1F3A;">${escapeHtml(heading)}</h1>
+              <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#334155;">${escapeHtml(greeting)}</p>
+              <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">${escapeHtml(summary)}</p>
+              ${sessionNote ? `<p style="margin:0 0 18px;font-size:13px;line-height:1.6;color:#0f172a;background-color:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;">${escapeHtml(sessionNote)}</p>` : ""}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:20px;">
+                <tr>
+                  <td style="font-size:12px;color:#64748b;padding:3px 0;">Portal</td>
+                  <td style="font-size:12px;font-weight:600;color:#0f172a;text-align:right;padding:3px 0;">${escapeHtml(portalLabel)}</td>
+                </tr>
+                <tr>
+                  <td style="font-size:12px;color:#64748b;padding:3px 0;">Account Email</td>
+                  <td style="font-size:12px;font-weight:600;color:#0f172a;text-align:right;padding:3px 0;">${escapeHtml(params.recipientEmail)}</td>
+                </tr>
+                <tr>
+                  <td style="font-size:12px;color:#64748b;padding:3px 0;">Time</td>
+                  <td style="font-size:12px;font-weight:600;color:#0f172a;text-align:right;padding:3px 0;">${escapeHtml(occurredAt)}</td>
+                </tr>
+              </table>
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#b91c1c;background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 14px;">
+                If you did not make this change, reset your password immediately and contact your GCEC portal administrator.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 32px;text-align:center;">
+              <p style="margin:0 0 4px;font-size:11px;color:#64748b;">This is an automated security notification. Please do not reply directly to this email.</p>
+              <p style="margin:0;font-size:11px;color:#94a3b8;">&copy; 2026 Global Cultural &amp; Educational Council. All rights reserved.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const textContent = [
+    "GCEC — A2A Scholarship Portal",
+    `Security Alert (${portalLabel})`,
+    "--------------------------------------------------",
+    "",
+    heading,
+    "",
+    greeting,
+    "",
+    summary,
+    ...(sessionNote ? ["", sessionNote] : []),
+    "",
+    `- Portal: ${portalLabel}`,
+    `- Account Email: ${params.recipientEmail}`,
+    `- Time: ${occurredAt}`,
+    "",
+    "If you did not make this change, reset your password immediately and contact your GCEC portal administrator.",
+  ].join("\n");
+
+  return { subject, htmlContent, textContent };
+}

@@ -2,7 +2,11 @@ import crypto from "crypto";
 import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { otpTokens } from "@/db/schema";
-import { buildOtpEmailContent, type EmailPortalType } from "./email-templates";
+import {
+  buildMfaChangeEmailContent,
+  buildOtpEmailContent,
+  type EmailPortalType,
+} from "./email-templates";
 import { clearRateLimit, consumeRateLimit } from "./rate-limit";
 
 export type OtpPurpose = "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
@@ -100,6 +104,66 @@ export async function sendBrevoOtpEmail(
             email,
             ...(options?.recipientName?.trim()
               ? { name: options.recipientName.trim() }
+              : {}),
+          },
+        ],
+        subject,
+        htmlContent,
+        textContent,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return { sent: false, reason: `Brevo ${res.status}: ${errText}` };
+    }
+    return { sent: true };
+  } catch (err) {
+    return {
+      sent: false,
+      reason: err instanceof Error ? err.message : "Network error",
+    };
+  }
+}
+
+export async function sendBrevoSecurityAlertEmail(
+  email: string,
+  params: {
+    action: "ENROLLED" | "REPLACED" | "DISCONNECTED";
+    portal?: EmailPortalType;
+    recipientName?: string;
+    recipientEmail: string;
+    sessionsRevoked?: boolean;
+  },
+) {
+  const apiKey = process.env.BREVO_KEY || process.env.BREVO_API_KEY;
+  const senderEmail = process.env.EMAIL_FROM || "noreply@gcec-a2a.example.org";
+
+  if (!apiKey) {
+    return { sent: false, reason: "BREVO_KEY not configured" };
+  }
+
+  const { subject, htmlContent, textContent } = buildMfaChangeEmailContent({
+    ...params,
+    recipientEmail: params.recipientEmail || email,
+  });
+
+  try {
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender: { name: "GCEC · A2A Scholarship Portal", email: senderEmail },
+        to: [
+          {
+            email,
+            ...(params.recipientName?.trim()
+              ? { name: params.recipientName.trim() }
               : {}),
           },
         ],

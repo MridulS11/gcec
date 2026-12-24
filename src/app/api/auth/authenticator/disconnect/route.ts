@@ -8,6 +8,8 @@ import { decryptTotpSecret, verifyTotpCodeWithStep } from "@/lib/totp";
 import { resolveSessionDbUser } from "@/lib/totp-user";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { claimTotpTimeStep } from "@/lib/totp-challenge";
+import { revokeOtherUserSessions } from "@/lib/session-store";
+import { sendBrevoSecurityAlertEmail } from "@/lib/otp";
 
 const DisconnectSchema = z.object({
   code: z
@@ -20,6 +22,16 @@ export async function POST(req: NextRequest) {
   const session = await getServerSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (session.portal === "A2A") {
+    return NextResponse.json(
+      {
+        error:
+          "Two-factor authentication is mandatory for A2A administrators and cannot be disabled. You may replace your authenticator device instead.",
+      },
+      { status: 403 },
+    );
   }
 
   const body = await req.json().catch(() => null);
@@ -110,8 +122,17 @@ export async function POST(req: NextRequest) {
     })
     .where(eq(users.id, dbUser.id));
 
+  await revokeOtherUserSessions(dbUser.id, session.sid);
+  void sendBrevoSecurityAlertEmail(dbUser.email, {
+    action: "DISCONNECTED",
+    portal: session.portal,
+    recipientName: dbUser.fullName,
+    recipientEmail: dbUser.email,
+    sessionsRevoked: true,
+  }).catch(() => {});
+
   return NextResponse.json(
-    { ok: true, connected: false },
+    { ok: true, connected: false, otherSessionsRevoked: true },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

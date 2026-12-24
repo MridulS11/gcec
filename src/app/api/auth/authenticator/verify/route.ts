@@ -11,12 +11,22 @@ import {
 } from "@/lib/totp";
 import { resolveSessionDbUser } from "@/lib/totp-user";
 import { consumeRateLimit } from "@/lib/rate-limit";
+import { verifyPassword } from "@/lib/password";
+import { claimTotpTimeStep } from "@/lib/totp-challenge";
+import { revokeOtherUserSessions } from "@/lib/session-store";
+import { sendBrevoSecurityAlertEmail } from "@/lib/otp";
 
 const VerifyTotpSchema = z.object({
   code: z
     .string()
     .trim()
     .regex(/^\d{6}$/, "Please enter a valid 6-digit authenticator code."),
+  currentCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Please enter a valid 6-digit current authenticator code.")
+    .optional(),
+  currentPassword: z.string().min(1).max(200).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -105,6 +115,60 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const isReplacing = Boolean(
+    dbUser.totpEnabled && dbUser.totpSecretEncrypted,
+  );
+  if (isReplacing) {
+    const hasCurrentCode = Boolean(parsed.data.currentCode);
+    const hasCurrentPassword = Boolean(parsed.data.currentPassword);
+    if (!hasCurrentCode && !hasCurrentPassword) {
+      return NextResponse.json(
+        {
+          error:
+            "To replace your existing authenticator, enter your current 6-digit authenticator code or account password.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (hasCurrentCode && parsed.data.currentCode) {
+      const existingSecret = decryptTotpSecret(dbUser.totpSecretEncrypted!);
+      const currentMatchedStep = existingSecret
+        ? verifyTotpCodeWithStep(existingSecret, parsed.data.currentCode, 1)
+        : null;
+      if (currentMatchedStep === null) {
+        return NextResponse.json(
+          {
+            error:
+              "Current 6-digit authenticator code is invalid. Please try again.",
+          },
+          { status: 403 },
+        );
+      }
+      const claimed = await claimTotpTimeStep(dbUser.id, currentMatchedStep);
+      if (!claimed) {
+        return NextResponse.json(
+          {
+            error:
+              "This current authenticator code has already been used. Please wait for the next 6-digit code.",
+          },
+          { status: 403 },
+        );
+      }
+    } else if (parsed.data.currentPassword) {
+      const passwordOk = await verifyPassword(
+        parsed.data.currentPassword,
+        dbUser.passwordHash,
+      );
+      if (!passwordOk) {
+        return NextResponse.json(
+          { error: "Current account password is incorrect." },
+          { status: 403 },
+        );
+      }
+    }
+  }
+
   const matchedStep = verifyTotpCodeWithStep(secret, parsed.data.code, 1);
   if (matchedStep === null) {
     return NextResponse.json(
@@ -132,8 +196,22 @@ export async function POST(req: NextRequest) {
     .delete(totpSetupChallenges)
     .where(eq(totpSetupChallenges.userId, dbUser.id));
 
+  await revokeOtherUserSessions(dbUser.id, session.sid);
+  void sendBrevoSecurityAlertEmail(dbUser.email, {
+    action: isReplacing ? "REPLACED" : "ENROLLED",
+    portal: session.portal,
+    recipientName: dbUser.fullName,
+    recipientEmail: dbUser.email,
+    sessionsRevoked: true,
+  }).catch(() => {});
+
   return NextResponse.json(
-    { ok: true, connected: true },
+    {
+      ok: true,
+      connected: true,
+      replaced: isReplacing,
+      otherSessionsRevoked: true,
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

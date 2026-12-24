@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { sessions, users } from "@/db/schema";
 
@@ -63,6 +63,20 @@ export async function revokeDbSession(sid: string): Promise<void> {
 /** Revokes every active session for a given `users.id`. */
 export async function revokeAllUserSessions(dbUserId: number): Promise<void> {
   await db.delete(sessions).where(eq(sessions.userId, dbUserId));
+}
+
+/** Revokes every active session for a user except the provided `currentSid`. */
+export async function revokeOtherUserSessions(
+  dbUserId: number,
+  currentSid?: string,
+): Promise<void> {
+  if (!currentSid) {
+    await db.delete(sessions).where(eq(sessions.userId, dbUserId));
+    return;
+  }
+  await db
+    .delete(sessions)
+    .where(and(eq(sessions.userId, dbUserId), ne(sessions.id, currentSid)));
 }
 
 /** Revokes every active session for users matching an email (and optional category). */

@@ -15,6 +15,7 @@ interface PortalHeaderActionsProps {
   role: string;
   portalLabel: string;
   logoutRedirect: string;
+  requireMfa?: boolean;
 }
 
 function getInitials(name: string, email: string): string {
@@ -32,6 +33,7 @@ export function PortalHeaderActions({
   role,
   portalLabel,
   logoutRedirect,
+  requireMfa = false,
 }: PortalHeaderActionsProps) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -228,19 +230,32 @@ export function PortalHeaderActions({
                       <span className="h-2 w-2 rounded-full bg-emerald-500" />
                       Authenticator Connected
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setDisconnectCode("");
-                        setDisconnectError(null);
-                        clearDisconnectErrors();
-                        setDisconnectModalOpen(true);
-                      }}
-                      className="w-full rounded-lg border border-red-200 bg-red-50/70 px-3 py-1.5 text-center text-[11px] font-semibold text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-950/60"
-                    >
-                      Disconnect Authenticator
-                    </button>
+                    {requireMfa ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setOnboardModalOpen(true);
+                        }}
+                        className="w-full rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-center text-[11px] font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-300 dark:hover:bg-blue-950/60"
+                      >
+                        Replace Authenticator
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setDisconnectCode("");
+                          setDisconnectError(null);
+                          clearDisconnectErrors();
+                          setDisconnectModalOpen(true);
+                        }}
+                        className="w-full rounded-lg border border-red-200 bg-red-50/70 px-3 py-1.5 text-center text-[11px] font-semibold text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-950/60"
+                      >
+                        Disconnect Authenticator
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-2 space-y-2">

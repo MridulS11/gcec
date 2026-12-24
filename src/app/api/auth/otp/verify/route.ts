@@ -296,7 +296,8 @@ export async function POST(req: NextRequest) {
     {
       ok: true,
       redirectTo,
-      promptAuthenticator: parsed.data.purpose === "SIGNUP",
+      promptAuthenticator:
+        parsed.data.purpose === "SIGNUP" || pendingSession.portal === "A2A",
     },
     { headers: { "Cache-Control": "no-store" } },
   );
