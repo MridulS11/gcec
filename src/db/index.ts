@@ -10,6 +10,25 @@ const globalForDb = globalThis as unknown as {
 const connectionString = process.env.DATABASE_URL;
 const isSupabase = connectionString?.includes("supabase") ?? false;
 
+/** Accepts PEM (with literal or escaped newlines), base64-encoded PEM, or bare DER base64. */
+function normalizeCaCert(raw?: string): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  const unescaped = trimmed.replace(/\\n/g, "\n");
+  if (unescaped.includes("-----BEGIN CERTIFICATE-----")) {
+    return unescaped;
+  }
+  const decoded = Buffer.from(trimmed, "base64").toString("utf8");
+  if (decoded.includes("-----BEGIN CERTIFICATE-----")) {
+    return decoded;
+  }
+  const body = trimmed.replace(/\s+/g, "").match(/.{1,64}/g)?.join("\n");
+  if (!body) return undefined;
+  return `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----\n`;
+}
+
+const supabaseCaCert = normalizeCaCert(process.env.DATABASE_CA_CERT);
+
 // Supabase Session Pooler enforces a strict client cap in session mode,
 // so keep max=1 per serverless/worker instance and recycle idle sockets quickly.
 const pool =
@@ -23,9 +42,7 @@ const pool =
     ssl: isSupabase
       ? {
           rejectUnauthorized: true,
-          ...(process.env.DATABASE_CA_CERT
-            ? { ca: process.env.DATABASE_CA_CERT.replace(/\\n/g, "\n") }
-            : {}),
+          ...(supabaseCaCert ? { ca: supabaseCaCert } : {}),
         }
       : undefined,
   });
