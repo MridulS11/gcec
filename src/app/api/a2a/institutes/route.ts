@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, count, desc, eq, ilike, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { institutes } from "@/db/schema";
+import {
+  courses,
+  institutes,
+  studentReferrals,
+  studentSubmissions,
+} from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
@@ -362,19 +367,55 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
-    const [existing] = await db
-      .select()
-      .from(institutes)
-      .where(eq(institutes.id, idParam))
-      .limit(1);
+    const result = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(institutes)
+        .where(eq(institutes.id, idParam))
+        .limit(1);
 
-    if (!existing) {
+      if (!existing) {
+        return { status: "NOT_FOUND" as const };
+      }
+
+      const [referralRows, submissionRows] = await Promise.all([
+        tx
+          .select({ id: studentReferrals.id })
+          .from(studentReferrals)
+          .where(eq(studentReferrals.instituteId, existing.id))
+          .limit(1),
+        tx
+          .select({ id: studentSubmissions.id })
+          .from(studentSubmissions)
+          .where(eq(studentSubmissions.referredInstituteId, existing.id))
+          .limit(1),
+      ]);
+
+      if (referralRows.length > 0 || submissionRows.length > 0) {
+        return { status: "HAS_REFERRALS" as const };
+      }
+
+      await tx.delete(courses).where(eq(courses.instituteId, existing.id));
+      await tx.delete(institutes).where(eq(institutes.id, existing.id));
+
+      return { status: "DELETED" as const, existing };
+    });
+
+    if (result.status === "NOT_FOUND") {
       return NextResponse.json({ error: "Institute not found" }, { status: 404 });
     }
 
-    const { courses } = await import("@/db/schema");
-    await db.delete(courses).where(eq(courses.instituteId, existing.id));
-    await db.delete(institutes).where(eq(institutes.id, existing.id));
+    if (result.status === "HAS_REFERRALS") {
+      return NextResponse.json(
+        {
+          error:
+            "Cannot delete institute because one or more students have been referred to it.",
+        },
+        { status: 409 },
+      );
+    }
+
+    const { existing } = result;
 
     const imageUrlsToDelete = [
       existing.photoUrl,
