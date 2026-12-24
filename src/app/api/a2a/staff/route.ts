@@ -14,6 +14,7 @@ import {
   normalizeA2APermissions,
   recordA2AActivity,
   resolveA2AContext,
+  A2A_FULL_PERMISSIONS,
 } from "@/lib/a2a-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
@@ -170,7 +171,7 @@ const InviteSchema = z.object({
   designation: z.string().trim().min(2).max(80),
   roleId: z.number().int().positive("Please select a role for this invite"),
   addExtraAccess: z.boolean().default(false),
-  accessLevel: z.enum(["SUPER_ADMIN", "CUSTOM"]).optional(),
+  accessLevel: z.literal("CUSTOM").optional(),
   permissions: z
     .object({
       students: SectionPermSchema,
@@ -224,33 +225,36 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const baseLevel =
-    role.accessLevel === "SUPER_ADMIN" ? "SUPER_ADMIN" : "CUSTOM";
-  const basePerms = normalizeA2APermissions(baseLevel, role.permissions);
-  const baseScope =
-    baseLevel === "SUPER_ADMIN"
-      ? []
-      : Array.isArray(role.scopedDepartmentIds)
-        ? (role.scopedDepartmentIds as unknown[]).filter(
-            (id): id is number => typeof id === "number",
-          )
-        : [];
+  if (role.accessLevel === "SUPER_ADMIN") {
+    return NextResponse.json(
+      {
+        error:
+          "Super-Admin privileges cannot be granted via invitation. They can only be transferred.",
+      },
+      { status: 403 },
+    );
+  }
 
-  let effectiveLevel: "SUPER_ADMIN" | "CUSTOM" = baseLevel;
+  const baseLevel = "CUSTOM" as const;
+  const basePerms = normalizeA2APermissions(baseLevel, role.permissions);
+  const baseScope = Array.isArray(role.scopedDepartmentIds)
+    ? (role.scopedDepartmentIds as unknown[]).filter(
+        (id): id is number => typeof id === "number",
+      )
+    : [];
+
+  let effectiveLevel: "CUSTOM" = baseLevel;
   let effectivePerms = basePerms;
   let effectiveScope = baseScope;
   let hasCustomAccess = false;
 
   if (parsed.data.addExtraAccess) {
-    effectiveLevel = parsed.data.accessLevel ?? baseLevel;
+    effectiveLevel = "CUSTOM";
     effectivePerms = normalizeA2APermissions(
       effectiveLevel,
       parsed.data.permissions ?? basePerms,
     );
-    effectiveScope =
-      effectiveLevel === "SUPER_ADMIN"
-        ? []
-        : (parsed.data.scopedDepartmentIds ?? baseScope);
+    effectiveScope = parsed.data.scopedDepartmentIds ?? baseScope;
 
     hasCustomAccess = a2aPermissionsDiffer(
       effectiveLevel,
@@ -338,9 +342,12 @@ export async function DELETE(req: NextRequest) {
   const actorEmail = session.email.trim().toLowerCase();
   const targetEmail = target.email.trim().toLowerCase();
 
-  if (targetEmail === "superadmin@gcec.gov.in" || target.isSuperAdmin) {
+  if (target.isSuperAdmin || target.accessLevel === "SUPER_ADMIN") {
     return NextResponse.json(
-      { error: "Primary A2A Super-Admin cannot be removed." },
+      {
+        error:
+          "The current A2A Super-Admin cannot be removed. Transfer Super-Admin privileges to another staff member first.",
+      },
       { status: 403 },
     );
   }
@@ -383,4 +390,121 @@ export async function DELETE(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true });
+}
+
+const TransferA2ASuperAdminSchema = z.object({
+  action: z.literal("TRANSFER_SUPER_ADMIN"),
+  targetMemberId: z.number().int().positive(),
+});
+
+export async function PATCH(req: NextRequest) {
+  const session = await getServerSession();
+  if (!session || session.portal !== "A2A") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ctx = await resolveA2AContext(
+    session.email,
+    session.role,
+    session.name,
+  );
+  if (!ctx.isSuperAdmin || ctx.accessLevel !== "SUPER_ADMIN") {
+    return NextResponse.json(
+      {
+        error:
+          "Only the current A2A Super-Admin can transfer Super-Admin privileges.",
+      },
+      { status: 403 },
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = TransferA2ASuperAdminSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid transfer request." },
+      { status: 400 },
+    );
+  }
+
+  const [target] = await db
+    .select()
+    .from(a2aStaffMembers)
+    .where(eq(a2aStaffMembers.id, parsed.data.targetMemberId))
+    .limit(1);
+
+  if (!target) {
+    return NextResponse.json(
+      { error: "A2A staff member not found." },
+      { status: 404 },
+    );
+  }
+
+  if (
+    target.id === ctx.staff?.id ||
+    target.isSuperAdmin ||
+    target.accessLevel === "SUPER_ADMIN"
+  ) {
+    return NextResponse.json(
+      { error: "This staff member is already the A2A Super-Admin." },
+      { status: 400 },
+    );
+  }
+
+  const now = new Date();
+  const nextEmail = target.email.trim().toLowerCase();
+
+  await db.transaction(async (tx) => {
+    // 1. Demote the outgoing A2A Super-Admin first so the partial unique index stays satisfied.
+    await tx
+      .update(a2aStaffMembers)
+      .set({
+        accessLevel: "CUSTOM",
+        isSuperAdmin: false,
+        roleId: null,
+        roleName: "Senior A2A Officer",
+        hasCustomAccess: false,
+        permissions: A2A_FULL_PERMISSIONS,
+        scopedDepartmentIds: [],
+        updatedAt: now,
+      })
+      .where(
+        or(
+          eq(a2aStaffMembers.accessLevel, "SUPER_ADMIN"),
+          eq(a2aStaffMembers.isSuperAdmin, true),
+        ),
+      );
+
+    // 2. Promote the selected staff member to be the sole A2A Super-Admin.
+    await tx
+      .update(a2aStaffMembers)
+      .set({
+        accessLevel: "SUPER_ADMIN",
+        isSuperAdmin: true,
+        roleId: null,
+        roleName: "A2A Super-Admin",
+        hasCustomAccess: false,
+        permissions: A2A_FULL_PERMISSIONS,
+        scopedDepartmentIds: [],
+        updatedAt: now,
+      })
+      .where(eq(a2aStaffMembers.id, target.id));
+  });
+
+  await recordA2AActivity({
+    actorEmail: session.email,
+    actorName: ctx.staff?.fullName ?? session.name,
+    actorStaffCode: ctx.staff?.staffCode ?? null,
+    action: "SUPER_ADMIN_TRANSFERRED",
+    entityType: "STAFF",
+    entityLabel: `${target.fullName || target.email}${target.staffCode ? ` (${target.staffCode})` : ""}`,
+    departmentId: null,
+    details: `Transferred A2A Super-Admin from ${session.email} to ${nextEmail}`,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    newSuperAdminEmail: nextEmail,
+    newSuperAdminMemberId: target.id,
+  });
 }

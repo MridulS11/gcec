@@ -211,7 +211,6 @@ function matrixDiffers(
 
 function A2APermissionMatrixEditor({
   accessLevel,
-  onAccessLevelChange,
   permissions,
   onPermissionsChange,
   departments,
@@ -219,7 +218,7 @@ function A2APermissionMatrixEditor({
   onScopedDepartmentIdsChange,
 }: {
   accessLevel: "SUPER_ADMIN" | "CUSTOM";
-  onAccessLevelChange: (lvl: "SUPER_ADMIN" | "CUSTOM") => void;
+  onAccessLevelChange?: (lvl: "SUPER_ADMIN" | "CUSTOM") => void;
   permissions: A2APermissionsMatrixState;
   onPermissionsChange: (next: A2APermissionsMatrixState) => void;
   departments: A2ADepartmentItem[];
@@ -255,45 +254,14 @@ function A2APermissionMatrixEditor({
         <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
           Access Level
         </label>
-        <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => onAccessLevelChange("SUPER_ADMIN")}
-            className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
-              accessLevel === "SUPER_ADMIN"
-                ? "border-[#0B1F3A] bg-[#0B1F3A] text-white"
-                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            <p className="font-bold">A2A Super-Admin</p>
-            <p
-              className={`mt-0.5 text-[11px] ${
-                accessLevel === "SUPER_ADMIN"
-                  ? "text-amber-300"
-                  : "text-slate-500"
-              }`}
-            >
-              Full access across all A2A sections &amp; departments
-            </p>
-          </button>
-          <button
-            type="button"
-            onClick={() => onAccessLevelChange("CUSTOM")}
-            className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
-              accessLevel === "CUSTOM"
-                ? "border-[#0B1F3A] bg-[#0B1F3A] text-white"
-                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            <p className="font-bold">Custom / Granular Access</p>
-            <p
-              className={`mt-0.5 text-[11px] ${
-                accessLevel === "CUSTOM" ? "text-amber-300" : "text-slate-500"
-              }`}
-            >
-              Choose exact A2A section permissions &amp; department scope
-            </p>
-          </button>
+        <div className="mt-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700">
+          <p className="font-bold">Custom / Granular Access</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            Choose exact A2A section permissions &amp; department scope.{" "}
+            <span className="font-semibold text-amber-700">
+              A2A Super-Admin cannot be granted here — it can only be transferred from the current Super-Admin.
+            </span>
+          </p>
         </div>
       </div>
 
@@ -398,6 +366,7 @@ export function A2AStaffSection({
   invitations,
   canManageStaff,
   canManageRoles,
+  isSuperAdmin = false,
   onReload,
   onError,
   subTab: controlledSubTab,
@@ -409,6 +378,7 @@ export function A2AStaffSection({
   invitations: A2AStaffInvitationRecord[];
   canManageStaff: boolean;
   canManageRoles: boolean;
+  isSuperAdmin?: boolean;
   onReload: () => Promise<void>;
   onError: (msg: string | null) => void;
   subTab?: "STAFF_INVITES" | "ROLES_ACCESS" | "DEPARTMENTS";
@@ -419,6 +389,42 @@ export function A2AStaffSection({
   const [localSubTab, setLocalSubTab] = useState<
     "STAFF_INVITES" | "ROLES_ACCESS" | "DEPARTMENTS"
   >("STAFF_INVITES");
+  const [confirmTransferStaff, setConfirmTransferStaff] =
+    useState<A2AStaffMemberRecord | null>(null);
+  const [transferringSuperAdmin, setTransferringSuperAdmin] = useState(false);
+
+  async function handleTransferSuperAdmin(target: A2AStaffMemberRecord) {
+    setTransferringSuperAdmin(true);
+    onError(null);
+    try {
+      const res = await fetch("/api/a2a/staff", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "TRANSFER_SUPER_ADMIN",
+          targetMemberId: target.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data.error || "Unable to transfer A2A Super-Admin privileges.";
+        onError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      setConfirmTransferStaff(null);
+      showSnackbar(
+        `A2A Super-Admin privileges transferred to ${target.fullName || target.email}.`,
+      );
+      await onReload();
+    } catch {
+      const msg = "Network error while transferring A2A Super-Admin privileges.";
+      onError(msg);
+      showSnackbar(msg, "error");
+    } finally {
+      setTransferringSuperAdmin(false);
+    }
+  }
   const subTab = controlledSubTab ?? localSubTab;
   const setSubTab = (tab: "STAFF_INVITES" | "ROLES_ACCESS" | "DEPARTMENTS") => {
     setLocalSubTab(tab);
@@ -1476,20 +1482,36 @@ export function A2AStaffSection({
                           </div>
                           <DataListActionsMenu
                             items={
-                              canManageRoles || canManageStaff
+                              canManageRoles || canManageStaff || isSuperAdmin
                                 ? [
                                     {
                                       label: isEditing ? "Cancel" : "Access",
+                                      hidden:
+                                        (!canManageRoles && !canManageStaff) ||
+                                        Boolean(m.isSuperAdmin) ||
+                                        m.accessLevel === "SUPER_ADMIN",
                                       onClick: () =>
                                         isEditing
                                           ? setEditingStaffId(null)
                                           : startEditStaff(m),
                                     },
                                     {
+                                      label: "Transfer Super-Admin",
+                                      hidden:
+                                        !isSuperAdmin ||
+                                        Boolean(m.isSuperAdmin) ||
+                                        m.accessLevel === "SUPER_ADMIN",
+                                      disabled: transferringSuperAdmin,
+                                      onClick: () => setConfirmTransferStaff(m),
+                                    },
+                                    {
                                       label: "Remove",
                                       tone: "danger",
                                       disabled: removingId === m.id,
-                                      hidden: Boolean(m.isSuperAdmin),
+                                      hidden:
+                                        (!canManageRoles && !canManageStaff) ||
+                                        Boolean(m.isSuperAdmin) ||
+                                        m.accessLevel === "SUPER_ADMIN",
                                       onClick: () => setConfirmRemoveStaff(m),
                                     },
                                   ]
@@ -1863,6 +1885,7 @@ export function A2AStaffSection({
                               ? [
                                   {
                                     label: isEditing ? "Cancel" : "Configure",
+                                    hidden: role.accessLevel === "SUPER_ADMIN",
                                     onClick: () =>
                                       isEditing
                                         ? setEditingRoleId(null)
@@ -1871,6 +1894,7 @@ export function A2AStaffSection({
                                   {
                                     label: "Delete",
                                     tone: "danger",
+                                    hidden: role.accessLevel === "SUPER_ADMIN",
                                     onClick: () => setConfirmDeleteRole(role),
                                   },
                                 ]
@@ -2375,6 +2399,50 @@ export function A2AStaffSection({
           if (confirmDeleteDept) void handleDeleteDept(confirmDeleteDept);
         }}
       />
+
+      <ActionModal
+        open={confirmTransferStaff !== null}
+        title="Transfer A2A Super-Admin"
+        subtitle="A2A Super-Admin privileges are exclusive to a single user and can only be transferred."
+        maxWidthClass="max-w-lg"
+        onClose={() => {
+          if (!transferringSuperAdmin) setConfirmTransferStaff(null);
+        }}
+      >
+        {confirmTransferStaff && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              You are about to transfer exclusive{" "}
+              <strong>A2A Super-Admin</strong> privileges to{" "}
+              <strong>
+                {confirmTransferStaff.fullName || confirmTransferStaff.email}
+              </strong>{" "}
+              ({confirmTransferStaff.email}). Your account will automatically be
+              changed to <strong>Senior A2A Officer</strong> (non-Super-Admin).
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={transferringSuperAdmin}
+                onClick={() => setConfirmTransferStaff(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={transferringSuperAdmin}
+                onClick={() => void handleTransferSuperAdmin(confirmTransferStaff)}
+                className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              >
+                {transferringSuperAdmin
+                  ? "Transferring..."
+                  : "Confirm Transfer"}
+              </button>
+            </div>
+          </div>
+        )}
+      </ActionModal>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import {
   a2aActivities,
@@ -285,17 +285,13 @@ export async function resolveA2AContext(
     .limit(1);
 
   if (acceptedInvite) {
-    const level: A2AAccessLevel =
-      acceptedInvite.accessLevel === "SUPER_ADMIN" ? "SUPER_ADMIN" : "CUSTOM";
+    const level: A2AAccessLevel = "CUSTOM";
     const perms = normalizeA2APermissions(level, acceptedInvite.permissions);
-    const scoped =
-      level === "SUPER_ADMIN"
-        ? []
-        : Array.isArray(acceptedInvite.scopedDepartmentIds)
-          ? (acceptedInvite.scopedDepartmentIds as unknown[]).filter(
-              (id): id is number => typeof id === "number",
-            )
-          : [];
+    const scoped = Array.isArray(acceptedInvite.scopedDepartmentIds)
+      ? (acceptedInvite.scopedDepartmentIds as unknown[]).filter(
+          (id): id is number => typeof id === "number",
+        )
+      : [];
     const staffCode = await generateNextA2AStaffCode();
 
     const [created] = await db
@@ -311,7 +307,7 @@ export async function resolveA2AContext(
         accessLevel: level,
         permissions: perms,
         scopedDepartmentIds: scoped,
-        isSuperAdmin: level === "SUPER_ADMIN",
+        isSuperAdmin: false,
       })
       .onConflictDoNothing()
       .returning();
@@ -320,7 +316,7 @@ export async function resolveA2AContext(
       staff: created ?? null,
       isAuthorized: true,
       hasPendingInvite: false,
-      isSuperAdmin: level === "SUPER_ADMIN",
+      isSuperAdmin: false,
       accessLevel: level,
       permissions: perms,
       scopedDepartmentIds: scoped,
@@ -332,40 +328,55 @@ export async function resolveA2AContext(
   const isDefaultSuperAdmin = email === "superadmin@gcec.gov.in";
 
   if (isDefaultSuperAdmin) {
-    const staffCode = await generateNextA2AStaffCode();
-    const [superRole] = await db
-      .select()
-      .from(a2aRoles)
-      .where(eq(a2aRoles.accessLevel, "SUPER_ADMIN"))
+    // Only auto-provision the canonical creator when NO A2A Super-Admin exists yet,
+    // so a former creator who transferred Super-Admin cannot reclaim it.
+    const [existingSuperAdmin] = await db
+      .select({ id: a2aStaffMembers.id })
+      .from(a2aStaffMembers)
+      .where(
+        or(
+          eq(a2aStaffMembers.accessLevel, "SUPER_ADMIN"),
+          eq(a2aStaffMembers.isSuperAdmin, true),
+        ),
+      )
       .limit(1);
 
-    const [created] = await db
-      .insert(a2aStaffMembers)
-      .values({
-        staffCode,
-        roleId: superRole?.id ?? null,
-        roleName: superRole?.name ?? "A2A Super-Admin",
-        hasCustomAccess: false,
-        email,
-        fullName: sessionName || "A2A Super Admin",
-        designation: "A2A Headquarters Super-Admin",
+    if (!existingSuperAdmin) {
+      const staffCode = await generateNextA2AStaffCode();
+      const [superRole] = await db
+        .select()
+        .from(a2aRoles)
+        .where(eq(a2aRoles.accessLevel, "SUPER_ADMIN"))
+        .limit(1);
+
+      const [created] = await db
+        .insert(a2aStaffMembers)
+        .values({
+          staffCode,
+          roleId: superRole?.id ?? null,
+          roleName: superRole?.name ?? "A2A Super-Admin",
+          hasCustomAccess: false,
+          email,
+          fullName: sessionName || "A2A Super Admin",
+          designation: "A2A Headquarters Super-Admin",
+          accessLevel: "SUPER_ADMIN",
+          permissions: A2A_FULL_PERMISSIONS,
+          scopedDepartmentIds: [],
+          isSuperAdmin: true,
+        })
+        .onConflictDoNothing()
+        .returning();
+
+      return {
+        staff: created ?? null,
+        isAuthorized: true,
+        hasPendingInvite: false,
+        isSuperAdmin: true,
         accessLevel: "SUPER_ADMIN",
         permissions: A2A_FULL_PERMISSIONS,
         scopedDepartmentIds: [],
-        isSuperAdmin: true,
-      })
-      .onConflictDoNothing()
-      .returning();
-
-    return {
-      staff: created ?? null,
-      isAuthorized: true,
-      hasPendingInvite: false,
-      isSuperAdmin: true,
-      accessLevel: "SUPER_ADMIN",
-      permissions: A2A_FULL_PERMISSIONS,
-      scopedDepartmentIds: [],
-    };
+      };
+    }
   }
 
   const [pendingInvite] = await db

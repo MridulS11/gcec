@@ -714,6 +714,7 @@ export function A2AWorkspace({
               canManageStaff={
                 rbac.isSuperAdmin || rbac.permissions.staff.manage
               }
+              isSuperAdmin={rbac.isSuperAdmin && rbac.accessLevel === "SUPER_ADMIN"}
               canManageRoles={
                 rbac.isSuperAdmin || rbac.permissions.rolesAccess.manage
               }

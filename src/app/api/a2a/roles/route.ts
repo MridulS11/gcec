@@ -33,7 +33,7 @@ const A2APermissionsSchema = z.object({
 const CreateRoleSchema = z.object({
   name: z.string().trim().min(2).max(80),
   description: z.string().trim().max(240).optional(),
-  accessLevel: z.enum(["SUPER_ADMIN", "CUSTOM"]),
+  accessLevel: z.literal("CUSTOM"),
   permissions: A2APermissionsSchema,
   scopedDepartmentIds: z.array(z.number().int().positive()),
 });
@@ -41,7 +41,7 @@ const CreateRoleSchema = z.object({
 const UpdateMemberAccessSchema = z.object({
   memberId: z.number().int().positive(),
   roleId: z.number().int().positive().nullable().optional(),
-  accessLevel: z.enum(["SUPER_ADMIN", "CUSTOM"]),
+  accessLevel: z.literal("CUSTOM"),
   designation: z.string().trim().min(2).max(80).optional(),
   permissions: A2APermissionsSchema,
   scopedDepartmentIds: z.array(z.number().int().positive()),
@@ -51,7 +51,7 @@ const UpdateMemberAccessSchema = z.object({
 const UpdateInviteAccessSchema = z.object({
   invitationId: z.number().int().positive(),
   roleId: z.number().int().positive().nullable().optional(),
-  accessLevel: z.enum(["SUPER_ADMIN", "CUSTOM"]),
+  accessLevel: z.literal("CUSTOM"),
   designation: z.string().trim().min(2).max(80).optional(),
   permissions: A2APermissionsSchema,
   scopedDepartmentIds: z.array(z.number().int().positive()),
@@ -62,7 +62,7 @@ const UpdateRoleDefSchema = z.object({
   roleId: z.number().int().positive(),
   name: z.string().trim().min(2).max(80).optional(),
   description: z.string().trim().max(240).optional(),
-  accessLevel: z.enum(["SUPER_ADMIN", "CUSTOM"]),
+  accessLevel: z.literal("CUSTOM"),
   permissions: A2APermissionsSchema,
   scopedDepartmentIds: z.array(z.number().int().positive()),
 });
@@ -172,13 +172,10 @@ export async function POST(req: NextRequest) {
   }
 
   const normalizedPerms = normalizeA2APermissions(
-    parsed.data.accessLevel,
+    "CUSTOM",
     parsed.data.permissions,
   );
-  const scopedIds =
-    parsed.data.accessLevel === "SUPER_ADMIN"
-      ? []
-      : parsed.data.scopedDepartmentIds;
+  const scopedIds = parsed.data.scopedDepartmentIds;
 
   try {
     const [created] = await db
@@ -256,18 +253,14 @@ export async function PATCH(req: NextRequest) {
     hasExtraAccess?: boolean,
   ) {
     if (!roleId) {
-      const normalized = normalizeA2APermissions(
-        requestedLevel,
-        requestedPerms,
-      );
-      const scoped = requestedLevel === "SUPER_ADMIN" ? [] : requestedScope;
+      const normalized = normalizeA2APermissions("CUSTOM", requestedPerms);
       return {
         roleId: null as number | null,
         roleName: null as string | null,
         hasCustomAccess: false,
-        accessLevel: requestedLevel,
+        accessLevel: "CUSTOM" as const,
         permissions: normalized,
-        scopedDepartmentIds: scoped,
+        scopedDepartmentIds: requestedScope,
       };
     }
 
@@ -279,10 +272,9 @@ export async function PATCH(req: NextRequest) {
 
     if (!role) return null;
 
-    const baseLevel = role.accessLevel;
+    const baseLevel = "CUSTOM" as const;
     const basePerms = normalizeA2APermissions(baseLevel, role.permissions);
-    const baseScope =
-      baseLevel === "SUPER_ADMIN" ? [] : toNumberArray(role.scopedDepartmentIds);
+    const baseScope = toNumberArray(role.scopedDepartmentIds);
 
     if (!hasExtraAccess) {
       return {
@@ -295,14 +287,10 @@ export async function PATCH(req: NextRequest) {
       };
     }
 
-    const effectivePerms = normalizeA2APermissions(
-      requestedLevel,
-      requestedPerms,
-    );
-    const effectiveScope =
-      requestedLevel === "SUPER_ADMIN" ? [] : requestedScope;
+    const effectivePerms = normalizeA2APermissions("CUSTOM", requestedPerms);
+    const effectiveScope = requestedScope;
     const differs = a2aPermissionsDiffer(
-      requestedLevel,
+      "CUSTOM",
       effectivePerms,
       effectiveScope,
       baseLevel,
@@ -335,6 +323,16 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    if (target.isSuperAdmin || target.accessLevel === "SUPER_ADMIN") {
+      return NextResponse.json(
+        {
+          error:
+            "A2A Super-Admin privileges cannot be edited directly. Use Transfer Super-Admin instead.",
+        },
+        { status: 403 },
+      );
+    }
+
     const resolved = await resolveRoleAssignment(
       parsed.data.roleId,
       parsed.data.accessLevel,
@@ -356,8 +354,8 @@ export async function PATCH(req: NextRequest) {
         roleId: resolved.roleId,
         roleName: resolved.roleName,
         hasCustomAccess: resolved.hasCustomAccess,
-        accessLevel: resolved.accessLevel,
-        isSuperAdmin: resolved.accessLevel === "SUPER_ADMIN",
+        accessLevel: "CUSTOM",
+        isSuperAdmin: false,
         designation: parsed.data.designation || target.designation,
         permissions: resolved.permissions,
         scopedDepartmentIds: resolved.scopedDepartmentIds,
@@ -457,15 +455,22 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    if (existingRole.accessLevel === "SUPER_ADMIN") {
+      return NextResponse.json(
+        {
+          error:
+            "The A2A Super-Admin role cannot be edited. Super-Admin privileges can only be transferred.",
+        },
+        { status: 403 },
+      );
+    }
+
     const nextName = parsed.data.name || existingRole.name;
     const normalizedPerms = normalizeA2APermissions(
-      parsed.data.accessLevel,
+      "CUSTOM",
       parsed.data.permissions,
     );
-    const scopedIds =
-      parsed.data.accessLevel === "SUPER_ADMIN"
-        ? []
-        : parsed.data.scopedDepartmentIds;
+    const scopedIds = parsed.data.scopedDepartmentIds;
 
     try {
       const [updatedRole] = await db
@@ -476,7 +481,7 @@ export async function PATCH(req: NextRequest) {
             parsed.data.description !== undefined
               ? parsed.data.description || null
               : existingRole.description,
-          accessLevel: parsed.data.accessLevel,
+          accessLevel: "CUSTOM",
           permissions: normalizedPerms,
           scopedDepartmentIds: scopedIds,
           updatedAt: new Date(),
@@ -488,8 +493,8 @@ export async function PATCH(req: NextRequest) {
         .update(a2aStaffMembers)
         .set({
           roleName: nextName,
-          accessLevel: parsed.data.accessLevel,
-          isSuperAdmin: parsed.data.accessLevel === "SUPER_ADMIN",
+          accessLevel: "CUSTOM",
+          isSuperAdmin: false,
           permissions: normalizedPerms,
           scopedDepartmentIds: scopedIds,
           updatedAt: new Date(),
