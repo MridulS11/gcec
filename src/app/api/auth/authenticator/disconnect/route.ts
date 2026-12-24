@@ -4,8 +4,10 @@ import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
-import { decryptTotpSecret, verifyTotpCode } from "@/lib/totp";
+import { decryptTotpSecret, verifyTotpCodeWithStep } from "@/lib/totp";
 import { resolveSessionDbUser } from "@/lib/totp-user";
+import { consumeRateLimit } from "@/lib/rate-limit";
+import { claimTotpTimeStep } from "@/lib/totp-challenge";
 
 const DisconnectSchema = z.object({
   code: z
@@ -48,6 +50,25 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const disconnectLimit = await consumeRateLimit({
+    key: `user:totp-disconnect:${dbUser.id}`,
+    maxAttempts: 10,
+    windowSec: 900,
+    lockoutSec: 900,
+  });
+  if (!disconnectLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many attempts. Please try again later.",
+        retryAfterSec: disconnectLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(disconnectLimit.retryAfterSec) },
+      },
+    );
+  }
+
   const secret = decryptTotpSecret(dbUser.totpSecretEncrypted);
   if (!secret) {
     return NextResponse.json(
@@ -56,12 +77,23 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const valid = verifyTotpCode(secret, parsed.data.code, 1);
-  if (!valid) {
+  const matchedStep = verifyTotpCodeWithStep(secret, parsed.data.code, 1);
+  if (matchedStep === null) {
     return NextResponse.json(
       {
         error:
           "Invalid 6-digit authenticator code. Please check your app and try again.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const stepClaimed = await claimTotpTimeStep(dbUser.id, matchedStep);
+  if (!stepClaimed) {
+    return NextResponse.json(
+      {
+        error:
+          "This authenticator code has already been used. Please wait for the next 6-digit code.",
       },
       { status: 400 },
     );
@@ -73,6 +105,7 @@ export async function POST(req: NextRequest) {
       totpEnabled: false,
       totpSecretEncrypted: null,
       totpEnrolledAt: null,
+      totpLastUsedStep: null,
       updatedAt: new Date(),
     })
     .where(eq(users.id, dbUser.id));

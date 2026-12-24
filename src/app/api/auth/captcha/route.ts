@@ -4,6 +4,7 @@ import {
   createCustomCaptchaChallenge,
   verifyCustomCaptchaSolution,
 } from "@/lib/custom-captcha";
+import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const VerifySolutionSchema = z.object({
   challengeToken: z.string().min(1),
@@ -11,6 +12,26 @@ const VerifySolutionSchema = z.object({
 });
 
 export async function GET(req: NextRequest) {
+  const clientIp = getClientIp(req);
+  const ipLimit = await consumeRateLimit({
+    key: `ip:captcha:${clientIp}`,
+    maxAttempts: 60,
+    windowSec: 300,
+    lockoutSec: 300,
+  });
+  if (!ipLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many verification requests. Please try again shortly.",
+        retryAfterSec: ipLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(ipLimit.retryAfterSec) },
+      },
+    );
+  }
+
   const action = req.nextUrl.searchParams.get("action") || "login";
   const challenge = createCustomCaptchaChallenge({ action });
   return NextResponse.json(challenge, {

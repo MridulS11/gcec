@@ -11,6 +11,15 @@ import { requestOtp } from "@/lib/otp";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { validatePasswordStrength } from "@/lib/password-policy";
 import { getTurnstileSiteKey, verifyTurnstileToken } from "@/lib/turnstile";
+import {
+  clearRateLimit,
+  consumeRateLimit,
+  getClientIp,
+  isRateLimited,
+} from "@/lib/rate-limit";
+
+// Constant dummy hash used to equalize scrypt timing when an email doesn't exist.
+const DUMMY_PASSWORD_HASH = hashPassword("dummy-timing-equalizer-password");
 
 const SendOtpSchema = z.object({
   email: z.string().email(),
@@ -62,6 +71,26 @@ async function hasA2AInviteOrMembership(email: string): Promise<boolean> {
 }
 
 export async function POST(req: NextRequest) {
+  const clientIp = getClientIp(req);
+  const ipLimit = await consumeRateLimit({
+    key: `ip:otp-send:${clientIp}`,
+    maxAttempts: 20,
+    windowSec: 900,
+    lockoutSec: 900,
+  });
+  if (!ipLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many requests from this network. Please try again later.",
+        retryAfterSec: ipLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(ipLimit.retryAfterSec) },
+      },
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = SendOtpSchema.safeParse(body);
   if (!parsed.success) {
@@ -125,42 +154,88 @@ export async function POST(req: NextRequest) {
   let passwordHashForPending: string | undefined;
 
   if (purpose === "LOGIN") {
-    if (!existingUser) {
+    const loginFailKey = `login-fail:${portal}:${email}`;
+    const lockState = await isRateLimited(loginFailKey);
+    if (lockState.locked) {
       return NextResponse.json(
         {
-          error: `No ${portalLabel} account found for this email. Please sign up for the ${portalLabel} portal first.`,
+          error: "Too many failed login attempts. Please try again later.",
+          retryAfterSec: lockState.retryAfterSec,
         },
-        { status: 404 },
+        {
+          status: 429,
+          headers: { "Retry-After": String(lockState.retryAfterSec) },
+        },
       );
     }
-    if (!existingUser.isActive) {
-      return NextResponse.json(
-        { error: "This account is deactivated." },
-        { status: 403 },
-      );
-    }
+
     if (!isResend) {
-      if (!password || !verifyPassword(password, existingUser.passwordHash)) {
+      // Always execute scrypt verification to prevent timing-based email enumeration.
+      const passwordValid = verifyPassword(
+        password ?? "",
+        existingUser ? existingUser.passwordHash : DUMMY_PASSWORD_HASH,
+      );
+      if (!existingUser || !existingUser.isActive || !password || !passwordValid) {
+        const failLimit = await consumeRateLimit({
+          key: loginFailKey,
+          maxAttempts: 5,
+          windowSec: 900,
+          lockoutSec: 900,
+        });
+        if (!failLimit.allowed) {
+          return NextResponse.json(
+            {
+              error: "Too many failed login attempts. Please try again later.",
+              retryAfterSec: failLimit.retryAfterSec,
+            },
+            {
+              status: 429,
+              headers: { "Retry-After": String(failLimit.retryAfterSec) },
+            },
+          );
+        }
         return NextResponse.json(
           { error: "Invalid email or password." },
           { status: 401 },
         );
       }
+      await clearRateLimit(loginFailKey);
+    } else if (!existingUser || !existingUser.isActive) {
+      return NextResponse.json(
+        { error: "Invalid email or password." },
+        { status: 401 },
+      );
     }
   } else if (purpose === "RESET_PASSWORD") {
-    if (!existingUser) {
-      return NextResponse.json(
-        {
-          error: `No ${portalLabel} account found for this email. Please sign up for the ${portalLabel} portal first.`,
-        },
-        { status: 404 },
-      );
-    }
-    if (!existingUser.isActive) {
-      return NextResponse.json(
-        { error: "This account is deactivated." },
-        { status: 403 },
-      );
+    if (!existingUser || !existingUser.isActive) {
+      // Mirror rate-limit behavior and return generic success to avoid account enumeration.
+      const resetLimit = await consumeRateLimit({
+        key: `otp-send:${portal}:RESET_PASSWORD:${email}`,
+        maxAttempts: 5,
+        windowSec: 1800,
+        lockoutSec: 1800,
+      });
+      if (!resetLimit.allowed) {
+        return NextResponse.json(
+          {
+            error: "Maximum 5 OTP requests reached. Please try again after 30 minutes.",
+            retryAfterSec: resetLimit.retryAfterSec,
+            locked: true,
+          },
+          {
+            status: 429,
+            headers: { "Retry-After": String(resetLimit.retryAfterSec) },
+          },
+        );
+      }
+      return NextResponse.json({
+        ok: true,
+        cooldownSec: 60,
+        triesUsed: 1,
+        maxTries: 5,
+        expiresInSec: 300,
+        emailSent: true,
+      });
     }
   } else {
     if (existingUser) {

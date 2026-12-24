@@ -29,6 +29,7 @@ export const users = pgTable(
     totpSecretEncrypted: text("totp_secret_encrypted"),
     totpEnabled: boolean("totp_enabled").notNull().default(false),
     totpEnrolledAt: timestamp("totp_enrolled_at", { withTimezone: true }),
+    totpLastUsedStep: integer("totp_last_used_step"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -83,6 +84,40 @@ export const totpSetupChallenges = pgTable(
     index("totp_setup_challenges_user_idx").on(t.userId),
     index("totp_setup_challenges_expires_idx").on(t.expiresAt),
   ],
+);
+
+export const totpLoginChallenges = pgTable(
+  "totp_login_challenges",
+  {
+    id: text("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    attempts: integer("attempts").notNull().default(0),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("totp_login_challenges_user_idx").on(t.userId),
+    index("totp_login_challenges_expires_idx").on(t.expiresAt),
+  ],
+);
+
+export const authRateLimits = pgTable(
+  "auth_rate_limits",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull().default(0),
+    windowStart: timestamp("window_start", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("auth_rate_limits_updated_idx").on(t.updatedAt)],
 );
 
 export const a2aDepartments = pgTable(

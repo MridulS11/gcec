@@ -142,34 +142,42 @@ export function generateTotpCode(
   return String(otp).padStart(digits, "0");
 }
 
-export function verifyTotpCode(
+/**
+ * Verifies a 6-digit TOTP code against `±window` 30-second steps in constant time.
+ * Returns the matched integer time-step for replay protection, or `null` if invalid.
+ */
+export function verifyTotpCodeWithStep(
   secretBase32: string,
   code: string,
   window = 1,
-): boolean {
+): number | null {
   const normalized = code.trim();
-  if (!/^\d{6}$/.test(normalized)) return false;
+  if (!/^\d{6}$/.test(normalized)) return null;
 
   const nowMs = Date.now();
   const periodSec = 30;
   const codeBuf = Buffer.from(normalized, "utf8");
-  let matched = false;
+  let matchedStep: number | null = null;
 
   for (let stepOffset = -window; stepOffset <= window; stepOffset++) {
-    const candidate = generateTotpCode(
-      secretBase32,
-      nowMs + stepOffset * periodSec * 1000,
-      periodSec,
-      6,
-    );
+    const candidateMs = nowMs + stepOffset * periodSec * 1000;
+    const candidate = generateTotpCode(secretBase32, candidateMs, periodSec, 6);
     const candidateBuf = Buffer.from(candidate, "utf8");
     if (
       candidateBuf.length === codeBuf.length &&
       crypto.timingSafeEqual(candidateBuf, codeBuf)
     ) {
-      matched = true;
+      matchedStep = Math.floor(candidateMs / 1000 / periodSec);
     }
   }
 
-  return matched;
+  return matchedStep;
+}
+
+export function verifyTotpCode(
+  secretBase32: string,
+  code: string,
+  window = 1,
+): boolean {
+  return verifyTotpCodeWithStep(secretBase32, code, window) !== null;
 }

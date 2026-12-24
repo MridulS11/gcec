@@ -9,12 +9,33 @@ import {
 } from "@/lib/demo-session";
 import { hashPassword } from "@/lib/password";
 import { validatePasswordStrength } from "@/lib/password-policy";
+import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const ResetPasswordSchema = z.object({
   newPassword: z.string().min(1),
 });
 
 export async function POST(req: NextRequest) {
+  const clientIp = getClientIp(req);
+  const ipLimit = await consumeRateLimit({
+    key: `ip:reset-pw:${clientIp}`,
+    maxAttempts: 10,
+    windowSec: 900,
+    lockoutSec: 900,
+  });
+  if (!ipLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many password reset attempts. Please try again later.",
+        retryAfterSec: ipLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(ipLimit.retryAfterSec) },
+      },
+    );
+  }
+
   const resetCookie = req.cookies.get(PASSWORD_RESET_COOKIE_NAME)?.value;
   const resetPayload = verifyPasswordResetToken(resetCookie);
 

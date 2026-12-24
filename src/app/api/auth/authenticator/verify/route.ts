@@ -7,9 +7,10 @@ import { getServerSession } from "@/lib/demo-session";
 import {
   decryptTotpSecret,
   encryptTotpSecret,
-  verifyTotpCode,
+  verifyTotpCodeWithStep,
 } from "@/lib/totp";
 import { resolveSessionDbUser } from "@/lib/totp-user";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 const VerifyTotpSchema = z.object({
   code: z
@@ -42,6 +43,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "Account not found or inactive." },
       { status: 403 },
+    );
+  }
+
+  const enrollLimit = await consumeRateLimit({
+    key: `user:totp-enroll:${dbUser.id}`,
+    maxAttempts: 10,
+    windowSec: 900,
+    lockoutSec: 900,
+  });
+  if (!enrollLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many verification attempts. Please try again later.",
+        retryAfterSec: enrollLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(enrollLimit.retryAfterSec) },
+      },
     );
   }
 
@@ -85,8 +105,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const valid = verifyTotpCode(secret, parsed.data.code, 1);
-  if (!valid) {
+  const matchedStep = verifyTotpCodeWithStep(secret, parsed.data.code, 1);
+  if (matchedStep === null) {
     return NextResponse.json(
       {
         error:
@@ -103,6 +123,7 @@ export async function POST(req: NextRequest) {
       totpSecretEncrypted: encryptTotpSecret(secret),
       totpEnabled: true,
       totpEnrolledAt: now,
+      totpLastUsedStep: matchedStep,
       updatedAt: now,
     })
     .where(eq(users.id, dbUser.id));

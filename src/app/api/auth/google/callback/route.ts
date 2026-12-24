@@ -10,6 +10,7 @@ import {
   signSessionToken,
   signTotpLoginToken,
 } from "@/lib/demo-session";
+import { createTotpLoginChallenge } from "@/lib/totp-challenge";
 
 const OAUTH_STATE_COOKIE = "gcec_google_oauth_state";
 
@@ -171,7 +172,9 @@ export async function GET(req: NextRequest) {
   }
 
   if (dbUser.totpEnabled && dbUser.totpSecretEncrypted) {
+    const jti = await createTotpLoginChallenge(dbUser.id);
     const totpLoginToken = signTotpLoginToken({
+      jti,
       dbUserId: dbUser.id,
       name: dbUser.fullName,
       email,

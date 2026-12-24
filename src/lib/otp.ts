@@ -1,8 +1,9 @@
 import crypto from "crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { otpTokens } from "@/db/schema";
 import { buildOtpEmailContent, type EmailPortalType } from "./email-templates";
+import { clearRateLimit, consumeRateLimit } from "./rate-limit";
 
 export type OtpPurpose = "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
 
@@ -163,78 +164,68 @@ export async function requestOtp(params: {
     existingRow && !existingRow.used && !isExpiredLockout,
   );
 
-  if (params.isResend) {
-    if (!hasActiveRow || !existingMeta?.pendingSession) {
-      return {
-        ok: false as const,
-        status: 400,
-        error:
-          "No active OTP session found. Please submit your email and password again.",
-        retryAfterSec: 0,
-        locked: false,
-      };
-    }
-
-    if (existingMeta.nextResendAt && now < existingMeta.nextResendAt) {
-      const retryAfterSec = Math.ceil((existingMeta.nextResendAt - now) / 1000);
-      return {
-        ok: false as const,
-        status: 429,
-        error: `Please wait ${retryAfterSec}s before requesting another OTP.`,
-        retryAfterSec,
-        locked: false,
-      };
-    }
-
-    if ((existingMeta.resendCount ?? 1) >= MAX_RESEND_TRIES && existingRow) {
-      const lockedMeta: OtpMetadata = {
-        pendingSession: existingMeta.pendingSession,
-        resendCount: existingMeta.resendCount ?? MAX_RESEND_TRIES,
-        nextResendAt: now + LOCKOUT_MS,
-        lockedUntil: now + LOCKOUT_MS,
-      };
-      await db
-        .update(otpTokens)
-        .set({ used: true, metadata: lockedMeta })
-        .where(eq(otpTokens.id, existingRow.id));
-
-      return {
-        ok: false as const,
-        status: 429,
-        error: "Maximum 5 OTP tries reached. Locked for 30 minutes.",
-        retryAfterSec: Math.ceil(LOCKOUT_MS / 1000),
-        locked: true,
-      };
-    }
-  }
-
-  const prevCount =
-    hasActiveRow && existingMeta?.resendCount ? existingMeta.resendCount : 0;
-  const nextResendCount = params.isResend
-    ? prevCount + 1
-    : Math.max(1, prevCount);
-
-  if (nextResendCount > MAX_RESEND_TRIES) {
-    if (existingRow && existingMeta?.pendingSession) {
-      const lockedMeta: OtpMetadata = {
-        pendingSession: existingMeta.pendingSession,
-        resendCount: existingMeta.resendCount ?? MAX_RESEND_TRIES,
-        nextResendAt: now + LOCKOUT_MS,
-        lockedUntil: now + LOCKOUT_MS,
-      };
-      await db
-        .update(otpTokens)
-        .set({ used: true, metadata: lockedMeta })
-        .where(eq(otpTokens.id, existingRow.id));
-    }
+  // Universal cooldown applies to BOTH resend and fresh non-resend requests
+  // so attackers cannot spam a victim's inbox by starting new sessions.
+  if (existingMeta?.nextResendAt && now < existingMeta.nextResendAt) {
+    const retryAfterSec = Math.max(
+      1,
+      Math.ceil((existingMeta.nextResendAt - now) / 1000),
+    );
     return {
       ok: false as const,
       status: 429,
-      error: "Maximum 5 OTP tries reached. Locked for 30 minutes.",
-      retryAfterSec: Math.ceil(LOCKOUT_MS / 1000),
+      error: `Please wait ${retryAfterSec}s before requesting another OTP.`,
+      retryAfterSec,
+      locked: false,
+    };
+  }
+
+  if (params.isResend && (!hasActiveRow || !existingMeta?.pendingSession)) {
+    return {
+      ok: false as const,
+      status: 400,
+      error:
+        "No active OTP session found. Please submit your email and password again.",
+      retryAfterSec: 0,
+      locked: false,
+    };
+  }
+
+  // Persistent per-(email, portal, purpose) and global per-email send caps stored
+  // in `auth_rate_limits` so consuming/expiring an `otp_tokens` row can never reset the counter.
+  const sendLimit = await consumeRateLimit({
+    key: `otp-send:${scopedPurpose}:${email}`,
+    maxAttempts: MAX_RESEND_TRIES,
+    windowSec: Math.floor(LOCKOUT_MS / 1000),
+    lockoutSec: Math.floor(LOCKOUT_MS / 1000),
+  });
+  if (!sendLimit.allowed) {
+    return {
+      ok: false as const,
+      status: 429,
+      error: "Maximum 5 OTP requests reached. Please try again after 30 minutes.",
+      retryAfterSec: sendLimit.retryAfterSec,
       locked: true,
     };
   }
+
+  const emailLimit = await consumeRateLimit({
+    key: `otp-email:${email}`,
+    maxAttempts: 8,
+    windowSec: Math.floor(LOCKOUT_MS / 1000),
+    lockoutSec: Math.floor(LOCKOUT_MS / 1000),
+  });
+  if (!emailLimit.allowed) {
+    return {
+      ok: false as const,
+      status: 429,
+      error: "Too many OTP emails sent to this address. Please try again later.",
+      retryAfterSec: emailLimit.retryAfterSec,
+      locked: true,
+    };
+  }
+
+  const nextResendCount = Math.min(MAX_RESEND_TRIES, Math.max(1, sendLimit.count));
 
   const otp = String(crypto.randomInt(100000, 1000000));
   const cooldownSec = getCooldownSeconds(nextResendCount);
@@ -332,59 +323,73 @@ export async function verifyOtp(params: {
     };
   }
 
-  if (record.attempts >= MAX_VERIFY_ATTEMPTS) {
-    await db
-      .update(otpTokens)
-      .set({ used: true })
-      .where(eq(otpTokens.id, record.id));
+  // Atomic attempt reservation prevents parallel requests from exceeding MAX_VERIFY_ATTEMPTS.
+  const [reserved] = await db
+    .update(otpTokens)
+    .set({
+      attempts: sql`${otpTokens.attempts} + 1`,
+      used: sql`CASE WHEN ${otpTokens.attempts} + 1 >= ${MAX_VERIFY_ATTEMPTS} THEN true ELSE ${otpTokens.used} END`,
+    })
+    .where(
+      and(
+        eq(otpTokens.id, record.id),
+        eq(otpTokens.used, false),
+        lt(otpTokens.attempts, MAX_VERIFY_ATTEMPTS),
+        gt(otpTokens.expiresAt, new Date(now)),
+      ),
+    )
+    .returning();
+
+  if (!reserved) {
     return {
       ok: false as const,
-      error: "Too many invalid OTP attempts. Request a new OTP.",
+      error:
+        "OTP expired, already used, or exceeded maximum attempts. Please request a new one.",
     };
   }
 
   const actualBuf = Buffer.from(hashOtp(params.otp.trim()), "hex");
-  const expectedBuf = Buffer.from(record.otpHash, "hex");
+  const expectedBuf = Buffer.from(reserved.otpHash, "hex");
   const matches =
     actualBuf.length === expectedBuf.length &&
     crypto.timingSafeEqual(actualBuf, expectedBuf);
 
   if (!matches) {
-    const nextAttempts = record.attempts + 1;
-    await db
+    return {
+      ok: false as const,
+      error:
+        reserved.attempts >= MAX_VERIFY_ATTEMPTS
+          ? "Too many invalid OTP attempts. Request a new OTP."
+          : "Invalid OTP. Please check and try again.",
+    };
+  }
+
+  // If this was attempt 1..4, atomically mark the token used so it cannot be replayed.
+  // On attempt 5, the reservation above already set `used = true` exclusively for this caller.
+  if (!reserved.used) {
+    const [claimed] = await db
       .update(otpTokens)
-      .set({
-        attempts: nextAttempts,
-        used: nextAttempts >= MAX_VERIFY_ATTEMPTS,
-      })
-      .where(eq(otpTokens.id, record.id));
-    return {
-      ok: false as const,
-      error: "Invalid OTP. Please check and try again.",
-    };
+      .set({ used: true })
+      .where(and(eq(otpTokens.id, reserved.id), eq(otpTokens.used, false)))
+      .returning({ id: otpTokens.id });
+
+    if (!claimed) {
+      return {
+        ok: false as const,
+        error: "OTP has already been used. Please request a new one.",
+      };
+    }
   }
 
-  // Atomic single-use claim
-  const [claimed] = await db
-    .update(otpTokens)
-    .set({ used: true })
-    .where(and(eq(otpTokens.id, record.id), eq(otpTokens.used, false)))
-    .returning({ id: otpTokens.id });
-
-  if (!claimed) {
-    return {
-      ok: false as const,
-      error: "OTP has already been used. Please request a new one.",
-    };
-  }
-
-  const meta = record.metadata as Partial<OtpMetadata> | undefined;
+  const meta = reserved.metadata as Partial<OtpMetadata> | undefined;
   if (!meta?.pendingSession) {
     return {
       ok: false as const,
       error: "OTP session data is incomplete. Please try again.",
     };
   }
+
+  await clearRateLimit(`otp-send:${scopedPurpose}:${email}`);
 
   return { ok: true as const, pendingSession: meta.pendingSession };
 }

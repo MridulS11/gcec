@@ -1,15 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { totpLoginChallenges, users } from "@/db/schema";
 import {
   SESSION_COOKIE_NAME,
   TOTP_LOGIN_COOKIE_NAME,
   signSessionToken,
   verifyTotpLoginToken,
 } from "@/lib/demo-session";
-import { decryptTotpSecret, verifyTotpCode } from "@/lib/totp";
+import { decryptTotpSecret, verifyTotpCodeWithStep } from "@/lib/totp";
+import {
+  clearRateLimit,
+  consumeRateLimit,
+  getClientIp,
+  isRateLimited,
+} from "@/lib/rate-limit";
+import { claimTotpTimeStep } from "@/lib/totp-challenge";
+
+const MAX_TOTP_CHALLENGE_ATTEMPTS = 5;
 
 const TotpLoginVerifySchema = z.object({
   code: z
@@ -18,7 +27,37 @@ const TotpLoginVerifySchema = z.object({
     .regex(/^\d{6}$/, "Please enter a valid 6-digit authenticator code."),
 });
 
+function clearTotpCookie(res: NextResponse) {
+  res.cookies.set(TOTP_LOGIN_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
+}
+
 export async function POST(req: NextRequest) {
+  const clientIp = getClientIp(req);
+  const ipLimit = await consumeRateLimit({
+    key: `ip:totp-login:${clientIp}`,
+    maxAttempts: 20,
+    windowSec: 900,
+    lockoutSec: 900,
+  });
+  if (!ipLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many authenticator attempts. Please try again later.",
+        retryAfterSec: ipLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(ipLimit.retryAfterSec) },
+      },
+    );
+  }
+
   const pendingCookie = req.cookies.get(TOTP_LOGIN_COOKIE_NAME)?.value;
   const payload = verifyTotpLoginToken(pendingCookie);
 
@@ -30,6 +69,24 @@ export async function POST(req: NextRequest) {
       },
       { status: 401 },
     );
+  }
+
+  const userFailKey = `user:totp-fail:${payload.dbUserId}`;
+  const lockState = await isRateLimited(userFailKey);
+  if (lockState.locked) {
+    const res = NextResponse.json(
+      {
+        error:
+          "Too many invalid authenticator attempts. Please try again later.",
+        retryAfterSec: lockState.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(lockState.retryAfterSec) },
+      },
+    );
+    clearTotpCookie(res);
+    return res;
   }
 
   const body = await req.json().catch(() => null);
@@ -58,6 +115,37 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const now = new Date();
+  // Atomically reserve one attempt on the server-side challenge row so concurrent
+  // requests cannot bypass the 5-attempt limit or reuse a consumed cookie.
+  const [challenge] = await db
+    .update(totpLoginChallenges)
+    .set({
+      attempts: sql`${totpLoginChallenges.attempts} + 1`,
+    })
+    .where(
+      and(
+        eq(totpLoginChallenges.id, payload.jti),
+        eq(totpLoginChallenges.userId, payload.dbUserId),
+        isNull(totpLoginChallenges.consumedAt),
+        lt(totpLoginChallenges.attempts, MAX_TOTP_CHALLENGE_ATTEMPTS),
+        gt(totpLoginChallenges.expiresAt, now),
+      ),
+    )
+    .returning();
+
+  if (!challenge) {
+    const res = NextResponse.json(
+      {
+        error:
+          "Authenticator verification session expired or exceeded maximum attempts. Please log in again.",
+      },
+      { status: 401 },
+    );
+    clearTotpCookie(res);
+    return res;
+  }
+
   const secret = decryptTotpSecret(dbUser.totpSecretEncrypted);
   if (!secret) {
     return NextResponse.json(
@@ -66,8 +154,31 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const valid = verifyTotpCode(secret, parsed.data.code, 1);
-  if (!valid) {
+  const matchedStep = verifyTotpCodeWithStep(secret, parsed.data.code, 1);
+  if (matchedStep === null) {
+    await consumeRateLimit({
+      key: userFailKey,
+      maxAttempts: 10,
+      windowSec: 900,
+      lockoutSec: 900,
+    });
+
+    if (challenge.attempts >= MAX_TOTP_CHALLENGE_ATTEMPTS) {
+      await db
+        .update(totpLoginChallenges)
+        .set({ consumedAt: now })
+        .where(eq(totpLoginChallenges.id, challenge.id));
+      const res = NextResponse.json(
+        {
+          error:
+            "Too many invalid authenticator attempts. Please log in again.",
+        },
+        { status: 401 },
+      );
+      clearTotpCookie(res);
+      return res;
+    }
+
     return NextResponse.json(
       {
         error:
@@ -76,6 +187,44 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
   }
+
+  // Prevent replaying the same 30-second TOTP code within its acceptance window.
+  const stepClaimed = await claimTotpTimeStep(dbUser.id, matchedStep);
+  if (!stepClaimed) {
+    return NextResponse.json(
+      {
+        error:
+          "This authenticator code has already been used. Please wait for the next 6-digit code.",
+      },
+      { status: 400 },
+    );
+  }
+
+  // Atomically mark the pending login challenge consumed so the cookie is strictly single-use.
+  const [consumed] = await db
+    .update(totpLoginChallenges)
+    .set({ consumedAt: now })
+    .where(
+      and(
+        eq(totpLoginChallenges.id, payload.jti),
+        isNull(totpLoginChallenges.consumedAt),
+      ),
+    )
+    .returning({ id: totpLoginChallenges.id });
+
+  if (!consumed) {
+    const res = NextResponse.json(
+      {
+        error:
+          "Authenticator verification session has already been used. Please log in again.",
+      },
+      { status: 401 },
+    );
+    clearTotpCookie(res);
+    return res;
+  }
+
+  await clearRateLimit(userFailKey);
 
   const sessionToken = signSessionToken({
     userId: `user-${dbUser.id}`,
@@ -97,28 +246,30 @@ export async function POST(req: NextRequest) {
     path: "/",
     maxAge: 60 * 60 * 8,
   });
-  res.cookies.set(TOTP_LOGIN_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
+  clearTotpCookie(res);
 
   return res;
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
+  const pendingCookie = req.cookies.get(TOTP_LOGIN_COOKIE_NAME)?.value;
+  const payload = verifyTotpLoginToken(pendingCookie);
+  if (payload?.jti) {
+    await db
+      .update(totpLoginChallenges)
+      .set({ consumedAt: new Date() })
+      .where(
+        and(
+          eq(totpLoginChallenges.id, payload.jti),
+          isNull(totpLoginChallenges.consumedAt),
+        ),
+      );
+  }
+
   const res = NextResponse.json(
     { ok: true },
     { headers: { "Cache-Control": "no-store" } },
   );
-  res.cookies.set(TOTP_LOGIN_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
+  clearTotpCookie(res);
   return res;
 }

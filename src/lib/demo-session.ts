@@ -137,6 +137,7 @@ export const TOTP_LOGIN_COOKIE_NAME = "gcec_totp_login";
 
 export interface TotpLoginPayload {
   purpose: "TOTP_LOGIN";
+  jti: string;
   dbUserId: number;
   name: string;
   email: string;
@@ -185,6 +186,7 @@ export function verifyTotpLoginToken(
       Buffer.from(data, "base64url").toString("utf8"),
     ) as TotpLoginPayload;
     if (parsed.purpose !== "TOTP_LOGIN") return null;
+    if (typeof parsed.jti !== "string" || parsed.jti.length === 0) return null;
     if (Date.now() > parsed.exp) return null;
     return parsed;
   } catch {

@@ -9,6 +9,8 @@ import {
 } from "@/db/schema";
 import { verifyOtp } from "@/lib/otp";
 import { getTurnstileSiteKey, verifyTurnstileToken } from "@/lib/turnstile";
+import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
+import { createTotpLoginChallenge } from "@/lib/totp-challenge";
 import {
   PASSWORD_RESET_COOKIE_NAME,
   SESSION_COOKIE_NAME,
@@ -59,6 +61,26 @@ async function hasA2AInviteOrMembership(email: string): Promise<boolean> {
 }
 
 export async function POST(req: NextRequest) {
+  const clientIp = getClientIp(req);
+  const ipLimit = await consumeRateLimit({
+    key: `ip:otp-verify:${clientIp}`,
+    maxAttempts: 25,
+    windowSec: 900,
+    lockoutSec: 900,
+  });
+  if (!ipLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many verification attempts. Please try again later.",
+        retryAfterSec: ipLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(ipLimit.retryAfterSec) },
+      },
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = VerifyOtpSchema.safeParse(body);
   if (!parsed.success) {
@@ -228,7 +250,9 @@ export async function POST(req: NextRequest) {
     dbUser.totpEnabled &&
     dbUser.totpSecretEncrypted
   ) {
+    const jti = await createTotpLoginChallenge(dbUser.id);
     const totpLoginToken = signTotpLoginToken({
+      jti,
       dbUserId: dbUser.id,
       name: dbUser.fullName,
       email,
