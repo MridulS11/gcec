@@ -17,3 +17,5 @@ export function getAppEnvironment(): "test" | "prod" {
 export function isQuickLoginEnabled(): boolean {
   return (process.env.ENVIRONMENT || "").trim().toLowerCase() === "test";
 }
+
+// Triggered preview deployment check for ENVIRONMENT-gated quick login.
