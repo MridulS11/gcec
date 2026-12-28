@@ -579,8 +579,14 @@ export async function recordInstituteActivity(params: {
       departmentId: params.departmentId ?? null,
       details: params.details ?? null,
     });
-  } catch {
-    // Never fail primary operations if activity logging fails
+  } catch (err) {
+    console.error("[audit] recordInstituteActivity failed:", {
+      instituteId: params.instituteId,
+      action: params.action,
+      entityType: params.entityType,
+      actorEmail: params.actorEmail,
+      err,
+    });
   }
 }
 

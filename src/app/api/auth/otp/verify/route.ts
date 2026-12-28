@@ -9,7 +9,7 @@ import {
 } from "@/db/schema";
 import { verifyOtp } from "@/lib/otp";
 import { getTurnstileSiteKey, verifyTurnstileToken } from "@/lib/turnstile";
-import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
+import { clearRateLimit, consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createTotpLoginChallenge } from "@/lib/totp-challenge";
 import { createDbSession } from "@/lib/session-store";
 import {
@@ -94,6 +94,28 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const email = parsed.data.email.trim().toLowerCase();
+  const emailLimitKey = `email:otp-verify:${parsed.data.portal}:${parsed.data.purpose}:${email}`;
+  const emailLimit = await consumeRateLimit({
+    key: emailLimitKey,
+    maxAttempts: 15,
+    windowSec: 900,
+    lockoutSec: 900,
+  });
+  if (!emailLimit.allowed) {
+    return NextResponse.json(
+      {
+        error:
+          "Too many verification attempts for this email. Please try again later.",
+        retryAfterSec: emailLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(emailLimit.retryAfterSec) },
+      },
+    );
+  }
+
   if (
     (parsed.data.purpose === "LOGIN" || parsed.data.purpose === "SIGNUP") &&
     getTurnstileSiteKey()
@@ -112,7 +134,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const email = parsed.data.email.trim().toLowerCase();
   const result = await verifyOtp({
     email,
     purpose: parsed.data.purpose,
@@ -123,6 +144,8 @@ export async function POST(req: NextRequest) {
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 400 });
   }
+
+  await clearRateLimit(emailLimitKey);
 
   const { pendingSession } = result;
   const userCategory = PORTAL_TO_CATEGORY[pendingSession.portal];

@@ -17,6 +17,7 @@ import { getServerSession } from "@/lib/demo-session";
 import { ensureMasterCourses } from "@/lib/master-courses";
 import {
   canViewA2AActivity,
+  ensureA2ASeedData,
   generateNextA2AStaffCode,
   normalizeA2APermissions,
   resolveA2AContext,
@@ -31,11 +32,7 @@ export async function GET() {
   return withSessionRls(session, async () => {
 try {
 
-    const ctx = await resolveA2AContext(
-      session.email,
-      session.role,
-      session.name,
-    );
+    const ctx = await resolveA2AContext(session.email);
 
     if (!ctx.isAuthorized) {
       return NextResponse.json({
@@ -58,6 +55,8 @@ try {
         counts: { pendingInstitutes: 0, pendingStudents: 0 },
       });
     }
+
+    await ensureA2ASeedData();
 
     const departments = await db
       .select()

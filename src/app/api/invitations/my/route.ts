@@ -246,7 +246,7 @@ const email = session.email.toLowerCase();
       });
     }
 
-    const ctx = await resolveA2AContext(email, session.role, session.name);
+    const ctx = await resolveA2AContext(email);
     if (ctx.isAuthorized) {
       if (ctx.isSuperAdmin || ctx.permissions.students.view) {
         const recentStudents = await db

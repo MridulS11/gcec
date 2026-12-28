@@ -1,4 +1,5 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { cache } from "react";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { withRlsContext } from "@/db/rls";
 import {
@@ -195,11 +196,14 @@ const DEFAULT_A2A_DEPARTMENTS = [
   },
 ];
 
-export async function ensureA2ASeedData() {
+let a2aSeedPromise: Promise<void> | null = null;
+
+async function runA2ASeedData(): Promise<void> {
   const existingDepts = await db
-    .select()
+    .select({ id: a2aDepartments.id })
     .from(a2aDepartments)
-    .orderBy(asc(a2aDepartments.name));
+    .orderBy(asc(a2aDepartments.name))
+    .limit(1);
 
   if (existingDepts.length === 0) {
     await db
@@ -209,9 +213,10 @@ export async function ensureA2ASeedData() {
   }
 
   const existingRoles = await db
-    .select()
+    .select({ id: a2aRoles.id })
     .from(a2aRoles)
-    .orderBy(asc(a2aRoles.createdAt));
+    .orderBy(asc(a2aRoles.createdAt))
+    .limit(1);
 
   if (existingRoles.length === 0) {
     await db
@@ -227,6 +232,16 @@ export async function ensureA2ASeedData() {
   }
 }
 
+export function ensureA2ASeedData(): Promise<void> {
+  if (!a2aSeedPromise) {
+    a2aSeedPromise = runA2ASeedData().catch((err) => {
+      a2aSeedPromise = null;
+      throw err;
+    });
+  }
+  return a2aSeedPromise;
+}
+
 export interface ResolvedA2AContext {
   staff: typeof a2aStaffMembers.$inferSelect | null;
   isAuthorized: boolean;
@@ -238,145 +253,96 @@ export interface ResolvedA2AContext {
   mfaRequired?: boolean;
 }
 
-export async function resolveA2AContext(
-  rawEmail: string,
-  sessionRole?: string,
-  sessionName?: string,
-): Promise<ResolvedA2AContext> {
-  const email = rawEmail.trim().toLowerCase();
+const resolveA2AContextCached = cache(
+  async (email: string): Promise<ResolvedA2AContext> => {
+    return withRlsContext(
+      { mode: "user", portal: "A2A", userEmail: email },
+      async () => {
+        // Mandatory MFA for all A2A portal access (fails closed until TOTP is enrolled).
+        const [a2aUser] = await withRlsContext({ mode: "auth_system" }, (tx) =>
+          tx
+            .select({
+              totpEnabled: users.totpEnabled,
+              totpSecretEncrypted: users.totpSecretEncrypted,
+            })
+            .from(users)
+            .where(
+              and(eq(users.email, email), eq(users.userCategory, "A2A_STAFF")),
+            )
+            .limit(1),
+        );
 
-  return withRlsContext(
-    { mode: "user", portal: "A2A", userEmail: email },
-    async () => {
-      await ensureA2ASeedData();
+        if (!a2aUser?.totpEnabled || !a2aUser?.totpSecretEncrypted) {
+          return {
+            staff: null,
+            isAuthorized: false,
+            hasPendingInvite: false,
+            isSuperAdmin: false,
+            accessLevel: "CUSTOM",
+            permissions: A2A_NO_PERMISSIONS,
+            scopedDepartmentIds: [],
+            mfaRequired: true,
+          };
+        }
 
-      // Mandatory MFA for all A2A portal access (fails closed until TOTP is enrolled).
-      const [a2aUser] = await withRlsContext({ mode: "auth_system" }, (tx) =>
-        tx
-          .select({
-            totpEnabled: users.totpEnabled,
-            totpSecretEncrypted: users.totpSecretEncrypted,
-          })
-          .from(users)
-          .where(and(eq(users.email, email), eq(users.userCategory, "A2A_STAFF")))
-          .limit(1),
-      );
+        const [existing] = await db
+          .select()
+          .from(a2aStaffMembers)
+          .where(eq(a2aStaffMembers.email, email))
+          .limit(1);
 
-      if (!a2aUser?.totpEnabled || !a2aUser?.totpSecretEncrypted) {
+        if (existing) {
+          const level: A2AAccessLevel =
+            existing.isSuperAdmin || existing.accessLevel === "SUPER_ADMIN"
+              ? "SUPER_ADMIN"
+              : "CUSTOM";
+          const scoped = Array.isArray(existing.scopedDepartmentIds)
+            ? (existing.scopedDepartmentIds as unknown[]).filter(
+                (id): id is number => typeof id === "number",
+              )
+            : [];
+
+          return {
+            staff: existing,
+            isAuthorized: true,
+            hasPendingInvite: false,
+            isSuperAdmin: level === "SUPER_ADMIN",
+            accessLevel: level,
+            permissions: normalizeA2APermissions(level, existing.permissions),
+            scopedDepartmentIds: level === "SUPER_ADMIN" ? [] : scoped,
+          };
+        }
+
+        const [pendingInvite] = await db
+          .select({ id: a2aStaffInvitations.id })
+          .from(a2aStaffInvitations)
+          .where(
+            and(
+              eq(a2aStaffInvitations.invitedEmail, email),
+              eq(a2aStaffInvitations.status, "PENDING"),
+            ),
+          )
+          .limit(1);
+
         return {
           staff: null,
           isAuthorized: false,
-          hasPendingInvite: false,
+          hasPendingInvite: Boolean(pendingInvite),
           isSuperAdmin: false,
           accessLevel: "CUSTOM",
           permissions: A2A_NO_PERMISSIONS,
           scopedDepartmentIds: [],
-          mfaRequired: true,
         };
-      }
+      },
+    );
+  },
+);
 
-      const [existing] = await db
-        .select()
-        .from(a2aStaffMembers)
-        .where(eq(a2aStaffMembers.email, email))
-        .limit(1);
-
-      if (existing) {
-        const level: A2AAccessLevel =
-          existing.isSuperAdmin || existing.accessLevel === "SUPER_ADMIN"
-            ? "SUPER_ADMIN"
-            : "CUSTOM";
-        const scoped = Array.isArray(existing.scopedDepartmentIds)
-          ? (existing.scopedDepartmentIds as unknown[]).filter(
-              (id): id is number => typeof id === "number",
-            )
-          : [];
-
-        return {
-          staff: existing,
-          isAuthorized: true,
-          hasPendingInvite: false,
-          isSuperAdmin: level === "SUPER_ADMIN",
-          accessLevel: level,
-          permissions: normalizeA2APermissions(level, existing.permissions),
-          scopedDepartmentIds: level === "SUPER_ADMIN" ? [] : scoped,
-        };
-      }
-
-      // Check if user has an accepted A2A invitation
-      const [acceptedInvite] = await db
-        .select()
-        .from(a2aStaffInvitations)
-        .where(
-          and(
-            eq(a2aStaffInvitations.invitedEmail, email),
-            eq(a2aStaffInvitations.status, "ACCEPTED"),
-          ),
-        )
-        .orderBy(desc(a2aStaffInvitations.respondedAt))
-        .limit(1);
-
-      if (acceptedInvite) {
-        const level: A2AAccessLevel = "CUSTOM";
-        const perms = normalizeA2APermissions(level, acceptedInvite.permissions);
-        const scoped = Array.isArray(acceptedInvite.scopedDepartmentIds)
-          ? (acceptedInvite.scopedDepartmentIds as unknown[]).filter(
-              (id): id is number => typeof id === "number",
-            )
-          : [];
-        const staffCode = await generateNextA2AStaffCode();
-
-        const [created] = await db
-          .insert(a2aStaffMembers)
-          .values({
-            staffCode,
-            roleId: acceptedInvite.roleId ?? null,
-            roleName: acceptedInvite.roleName ?? null,
-            hasCustomAccess: acceptedInvite.hasCustomAccess ?? false,
-            email,
-            fullName: sessionName || null,
-            designation: acceptedInvite.designation,
-            accessLevel: level,
-            permissions: perms,
-            scopedDepartmentIds: scoped,
-            isSuperAdmin: false,
-          })
-          .onConflictDoNothing()
-          .returning();
-
-        return {
-          staff: created ?? null,
-          isAuthorized: true,
-          hasPendingInvite: false,
-          isSuperAdmin: false,
-          accessLevel: level,
-          permissions: perms,
-          scopedDepartmentIds: scoped,
-        };
-      }
-
-      const [pendingInvite] = await db
-        .select({ id: a2aStaffInvitations.id })
-        .from(a2aStaffInvitations)
-        .where(
-          and(
-            eq(a2aStaffInvitations.invitedEmail, email),
-            eq(a2aStaffInvitations.status, "PENDING"),
-          ),
-        )
-        .limit(1);
-
-      return {
-        staff: null,
-        isAuthorized: false,
-        hasPendingInvite: Boolean(pendingInvite),
-        isSuperAdmin: false,
-        accessLevel: "CUSTOM",
-        permissions: A2A_NO_PERMISSIONS,
-        scopedDepartmentIds: [],
-      };
-    },
-  );
+export async function resolveA2AContext(
+  rawEmail: string,
+): Promise<ResolvedA2AContext> {
+  const email = rawEmail.trim().toLowerCase();
+  return resolveA2AContextCached(email);
 }
 
 export async function recordA2AActivity(params: {
@@ -408,8 +374,13 @@ export async function recordA2AActivity(params: {
       departmentId: params.departmentId ?? null,
       details: params.details ?? null,
     });
-  } catch {
-    // Non-blocking audit log
+  } catch (err) {
+    console.error("[audit] recordA2AActivity failed:", {
+      action: params.action,
+      entityType: params.entityType,
+      actorEmail: params.actorEmail,
+      err,
+    });
   }
 }
 

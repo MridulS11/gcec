@@ -37,8 +37,8 @@ const SendOtpSchema = z.object({
   purpose: z.enum(["LOGIN", "SIGNUP", "RESET_PASSWORD"]),
   portal: z.enum(["STUDENT", "INSTITUTE", "A2A"]),
   password: z.string().min(1).optional(),
-  name: z.string().optional(),
-  department: z.string().optional(),
+  name: z.string().trim().max(120).optional(),
+  department: z.string().trim().max(80).optional(),
   isResend: z.boolean().optional(),
   turnstileToken: z.string().optional(),
 });
@@ -313,12 +313,14 @@ export async function POST(req: NextRequest) {
         ? "INSTITUTE_STAFF"
         : "A2A_STAFF";
 
-  const organizationLabel =
+  const safeDepartment = (department ?? "").trim().slice(0, 80);
+  const organizationLabel = (
     portal === "STUDENT"
       ? "Student Portal"
       : portal === "INSTITUTE"
-        ? `Institute (${department || "General"})`
-        : `A2A Admin (${department || "HQ"})`;
+        ? `Institute (${safeDepartment || "General"})`
+        : `A2A Admin (${safeDepartment || "HQ"})`
+  ).slice(0, 120);
 
   const result = await requestOtp({
     email,

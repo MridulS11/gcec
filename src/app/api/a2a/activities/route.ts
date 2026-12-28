@@ -25,11 +25,7 @@ export async function GET(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.activity.view) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

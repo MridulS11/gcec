@@ -26,11 +26,7 @@ export async function GET(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (
     !ctx.isSuperAdmin &&
     !ctx.permissions.staff.view &&
@@ -195,11 +191,7 @@ export async function POST(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.staff.manage) {
     return NextResponse.json(
       { error: "You do not have permission to invite A2A staff." },
@@ -308,11 +300,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (
     !ctx.isSuperAdmin &&
     !ctx.permissions.staff.manage &&
@@ -411,11 +399,7 @@ export async function PATCH(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin || ctx.accessLevel !== "SUPER_ADMIN") {
     return NextResponse.json(
       {

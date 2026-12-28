@@ -129,11 +129,7 @@ export async function GET(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (
     !ctx.isSuperAdmin &&
     !ctx.permissions.scholarships.view &&
@@ -220,11 +216,7 @@ export async function POST(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.scholarships.manage) {
     return NextResponse.json(
       { error: "You do not have permission to publish scholarships." },
@@ -290,11 +282,7 @@ export async function PATCH(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.scholarships.manage) {
     return NextResponse.json(
       { error: "You do not have permission to update scholarships." },
@@ -431,11 +419,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.scholarships.manage) {
     return NextResponse.json(
       { error: "You do not have permission to delete scholarships." },

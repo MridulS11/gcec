@@ -94,11 +94,7 @@ export async function GET(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (
     !ctx.isAuthorized ||
     (!ctx.isSuperAdmin &&
@@ -154,11 +150,7 @@ export async function POST(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!canManageA2ARoles(ctx)) {
     return NextResponse.json(
       { error: "You do not have permission to create A2A roles." },
@@ -230,11 +222,7 @@ export async function PATCH(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!canManageA2ARoles(ctx)) {
     return NextResponse.json(
       { error: "You do not have permission to update A2A roles & access." },
@@ -594,11 +582,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!canManageA2ARoles(ctx)) {
     return NextResponse.json(
       { error: "You do not have permission to delete A2A roles." },

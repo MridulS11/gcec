@@ -19,11 +19,7 @@ export async function GET(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!ctx.isAuthorized) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -86,11 +82,7 @@ export async function POST(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.staff.manage) {
     return NextResponse.json(
       { error: "You do not have permission to create A2A departments." },
@@ -170,11 +162,7 @@ export async function PATCH(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.staff.manage) {
     return NextResponse.json(
       { error: "You do not have permission to edit A2A departments." },
@@ -249,11 +237,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.staff.manage) {
     return NextResponse.json(
       { error: "You do not have permission to delete A2A departments." },

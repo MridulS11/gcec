@@ -60,6 +60,20 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const denyDocumentAccess = (
+    reason: string,
+    message: string,
+    meta?: Record<string, unknown>,
+  ): NextResponse => {
+    console.warn("[document-proxy] 403 denied", {
+      portal: session.portal,
+      email: session.email,
+      reason,
+      ...meta,
+    });
+    return NextResponse.json({ error: message }, { status: 403 });
+  };
+
   try {
     const rawUrl = req.nextUrl.searchParams.get("url") || "";
     const rawName = req.nextUrl.searchParams.get("name") || "document";
@@ -67,9 +81,9 @@ export async function GET(req: NextRequest) {
     const authError = await (async (): Promise<NextResponse | null> => {
       if (session.portal === "STUDENT") {
         if (!/\/gcec\/student\//i.test(rawUrl)) {
-          return NextResponse.json(
-            { error: "Students may only access their own uploaded files." },
-            { status: 403 },
+          return denyDocumentAccess(
+            "student_non_student_folder",
+            "Students may only access their own uploaded files.",
           );
         }
         const normalizedEmail = session.email.trim().toLowerCase();
@@ -112,9 +126,9 @@ export async function GET(req: NextRequest) {
             );
 
           if (!allowedUrls.has(normalizeAssetUrl(rawUrl)) && !matchesPrefix) {
-            return NextResponse.json(
-              { error: "You may only access your own files." },
-              { status: 403 },
+            return denyDocumentAccess(
+              "student_ownership_mismatch",
+              "You may only access your own files.",
             );
           }
           return null;
@@ -123,13 +137,12 @@ export async function GET(req: NextRequest) {
 
       if (session.portal === "A2A") {
         return withSessionRls(session, async () => {
-          const ctx = await resolveA2AContext(
-            session.email,
-            session.role,
-            session.name,
-          );
+          const ctx = await resolveA2AContext(session.email);
           if (!ctx.isAuthorized) {
-            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+            return denyDocumentAccess(
+              ctx.mfaRequired ? "a2a_mfa_required" : "a2a_unauthorized",
+              "Forbidden",
+            );
           }
 
           const rawStudentId = Number(req.nextUrl.searchParams.get("studentId"));
@@ -147,9 +160,10 @@ export async function GET(req: NextRequest) {
 
           if (/\/gcec\/student\//i.test(rawUrl)) {
             if (!ctx.isSuperAdmin && !ctx.permissions.students.view) {
-              return NextResponse.json(
-                { error: "You do not have permission to view student documents." },
-                { status: 403 },
+              return denyDocumentAccess(
+                "a2a_missing_students_view",
+                "You do not have permission to view student documents.",
+                { studentId },
               );
             }
 
@@ -214,9 +228,10 @@ export async function GET(req: NextRequest) {
             }
 
             if (!allowedUrls.has(normalizeAssetUrl(rawUrl))) {
-              return NextResponse.json(
-                { error: "Document not found in an authorized student record." },
-                { status: 403 },
+              return denyDocumentAccess(
+                "a2a_student_doc_not_in_scope",
+                "Document not found in an authorized student record.",
+                { studentId },
               );
             }
             return null;
@@ -224,9 +239,10 @@ export async function GET(req: NextRequest) {
 
           if (/\/gcec\/institute\//i.test(rawUrl)) {
             if (!ctx.isSuperAdmin && !ctx.permissions.institutes.view) {
-              return NextResponse.json(
-                { error: "You do not have permission to view institute documents." },
-                { status: 403 },
+              return denyDocumentAccess(
+                "a2a_missing_institutes_view",
+                "You do not have permission to view institute documents.",
+                { instituteId },
               );
             }
 
@@ -255,16 +271,17 @@ export async function GET(req: NextRequest) {
             }
 
             if (!allowedUrls.has(normalizeAssetUrl(rawUrl))) {
-              return NextResponse.json(
-                { error: "Document not found in an authorized institute record." },
-                { status: 403 },
+              return denyDocumentAccess(
+                "a2a_institute_doc_not_in_record",
+                "Document not found in an authorized institute record.",
+                { instituteId },
               );
             }
             return null;
           }
 
           if (!ctx.isSuperAdmin) {
-            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+            return denyDocumentAccess("a2a_other_folder_denied", "Forbidden");
           }
           return null;
         });
@@ -276,12 +293,17 @@ export async function GET(req: NextRequest) {
         instCtx.institute.validationStatus !== "VALIDATED" ||
         !instCtx.permissions.referredStudents.view
       ) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        return denyDocumentAccess(
+          "institute_unauthorized_or_unvalidated",
+          "Forbidden",
+          { instituteId: instCtx?.institute.id ?? null },
+        );
       }
       if (!/\/gcec\/student\//i.test(rawUrl)) {
-        return NextResponse.json(
-          { error: "Institutes may only access student academic documents." },
-          { status: 403 },
+        return denyDocumentAccess(
+          "institute_non_student_folder",
+          "Institutes may only access student academic documents.",
+          { instituteId: instCtx.institute.id },
         );
       }
 
@@ -324,9 +346,10 @@ export async function GET(req: NextRequest) {
           }
 
           if (!allowedUrls.has(normalizeAssetUrl(rawUrl))) {
-            return NextResponse.json(
-              { error: "You may only access documents of students referred to your institute." },
-              { status: 403 },
+            return denyDocumentAccess(
+              "institute_student_not_referred",
+              "You may only access documents of students referred to your institute.",
+              { instituteId: instCtx.institute.id },
             );
           }
           return null;

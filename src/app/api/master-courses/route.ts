@@ -67,11 +67,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+  const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.institutes.manage) {
     return NextResponse.json(
       { error: "You do not have permission to add master courses." },
@@ -150,11 +146,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+  const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.institutes.manage) {
     return NextResponse.json(
       { error: "You do not have permission to edit master courses." },
@@ -226,11 +218,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
-    session.email,
-    session.role,
-    session.name,
-  );
+  const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.institutes.manage) {
     return NextResponse.json(
       { error: "You do not have permission to delete master courses." },
