@@ -13,9 +13,9 @@ async function main() {
     // Ignore if .env is absent or already loaded
   }
 
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString = process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL;
   if (!connectionString) {
-    throw new Error("DATABASE_URL is not set");
+    throw new Error("DATABASE_ADMIN_URL or DATABASE_URL is not set");
   }
 
   const sqlPath = path.join(__dirname, "apply-rls-policies.sql");

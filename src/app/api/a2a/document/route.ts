@@ -387,9 +387,10 @@ export async function GET(req: NextRequest) {
         "Content-Type": contentType,
         "Content-Length": String(bytes.byteLength),
         "Content-Disposition": `inline; filename="${safeName}"`,
-        "Cache-Control": "private, max-age=300",
+        "Cache-Control": "private, no-store",
         "X-Frame-Options": "SAMEORIGIN",
-        "Content-Security-Policy": "frame-ancestors 'self'",
+        "Content-Security-Policy":
+          "default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; object-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
       },
     });
   } catch (err) {

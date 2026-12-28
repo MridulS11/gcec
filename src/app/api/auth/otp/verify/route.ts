@@ -98,13 +98,9 @@ export async function POST(req: NextRequest) {
     (parsed.data.purpose === "LOGIN" || parsed.data.purpose === "SIGNUP") &&
     getTurnstileSiteKey()
   ) {
-    const remoteIp =
-      req.headers.get("cf-connecting-ip") ??
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      null;
     const captchaCheck = await verifyTurnstileToken({
       token: parsed.data.turnstileToken,
-      remoteIp,
+      remoteIp: clientIp === "unknown" ? null : clientIp,
       expectedAction:
         parsed.data.purpose === "SIGNUP" ? "signup_otp" : "login_otp",
     });

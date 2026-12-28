@@ -1,11 +1,13 @@
 import { sql } from "drizzle-orm";
 import { rawDb } from "./index";
 import {
+  createTxMutex,
   getActiveRlsStore,
   rlsStorage,
   type RlsContext,
   type RlsMode,
   type RlsPortal,
+  type TxMutex,
 } from "./rls-storage";
 
 export type { RlsContext, RlsMode, RlsPortal };
@@ -36,13 +38,31 @@ async function applyRlsGucs(tx: RlsTx, ctx: RlsContext): Promise<void> {
   );
 }
 
+async function withMutex<T>(
+  mutex: TxMutex,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const prev = mutex.tail;
+  let release!: () => void;
+  mutex.tail = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
 /**
  * Executes a callback inside a transaction with transaction-local Postgres GUCs
  * consumed by the `rls.*` helpers and `gcec_app` RLS policies.
  *
  * When nested inside an existing `withRlsContext` call, it reuses the active
- * transaction (avoiding deadlocks under `pool.max = 1`), temporarily applies the
- * inner GUCs, and restores the outer GUCs in `finally`.
+ * transaction (avoiding deadlocks under `pool.max = 1`), serializes concurrent
+ * sibling switches via the parent's `childMutex`, temporarily applies the inner
+ * GUCs, and restores the outer GUCs in `finally`.
  */
 export async function withRlsContext<T>(
   ctx: RlsContext,
@@ -50,17 +70,24 @@ export async function withRlsContext<T>(
 ): Promise<T> {
   const active = getActiveRlsStore<RlsTx>();
   if (active) {
-    await applyRlsGucs(active.tx, ctx);
-    try {
-      return await rlsStorage.run({ tx: active.tx, ctx }, () => fn(active.tx));
-    } finally {
-      await applyRlsGucs(active.tx, active.ctx);
-    }
+    return withMutex(active.childMutex, async () => {
+      await applyRlsGucs(active.tx, ctx);
+      try {
+        return await rlsStorage.run(
+          { tx: active.tx, ctx, childMutex: createTxMutex() },
+          () => fn(active.tx),
+        );
+      } finally {
+        await applyRlsGucs(active.tx, active.ctx);
+      }
+    });
   }
 
   return rawDb.transaction(async (tx) => {
     await applyRlsGucs(tx, ctx);
-    return rlsStorage.run({ tx, ctx }, () => fn(tx));
+    return rlsStorage.run({ tx, ctx, childMutex: createTxMutex() }, () =>
+      fn(tx),
+    );
   });
 }
 

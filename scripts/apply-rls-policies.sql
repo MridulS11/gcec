@@ -672,7 +672,15 @@ CREATE POLICY gcec_institute_members_insert ON public.institute_members
         rls.portal() = 'INSTITUTE'
         AND (
           (rls.institute_id() IS NOT NULL AND institute_id = rls.institute_id())
-          OR (is_creator = true AND lower(trim(email)) = rls.user_email())
+          OR (
+            is_creator = true
+            AND lower(trim(email)) = rls.user_email()
+            AND EXISTS (
+              SELECT 1 FROM public.institutes i
+              WHERE i.id = institute_id
+                AND lower(trim(COALESCE(i.owner_email, ''))) = rls.user_email()
+            )
+          )
         )
       )
     )
@@ -752,7 +760,10 @@ CREATE POLICY gcec_institute_invitations_update ON public.institute_invitations
         rls.portal() = 'INSTITUTE'
         AND (
           (rls.institute_id() IS NOT NULL AND institute_id = rls.institute_id())
-          OR lower(trim(invited_email)) = rls.user_email()
+          OR (
+            lower(trim(invited_email)) = rls.user_email()
+            AND status = 'PENDING'
+          )
         )
       )
     )
@@ -764,11 +775,63 @@ CREATE POLICY gcec_institute_invitations_update ON public.institute_invitations
         rls.portal() = 'INSTITUTE'
         AND (
           (rls.institute_id() IS NOT NULL AND institute_id = rls.institute_id())
-          OR lower(trim(invited_email)) = rls.user_email()
+          OR (
+            lower(trim(invited_email)) = rls.user_email()
+            AND status IN ('ACCEPTED', 'REJECTED')
+          )
         )
       )
     )
   );
+
+-- VULN-25: Prevent invitees from altering privilege/scope columns on UPDATE
+CREATE OR REPLACE FUNCTION rls.guard_institute_invitation_update()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF current_user = 'gcec_app'
+     AND rls.mode() = 'user'
+     AND rls.portal() = 'INSTITUTE'
+     AND NOT (rls.institute_id() IS NOT NULL AND OLD.institute_id = rls.institute_id())
+  THEN
+    IF OLD.status <> 'PENDING' OR NEW.status NOT IN ('ACCEPTED', 'REJECTED') THEN
+      RAISE EXCEPTION 'Invitees may only accept or reject pending invitations'
+        USING ERRCODE = '42501';
+    END IF;
+
+    IF NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.institute_id IS DISTINCT FROM OLD.institute_id
+       OR NEW.department_id IS DISTINCT FROM OLD.department_id
+       OR NEW.role_id IS DISTINCT FROM OLD.role_id
+       OR NEW.role_name IS DISTINCT FROM OLD.role_name
+       OR NEW.has_custom_access IS DISTINCT FROM OLD.has_custom_access
+       OR NEW.invited_email IS DISTINCT FROM OLD.invited_email
+       OR NEW.designation IS DISTINCT FROM OLD.designation
+       OR NEW.access_level IS DISTINCT FROM OLD.access_level
+       OR NEW.permissions IS DISTINCT FROM OLD.permissions
+       OR NEW.scoped_department_ids IS DISTINCT FROM OLD.scoped_department_ids
+       OR NEW.invited_by_email IS DISTINCT FROM OLD.invited_by_email
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at
+    THEN
+      RAISE EXCEPTION 'Invitees may only update invitation status and responded_at'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION rls.guard_institute_invitation_update() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION rls.guard_institute_invitation_update() TO gcec_app;
+
+DROP TRIGGER IF EXISTS trg_guard_institute_invitation_update ON public.institute_invitations;
+CREATE TRIGGER trg_guard_institute_invitation_update
+  BEFORE UPDATE ON public.institute_invitations
+  FOR EACH ROW
+  EXECUTE FUNCTION rls.guard_institute_invitation_update();
 
 CREATE POLICY gcec_institute_invitations_delete ON public.institute_invitations
   FOR DELETE TO gcec_app

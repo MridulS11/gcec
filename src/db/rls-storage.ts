@@ -11,9 +11,18 @@ export interface RlsContext {
   instituteId?: number;
 }
 
+export interface TxMutex {
+  tail: Promise<void>;
+}
+
+export function createTxMutex(): TxMutex {
+  return { tail: Promise.resolve() };
+}
+
 export interface RlsStore<TTx = unknown> {
   tx: TTx;
   ctx: RlsContext;
+  childMutex: TxMutex;
 }
 
 // Shared AsyncLocalStorage keyed on globalThis so Next.js/Turbopack module
