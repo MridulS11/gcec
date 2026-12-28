@@ -16,13 +16,11 @@ import { validatePasswordStrength } from "@/lib/password-policy";
 import { showSnackbar } from "@/lib/snackbar";
 import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
 
+import { isValidEmail } from "@/lib/validation";
+
 type PortalRole = "STUDENT" | "INSTITUTE";
 type AuthMode = "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
 type ResetStep = "CAPTCHA" | "OTP" | "NEW_PASSWORD";
-
-function isValidEmail(val: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
-}
 
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   google_not_configured: "Google login is not configured on the server.",

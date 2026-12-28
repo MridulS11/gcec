@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { toNumberArray } from "@/lib/rbac-utils";
 import { and, asc, count, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -88,12 +89,6 @@ function canManageRoles(
     ctx.accessLevel === "VC_REGISTRAR" ||
     ctx.permissions.rolesAccess.manage
   );
-}
-
-function toNumberArray(raw: unknown): number[] {
-  return Array.isArray(raw)
-    ? raw.filter((id): id is number => typeof id === "number")
-    : [];
 }
 
 export async function GET(req: NextRequest) {

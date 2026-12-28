@@ -14,17 +14,8 @@ import { resolveInstituteContext } from "@/lib/institute-rbac";
 import {
   extractGcecCloudinaryImagePublicId,
   getSignedCloudinaryDownloadUrl,
+  sanitizeFolderId,
 } from "@/lib/cloudinary";
-
-function sanitizeFolderId(raw: string): string {
-  return (
-    raw
-      .trim()
-      .replace(/[^a-zA-Z0-9_-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 64) || "user"
-  );
-}
 
 function normalizeAssetUrl(url: string): string {
   return url.trim().split("?")[0]!.split("#")[0]!;

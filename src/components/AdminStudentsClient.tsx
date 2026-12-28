@@ -141,18 +141,7 @@ interface StudentRecord {
     | "ACCEPTED";
 }
 
-function isUrlLike(val: string | undefined | null): boolean {
-  if (!val) return false;
-  return /^(https?:\/\/|pending-storage:\/\/|data:)/i.test(val.trim());
-}
-
-function splitSubjectList(raw?: string): string[] {
-  if (!raw) return [];
-  return raw
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
+import { isUrlLike, splitSubjectList } from "@/lib/student-display";
 
 interface ValidatedInstitute {
   id: number;

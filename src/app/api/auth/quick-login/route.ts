@@ -6,6 +6,7 @@ import { withRlsContext } from "@/db/rls";
 import { studentSubmissions } from "@/db/schema";
 import {
   SESSION_COOKIE_NAME,
+  authCookieOptions,
   signSessionToken,
   type SessionPayload,
 } from "@/lib/demo-session";
@@ -174,13 +175,7 @@ export async function POST(req: NextRequest) {
     { headers: { "Cache-Control": "no-store" } },
   );
 
-  res.cookies.set(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 8,
-  });
+  res.cookies.set(SESSION_COOKIE_NAME, token, authCookieOptions(60 * 60 * 8));
 
   return res;
 }

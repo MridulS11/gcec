@@ -16,6 +16,7 @@ import { withSessionRls } from "@/db/rls";
 import { courses, institutes, masterCourses, scholarships } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
+import { toNumberArray } from "@/lib/rbac-utils";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 import { formatScholarshipAmount } from "@/lib/scholarship-utils";
 
@@ -311,11 +312,6 @@ const ctx = await resolveA2AContext(session.email);
       { status: 404 },
     );
   }
-
-  const toNumberArray = (val: unknown): number[] =>
-    Array.isArray(val)
-      ? val.filter((item): item is number => typeof item === "number")
-      : [];
 
   const nextCourseIds =
     parsed.data.eligibleMasterCourseIds ??

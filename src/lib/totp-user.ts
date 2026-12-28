@@ -4,15 +4,7 @@ import { withRlsContext } from "@/db/rls";
 import { users } from "@/db/schema";
 import type { SessionPayload } from "@/lib/demo-session";
 import { hashPassword } from "@/lib/password";
-
-const PORTAL_TO_CATEGORY: Record<
-  SessionPayload["portal"],
-  "APPLICANT" | "INSTITUTE_STAFF" | "A2A_STAFF"
-> = {
-  STUDENT: "APPLICANT",
-  INSTITUTE: "INSTITUTE_STAFF",
-  A2A: "A2A_STAFF",
-};
+import { PORTAL_TO_CATEGORY } from "@/lib/auth-helpers";
 
 export async function resolveSessionDbUser(
   session: SessionPayload,

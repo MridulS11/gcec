@@ -5,6 +5,7 @@ import { withRlsContext } from "@/db/rls";
 import { users } from "@/db/schema";
 import {
   PASSWORD_RESET_COOKIE_NAME,
+  authCookieOptions,
   verifyPasswordResetToken,
 } from "@/lib/demo-session";
 import { hashPassword } from "@/lib/password";
@@ -100,13 +101,7 @@ export async function POST(req: NextRequest) {
     { ok: true },
     { headers: { "Cache-Control": "no-store" } },
   );
-  res.cookies.set(PASSWORD_RESET_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
+  res.cookies.set(PASSWORD_RESET_COOKIE_NAME, "", authCookieOptions(0));
 
   return res;
 }

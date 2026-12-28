@@ -25,35 +25,29 @@ function getSecret(): string {
   return secret;
 }
 
-/**
- * Creates an HMAC-SHA256 signed session token (`base64url(payload).sig`)
- * valid for 8 hours. No server-side lookup is required to verify integrity.
- */
-export function signSessionToken(payload: Omit<SessionPayload, "exp">): string {
-  const fullPayload: SessionPayload = {
-    ...payload,
-    exp: Date.now() + 1000 * 60 * 60 * 8, // 8 hours
-  };
-  const data = Buffer.from(JSON.stringify(fullPayload)).toString("base64url");
+function signHmacToken<T extends { exp: number }>(
+  payload: T,
+  domainPrefix = "",
+): string {
+  const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = crypto
     .createHmac("sha256", getSecret())
-    .update(data)
+    .update(`${domainPrefix}${data}`)
     .digest("base64url");
   return `${data}.${sig}`;
 }
 
-/**
- * Validates token signature (constant-time) and expiration before decoding claims.
- * Returns `null` if missing, tampered, malformed, or expired.
- */
-export function verifySessionToken(token: string | undefined): SessionPayload | null {
+function verifyHmacToken<T extends { exp: number }>(
+  token: string | undefined,
+  domainPrefix = "",
+): T | null {
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
   const [data, sig] = parts;
   const expectedSig = crypto
     .createHmac("sha256", getSecret())
-    .update(data)
+    .update(`${domainPrefix}${data}`)
     .digest("base64url");
 
   const sigBuf = Buffer.from(sig);
@@ -62,20 +56,50 @@ export function verifySessionToken(token: string | undefined): SessionPayload | 
   if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
 
   try {
-    const parsed = JSON.parse(
-      Buffer.from(data, "base64url").toString("utf8"),
-    ) as SessionPayload;
+    const parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as T;
     if (Date.now() > parsed.exp) return null;
-    if (typeof parsed.userId !== "string") return null;
-    if (!parsed.userId.startsWith("user-")) {
-      if (!parsed.userId.startsWith("demo-") || !isQuickLoginEnabled()) {
-        return null;
-      }
-    }
     return parsed;
   } catch {
     return null;
   }
+}
+
+/** Shared secure cookie flags for auth, session, OAuth state, and challenge cookies. */
+export function authCookieOptions(maxAge: number) {
+  return {
+    httpOnly: true as const,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge,
+  };
+}
+
+/**
+ * Creates an HMAC-SHA256 signed session token (`base64url(payload).sig`)
+ * valid for 8 hours. No server-side lookup is required to verify integrity.
+ */
+export function signSessionToken(payload: Omit<SessionPayload, "exp">): string {
+  return signHmacToken<SessionPayload>({
+    ...payload,
+    exp: Date.now() + 1000 * 60 * 60 * 8, // 8 hours
+  });
+}
+
+/**
+ * Validates token signature (constant-time) and expiration before decoding claims.
+ * Returns `null` if missing, tampered, malformed, or expired.
+ */
+export function verifySessionToken(token: string | undefined): SessionPayload | null {
+  const parsed = verifyHmacToken<SessionPayload>(token);
+  if (!parsed) return null;
+  if (typeof parsed.userId !== "string") return null;
+  if (!parsed.userId.startsWith("user-")) {
+    if (!parsed.userId.startsWith("demo-") || !isQuickLoginEnabled()) {
+      return null;
+    }
+  }
+  return parsed;
 }
 
 /**
@@ -118,46 +142,22 @@ export interface PasswordResetPayload {
 export function signPasswordResetToken(
   payload: Omit<PasswordResetPayload, "purpose" | "exp">,
 ): string {
-  const fullPayload: PasswordResetPayload = {
-    purpose: "RESET_PASSWORD",
-    ...payload,
-    exp: Date.now() + 1000 * 60 * 10, // 10 minutes
-  };
-  const data = Buffer.from(JSON.stringify(fullPayload)).toString("base64url");
-  const sig = crypto
-    .createHmac("sha256", getSecret())
-    .update(`pwreset:${data}`)
-    .digest("base64url");
-  return `${data}.${sig}`;
+  return signHmacToken<PasswordResetPayload>(
+    {
+      purpose: "RESET_PASSWORD",
+      ...payload,
+      exp: Date.now() + 1000 * 60 * 10, // 10 minutes
+    },
+    "pwreset:",
+  );
 }
 
 export function verifyPasswordResetToken(
   token: string | undefined,
 ): PasswordResetPayload | null {
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [data, sig] = parts;
-  const expectedSig = crypto
-    .createHmac("sha256", getSecret())
-    .update(`pwreset:${data}`)
-    .digest("base64url");
-
-  const sigBuf = Buffer.from(sig);
-  const expectedBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expectedBuf.length) return null;
-  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
-
-  try {
-    const parsed = JSON.parse(
-      Buffer.from(data, "base64url").toString("utf8"),
-    ) as PasswordResetPayload;
-    if (parsed.purpose !== "RESET_PASSWORD") return null;
-    if (Date.now() > parsed.exp) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
+  const parsed = verifyHmacToken<PasswordResetPayload>(token, "pwreset:");
+  if (!parsed || parsed.purpose !== "RESET_PASSWORD") return null;
+  return parsed;
 }
 
 export const TOTP_LOGIN_COOKIE_NAME = "gcec_totp_login";
@@ -178,47 +178,23 @@ export interface TotpLoginPayload {
 export function signTotpLoginToken(
   payload: Omit<TotpLoginPayload, "purpose" | "exp">,
 ): string {
-  const fullPayload: TotpLoginPayload = {
-    purpose: "TOTP_LOGIN",
-    ...payload,
-    exp: Date.now() + 1000 * 60 * 5, // 5 minutes
-  };
-  const data = Buffer.from(JSON.stringify(fullPayload)).toString("base64url");
-  const sig = crypto
-    .createHmac("sha256", getSecret())
-    .update(`totplogin:${data}`)
-    .digest("base64url");
-  return `${data}.${sig}`;
+  return signHmacToken<TotpLoginPayload>(
+    {
+      purpose: "TOTP_LOGIN",
+      ...payload,
+      exp: Date.now() + 1000 * 60 * 5, // 5 minutes
+    },
+    "totplogin:",
+  );
 }
 
 export function verifyTotpLoginToken(
   token: string | undefined,
 ): TotpLoginPayload | null {
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [data, sig] = parts;
-  const expectedSig = crypto
-    .createHmac("sha256", getSecret())
-    .update(`totplogin:${data}`)
-    .digest("base64url");
-
-  const sigBuf = Buffer.from(sig);
-  const expectedBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expectedBuf.length) return null;
-  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
-
-  try {
-    const parsed = JSON.parse(
-      Buffer.from(data, "base64url").toString("utf8"),
-    ) as TotpLoginPayload;
-    if (parsed.purpose !== "TOTP_LOGIN") return null;
-    if (typeof parsed.jti !== "string" || parsed.jti.length === 0) return null;
-    if (Date.now() > parsed.exp) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
+  const parsed = verifyHmacToken<TotpLoginPayload>(token, "totplogin:");
+  if (!parsed || parsed.purpose !== "TOTP_LOGIN") return null;
+  if (typeof parsed.jti !== "string" || parsed.jti.length === 0) return null;
+  return parsed;
 }
 
 export const OTP_RESEND_COOKIE_NAME = "gcec_otp_resend";
@@ -236,46 +212,22 @@ export function signOtpResendToken(params: {
   portal: "STUDENT" | "INSTITUTE" | "A2A";
   purpose: "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
 }): string {
-  const payload: OtpResendPayload = {
-    email: params.email.trim().toLowerCase(),
-    portal: params.portal,
-    purpose: params.purpose,
-    exp: Date.now() + 10 * 60 * 1000,
-  };
-  const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  const sig = crypto
-    .createHmac("sha256", getSecret())
-    .update(`otpresend:${data}`)
-    .digest("base64url");
-  return `${data}.${sig}`;
+  return signHmacToken<OtpResendPayload>(
+    {
+      email: params.email.trim().toLowerCase(),
+      portal: params.portal,
+      purpose: params.purpose,
+      exp: Date.now() + 10 * 60 * 1000,
+    },
+    "otpresend:",
+  );
 }
 
 /** Verifies the browser-bound OTP resend cookie. */
 export function verifyOtpResendToken(
   token: string | undefined,
 ): OtpResendPayload | null {
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [data, sig] = parts;
-  const expectedSig = crypto
-    .createHmac("sha256", getSecret())
-    .update(`otpresend:${data}`)
-    .digest("base64url");
-
-  const sigBuf = Buffer.from(sig);
-  const expectedBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expectedBuf.length) return null;
-  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
-
-  try {
-    const parsed = JSON.parse(
-      Buffer.from(data, "base64url").toString("utf8"),
-    ) as OtpResendPayload;
-    if (!parsed.email || !parsed.portal || !parsed.purpose) return null;
-    if (Date.now() > parsed.exp) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
+  const parsed = verifyHmacToken<OtpResendPayload>(token, "otpresend:");
+  if (!parsed || !parsed.email || !parsed.portal || !parsed.purpose) return null;
+  return parsed;
 }

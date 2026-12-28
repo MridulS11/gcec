@@ -3,6 +3,17 @@ import { v2 as cloudinary } from "cloudinary";
 
 const ROOT_FOLDER = "gcec";
 
+/** Normalizes an applicant/institute/staff identifier for safe Cloudinary folder paths. */
+export function sanitizeFolderId(raw: string): string {
+  return (
+    raw
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64) || "user"
+  );
+}
+
 interface CloudinaryCredentials {
   cloudName: string;
   apiKey: string;

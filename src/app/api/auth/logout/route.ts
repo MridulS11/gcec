@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/demo-session";
+import {
+  SESSION_COOKIE_NAME,
+  authCookieOptions,
+  verifySessionToken,
+} from "@/lib/demo-session";
 import { revokeDbSession } from "@/lib/session-store";
 
 export async function POST(req: NextRequest) {
@@ -13,12 +17,6 @@ export async function POST(req: NextRequest) {
     { ok: true },
     { headers: { "Cache-Control": "no-store" } },
   );
-  res.cookies.set(SESSION_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
+  res.cookies.set(SESSION_COOKIE_NAME, "", authCookieOptions(0));
   return res;
 }

@@ -8,6 +8,7 @@ import {
   institutes,
 } from "@/db/schema";
 import { formatMemberId } from "@/lib/id-generator";
+import { mergeSection } from "@/lib/rbac-utils";
 
 export type InstituteAccessLevel = "SUPER_ADMIN" | "VC_REGISTRAR" | "CUSTOM";
 
@@ -42,18 +43,6 @@ export const DEFAULT_CUSTOM_PERMISSIONS: InstitutePermissions = {
   rolesAccess: { view: false, manage: false },
   activity: { view: false, manage: false },
 };
-
-function mergeSection(
-  base: SectionPermission,
-  raw: unknown,
-): SectionPermission {
-  if (!raw || typeof raw !== "object") return base;
-  const obj = raw as Record<string, unknown>;
-  const manage = typeof obj.manage === "boolean" ? obj.manage : base.manage;
-  const view =
-    manage || (typeof obj.view === "boolean" ? obj.view : base.view);
-  return { view, manage };
-}
 
 export function normalizePermissions(
   accessLevel: string,

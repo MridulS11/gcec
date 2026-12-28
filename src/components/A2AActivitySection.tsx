@@ -15,7 +15,6 @@ import {
   DataListRow,
   DataListShell,
   DataListStatusBadge,
-  type DataListStatusTone,
 } from "./DataList";
 
 export interface A2AActivityRecord {
@@ -31,37 +30,11 @@ export interface A2AActivityRecord {
   createdAt: string;
 }
 
-function getActionTone(action: string): DataListStatusTone {
-  if (action.includes("DELETED") || action.includes("REMOVED") || action.includes("REJECTED")) {
-    return "danger";
-  }
-  if (action.includes("INVITE") || action.includes("SCHOLARSHIP")) {
-    return "warning";
-  }
-  if (action.includes("VERIFIED") || action.includes("VALIDATED") || action.includes("ACCEPTED")) {
-    return "success";
-  }
-  return "info";
-}
-
-function formatActionLabel(action: string): string {
-  return action
-    .split("_")
-    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
-    .join(" ");
-}
-
-function formatTimestamp(iso: string): string {
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return iso;
-  return dt.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+import {
+  formatActionLabel,
+  formatTimestamp,
+  getActionTone,
+} from "@/lib/activity-format";
 
 export function A2AActivitySection({
   activities,

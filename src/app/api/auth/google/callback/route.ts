@@ -7,6 +7,7 @@ import { hashPassword } from "@/lib/password";
 import {
   SESSION_COOKIE_NAME,
   TOTP_LOGIN_COOKIE_NAME,
+  authCookieOptions,
   signSessionToken,
   signTotpLoginToken,
 } from "@/lib/demo-session";
@@ -19,13 +20,7 @@ function redirectWithError(origin: string, code: string) {
   const res = NextResponse.redirect(
     new URL(`/login?error=${encodeURIComponent(code)}`, origin),
   );
-  res.cookies.set(OAUTH_STATE_COOKIE, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
+  res.cookies.set(OAUTH_STATE_COOKIE, "", authCookieOptions(0));
   return res;
 }
 
@@ -196,20 +191,12 @@ export async function GET(req: NextRequest) {
     const mfaRes = NextResponse.redirect(
       new URL(`/login?mfa=totp&email=${encodeURIComponent(email)}`, origin),
     );
-    mfaRes.cookies.set(OAUTH_STATE_COOKIE, "", {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 0,
-    });
-    mfaRes.cookies.set(TOTP_LOGIN_COOKIE_NAME, totpLoginToken, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 5,
-    });
+    mfaRes.cookies.set(OAUTH_STATE_COOKIE, "", authCookieOptions(0));
+    mfaRes.cookies.set(
+      TOTP_LOGIN_COOKIE_NAME,
+      totpLoginToken,
+      authCookieOptions(60 * 5),
+    );
     return mfaRes;
   }
 
@@ -230,20 +217,12 @@ export async function GET(req: NextRequest) {
 
   const destination = isNewUser ? "/student?onboardAuth=1" : "/student";
   const res = NextResponse.redirect(new URL(destination, origin));
-  res.cookies.set(OAUTH_STATE_COOKIE, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
-  res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 8,
-  });
+  res.cookies.set(OAUTH_STATE_COOKIE, "", authCookieOptions(0));
+  res.cookies.set(
+    SESSION_COOKIE_NAME,
+    sessionToken,
+    authCookieOptions(60 * 60 * 8),
+  );
 
   return res;
 }

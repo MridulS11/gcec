@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { withRlsContext } from "@/db/rls";
+import { users } from "@/db/schema";
 import {
-  a2aStaffInvitations,
-  a2aStaffMembers,
-  users,
-} from "@/db/schema";
+  PORTAL_TO_CATEGORY,
+  hasA2AInviteOrMembership,
+} from "@/lib/auth-helpers";
 import { verifyOtp } from "@/lib/otp";
 import { getTurnstileSiteKey, verifyTurnstileToken } from "@/lib/turnstile";
 import { clearRateLimit, consumeRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -17,6 +17,7 @@ import {
   PASSWORD_RESET_COOKIE_NAME,
   SESSION_COOKIE_NAME,
   TOTP_LOGIN_COOKIE_NAME,
+  authCookieOptions,
   signPasswordResetToken,
   signSessionToken,
   signTotpLoginToken,
@@ -29,40 +30,6 @@ const VerifyOtpSchema = z.object({
   otp: z.string().min(6).max(6),
   turnstileToken: z.string().optional(),
 });
-
-const PORTAL_TO_CATEGORY: Record<
-  "STUDENT" | "INSTITUTE" | "A2A",
-  "APPLICANT" | "INSTITUTE_STAFF" | "A2A_STAFF"
-> = {
-  STUDENT: "APPLICANT",
-  INSTITUTE: "INSTITUTE_STAFF",
-  A2A: "A2A_STAFF",
-};
-
-async function hasA2AInviteOrMembership(email: string): Promise<boolean> {
-  return withRlsContext({ mode: "auth_system" }, async (tx) => {
-    const [staff] = await tx
-      .select({ id: a2aStaffMembers.id })
-      .from(a2aStaffMembers)
-      .where(eq(a2aStaffMembers.email, email))
-      .limit(1);
-
-    if (staff) return true;
-
-    const [invite] = await tx
-      .select({ id: a2aStaffInvitations.id })
-      .from(a2aStaffInvitations)
-      .where(
-        and(
-          eq(a2aStaffInvitations.invitedEmail, email),
-          inArray(a2aStaffInvitations.status, ["PENDING", "ACCEPTED"]),
-        ),
-      )
-      .limit(1);
-
-    return Boolean(invite);
-  });
-}
 
 export async function POST(req: NextRequest) {
   const clientIp = getClientIp(req);
@@ -202,13 +169,11 @@ export async function POST(req: NextRequest) {
       { ok: true, resetVerified: true },
       { headers: { "Cache-Control": "no-store" } },
     );
-    res.cookies.set(PASSWORD_RESET_COOKIE_NAME, resetToken, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 10,
-    });
+    res.cookies.set(
+      PASSWORD_RESET_COOKIE_NAME,
+      resetToken,
+      authCookieOptions(60 * 10),
+    );
     return res;
   }
 
@@ -305,13 +270,11 @@ export async function POST(req: NextRequest) {
       { ok: true, requiresAuthenticator: true, email },
       { headers: { "Cache-Control": "no-store" } },
     );
-    res.cookies.set(TOTP_LOGIN_COOKIE_NAME, totpLoginToken, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 5,
-    });
+    res.cookies.set(
+      TOTP_LOGIN_COOKIE_NAME,
+      totpLoginToken,
+      authCookieOptions(60 * 5),
+    );
     return res;
   }
 
@@ -339,20 +302,8 @@ export async function POST(req: NextRequest) {
     },
     { headers: { "Cache-Control": "no-store" } },
   );
-  res.cookies.set(OTP_RESEND_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
-  res.cookies.set(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 8,
-  });
+  res.cookies.set(OTP_RESEND_COOKIE_NAME, "", authCookieOptions(0));
+  res.cookies.set(SESSION_COOKIE_NAME, token, authCookieOptions(60 * 60 * 8));
 
   return res;
 }

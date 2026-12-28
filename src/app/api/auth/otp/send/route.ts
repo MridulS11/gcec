@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { withRlsContext } from "@/db/rls";
+import { users } from "@/db/schema";
 import {
-  a2aStaffInvitations,
-  a2aStaffMembers,
-  users,
-} from "@/db/schema";
+  PORTAL_TO_CATEGORY,
+  hasA2AInviteOrMembership,
+} from "@/lib/auth-helpers";
 import { requestOtp } from "@/lib/otp";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { validatePasswordStrength } from "@/lib/password-policy";
 import {
   OTP_RESEND_COOKIE_NAME,
+  authCookieOptions,
   signOtpResendToken,
   verifyOtpResendToken,
 } from "@/lib/demo-session";
@@ -43,45 +44,11 @@ const SendOtpSchema = z.object({
   turnstileToken: z.string().optional(),
 });
 
-const PORTAL_TO_CATEGORY: Record<
-  "STUDENT" | "INSTITUTE" | "A2A",
-  "APPLICANT" | "INSTITUTE_STAFF" | "A2A_STAFF"
-> = {
-  STUDENT: "APPLICANT",
-  INSTITUTE: "INSTITUTE_STAFF",
-  A2A: "A2A_STAFF",
-};
-
 const PORTAL_LABEL: Record<"STUDENT" | "INSTITUTE" | "A2A", string> = {
   STUDENT: "Student",
   INSTITUTE: "Institute Management",
   A2A: "A2A Admin",
 };
-
-async function hasA2AInviteOrMembership(email: string): Promise<boolean> {
-  return withRlsContext({ mode: "auth_system" }, async (tx) => {
-    const [staff] = await tx
-      .select({ id: a2aStaffMembers.id })
-      .from(a2aStaffMembers)
-      .where(eq(a2aStaffMembers.email, email))
-      .limit(1);
-
-    if (staff) return true;
-
-    const [invite] = await tx
-      .select({ id: a2aStaffInvitations.id })
-      .from(a2aStaffInvitations)
-      .where(
-        and(
-          eq(a2aStaffInvitations.invitedEmail, email),
-          inArray(a2aStaffInvitations.status, ["PENDING", "ACCEPTED"]),
-        ),
-      )
-      .limit(1);
-
-    return Boolean(invite);
-  });
-}
 
 export async function POST(req: NextRequest) {
   const clientIp = getClientIp(req);
@@ -369,13 +336,7 @@ export async function POST(req: NextRequest) {
   res.cookies.set(
     OTP_RESEND_COOKIE_NAME,
     signOtpResendToken({ email, portal, purpose }),
-    {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 600,
-    },
+    authCookieOptions(600),
   );
   return res;
 }

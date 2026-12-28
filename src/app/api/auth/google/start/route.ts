@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { authCookieOptions } from "@/lib/demo-session";
 
 const OAUTH_STATE_COOKIE = "gcec_google_oauth_state";
 
@@ -28,13 +29,7 @@ export async function GET(req: NextRequest) {
   authUrl.searchParams.set("prompt", "select_account");
 
   const res = NextResponse.redirect(authUrl);
-  res.cookies.set(OAUTH_STATE_COOKIE, state, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 600,
-  });
+  res.cookies.set(OAUTH_STATE_COOKIE, state, authCookieOptions(600));
 
   return res;
 }

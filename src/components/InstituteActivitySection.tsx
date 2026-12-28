@@ -14,7 +14,6 @@ import {
   DataListRow,
   DataListShell,
   DataListStatusBadge,
-  type DataListStatusTone,
 } from "./DataList";
 import type { DeptScopeItem } from "./PermissionMatrixEditor";
 
@@ -31,37 +30,11 @@ export interface ActivityRecord {
   createdAt: string;
 }
 
-function getActionTone(action: string): DataListStatusTone {
-  if (action.includes("REMOVED") || action.includes("DELETED") || action.includes("REJECTED")) {
-    return "danger";
-  }
-  if (action.includes("INVITE")) {
-    return "warning";
-  }
-  if (action.includes("ADDED") || action.includes("ACCEPTED") || action.includes("CREATED")) {
-    return "success";
-  }
-  return "info";
-}
-
-function formatActionLabel(action: string): string {
-  return action
-    .split("_")
-    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
-    .join(" ");
-}
-
-function formatTimestamp(iso: string): string {
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return iso;
-  return dt.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+import {
+  formatActionLabel,
+  formatTimestamp,
+  getActionTone,
+} from "@/lib/activity-format";
 
 export function InstituteActivitySection({
   activities,

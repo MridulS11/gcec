@@ -12,6 +12,7 @@ import { getServerSession } from "@/lib/demo-session";
 import {
   deleteProcessedImageSetsByUrls,
   getMissingCloudinaryVars,
+  sanitizeFolderId,
   uploadProcessedImageSet,
 } from "@/lib/cloudinary";
 import { isInstituteTopAdmin, resolveInstituteContext } from "@/lib/institute-rbac";
@@ -32,16 +33,6 @@ type UploadSlot =
   | "institute_banner"
   | "staff_photo"
   | "institute_section_image";
-
-function sanitizeFolderId(raw: string): string {
-  return (
-    raw
-      .trim()
-      .replace(/[^a-zA-Z0-9_-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 64) || "user"
-  );
-}
 
 async function resolveUploaderIdentity(
   portal: string,

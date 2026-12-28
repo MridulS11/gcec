@@ -2,6 +2,7 @@ import { cache } from "react";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { withRlsContext } from "@/db/rls";
+import { mergeSection } from "@/lib/rbac-utils";
 import {
   a2aActivities,
   a2aDepartments,
@@ -53,18 +54,6 @@ export const A2A_NO_PERMISSIONS: A2APermissions = {
   rolesAccess: { view: false, manage: false },
   activity: { view: false, manage: false },
 };
-
-function mergeSection(
-  base: A2ASectionPermission,
-  raw: unknown,
-): A2ASectionPermission {
-  if (!raw || typeof raw !== "object") return base;
-  const obj = raw as Record<string, unknown>;
-  const manage = typeof obj.manage === "boolean" ? obj.manage : base.manage;
-  const view =
-    manage || (typeof obj.view === "boolean" ? obj.view : base.view);
-  return { view, manage };
-}
 
 export function normalizeA2APermissions(
   accessLevel: string,

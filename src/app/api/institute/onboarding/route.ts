@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { asc, desc, eq } from "drizzle-orm";
 import { and } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { db, isUniqueViolation } from "@/db";
 import { withSessionRls } from "@/db/rls";
 import {
   deleteProcessedImageSetsByUrls,
   extractGcecCloudinaryImagePublicId,
+  sanitizeFolderId,
 } from "@/lib/cloudinary";
 import {
   courses,
@@ -42,21 +43,6 @@ import {
 } from "@/lib/institute-rbac";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-
-function isUniqueViolation(err: unknown): boolean {
-  const e = err as { code?: string; cause?: { code?: string } } | null;
-  return e?.code === "23505" || e?.cause?.code === "23505";
-}
-
-function sanitizeFolderId(raw: string): string {
-  return (
-    raw
-      .trim()
-      .replace(/[^a-zA-Z0-9_-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 64) || "user"
-  );
-}
 
 function isTrustedCloudinaryImageUrl(
   val: string,

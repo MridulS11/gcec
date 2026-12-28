@@ -16,12 +16,10 @@ import { validatePasswordStrength } from "@/lib/password-policy";
 import { showSnackbar } from "@/lib/snackbar";
 import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
 
+import { isValidEmail } from "@/lib/validation";
+
 type AuthMode = "LOGIN" | "SIGNUP" | "RESET_PASSWORD";
 type ResetStep = "CAPTCHA" | "OTP" | "NEW_PASSWORD";
-
-function isValidEmail(val: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
-}
 
 export default function A2AAdminLoginPage() {
   const router = useRouter();

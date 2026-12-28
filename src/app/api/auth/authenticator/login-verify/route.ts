@@ -6,6 +6,7 @@ import { totpLoginChallenges, users } from "@/db/schema";
 import {
   SESSION_COOKIE_NAME,
   TOTP_LOGIN_COOKIE_NAME,
+  authCookieOptions,
   signSessionToken,
   verifyTotpLoginToken,
 } from "@/lib/demo-session";
@@ -29,13 +30,7 @@ const TotpLoginVerifySchema = z.object({
 });
 
 function clearTotpCookie(res: NextResponse) {
-  res.cookies.set(TOTP_LOGIN_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
+  res.cookies.set(TOTP_LOGIN_COOKIE_NAME, "", authCookieOptions(0));
 }
 
 export async function POST(req: NextRequest) {
@@ -254,13 +249,11 @@ export async function POST(req: NextRequest) {
     { ok: true, redirectTo: payload.redirectTo },
     { headers: { "Cache-Control": "no-store" } },
   );
-  res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 8,
-  });
+  res.cookies.set(
+    SESSION_COOKIE_NAME,
+    sessionToken,
+    authCookieOptions(60 * 60 * 8),
+  );
   clearTotpCookie(res);
 
   return res;

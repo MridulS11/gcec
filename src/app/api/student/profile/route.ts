@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, count, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { db, isUniqueViolation } from "@/db";
 import { withSessionRls } from "@/db/rls";
 import {
   institutes,
   studentReferrals,
   studentSubmissions,
 } from "@/db/schema";
-import { extractGcecCloudinaryImagePublicId } from "@/lib/cloudinary";
+import {
+  extractGcecCloudinaryImagePublicId,
+  sanitizeFolderId,
+} from "@/lib/cloudinary";
 import { getServerSession } from "@/lib/demo-session";
 import { formatApplicantId } from "@/lib/id-generator";
 import { validatePhoneForCountry } from "@/lib/locations";
@@ -20,21 +23,6 @@ const SubjectRowSchema = z.object({
   subject: z.string().min(1),
   score: z.string().min(1),
 });
-
-function isUniqueViolation(err: unknown): boolean {
-  const e = err as { code?: string; cause?: { code?: string } } | null;
-  return e?.code === "23505" || e?.cause?.code === "23505";
-}
-
-function sanitizeFolderId(raw: string): string {
-  return (
-    raw
-      .trim()
-      .replace(/[^a-zA-Z0-9_-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 64) || "user"
-  );
-}
 
 const TranscriptSchema = z.object({
   name: z.string().min(1),
