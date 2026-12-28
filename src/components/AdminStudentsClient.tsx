@@ -1113,7 +1113,7 @@ export function AdminStudentsClient({
       {/* SUBSECTION 1: APPLICATIONS (Pending Approval) */}
       {subTab === "APPLICATIONS" && (
         <DataListShell>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="ui-head mb-4 flex flex-wrap items-center gap-3">
             <div>
               <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Student Applications ({pendingPagination.total})
@@ -1123,7 +1123,7 @@ export function AdminStudentsClient({
                 approving the applicant.
               </p>
             </div>
-            <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <div className="ui-actions">
               <DataListSearchInput
                 value={pendingSearch}
                 onChange={(next) => {
@@ -1282,7 +1282,7 @@ export function AdminStudentsClient({
       {/* SUBSECTION 2: VERIFIED STUDENTS (Full Profile, Status & Institute+Scholarship Referral) */}
       {subTab === "VERIFIED" && (
         <DataListShell>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="ui-head mb-4 flex flex-wrap items-center gap-3">
             <div>
               <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Verified Students ({validatedPagination.total})
@@ -1293,7 +1293,7 @@ export function AdminStudentsClient({
                 institutes with scholarships.
               </p>
             </div>
-            <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <div className="ui-actions">
               <DataListSearchInput
                 value={validatedSearch}
                 onChange={(next) => {

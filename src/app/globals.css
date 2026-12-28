@@ -679,3 +679,46 @@ details[open]::details-content { block-size: auto; }
 .ui-overlay > *:has(.bg-red-600) { border-top-color: var(--color-red-600); }
 .ui-overlay :is(h2, h3) { font-family: var(--font-heading), Georgia, serif; }
 html.dark .ui-overlay > * { border-top-color: var(--primary); }
+
+/* Laptops: scale the whole interface with the window so large-screen proportions hold.
+   14px at 1024px wide, up to the normal 16px from about 1440px. */
+@media (min-width: 1024px) {
+  html { font-size: clamp(14px, calc(0.5675rem + 0.48vw), 16px); }
+}
+
+@layer components {
+  .ui-head > :first-child, .ui-head > .ui-actions { flex: 1 0 100%; }
+  .ui-head > .ui-search, .ui-actions > .ui-search { flex: 1 1 16rem; max-width: 28rem; }
+  .ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+  .ui-actions > :is(button, a, select) { min-height: 2.5rem; }
+  .ui-head > :is(button, a, select) { min-height: 2.5rem; }
+  .ui-head > :last-child:not(.ui-search, .ui-actions, :first-child),
+  .ui-actions > :last-child:not(.ui-search, :first-child) { margin-inline-start: auto; }
+}
+
+/* Phones */
+@media (max-width: 639px) {
+  input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px !important; } /* stops iOS zoom-on-focus */
+  .ui-head > .ui-search, .ui-actions > .ui-search { flex-basis: 100%; max-width: none; }
+  .ui-actions > :is(button, a), .ui-head > :is(button, a) { flex: 1 1 auto; justify-content: center; min-height: 2.75rem; margin-inline-start: 0 !important; }
+
+  /* Dialogs rise from the bottom edge, full width. */
+  .ui-overlay { align-items: flex-end !important; padding: 0 !important; }
+  .ui-overlay > * { max-width: 100% !important; max-height: 92dvh; border-radius: 0; }
+
+  /* Tabs scroll sideways instead of stacking. */
+  .ui-tabs:not(.grid) { display: flex !important; flex-wrap: nowrap !important; max-width: 100%; overflow-x: auto; }
+  .ui-tabs:not(.grid) > button { flex: none; white-space: nowrap; }
+
+  /* Wide lists scroll sideways; the name column stays in view. */
+  html.dark .ui-row > :first-child { background: var(--background); }
+  .ui-row > :first-child { position: sticky; left: 0; z-index: 2; background: var(--color-slate-50); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+}
+
+@media (max-width: 1023px) {
+  /* Workspace navigation: a compact strip above the content. */
+  .ui-sidebar > div:first-child { padding: 0.875rem 1rem; }
+  .ui-sidebar > div:last-child { display: none; }
+  .ui-sidebar nav { scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); padding-inline-end: 2rem; }
+  .ui-sidebar nav button { white-space: nowrap; min-height: 2.75rem; padding-inline: 1rem; }
+}

@@ -612,7 +612,7 @@ export function AdminInstitutesClient({
       {/* Subsection 1: Pending Validation */}
       {subTab === "PENDING" && (
       <DataListShell>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="ui-head mb-4 flex flex-wrap items-center gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Pending Validation ({pendingPagination.total})
@@ -622,7 +622,7 @@ export function AdminInstitutesClient({
               before approving operations.
             </p>
           </div>
-          <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+          <div className="ui-actions">
             <DataListSearchInput
               value={pendingSearch}
               onChange={(next) => {
@@ -759,7 +759,7 @@ export function AdminInstitutesClient({
       {/* Subsection 2: Validated Institutes */}
       {subTab === "VALIDATED" && (
       <DataListShell>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="ui-head mb-4 flex flex-wrap items-center gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Validated Institutes ({validatedPagination.total})
@@ -769,7 +769,7 @@ export function AdminInstitutesClient({
               Paused institutes are hidden from student discovery.
             </p>
           </div>
-          <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+          <div className="ui-actions">
             <DataListSearchInput
               value={validatedSearch}
               onChange={(next) => {
@@ -897,7 +897,7 @@ export function AdminInstitutesClient({
       {/* Subsection 3: Standardized Master Course Catalog */}
       {subTab === "CATALOG" && (
       <DataListShell>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="ui-head mb-4 flex flex-wrap items-center gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Standardized Master Course Catalog ({coursePagination.total})
@@ -908,7 +908,7 @@ export function AdminInstitutesClient({
             </p>
           </div>
 
-          <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+          <div className="ui-actions">
             <DataListSearchInput
               value={courseSearch}
               onChange={(next) => {

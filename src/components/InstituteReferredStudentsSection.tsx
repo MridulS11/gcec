@@ -568,7 +568,7 @@ export function InstituteReferredStudentsSection({
 
   return (
     <DataListShell>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="ui-head mb-4 flex flex-wrap items-center gap-3">
         <div>
           <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
             Referred Students ({pagination.total})

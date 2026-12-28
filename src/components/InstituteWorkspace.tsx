@@ -2119,7 +2119,7 @@ export function InstituteWorkspace() {
 
           {currentTab === "DEPARTMENTS" && rbac.permissions.departments.view && (
             <DataListShell>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="ui-head mb-4 flex flex-wrap items-center gap-3">
                 <div>
                   <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                     Departments &amp; Sub-Departments ({parentDepartments.length})
@@ -2130,7 +2130,7 @@ export function InstituteWorkspace() {
                   </p>
                 </div>
 
-                <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+                <div className="ui-actions">
                   <DataListSearchInput
                     value={deptSearch}
                     onChange={(next) => {

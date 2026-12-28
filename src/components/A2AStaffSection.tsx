@@ -1539,11 +1539,11 @@ export function A2AStaffSection({
 
           {division === "SEND_INVITES" && (
             <div className="mt-5 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="ui-head flex flex-wrap items-center gap-3">
                 <p className="text-xs font-bold text-slate-400">
                   Sent A2A Invitations ({invitePagination.total})
                 </p>
-                <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+                <div className="ui-actions">
                   <DataListSearchInput
                     value={inviteSearch}
                     onChange={(next) => {
@@ -1740,7 +1740,7 @@ export function A2AStaffSection({
       {/* SUBTAB 2: ROLES & ACCESS */}
       {subTab === "ROLES_ACCESS" && (
         <div className="ui-section p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="ui-head flex flex-wrap items-center gap-3">
             <div>
               <h4 className="text-base font-bold text-brand dark:text-slate-100">
                 A2A Roles &amp; Access Definitions ({rolePagination.total})
@@ -1750,7 +1750,7 @@ export function A2AStaffSection({
                 them to staff.
               </p>
             </div>
-            <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <div className="ui-actions">
               <DataListSearchInput
                 value={roleSearch}
                 onChange={(next) => {
@@ -1924,7 +1924,7 @@ export function A2AStaffSection({
       {/* SUBTAB 3: A2A DEPARTMENTS */}
       {subTab === "DEPARTMENTS" && (
         <div className="ui-section p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="ui-head flex flex-wrap items-center gap-3">
             <div>
               <h4 className="text-base font-bold text-brand dark:text-slate-100">
                 A2A Departments ({deptPagination.total})
@@ -1934,7 +1934,7 @@ export function A2AStaffSection({
                 logs.
               </p>
             </div>
-            <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <div className="ui-actions">
               <DataListSearchInput
                 value={deptSearch}
                 onChange={(next) => {

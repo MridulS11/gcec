@@ -3254,7 +3254,7 @@ export function StudentOnboardingForm() {
             {/* TAB 3: PREFERENCES HISTORY */}
             {activeTab === "HISTORY" && (
               <DataListShell>
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="ui-head flex flex-wrap items-center gap-3">
                   <div>
                     <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                       Applied Preferences History ({historyPagination.total})
@@ -3371,7 +3371,7 @@ export function StudentOnboardingForm() {
             {activeTab === "REFERRALS" && (
               <div className="space-y-4">
                 <DataListShell>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="ui-head flex flex-wrap items-center gap-3">
                     <div>
                       <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                         Referrals &amp; Admission Offers ({referralPagination.total})

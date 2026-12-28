@@ -1093,11 +1093,11 @@ export function InstituteMembersSection({
       {/* DIVISION 2: SEND INVITES */}
       {division === "SEND_INVITES" && (
         <div className="mt-5 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="ui-head flex flex-wrap items-center gap-3">
             <p className="text-xs font-bold text-slate-400">
               Sent Invitations ({invitePagination.total})
             </p>
-            <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <div className="ui-actions">
               <DataListSearchInput
                 value={inviteSearch}
                 onChange={(next) => {
@@ -1317,7 +1317,7 @@ export function InstituteMembersSection({
       {/* DIVISION 3: JOINING REQUESTS */}
       {division === "REQUESTS" && (
         <div className="mt-5 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="ui-head flex flex-wrap items-center gap-3">
             <p className="text-xs font-bold text-slate-400">
               Joining Requests ({requestPagination.total})
             </p>

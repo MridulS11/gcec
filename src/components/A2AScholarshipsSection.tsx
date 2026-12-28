@@ -419,7 +419,7 @@ export function A2AScholarshipsSection({
     <div className="space-y-6">
       {/* Scholarships Directory */}
       <DataListShell>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="ui-head mb-5 flex flex-wrap items-center gap-3">
           <div>
             <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Scholarships ({pagination.total})
@@ -430,7 +430,7 @@ export function A2AScholarshipsSection({
             </p>
           </div>
 
-          <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+          <div className="ui-actions">
             <DataListSearchInput
               value={searchQuery}
               onChange={(next) => {

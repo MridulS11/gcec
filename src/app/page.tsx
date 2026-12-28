@@ -73,9 +73,9 @@ export default function Home() {
 
       <main className="flex-1">
         {/* 1. Opening */}
-        <section className="mx-auto max-w-7xl px-6 pt-10 lg:pt-14">
+        <section className="mx-auto max-w-7xl px-6 pt-10 lg:pt-[min(3.5rem,5vh)]">
           <div className="grid gap-x-16 gap-y-8 lg:grid-cols-12 lg:items-start">
-            <h1 className="font-display text-4xl font-semibold leading-[1.08] text-slate-900 sm:text-6xl lg:col-span-8 lg:self-start">
+            <h1 className="font-display text-[clamp(2.25rem,min(4.6vw,8vh),3.75rem)] font-semibold leading-[1.08] text-slate-900 lg:col-span-8 lg:self-start">
               Empowering global scholars, from admission to alumni.
             </h1>
             <div className="lg:col-span-4">
@@ -85,7 +85,7 @@ export default function Home() {
                 universities through transparent eligibility matching and
                 verified admissions.
               </p>
-              <p className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <p className="mt-5 flex flex-col items-stretch gap-4 text-center sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:text-left">
                 <Link href="/login" className="rounded-sm bg-brand px-5 py-3 text-base font-semibold text-white hover:bg-brand-hover">
                   Apply for 2026–27 Intake
                 </Link>
@@ -96,7 +96,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="relative mt-10 h-[260px] sm:h-[420px]">
+          <div className="relative mt-[min(2.5rem,4vh)] h-[240px] sm:h-[clamp(220px,42vh,420px)]">
             <Image
               src="/images/hero-slide-2.jpg"
               alt="University scholars researching together in the campus library"

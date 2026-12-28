@@ -212,7 +212,7 @@ export function DataListHeader({
     <div
       ref={resizeCtx?.registerHeaderEl}
       style={gridStyle}
-      className={`grid items-center gap-4 border-b-2 border-brand px-3 pb-2.5 pt-1 text-sm font-semibold text-slate-900 ${columnsClass} ${className}`}
+      className={`ui-row grid items-center gap-4 border-b-2 border-brand px-3 pb-2.5 pt-1 text-sm font-semibold text-slate-900 ${columnsClass} ${className}`}
     >
       {items.map((child, idx) => {
         const isResizing = resizeCtx?.resizingIndex === idx;
@@ -329,7 +329,7 @@ export function DataListRow({
     <div>
       <div
         style={gridStyle}
-        className={`grid items-center gap-4 px-3 py-4 transition-colors hover:bg-slate-50 ${columnsClass} ${className}`}
+        className={`ui-row grid items-center gap-4 px-3 py-4 transition-colors hover:bg-slate-50 ${columnsClass} ${className}`}
       >
         {children}
       </div>
@@ -462,7 +462,7 @@ export function DataListSearchInput({
   className?: string;
 }) {
   return (
-    <div className={`relative w-full sm:max-w-xs ${className}`}>
+    <div className={`ui-search relative w-full sm:max-w-xs ${className}`}>
       <svg
         aria-hidden="true"
         viewBox="0 0 20 20"

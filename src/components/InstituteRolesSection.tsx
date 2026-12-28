@@ -559,7 +559,7 @@ export function InstituteRolesSection({
     <div className="space-y-6">
       {/* Reusable Role Builder & Directory */}
       <DataListShell>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="ui-head flex flex-wrap items-center gap-3">
           <div>
             <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Roles &amp; Access Control ({rolePagination.total})
@@ -569,7 +569,7 @@ export function InstituteRolesSection({
               staff or member invitations.
             </p>
           </div>
-          <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+          <div className="ui-actions">
             <DataListSearchInput
               value={roleSearch}
               onChange={(next) => {
@@ -758,7 +758,7 @@ export function InstituteRolesSection({
 
       {/* Staff Role Assignments */}
       <DataListShell>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="ui-head mb-4 flex flex-wrap items-center gap-3">
           <div>
             <h4 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Staff Role Assignments ({staffPagination.total})

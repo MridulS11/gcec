@@ -720,7 +720,7 @@ export function InstituteCoursesSection({
 
   return (
     <div className="w-full ui-section p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="ui-head flex flex-wrap items-center gap-3">
         <div>
           <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
             Courses &amp; Curriculum ({pagination.total})
@@ -733,7 +733,7 @@ export function InstituteCoursesSection({
           </p>
         </div>
 
-        <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+        <div className="ui-actions">
           <DataListSearchInput
             value={courseSearch}
             onChange={(next) => {
