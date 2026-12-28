@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeroQuickFinder } from "@/components/HeroQuickFinder";
-import { HeroSlideshow } from "@/components/HeroSlideshow";
 import { FeaturedScholarships } from "@/components/FeaturedScholarships";
 import { GcecLogo } from "@/components/GcecLogo";
 
@@ -13,7 +12,6 @@ const lifecycleSteps = [
     title: "OTP Registration & Application",
     description:
       "Create an OTP-verified profile, save multi-step applications as drafts, upload credentials, and receive a global Applicant ID (e.g., 26-BEAI-000001).",
-    accent: "bg-amber-500",
   },
   {
     num: "02",
@@ -21,7 +19,6 @@ const lifecycleSteps = [
     title: "Overseas Mission Screening",
     description:
       "Country-scoped Missions verify academic records, confirm nomination, record scholar acceptance, and forward dossiers to GCEC Headquarters.",
-    accent: "bg-blue-600",
   },
   {
     num: "03",
@@ -29,7 +26,6 @@ const lifecycleSteps = [
     title: "Department-Level Admission",
     description:
       "University HODs evaluate course fit (e.g., PC-BEAI-26) in isolated department queues, while Vice-Chancellors issue institute-wide Acceptance IDs.",
-    accent: "bg-[#0B1F3A]",
   },
   {
     num: "04",
@@ -37,7 +33,6 @@ const lifecycleSteps = [
     title: "FRRO Onboarding & Alumni Network",
     description:
       "Record visa, travel, FRRO registration, and Zonal check-in on arrival, transitioning seamlessly into the global GCEC Alumni directory upon graduation.",
-    accent: "bg-emerald-600",
   },
 ];
 
@@ -77,379 +72,179 @@ export default function Home() {
       <SiteHeader />
 
       <main className="flex-1">
-        {/* 1. Hero Section with Real People Photography & Professional Accent */}
-        <section className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-slate-50 via-white to-white dark:border-white/10 dark:bg-none dark:bg-[var(--background)]">
-          {/* Subtle architectural background grid accent */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:28px_28px] opacity-30 dark:opacity-10"
-          />
-
-          <div className="relative mx-auto grid max-w-7xl items-center gap-x-12 gap-y-7 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-12 lg:py-20">
-            {/* 1. Intro Copy (Top-Left on Desktop, First on Mobile) */}
-            <div className="order-1 lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:self-end">
-              <div className="inline-block rounded-md border-l-4 border-amber-500 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-[#0B1F3A]">
-                Admission to Alumni · Global Scholarship Gateway
-              </div>
-
-              <h1 className="font-display mt-5 text-3xl font-semibold leading-[1.12] tracking-tight text-[#0B1F3A] sm:text-5xl">
-                Empowering global scholars,{" "}
-                <em className="font-normal italic text-blue-700">
-                  from admission to alumni.
-                </em>
-              </h1>
-
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
+        {/* 1. Opening */}
+        <section className="mx-auto max-w-7xl px-6 pt-10 lg:pt-14">
+          <div className="grid gap-x-16 gap-y-8 lg:grid-cols-12 lg:items-start">
+            <h1 className="font-display text-4xl font-semibold leading-[1.08] text-slate-900 sm:text-6xl lg:col-span-8 lg:self-start">
+              Empowering global scholars, from admission to alumni.
+            </h1>
+            <div className="lg:col-span-4">
+              <p className="text-lg leading-relaxed text-slate-600">
                 The official end-to-end platform connecting international
                 applicants, overseas Missions, GCEC headquarters, and accredited
                 universities through transparent eligibility matching and
                 verified admissions.
               </p>
-            </div>
-
-            {/* 2. Auto-Sliding Hero Photography (Right on Desktop, Above Scheme Picker on Mobile) */}
-            <div className="relative order-2 lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:row-span-2 lg:self-center">
-              <HeroSlideshow />
-            </div>
-
-            {/* 3. Scheme Picker, CTAs & Trust Row (Bottom-Left on Desktop, Below Slideshow on Mobile) */}
-            <div className="order-3 lg:col-span-6 lg:col-start-1 lg:row-start-2 lg:self-start">
-              <HeroQuickFinder />
-
-              {/* Secondary Direct Action Links */}
-              <div className="mt-5 flex flex-wrap items-center gap-5 text-sm">
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-5 py-2.5 font-semibold text-white shadow-xs hover:bg-[#14325c] transition-colors"
-                >
+              <p className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <Link href="/login" className="rounded-sm bg-brand px-5 py-3 text-base font-semibold text-white hover:bg-brand-hover">
                   Apply for 2026–27 Intake
-                  <span aria-hidden="true">→</span>
                 </Link>
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-[#0B1F3A]"
-                >
+                <Link href="/login" className="font-semibold text-blue-700 underline decoration-1 underline-offset-4 hover:decoration-2">
                   Partner University Portal
-                  <span aria-hidden="true" className="text-amber-600">
-                    ↗
-                  </span>
                 </Link>
-              </div>
-
-              {/* Real People Avatar Trust Row */}
-              <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-slate-200/80 pt-6">
-                <div className="flex -space-x-2.5">
-                  <Image
-                    src="/images/avatar-1.jpg"
-                    alt="GCEC International Scholar portrait"
-                    width={38}
-                    height={38}
-                    className="h-9 w-9 rounded-full border-2 border-white object-cover shadow-xs"
-                  />
-                  <Image
-                    src="/images/avatar-2.jpg"
-                    alt="GCEC Postgraduate Fellow portrait"
-                    width={38}
-                    height={38}
-                    className="h-9 w-9 rounded-full border-2 border-white object-cover shadow-xs"
-                  />
-                  <Image
-                    src="/images/avatar-3.jpg"
-                    alt="GCEC Doctoral Researcher portrait"
-                    width={38}
-                    height={38}
-                    className="h-9 w-9 rounded-full border-2 border-white object-cover shadow-xs"
-                  />
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-[#0B1F3A] text-[10px] font-bold text-amber-300 shadow-xs">
-                    12k+
-                  </span>
-                </div>
-                <div className="text-xs leading-snug text-slate-600">
-                  <p className="font-bold text-[#0B1F3A]">
-                    12,400+ Active Scholars &amp; Fellows Worldwide
-                  </p>
-                  <p className="text-slate-500">
-                    Verified across 135+ Missions · Direct FRRO &amp; University
-                    Integration
-                  </p>
-                </div>
-              </div>
+              </p>
             </div>
+          </div>
+
+          <div className="relative mt-10 h-[260px] sm:h-[420px]">
+            <Image
+              src="/images/hero-slide-2.jpg"
+              alt="University scholars researching together in the campus library"
+              fill
+              priority
+              sizes="(min-width: 1280px) 1232px, 100vw"
+              className="object-cover"
+            />
+          </div>
+
+          <div className="border-b border-slate-200 py-6">
+            <HeroQuickFinder />
           </div>
         </section>
 
-        {/* 2. Diplomatic Scale & Governance Metrics Strip */}
-        <section
-          aria-label="GCEC Institutional Scale"
-          className="bg-[#0B1F3A] text-white"
-        >
-          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-6 py-8 md:grid-cols-4 md:divide-x md:divide-slate-700/70">
-            {metrics.map((m, idx) => (
-              <div key={m.label} className={idx > 0 ? "md:pl-8" : ""}>
-                <p className="font-display text-2xl font-semibold text-amber-400 sm:text-3xl">
-                  {m.value}
-                </p>
-                <p className="mt-1 text-xs font-medium text-slate-300">
-                  {m.label}
-                </p>
+        {/* 2. Key facts */}
+        <section aria-label="GCEC Institutional Scale" className="mx-auto grid max-w-7xl gap-x-16 gap-y-8 px-6 py-16 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <h2 className="font-display text-3xl font-semibold leading-tight text-slate-900 sm:text-4xl">The council at a glance</h2>
+            <p className="mt-4 text-base leading-relaxed text-slate-600">
+              12,400+ Active Scholars &amp; Fellows Worldwide. Verified across
+              135+ Missions, with direct FRRO &amp; University Integration.
+            </p>
+          </div>
+          <dl className="border-t-2 border-brand lg:col-span-7">
+            {metrics.map((m) => (
+              <div key={m.label} className="flex items-baseline justify-between gap-6 border-b border-slate-200 py-3.5">
+                <dt className="text-base text-slate-700">{m.label}</dt>
+                <dd className="font-display text-xl font-semibold tabular-nums text-slate-900">{m.value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         </section>
 
         {/* 3. Featured Scholarship Schemes & Partner Providers */}
         <FeaturedScholarships />
 
-        {/* 4. End-to-End A2A Lifecycle / Guidelines */}
-        <section
-          id="how-it-works"
-          className="border-b border-slate-200/80 bg-white py-18 lg:py-22"
-        >
-          <div id="guidelines" className="mx-auto max-w-7xl px-6">
-            <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
-              <div className="lg:col-span-7">
-                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-amber-700">
-                  <span className="h-2 w-2 rounded-full bg-amber-500" />
-                  Application Guidelines &amp; Workflow
-                </div>
-                <h2 className="font-display mt-2.5 text-3xl font-semibold leading-tight text-[#0B1F3A] sm:text-4xl">
-                  One transparent pathway.{" "}
-                  <em className="font-normal italic text-blue-700">
-                    Four audited stages.
-                  </em>
-                </h2>
+        {/* 4. Pathway */}
+        <section id="how-it-works" className="bg-slate-50 py-20">
+          <div id="guidelines" className="mx-auto grid max-w-7xl gap-x-16 gap-y-10 px-6 lg:grid-cols-12">
+            <div className="lg:col-span-4">
+              <div className="lg:sticky lg:top-28">
+                <h2 className="font-display text-3xl font-semibold leading-tight text-slate-900 sm:text-4xl">One transparent pathway. Four audited stages.</h2>
+                <p className="mt-4 text-base leading-relaxed text-slate-600">
+                  Every dossier progresses through deterministic identifiers and
+                  role-isolated reviews—eliminating manual paperwork across
+                  embassies, ministries, and university faculties.
+                </p>
               </div>
-              <p className="text-sm leading-relaxed text-slate-600 lg:col-span-5">
-                Every dossier progresses through deterministic identifiers and
-                role-isolated reviews—eliminating manual paperwork across
-                embassies, ministries, and university faculties.
-              </p>
             </div>
-
-            <div className="mt-11 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <ol className="lg:col-span-8">
               {lifecycleSteps.map((step) => (
-                <article
-                  key={step.num}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-slate-50/50 p-6 transition-colors hover:bg-white hover:shadow-md"
-                >
+                <li key={step.num} className="grid grid-cols-[3rem_1fr] gap-x-4 border-t border-slate-300 py-7 sm:grid-cols-[4rem_1fr_11rem]">
+                  <span className="font-display text-3xl text-blue-700">{Number(step.num)}</span>
                   <div>
-                    <div className="flex items-center justify-between">
-                      <span className="rounded-md bg-[#0B1F3A] px-2.5 py-1 font-mono text-xs font-bold text-amber-300">
-                        {step.num}
-                      </span>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        {step.tag}
-                      </span>
-                    </div>
-                    <h3 className="mt-5 text-base font-bold text-[#0B1F3A]">
-                      {step.title}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                      {step.description}
-                    </p>
+                    <h3 className="font-display text-2xl font-semibold text-slate-900">{step.title}</h3>
+                    <p className="mt-2 max-w-xl text-base leading-relaxed text-slate-600">{step.description}</p>
                   </div>
-                  <div
-                    className={`mt-6 h-1 w-12 rounded-full ${step.accent}`}
-                  />
-                </article>
+                  <p className="col-start-2 mt-2 text-sm text-slate-500 sm:col-start-3 sm:mt-1 sm:text-right">{step.tag}</p>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
         </section>
 
-        {/* 5. Partner Universities & Stakeholder Portals (with Real Graduation Photography) */}
-        <section
-          id="universities"
-          aria-label="Partner Universities and Portals"
-          className="bg-slate-50/70 py-18 lg:py-22"
-        >
-          <div className="mx-auto max-w-7xl px-6">
-            <div className="grid gap-6 lg:grid-cols-12">
-              {/* Left Featured Campus Graduates Photo Card */}
-              <div className="relative flex min-h-[340px] flex-col justify-end overflow-hidden rounded-3xl border border-slate-200 bg-slate-900 p-8 text-white lg:col-span-5">
+        {/* 5. Students and institutes */}
+        <section id="universities" aria-label="Partner Universities and Portals" className="mx-auto max-w-7xl px-6 py-20">
+          <div className="grid gap-x-16 gap-y-10 lg:grid-cols-12 lg:items-start">
+            <figure className="lg:col-span-5">
+              <div className="relative aspect-[4/5]">
                 <Image
                   src="/images/campus-graduates.jpg"
                   alt="Graduating international scholars celebrating together"
                   fill
+                  sizes="(min-width: 1024px) 40vw, 100vw"
                   className="object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B1F3A]/95 via-[#0B1F3A]/55 to-transparent" />
-                <div className="relative z-10">
-                  <span className="inline-block rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-300">
-                    Admission to Alumni
-                  </span>
-                  <h2 className="font-display mt-3 text-2xl font-semibold text-white sm:text-3xl">
-                    Built for scholars and the institutions that host them.
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-200">
-                    From first course preference to graduation and global alumni
-                    chapters, every record stays unified under canonical IDs.
-                  </p>
-                </div>
               </div>
-
-              {/* Right Stakeholder Split Cards */}
-              <div className="grid gap-6 md:grid-cols-2 lg:col-span-7">
-                {/* Students Card */}
-                <div
-                  id="students"
-                  className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-7 shadow-2xs"
-                >
-                  <div>
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        className="h-5 w-5"
-                      >
-                        <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-                        <path d="M6 12v5c3 3 9 3 12 0v-5" />
-                      </svg>
-                    </div>
-                    <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">
-                      For International Students
-                    </p>
-                    <h3 className="font-display mt-1.5 text-2xl font-semibold text-[#0B1F3A]">
-                      Apply once. Track every milestone.
-                    </h3>
-                    <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
-                      Verify via email OTP, save draft applications, respond to
-                      department clarifications, confirm scholarship offers, and
-                      manage FRRO arrival onboarding.
-                    </p>
-                  </div>
-                  <div className="mt-7 border-t border-slate-100 pt-4">
-                    <Link
-                      href="/login"
-                      className="inline-flex items-center gap-2 text-sm font-bold text-blue-700 hover:text-[#0B1F3A]"
-                    >
-                      Enter Student Portal
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                  </div>
-                </div>
-
-                {/* Partner Institutes Card */}
-                <div
-                  id="institutes"
-                  className="flex flex-col justify-between rounded-3xl bg-[#0B1F3A] p-7 text-white shadow-sm"
-                >
-                  <div>
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-400/30 bg-[#132f57] text-amber-400">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        className="h-5 w-5"
-                      >
-                        <path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3" />
-                      </svg>
-                    </div>
-                    <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-400">
-                      For Partner Universities
-                    </p>
-                    <h3 className="font-display mt-1.5 text-2xl font-semibold text-white">
-                      Department-isolated academic scrutiny.
-                    </h3>
-                    <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
-                      Manage canonical courses (PC-BEAI-26), isolate reviews by
-                      academic department, issue institute-wide Acceptance IDs,
-                      and coordinate ISA scholar arrivals.
-                    </p>
-                  </div>
-                  <div className="mt-7 border-t border-slate-800 pt-4">
-                    <Link
-                      href="/login"
-                      className="inline-flex items-center gap-2 text-sm font-bold text-amber-300 hover:text-white"
-                    >
-                      Enter Institute Management
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                  </div>
-                </div>
+              <figcaption className="mt-3 text-sm text-slate-500">
+                From first course preference to graduation and global alumni
+                chapters, every record stays unified under canonical IDs.
+              </figcaption>
+            </figure>
+            <div className="lg:col-span-7">
+              <h2 className="font-display text-3xl font-semibold leading-tight text-slate-900 sm:text-4xl">Built for scholars and the institutions that host them.</h2>
+              <div id="students" className="mt-10 border-t-2 border-brand pt-6">
+                <h3 className="font-display text-2xl font-semibold text-slate-900">For International Students</h3>
+                <p className="mt-2 max-w-xl text-base leading-relaxed text-slate-600">
+                  Apply once and track every milestone. Verify via email OTP,
+                  save draft applications, respond to department
+                  clarifications, confirm scholarship offers, and manage FRRO
+                  arrival onboarding.
+                </p>
+                <p className="mt-4">
+                  <Link href="/login" className="font-semibold text-blue-700 underline decoration-1 underline-offset-4 hover:decoration-2">Enter Student Portal</Link>
+                </p>
+              </div>
+              <div id="institutes" className="mt-10 border-t-2 border-brand pt-6">
+                <h3 className="font-display text-2xl font-semibold text-slate-900">For Partner Universities</h3>
+                <p className="mt-2 max-w-xl text-base leading-relaxed text-slate-600">
+                  Department-isolated academic scrutiny. Manage canonical
+                  courses (PC-BEAI-26), isolate reviews by academic department,
+                  issue institute-wide Acceptance IDs, and coordinate ISA
+                  scholar arrivals.
+                </p>
+                <p className="mt-4">
+                  <Link href="/login" className="font-semibold text-blue-700 underline decoration-1 underline-offset-4 hover:decoration-2">Enter Institute Management</Link>
+                </p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 6. Grievance Redressal Channels & FAQ Hub */}
-        <section
-          id="faq"
-          className="border-t border-slate-200/80 bg-white py-18 lg:py-22"
-        >
+        {/* 6. Grievances and FAQ */}
+        <section id="faq" className="border-t border-slate-200 py-20">
           <div className="mx-auto max-w-7xl px-6">
-            {/* Dedicated Dual Grievance Desks matching Header Dropdown */}
-            <div className="mb-14 grid gap-5 md:grid-cols-2">
-              <div
-                id="grievances-student"
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-6"
-              >
-                <div>
-                  <span className="inline-block rounded-md bg-blue-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-800">
-                    Grievance Redressal · Student Desk
-                  </span>
-                  <h3 className="mt-3 text-lg font-bold text-[#0B1F3A]">
-                    Applicant, Scholar &amp; Alumni Support
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                    Raise tracked tickets regarding OTP registration, document
-                    scrutiny, visa/FRRO registration, or stipend disbursement—routed
-                    directly to Missions, ISAs, and Zonal Offices.
-                  </p>
-                </div>
-                <div className="mt-5">
-                  <Link
-                    href="/login"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-[#0B1F3A]"
-                  >
-                    Submit Student Grievance →
-                  </Link>
-                </div>
+            <h2 className="font-display text-3xl font-semibold leading-tight text-slate-900 sm:text-4xl">Grievance redressal</h2>
+            <div className="mb-20 mt-8 grid gap-x-16 gap-y-10 md:grid-cols-2">
+              <div id="grievances-student" className="border-t-2 border-brand pt-5">
+                <h3 className="font-display text-xl font-semibold text-slate-900">Applicant, Scholar &amp; Alumni Support</h3>
+                <p className="mt-2 text-base leading-relaxed text-slate-600">
+                  Raise tracked tickets regarding OTP registration, document
+                  scrutiny, visa/FRRO registration, or stipend
+                  disbursement—routed directly to Missions, ISAs, and Zonal
+                  Offices.
+                </p>
+                <p className="mt-4">
+                  <Link href="/login" className="font-semibold text-blue-700 underline decoration-1 underline-offset-4 hover:decoration-2">Submit Student Grievance</Link>
+                </p>
               </div>
-
-              <div
-                id="grievances-university"
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-6"
-              >
-                <div>
-                  <span className="inline-block rounded-md bg-amber-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-900">
-                    Grievance Redressal · University Desk
-                  </span>
-                  <h3 className="mt-3 text-lg font-bold text-[#0B1F3A]">
-                    Institutional, Registrar &amp; VC Escalation
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                    Dedicated priority desk for Heads of Institutions,
-                    Registrars, and Indian Studies Advisers (ISAs) to coordinate
-                    seat allocations, dossier clarifications, and GCEC HQ SLAs.
-                  </p>
-                </div>
-                <div className="mt-5">
-                  <Link
-                    href="/login"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-[#0B1F3A]"
-                  >
-                    Open University Escalation Desk →
-                  </Link>
-                </div>
+              <div id="grievances-university" className="border-t-2 border-brand pt-5">
+                <h3 className="font-display text-xl font-semibold text-slate-900">Institutional, Registrar &amp; VC Escalation</h3>
+                <p className="mt-2 text-base leading-relaxed text-slate-600">
+                  Dedicated priority desk for Heads of Institutions,
+                  Registrars, and Indian Studies Advisers (ISAs) to coordinate
+                  seat allocations, dossier clarifications, and GCEC HQ SLAs.
+                </p>
+                <p className="mt-4">
+                  <Link href="/login" className="font-semibold text-blue-700 underline decoration-1 underline-offset-4 hover:decoration-2">Open University Escalation Desk</Link>
+                </p>
               </div>
             </div>
 
             {/* FAQ Split Accordion */}
             <div className="grid gap-10 lg:grid-cols-12">
               <div className="lg:col-span-5">
-                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-amber-700">
-                  <span className="h-2 w-2 rounded-full bg-amber-500" />
-                  Frequently Asked Questions
-                </div>
-                <h2 className="font-display mt-2.5 text-3xl font-semibold leading-tight text-[#0B1F3A]">
-                  Key details{" "}
-                  <em className="font-normal italic text-blue-700">
-                    worth knowing.
-                  </em>
+                <h2 className="font-display text-3xl font-bold leading-tight text-brand">
+                  Key details worth knowing.
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-slate-600">
                   Clear procedural standards ensure fairness for international
@@ -464,11 +259,11 @@ export default function Home() {
                     open={item.defaultOpen}
                     className="group py-5"
                   >
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold text-[#0B1F3A]">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-semibold text-brand hover:text-blue-700">
                       <span>{item.q}</span>
-                      <span className="text-amber-600 transition-transform group-open:rotate-180">
-                        ▾
-                      </span>
+                      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5 shrink-0 text-amber-600 transition-transform duration-300 group-open:rotate-180">
+                        <path d="M5 8l5 5 5-5" />
+                      </svg>
                     </summary>
                     <p className="mt-3 text-sm leading-relaxed text-slate-600">
                       {item.a}
@@ -480,48 +275,33 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 7. Executive Closing CTA Banner */}
-        <section className="mx-auto max-w-7xl px-6 pb-16">
-          <div className="relative overflow-hidden rounded-3xl bg-[#0B1F3A] px-8 py-10 text-white shadow-xl shadow-slate-900/10 sm:px-10">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full border border-amber-400/20"
-            />
-            <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-amber-400">
-                  2026–27 Academic Admissions Window
-                </p>
-                <h2 className="font-display mt-1.5 text-2xl font-semibold text-white sm:text-3xl">
-                  Begin your verified scholarship journey today.
-                </h2>
-                <p className="mt-1.5 max-w-xl text-sm text-slate-300">
-                  Register as an international applicant or sign in as an
-                  accredited partner institution.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-3">
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-xs hover:bg-amber-400 transition-colors"
-                >
-                  Sign Up / Login →
-                </Link>
-                <a
-                  href="#scholarships"
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-600 bg-slate-800/60 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
-                >
-                  Browse Schemes
-                </a>
-              </div>
+        {/* 7. Closing */}
+        <section className="bg-brand text-white">
+          <div className="mx-auto flex max-w-7xl flex-col gap-8 px-6 py-16 md:flex-row md:items-end md:justify-between">
+            <div>
+              <h2 className="font-display text-3xl font-semibold text-white sm:text-4xl">
+                Begin your verified scholarship journey today.
+              </h2>
+              <p className="mt-3 max-w-xl text-base text-white/80">
+                The 2026–27 Academic Admissions Window is open. Register as an
+                international applicant or sign in as an accredited partner
+                institution.
+              </p>
             </div>
+            <p className="flex shrink-0 flex-wrap items-center gap-6">
+              <Link href="/login" className="rounded-sm border border-white bg-transparent px-5 py-3 font-semibold text-white hover:bg-white/10">
+                Sign Up / Login
+              </Link>
+              <a href="#scholarships" className="font-semibold text-white underline underline-offset-4">
+                Browse Schemes
+              </a>
+            </p>
           </div>
         </section>
       </main>
 
       {/* 8. Official Multi-Column Footer */}
-      <footer className="border-t border-slate-200 bg-slate-950 text-slate-300">
+      <footer className="bg-canvas text-slate-300">
         <div className="mx-auto max-w-7xl px-6 py-12">
           <div className="grid gap-8 md:grid-cols-12">
             <div className="md:col-span-5">
@@ -535,7 +315,7 @@ export default function Home() {
 
             <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                <h3 className="text-xs font-bold text-amber-400">
                   Scholarships
                 </h3>
                 <ul className="mt-3 space-y-2 text-xs text-slate-400">
@@ -558,7 +338,7 @@ export default function Home() {
               </div>
 
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                <h3 className="text-xs font-bold text-amber-400">
                   Partners
                 </h3>
                 <ul className="mt-3 space-y-2 text-xs text-slate-400">
@@ -584,7 +364,7 @@ export default function Home() {
               </div>
 
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                <h3 className="text-xs font-bold text-amber-400">
                   Grievances &amp; Access
                 </h3>
                 <ul className="mt-3 space-y-2 text-xs text-slate-400">

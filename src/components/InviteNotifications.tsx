@@ -541,7 +541,7 @@ export function InviteNotifications() {
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
         {unreadCount > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-slate-950">
+          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">
             {unreadCount}
           </span>
         )}
@@ -550,13 +550,13 @@ export function InviteNotifications() {
       {/* Dropdown List (hover bridge via pt-2) */}
       {listOpen && (
         <div className="absolute right-0 top-full z-40 w-[min(23rem,calc(100vw-1.5rem))] pt-2">
-          <div className="max-h-[75dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+          <div className="ui-pop max-h-[75dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-1.5 pb-2 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
                   Notifications
                 </p>
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                   Last 7 days
                 </span>
               </div>
@@ -564,7 +564,7 @@ export function InviteNotifications() {
                 <button
                   type="button"
                   onClick={markAllAsRead}
-                  className="text-[10px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                  className="text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
                 >
                   Mark all read
                 </button>
@@ -609,16 +609,16 @@ export function InviteNotifications() {
                           className={`truncate text-xs ${
                             isRead
                               ? "font-medium text-slate-700 dark:text-slate-300"
-                              : "font-bold text-[#0B1F3A] dark:text-slate-100"
+                              : "font-bold text-brand dark:text-slate-100"
                           }`}
                         >
                           {item.title}
                         </p>
-                        <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-500 dark:text-slate-400">
                           {item.message}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[10px] font-medium text-slate-400">
+                          <span className="text-[11px] font-medium text-slate-400">
                             {formatRelativeTime(item.createdAt)}
                           </span>
                           <button
@@ -631,7 +631,7 @@ export function InviteNotifications() {
                                 markAsRead(item.id);
                               }
                             }}
-                            className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                           >
                             {isRead ? "Mark unread" : "Mark as read"}
                           </button>
@@ -648,9 +648,9 @@ export function InviteNotifications() {
 
       {/* Accept / Reject + Personal Info Dialog Box */}
       {activeInvite && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-2.5 sm:p-4">
+        <div className="ui-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-2.5 sm:p-4">
           <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-6">
-            <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-900">
+            <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
               {acceptStep === "REVIEW"
                 ? "Institute Membership Invitation"
                 : "Step 2 · Personal Information"}
@@ -658,7 +658,7 @@ export function InviteNotifications() {
 
             {acceptStep === "REVIEW" ? (
               <>
-                <h2 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
+                <h2 className="font-display mt-3 text-xl font-semibold text-brand">
                   Accept or Reject Invitation?
                 </h2>
                 <p className="mt-1 text-xs text-slate-600">
@@ -671,7 +671,7 @@ export function InviteNotifications() {
                     <dt className="font-medium text-slate-500">
                       Institute Name
                     </dt>
-                    <dd className="text-right font-bold text-[#0B1F3A]">
+                    <dd className="text-right font-bold text-brand">
                       {activeInvite.instituteName} ({activeInvite.instituteCode}
                       )
                     </dd>
@@ -720,7 +720,7 @@ export function InviteNotifications() {
                       setFormError(null);
                       setAcceptStep("PERSONAL_INFO");
                     }}
-                    className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                    className="rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
                   >
                     Accept
                   </button>
@@ -736,12 +736,12 @@ export function InviteNotifications() {
                 className="mt-3 space-y-4"
               >
                 <div>
-                  <h2 className="font-display text-xl font-semibold text-[#0B1F3A]">
+                  <h2 className="font-display text-xl font-semibold text-brand">
                     Complete Your Profile
                   </h2>
                   <p className="mt-1 text-xs text-slate-600">
                     Enter your personal details before joining{" "}
-                    <span className="font-semibold text-[#0B1F3A]">
+                    <span className="font-semibold text-brand">
                       {activeInvite.instituteName}
                     </span>
                     .
@@ -750,7 +750,7 @@ export function InviteNotifications() {
 
                 {activeInvite.instituteCode === "A2A-HQ" ? (
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    <label className="block text-xs font-bold text-slate-600">
                       Full Name
                     </label>
                     <input
@@ -771,20 +771,20 @@ export function InviteNotifications() {
                       }`}
                     />
                     {fieldErrors.fullName && (
-                      <p className="mt-1 text-[11px] font-medium text-red-600">
+                      <p className="mt-1 text-xs font-medium text-red-600">
                         {fieldErrors.fullName}
                       </p>
                     )}
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-[11px] text-slate-700">
+                  <div className="rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs text-slate-700">
                     Your account name will be attached to this institute profile
                     automatically.
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <label className="block text-xs font-bold text-slate-600">
                     Contact Number
                   </label>
                   <div className="mt-1 grid grid-cols-[120px_1fr] gap-2">
@@ -830,14 +830,14 @@ export function InviteNotifications() {
                     />
                   </div>
                   {fieldErrors.phone && (
-                    <p className="mt-1 text-[11px] font-medium text-red-600">
+                    <p className="mt-1 text-xs font-medium text-red-600">
                       {fieldErrors.phone}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <label className="block text-xs font-bold text-slate-600">
                     Address
                   </label>
                   <textarea
@@ -858,7 +858,7 @@ export function InviteNotifications() {
                     }`}
                   />
                   {fieldErrors.address && (
-                    <p className="mt-1 text-[11px] font-medium text-red-600">
+                    <p className="mt-1 text-xs font-medium text-red-600">
                       {fieldErrors.address}
                     </p>
                   )}
@@ -866,7 +866,7 @@ export function InviteNotifications() {
 
                 {activeInvite.instituteCode !== "A2A-HQ" && (
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    <label className="block text-xs font-bold text-slate-600">
                       Profile Photo (Required · JPG / PNG / WEBP, max 5 MB)
                     </label>
                     <div
@@ -884,7 +884,7 @@ export function InviteNotifications() {
                           className="h-12 w-12 shrink-0 rounded-full border border-slate-300 object-cover"
                         />
                       ) : (
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[9px] font-semibold text-slate-400">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[11px] font-semibold text-slate-400">
                           Photo
                         </div>
                       )}
@@ -894,10 +894,10 @@ export function InviteNotifications() {
                           accept="image/jpeg,image/png,image/webp"
                           onChange={handleStaffPhotoSelect}
                           disabled={uploadingPhoto}
-                          className="block w-full text-[11px] text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                          className="block w-full text-xs text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
                         />
                         {uploadingPhoto && (
-                          <p className="text-[11px] text-blue-700">
+                          <p className="text-xs text-blue-700">
                             Uploading photo...
                           </p>
                         )}
@@ -905,7 +905,7 @@ export function InviteNotifications() {
                           <button
                             type="button"
                             onClick={() => setConfirmRemovePhoto(true)}
-                            className="text-[11px] font-semibold text-red-600 hover:underline"
+                            className="text-xs font-semibold text-red-600 hover:underline"
                           >
                             Remove photo
                           </button>
@@ -913,7 +913,7 @@ export function InviteNotifications() {
                       </div>
                     </div>
                     {fieldErrors.photoUrl && (
-                      <p className="mt-1 text-[11px] font-medium text-red-600">
+                      <p className="mt-1 text-xs font-medium text-red-600">
                         {fieldErrors.photoUrl}
                       </p>
                     )}
@@ -936,7 +936,7 @@ export function InviteNotifications() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                    className="rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
                   >
                     {submitting ? "Joining..." : "Confirm & Join Institute"}
                   </button>
@@ -954,12 +954,12 @@ export function InviteNotifications() {
       )}
       {/* Student Admission Offer Dialog Box */}
       {activeOffer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-2.5 sm:p-4">
+        <div className="ui-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-2.5 sm:p-4">
           <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-6">
-            <span className="rounded-md bg-purple-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-purple-900">
+            <span className="rounded-md bg-purple-100 px-2.5 py-1 text-[11px] font-bold text-purple-900">
               Admission Offer Extended
             </span>
-            <h2 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-display mt-3 text-xl font-semibold text-brand">
               Admission Offer from {activeOffer.instituteName}
             </h2>
             <p className="mt-1 text-xs text-slate-600">
@@ -970,7 +970,7 @@ export function InviteNotifications() {
             <dl className="mt-4 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
               <div className="flex justify-between gap-4">
                 <dt className="font-medium text-slate-500">Institute</dt>
-                <dd className="text-right font-bold text-[#0B1F3A]">
+                <dd className="text-right font-bold text-brand">
                   {activeOffer.instituteName} ({activeOffer.instituteCode})
                 </dd>
               </div>
@@ -1019,7 +1019,7 @@ export function InviteNotifications() {
                 type="button"
                 disabled={submitting || rejectingOffer}
                 onClick={handleAcceptStudentOffer}
-                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                className="rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
               >
                 {submitting ? "Accepting..." : "Accept Offer"}
               </button>

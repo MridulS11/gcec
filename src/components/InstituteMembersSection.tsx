@@ -686,10 +686,10 @@ export function InstituteMembersSection({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+    <div className="ui-section p-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div>
-          <h3 className="text-base font-bold text-[#0B1F3A]">
+          <h3 className="text-base font-bold text-brand">
             Members &amp; Invites
           </h3>
           <p className="mt-1 text-xs text-slate-500">
@@ -702,7 +702,7 @@ export function InstituteMembersSection({
         <div
           role="tablist"
           aria-label="Members and Invites Divisions"
-          className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-1"
+          className="ui-tabs inline-flex flex-wrap"
         >
           <button
             type="button"
@@ -711,8 +711,8 @@ export function InstituteMembersSection({
             onClick={() => setDivision("VIEW_MEMBERS")}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               division === "VIEW_MEMBERS"
-                ? "bg-[#0B1F3A] text-white shadow-2xs"
-                : "text-slate-600 hover:text-[#0B1F3A]"
+                ? "bg-brand text-white shadow-2xs"
+                : "text-slate-600 hover:text-brand"
             }`}
           >
             Members ({members.length})
@@ -724,8 +724,8 @@ export function InstituteMembersSection({
             onClick={() => setDivision("SEND_INVITES")}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               division === "SEND_INVITES"
-                ? "bg-[#0B1F3A] text-white shadow-2xs"
-                : "text-slate-600 hover:text-[#0B1F3A]"
+                ? "bg-brand text-white shadow-2xs"
+                : "text-slate-600 hover:text-brand"
             }`}
           >
             Send Invites ({pendingInvites.length} pending)
@@ -737,8 +737,8 @@ export function InstituteMembersSection({
             onClick={() => setDivision("REQUESTS")}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               division === "REQUESTS"
-                ? "bg-[#0B1F3A] text-white shadow-2xs"
-                : "text-slate-600 hover:text-[#0B1F3A]"
+                ? "bg-brand text-white shadow-2xs"
+                : "text-slate-600 hover:text-brand"
             }`}
           >
             Requests ({pendingJoinRequests.length} pending)
@@ -759,7 +759,7 @@ export function InstituteMembersSection({
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
             <div className="grid gap-2.5 md:grid-cols-4">
               <div className="md:col-span-2">
-                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <label className="mb-1 block text-[11px] font-bold text-slate-500">
                   Search Members
                 </label>
                 <input
@@ -775,7 +775,7 @@ export function InstituteMembersSection({
               </div>
 
               <div>
-                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <label className="mb-1 block text-[11px] font-bold text-slate-500">
                   Filter by Department
                 </label>
                 <select
@@ -807,7 +807,7 @@ export function InstituteMembersSection({
               </div>
 
               <div>
-                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <label className="mb-1 block text-[11px] font-bold text-slate-500">
                   Filter by Role
                 </label>
                 <select
@@ -830,7 +830,7 @@ export function InstituteMembersSection({
               </div>
             </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <span>
                 Showing {pagedMembers.length} of {memberPagination.total} member
                 {memberPagination.total === 1 ? "" : "s"}
@@ -900,7 +900,7 @@ export function InstituteMembersSection({
                           <div className="space-y-4">
                             {roles.length > 0 && (
                               <div>
-                                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                   Role
                                 </label>
                                 <select
@@ -938,7 +938,7 @@ export function InstituteMembersSection({
                             )}
 
                             {selectedRole && (
-                              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+                              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand dark:text-slate-200">
                                 <input
                                   type="checkbox"
                                   checked={memberExtraAccess}
@@ -959,7 +959,7 @@ export function InstituteMembersSection({
                                       selectedRole.scopedDepartmentIds || [],
                                     );
                                   }}
-                                  className="accent-[#0B1F3A]"
+                                  className="accent-brand"
                                 />
                                 <span>
                                   Add extra access on top of this role (shows{" "}
@@ -984,7 +984,7 @@ export function InstituteMembersSection({
                               type="button"
                               disabled={savingUpdate}
                               onClick={() => handleSaveMemberUpdate(m.id)}
-                              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                             >
                               {savingUpdate ? "Saving..." : "Save Member Role"}
                             </button>
@@ -1094,7 +1094,7 @@ export function InstituteMembersSection({
       {division === "SEND_INVITES" && (
         <div className="mt-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-bold text-slate-400">
               Sent Invitations ({invitePagination.total})
             </p>
             <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
@@ -1113,7 +1113,7 @@ export function InstituteMembersSection({
                     onError(null);
                     setShowInviteModal(true);
                   }}
-                  className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                  className="shrink-0 rounded-sm bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   + Send Member Invite
                 </button>
@@ -1159,7 +1159,7 @@ export function InstituteMembersSection({
                             <div className="space-y-3">
                               {roles.length > 0 && (
                                 <div>
-                                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                     Attached Role
                                   </label>
                                   <select
@@ -1195,7 +1195,7 @@ export function InstituteMembersSection({
                               )}
 
                               {selectedInvRole && (
-                                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+                                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand dark:text-slate-200">
                                   <input
                                     type="checkbox"
                                     checked={invExtraAccess}
@@ -1217,7 +1217,7 @@ export function InstituteMembersSection({
                                           [],
                                       );
                                     }}
-                                    className="accent-[#0B1F3A]"
+                                    className="accent-brand"
                                   />
                                   <span>
                                     Add extra access on top of this role (shows{" "}
@@ -1242,7 +1242,7 @@ export function InstituteMembersSection({
                                 type="button"
                                 disabled={savingUpdate}
                                 onClick={() => handleSaveInviteUpdate(inv.id)}
-                                className="rounded-xl bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600"
+                                className="rounded-xl bg-brand px-4 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600"
                               >
                                 {savingUpdate
                                   ? "Saving..."
@@ -1318,7 +1318,7 @@ export function InstituteMembersSection({
       {division === "REQUESTS" && (
         <div className="mt-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-bold text-slate-400">
               Joining Requests ({requestPagination.total})
             </p>
             <DataListSearchInput
@@ -1460,7 +1460,7 @@ export function InstituteMembersSection({
                   setAcceptModalReq(null);
                   onNavigateToRoles();
                 }}
-                className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+                className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
               >
                 Go to Roles &amp; Access →
               </button>
@@ -1469,7 +1469,7 @@ export function InstituteMembersSection({
         ) : (
           <form onSubmit={handleAcceptJoinRequest} className="space-y-4">
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Select Department (Required)
               </label>
               <select
@@ -1498,7 +1498,7 @@ export function InstituteMembersSection({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Select Role (Required)
               </label>
               <select
@@ -1530,7 +1530,7 @@ export function InstituteMembersSection({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Designation
               </label>
               <input
@@ -1558,7 +1558,7 @@ export function InstituteMembersSection({
                   !acceptRoleId ||
                   processingRequestId !== null
                 }
-                className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 {processingRequestId !== null
                   ? "Accepting..."
@@ -1589,7 +1589,7 @@ export function InstituteMembersSection({
                 setShowInviteModal(false);
                 onNavigateToRoles();
               }}
-              className="mt-3 rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+              className="mt-3 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
             >
               Go to Roles &amp; Access →
             </button>
@@ -1598,7 +1598,7 @@ export function InstituteMembersSection({
           <form onSubmit={handleSendInvite} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Member Email
                 </label>
                 <input
@@ -1611,7 +1611,7 @@ export function InstituteMembersSection({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Designation
                 </label>
                 <input
@@ -1627,12 +1627,12 @@ export function InstituteMembersSection({
 
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Attach Role (Required)
                 </label>
                 {selectedInviteRole && (
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                    className={`rounded-sm px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                       previewInviteCustom
                         ? "border border-amber-300 bg-amber-100 text-amber-900"
                         : "bg-blue-100 text-blue-900"
@@ -1670,12 +1670,12 @@ export function InstituteMembersSection({
                   ).map((pill) => (
                     <span
                       key={pill}
-                      className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
                       {pill}
                     </span>
                   ))}
-                  <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                  <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
                     {getScopeSummary(
                       selectedInviteRole.accessLevel,
                       selectedInviteRole.scopedDepartmentIds,
@@ -1686,12 +1686,12 @@ export function InstituteMembersSection({
               )}
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand dark:text-slate-200">
               <input
                 type="checkbox"
                 checked={addExtraAccess}
                 onChange={(e) => handleToggleInviteExtra(e.target.checked)}
-                className="accent-[#0B1F3A]"
+                className="accent-brand"
               />
               <span>
                 Add extra access on top of selected role (tags user role as{" "}
@@ -1722,7 +1722,7 @@ export function InstituteMembersSection({
               <button
                 type="submit"
                 disabled={sendingInvite}
-                className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 {sendingInvite ? "Sending Invite..." : "Send Member Invite"}
               </button>
@@ -1781,7 +1781,7 @@ export function InstituteMembersSection({
                 type="button"
                 disabled={transferringSuperAdmin}
                 onClick={() => void handleTransferSuperAdmin(confirmTransferMember)}
-                className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 {transferringSuperAdmin
                   ? "Transferring..."

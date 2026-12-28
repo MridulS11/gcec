@@ -946,7 +946,7 @@ export function InstituteWorkspace() {
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-5xl px-6 py-10">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
+        <div className="ui-section p-8 text-sm text-slate-500">
           Loading institute status...
         </div>
       </div>
@@ -963,8 +963,8 @@ export function InstituteWorkspace() {
     if (!isReapplication && entryChoice === "CHOOSE") {
       return (
         <div className="mx-auto w-full max-w-5xl space-y-6 px-6 py-10">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-            <h2 className="font-display text-2xl font-semibold text-[#0B1F3A]">
+          <div className="ui-section p-6">
+            <h2 className="font-display text-2xl font-semibold text-brand">
               Welcome to the Institute Portal
             </h2>
             <p className="mt-1 text-sm text-slate-600">
@@ -973,13 +973,13 @@ export function InstituteWorkspace() {
           </div>
 
           {myPendingRequests.length > 0 && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-2xs">
+            <div className="ui-section ui-section-warn p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="rounded-md bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-950">
+                  <span className="rounded-md bg-amber-200/80 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">
                     Pending Joining Request
                   </span>
-                  <p className="mt-1.5 text-sm font-semibold text-[#0B1F3A]">
+                  <p className="mt-1.5 text-sm font-semibold text-brand">
                     Waiting for {myPendingRequests[0].instituteName} (
                     <span className="font-mono">
                       {myPendingRequests[0].instituteCode}
@@ -1014,7 +1014,7 @@ export function InstituteWorkspace() {
                       setJoinError(null);
                       setEntryChoice("WORK_IN_INSTITUTE");
                     }}
-                    className="rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+                    className="rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
                   >
                     Manage Requests →
                   </button>
@@ -1027,13 +1027,13 @@ export function InstituteWorkspace() {
             <button
               type="button"
               onClick={() => setEntryChoice("ONBOARD_INSTITUTE")}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-2xs transition-all hover:border-blue-400 hover:shadow-md"
+              className="flex flex-col justify-between ui-section p-6 text-left transition-all"
             >
               <div>
-                <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
+                <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
                   New Institution
                 </span>
-                <h3 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
+                <h3 className="font-display mt-3 text-xl font-semibold text-brand">
                   Onboard your institute
                 </h3>
                 <p className="mt-2 text-sm text-slate-600">
@@ -1052,13 +1052,13 @@ export function InstituteWorkspace() {
                 setJoinError(null);
                 setEntryChoice("WORK_IN_INSTITUTE");
               }}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-2xs transition-all hover:border-blue-400 hover:shadow-md"
+              className="flex flex-col justify-between ui-section p-6 text-left transition-all"
             >
               <div>
-                <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-800">
+                <span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-800">
                   Existing Member
                 </span>
-                <h3 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
+                <h3 className="font-display mt-3 text-xl font-semibold text-brand">
                   I work in an institute
                 </h3>
                 <p className="mt-2 text-sm text-slate-600">
@@ -1091,10 +1091,10 @@ export function InstituteWorkspace() {
 
       return (
         <div className="mx-auto w-full max-w-3xl px-6 py-10">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
+          <div className="ui-section p-6 sm:p-8">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
-                <h2 className="font-display text-xl font-semibold text-[#0B1F3A]">
+                <h2 className="font-display text-xl font-semibold text-brand">
                   Join an Institute by Code
                 </h2>
                 <p className="mt-1 text-xs text-slate-600">
@@ -1134,7 +1134,7 @@ export function InstituteWorkspace() {
               )}
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                <label className="mb-1.5 block text-xs font-bold text-slate-600">
                   Institute Code
                 </label>
                 <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -1157,7 +1157,7 @@ export function InstituteWorkspace() {
                       submittingJoinRequest ||
                       !joinCodeInput.trim()
                     }
-                    className="shrink-0 rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                    className="shrink-0 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
                   >
                     {submittingJoinRequest
                       ? "Sending Request..."
@@ -1166,7 +1166,7 @@ export function InstituteWorkspace() {
                 </div>
 
                 {/* Temporary subtext showing valid institute codes */}
-                <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
                   <span className="font-semibold text-slate-700">
                     Available institute codes:{" "}
                   </span>
@@ -1188,7 +1188,7 @@ export function InstituteWorkspace() {
                             if (joinError) setJoinError(null);
                           }}
                           title={inst.name}
-                          className="rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0B1F3A] transition-colors hover:border-blue-400 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-brand transition-colors hover:border-blue-400 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {inst.instituteCode}
                         </button>
@@ -1201,7 +1201,7 @@ export function InstituteWorkspace() {
 
             {myJoinRequests.length > 0 && (
               <div className="mt-6 border-t border-slate-100 pt-5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                <h3 className="text-xs font-bold text-slate-500">
                   Your Joining Requests ({myJoinRequests.length})
                 </h3>
                 <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
@@ -1211,13 +1211,13 @@ export function InstituteWorkspace() {
                       className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
                     >
                       <div>
-                        <p className="font-semibold text-[#0B1F3A]">
+                        <p className="font-semibold text-brand">
                           {reqRow.instituteName}{" "}
-                          <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
+                          <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-700">
                             {reqRow.instituteCode}
                           </span>
                         </p>
-                        <p className="mt-0.5 text-[11px] text-slate-500">
+                        <p className="mt-0.5 text-xs text-slate-500">
                           Submitted{" "}
                           {new Date(reqRow.createdAt).toLocaleDateString()}
                           {reqRow.assignedDepartmentName && reqRow.assignedRoleName
@@ -1251,7 +1251,7 @@ export function InstituteWorkspace() {
                                   void handleWithdrawJoinRequest(reqRow.id),
                               })
                             }
-                            className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                            className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                           >
                             {withdrawingRequestId === reqRow.id
                               ? "Pulling back..."
@@ -1282,15 +1282,15 @@ export function InstituteWorkspace() {
 
     return (
       <div className="mx-auto w-full max-w-4xl px-6 py-10">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
+        <div className="ui-section p-6 sm:p-8">
         <div className="flex items-start justify-between border-b border-slate-100 pb-4">
           <div>
-            <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
+            <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
               {isReapplication
                 ? "Re-Application Required"
                 : "Step 1 · Verification Required"}
             </span>
-            <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-display mt-2 text-xl font-semibold text-brand">
               {isReapplication
                 ? "Re-Submit Institute Onboarding Details"
                 : "Institute Onboarding & Document Submission"}
@@ -1314,7 +1314,7 @@ export function InstituteWorkspace() {
 
         {isReapplication && institute?.reviewComment && (
           <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-xs text-amber-950">
-            <p className="font-bold uppercase tracking-wider text-amber-800">
+            <p className="font-bold text-amber-800">
               Reviewer Comment for Re-Application
             </p>
             <p className="mt-1.5 whitespace-pre-line leading-relaxed">
@@ -1325,7 +1325,7 @@ export function InstituteWorkspace() {
 
         <form onSubmit={handleOnboardingSubmit} noValidate className="mt-6 space-y-5">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+            <label className="block text-xs font-bold text-slate-600">
               Institute Name
             </label>
             <input
@@ -1345,11 +1345,11 @@ export function InstituteWorkspace() {
               }`}
             />
             {onboardingFieldErrors.name ? (
-              <p className="mt-1 text-[11px] font-medium text-red-600">
+              <p className="mt-1 text-xs font-medium text-red-600">
                 {onboardingFieldErrors.name}
               </p>
             ) : (
-              <p className="mt-1 text-[11px] text-slate-500">
+              <p className="mt-1 text-xs text-slate-500">
                 System automatically generates a unique short tag (max 4 letters)
                 and canonical Institute ID.
               </p>
@@ -1392,7 +1392,7 @@ export function InstituteWorkspace() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+              <label className="block text-xs font-bold text-slate-600">
                 Registrar Office Contact Number
               </label>
               <div
@@ -1439,7 +1439,7 @@ export function InstituteWorkspace() {
                 />
               </div>
               {onboardingFieldErrors.registrarPhone ? (
-                <p className="mt-1 text-[11px] font-medium text-red-600">
+                <p className="mt-1 text-xs font-medium text-red-600">
                   {onboardingFieldErrors.registrarPhone}
                 </p>
               ) : (
@@ -1450,7 +1450,7 @@ export function InstituteWorkspace() {
                       ? `${rule.minDigits} digits`
                       : `${rule.minDigits}–${rule.maxDigits} digits`;
                   return (
-                    <p className="mt-1 text-[11px] text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500">
                       Auto-formatted for {country} ({rule.dialCode}, {digitLabel}).
                     </p>
                   );
@@ -1458,7 +1458,7 @@ export function InstituteWorkspace() {
               )}
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+              <label className="block text-xs font-bold text-slate-600">
                 Official Website (Optional)
               </label>
               <input
@@ -1472,7 +1472,7 @@ export function InstituteWorkspace() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+            <label className="block text-xs font-bold text-slate-600">
               Campus Address
             </label>
             <input
@@ -1492,7 +1492,7 @@ export function InstituteWorkspace() {
               }`}
             />
             {onboardingFieldErrors.address && (
-              <p className="mt-1 text-[11px] font-medium text-red-600">
+              <p className="mt-1 text-xs font-medium text-red-600">
                 {onboardingFieldErrors.address}
               </p>
             )}
@@ -1506,7 +1506,7 @@ export function InstituteWorkspace() {
                   : "border-slate-200"
               }`}
             >
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+              <label className="block text-xs font-bold text-slate-600">
                 Institute Photo / Logo (Required)
               </label>
               <div className="mt-2 flex items-center gap-3">
@@ -1518,7 +1518,7 @@ export function InstituteWorkspace() {
                     className="h-14 w-14 shrink-0 rounded-xl border border-slate-300 object-cover bg-white"
                   />
                 ) : (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-[10px] font-semibold text-slate-400">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-[11px] font-semibold text-slate-400">
                     Institute
                   </div>
                 )}
@@ -1528,18 +1528,18 @@ export function InstituteWorkspace() {
                     accept="image/jpeg,image/png,image/webp"
                     onChange={(e) => void handlePhotoUpload(e, "INSTITUTE")}
                     disabled={uploadingInstPhoto}
-                    className="block w-full text-[11px] text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                    className="block w-full text-xs text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
                   />
                   {uploadingInstPhoto && (
-                    <p className="text-[11px] text-blue-700">Uploading...</p>
+                    <p className="text-xs text-blue-700">Uploading...</p>
                   )}
                   {instPhotoError && (
-                    <p className="text-[11px] font-medium text-red-600">
+                    <p className="text-xs font-medium text-red-600">
                       {instPhotoError}
                     </p>
                   )}
                   {institutePhotoUrl && !uploadingInstPhoto && (
-                    <div className="flex items-center gap-2 text-[11px]">
+                    <div className="flex items-center gap-2 text-xs">
                       <span className="font-semibold text-emerald-700">
                         Uploaded
                       </span>
@@ -1574,7 +1574,7 @@ export function InstituteWorkspace() {
                   : "border-slate-200"
               }`}
             >
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+              <label className="block text-xs font-bold text-slate-600">
                 Onboarding Staff Photo (Required)
               </label>
               <div className="mt-2 flex items-center gap-3">
@@ -1586,7 +1586,7 @@ export function InstituteWorkspace() {
                     className="h-14 w-14 shrink-0 rounded-full border border-slate-300 object-cover bg-white"
                   />
                 ) : (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[10px] font-semibold text-slate-400">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[11px] font-semibold text-slate-400">
                     Staff
                   </div>
                 )}
@@ -1596,18 +1596,18 @@ export function InstituteWorkspace() {
                     accept="image/jpeg,image/png,image/webp"
                     onChange={(e) => void handlePhotoUpload(e, "STAFF")}
                     disabled={uploadingStaffPhoto}
-                    className="block w-full text-[11px] text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                    className="block w-full text-xs text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
                   />
                   {uploadingStaffPhoto && (
-                    <p className="text-[11px] text-blue-700">Uploading...</p>
+                    <p className="text-xs text-blue-700">Uploading...</p>
                   )}
                   {staffPhotoError && (
-                    <p className="text-[11px] font-medium text-red-600">
+                    <p className="text-xs font-medium text-red-600">
                       {staffPhotoError}
                     </p>
                   )}
                   {staffPhotoUrl && !uploadingStaffPhoto && (
-                    <div className="flex items-center gap-2 text-[11px]">
+                    <div className="flex items-center gap-2 text-xs">
                       <span className="font-semibold text-emerald-700">
                         Uploaded
                       </span>
@@ -1637,7 +1637,7 @@ export function InstituteWorkspace() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+            <label className="block text-xs font-bold text-slate-600">
               Verification Documents (PDF / JPG / PNG, max 5 MB each)
             </label>
             <input
@@ -1652,7 +1652,7 @@ export function InstituteWorkspace() {
               <p className="mt-1.5 text-xs text-blue-700">Uploading document...</p>
             )}
             {docUploadError && (
-              <p className="mt-1.5 text-[11px] font-medium text-red-600">
+              <p className="mt-1.5 text-xs font-medium text-red-600">
                 {docUploadError}
               </p>
             )}
@@ -1703,7 +1703,7 @@ export function InstituteWorkspace() {
           <button
             type="submit"
             disabled={submitting || uploading}
-            className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+            className="rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
           >
             {submitting
               ? isReapplication
@@ -1758,11 +1758,11 @@ export function InstituteWorkspace() {
   if (institute.validationStatus !== "VALIDATED") {
     return (
       <div className="mx-auto w-full max-w-4xl px-6 py-10">
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 sm:p-8">
-        <span className="rounded-md bg-amber-200/80 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-950">
+        <div className="ui-section ui-section-warn p-6 sm:p-8">
+        <span className="rounded-md bg-amber-200/80 px-2.5 py-1 text-xs font-bold text-amber-950">
           Approval Awaited · Operations Locked
         </span>
-        <h2 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
+        <h2 className="font-display mt-3 text-xl font-semibold text-brand">
           {institute.name} ({institute.instituteCode})
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-700">
@@ -1772,7 +1772,7 @@ export function InstituteWorkspace() {
         </p>
 
         <div className="mt-5 rounded-xl border border-amber-200 bg-white p-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          <p className="text-xs font-bold text-slate-500">
             Submitted Documents
           </p>
           <ul className="mt-2 space-y-1 text-xs text-slate-700">
@@ -1914,9 +1914,9 @@ export function InstituteWorkspace() {
   return (
     <div className="flex flex-1 min-h-0 flex-col lg:flex-row lg:overflow-hidden">
       {/* Full-Height Left Sidebar */}
-      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r">
+      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r ui-sidebar">
         <div className="border-b border-slate-100 p-5">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 border border-emerald-200">
+          <span className="inline-flex items-center gap-1.5 rounded-sm bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 border border-emerald-200">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             Approved &amp; Listed
           </span>
@@ -1929,32 +1929,29 @@ export function InstituteWorkspace() {
                 className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
               />
             )}
-            <h2 className="font-display text-lg font-semibold leading-snug text-[#0B1F3A]">
+            <h2 className="font-display text-xl font-semibold leading-snug text-slate-900">
               {institute.name}
             </h2>
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-bold text-slate-400">
                 ID
               </span>
-              <span className="font-mono text-xs font-bold text-[#0B1F3A]">
+              <span className="font-mono text-xs font-bold text-brand">
                 {institute.instituteCode}
               </span>
             </span>
-            <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-900">
+            <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
               {accessBadgeText}
             </span>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3">
-          <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
-            Institute Operations
-          </p>
+        <div className="flex-1 overflow-y-auto">
           <nav
             aria-label="Institute Workspace"
-            className="flex gap-1.5 overflow-x-auto lg:flex-col lg:space-y-1 lg:gap-0"
+            className="flex gap-1.5 overflow-x-auto lg:flex-col lg:gap-0 lg:divide-y lg:divide-slate-200 dark:divide-white/10"
           >
             {sidebarItems.map((item) => {
               const subItems =
@@ -1991,17 +1988,17 @@ export function InstituteWorkspace() {
                         setExpandedMenus({});
                       }
                     }}
-                    className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
+                    className={`flex shrink-0 items-center justify-between gap-2 px-5 py-3.5 text-left text-[0.95rem] font-semibold transition-colors lg:w-full ${
                       currentTab === item.id
-                        ? "bg-[#0B1F3A] text-white shadow-xs"
-                        : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
+                        ? "bg-blue-50 text-blue-800"
+                        : "text-slate-700 hover:bg-slate-50 hover:text-brand"
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
                       <span
                         className={
                           currentTab === item.id
-                            ? "text-amber-400"
+                            ? "text-blue-700"
                             : "text-slate-400"
                         }
                       >
@@ -2018,7 +2015,7 @@ export function InstituteWorkspace() {
                             isExpanded ? "rotate-90" : ""
                           } ${
                             currentTab === item.id
-                              ? "text-amber-300"
+                              ? "text-blue-700"
                               : "text-slate-400"
                           }`}
                         >
@@ -2031,10 +2028,10 @@ export function InstituteWorkspace() {
                       )}
                       {typeof item.badge === "number" && (
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          className={`min-w-6 text-right text-sm tabular-nums ${
                             currentTab === item.id
-                              ? "bg-amber-400 text-slate-950"
-                              : "bg-slate-100 text-slate-600"
+                              ? "text-blue-800"
+                              : "text-slate-500"
                           }`}
                         >
                           {item.badge}
@@ -2054,7 +2051,7 @@ export function InstituteWorkspace() {
                     >
                       <div className="min-h-0 overflow-hidden">
                         <div
-                          className={`mt-1 ml-4 space-y-0.5 border-l border-slate-200 pl-2.5 transition-transform duration-300 ease-out dark:border-slate-700 ${
+                          className={`ml-12 py-1.5 pr-3 transition-transform duration-300 ease-out dark:border-slate-700 ${
                             isExpanded ? "translate-y-0" : "-translate-y-1"
                           }`}
                         >
@@ -2067,11 +2064,11 @@ export function InstituteWorkspace() {
                                 setActiveTab("MEMBERS");
                                 setMembersDivision(sub.id);
                               }}
-                              className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                              className={`flex w-full items-center py-1.5 text-left text-sm underline-offset-4 transition-colors ${
                                 currentTab === "MEMBERS" &&
                                 membersDivision === sub.id
-                                  ? "bg-amber-50 text-[#0B1F3A] dark:bg-slate-800 dark:text-amber-300"
-                                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0B1F3A] dark:text-slate-400 dark:hover:bg-slate-800/60"
+                                  ? "font-semibold text-blue-800 underline decoration-2"
+                                  : "text-slate-600 hover:underline"
                               }`}
                             >
                               {sub.label}
@@ -2087,26 +2084,26 @@ export function InstituteWorkspace() {
           </nav>
         </div>
 
-        <div className="mt-auto shrink-0 border-t border-slate-200 bg-slate-50/90 p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+        <div className="mt-auto shrink-0 border-t border-slate-200 px-5 py-4">
+          <p className="text-[11px] font-bold text-slate-400">
             Institute Tag
           </p>
           <div className="mt-1.5 flex items-center gap-2">
-            <span className="rounded-md bg-[#0B1F3A] px-2.5 py-1 font-mono text-xs font-bold text-amber-300">
+            <span className="font-mono text-xs font-bold text-slate-900">
               {institute.shortTag}
             </span>
-            <span className="truncate font-mono text-xs font-semibold text-[#0B1F3A]">
+            <span className="truncate font-mono text-xs font-semibold text-brand">
               {institute.instituteCode}
             </span>
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-500">
+          <p className="mt-1.5 text-xs text-slate-500">
             {institute.cityCode}, {institute.stateCode}, {institute.countryCode}
           </p>
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-[#07111f]">
+      <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-canvas">
         <div className="w-full space-y-5">
           {error && (
             <p className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
@@ -2114,7 +2111,7 @@ export function InstituteWorkspace() {
             </p>
           )}
           {sidebarItems.length === 0 && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            <div className="ui-section p-8 text-center text-sm text-slate-500">
               No sections have been assigned to your role yet. Contact your
               Vice-Chancellor / Registrar Office.
             </div>
@@ -2152,7 +2149,7 @@ export function InstituteWorkspace() {
                         setError(null);
                         setShowAddDeptModal(true);
                       }}
-                      className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                      className="shrink-0 rounded-sm bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600 dark:hover:bg-blue-500"
                     >
                       + Add Department
                     </button>
@@ -2203,14 +2200,14 @@ export function InstituteWorkspace() {
                                           <span className="font-semibold">
                                             {sub.name}
                                           </span>
-                                          <span className="font-mono text-[10px] text-slate-400">
+                                          <span className="font-mono text-[11px] text-slate-400">
                                             ({sub.code})
                                           </span>
                                           {rbac.permissions.departments.manage && (
                                             <button
                                               type="button"
                                               onClick={() => startEditDept(sub)}
-                                              className="ml-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300"
+                                              className="ml-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300"
                                             >
                                               Configure
                                             </button>
@@ -2228,7 +2225,7 @@ export function InstituteWorkspace() {
                                       className="space-y-2.5 rounded-xl border border-blue-200 bg-white p-3.5 dark:border-blue-800/60 dark:bg-slate-900"
                                     >
                                       <div className="flex items-center justify-between">
-                                        <p className="text-[11px] font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300">
+                                        <p className="text-xs font-bold text-blue-800 dark:text-blue-300">
                                           Add Sub-Departments under{" "}
                                           {parent.name}
                                         </p>
@@ -2240,7 +2237,7 @@ export function InstituteWorkspace() {
                                               { code: "", name: "" },
                                             ])
                                           }
-                                          className="text-[11px] font-bold text-blue-700 hover:underline dark:text-blue-400"
+                                          className="text-xs font-bold text-blue-700 hover:underline dark:text-blue-400"
                                         >
                                           + Add another row
                                         </button>
@@ -2308,7 +2305,7 @@ export function InstituteWorkspace() {
                                       <button
                                         type="submit"
                                         disabled={savingSubDepts}
-                                        className="rounded-xl bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600"
+                                        className="rounded-xl bg-brand px-4 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600"
                                       >
                                         {savingSubDepts
                                           ? "Saving..."
@@ -2396,7 +2393,7 @@ export function InstituteWorkspace() {
               >
                 <form onSubmit={handleAddDepartment} className="space-y-4">
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                       Department Code
                     </label>
                     <input
@@ -2411,7 +2408,7 @@ export function InstituteWorkspace() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                       Department Name
                     </label>
                     <input
@@ -2433,7 +2430,7 @@ export function InstituteWorkspace() {
                     </button>
                     <button
                       type="submit"
-                      className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600"
+                      className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600"
                     >
                       Add Department
                     </button>
@@ -2453,7 +2450,7 @@ export function InstituteWorkspace() {
               >
                 <form onSubmit={handleSaveDeptModal} className="space-y-4">
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                       Department Code
                     </label>
                     <input
@@ -2467,7 +2464,7 @@ export function InstituteWorkspace() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                       Department Name
                     </label>
                     <input
@@ -2489,7 +2486,7 @@ export function InstituteWorkspace() {
                     <button
                       type="submit"
                       disabled={savingDeptModal}
-                      className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600"
+                      className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600"
                     >
                       {savingDeptModal ? "Saving..." : "Save Changes"}
                     </button>

@@ -314,7 +314,7 @@ export function TurnstileWidget({
       <div className="pt-1">
         <div ref={turnstileContainerRef} className="min-h-[65px]" />
         {displayError && (
-          <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+          <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
             {displayError}
           </p>
         )}
@@ -355,7 +355,7 @@ export function TurnstileWidget({
                   className={`absolute inset-0 animate-spin rounded-full border-2 border-transparent ${
                     dark
                       ? "border-t-amber-400 border-r-amber-400/40"
-                      : "border-t-[#0B1F3A] border-r-amber-500/70"
+                      : "border-t-brand border-r-amber-500/70"
                   }`}
                 />
                 <svg
@@ -364,7 +364,7 @@ export function TurnstileWidget({
                   stroke="currentColor"
                   strokeWidth="2"
                   className={`h-4 w-4 ${
-                    dark ? "text-amber-300" : "text-[#0B1F3A]"
+                    dark ? "text-amber-300" : "text-brand"
                   }`}
                 >
                   <path
@@ -415,13 +415,13 @@ export function TurnstileWidget({
                 <>
                   <p
                     className={`truncate text-xs font-bold ${
-                      dark ? "text-slate-100" : "text-[#0B1F3A]"
+                      dark ? "text-slate-100" : "text-brand"
                     }`}
                   >
                     Checking you&apos;re human...
                   </p>
                   <p
-                    className={`text-[10px] font-medium ${
+                    className={`text-[11px] font-medium ${
                       dark ? "text-slate-400" : "text-slate-500"
                     }`}
                   >
@@ -433,7 +433,7 @@ export function TurnstileWidget({
                   <p className="animate-captcha-pop truncate text-xs font-extrabold tracking-tight text-emerald-800 dark:text-emerald-300">
                     Geez, You Not A Robot
                   </p>
-                  <p className="text-[10px] font-medium text-emerald-700/80 dark:text-emerald-400/80">
+                  <p className="text-[11px] font-medium text-emerald-700/80 dark:text-emerald-400/80">
                     Verified automatically
                   </p>
                 </>
@@ -442,7 +442,7 @@ export function TurnstileWidget({
                   <p className="truncate text-xs font-bold text-red-700 dark:text-red-300">
                     Verification failed
                   </p>
-                  <p className="truncate text-[10px] text-red-600/90 dark:text-red-400">
+                  <p className="truncate text-[11px] text-red-600/90 dark:text-red-400">
                     {displayError || "Please retry"}
                   </p>
                 </>
@@ -455,13 +455,13 @@ export function TurnstileWidget({
             <button
               type="button"
               onClick={() => setRetryCount((c) => c + 1)}
-              className="shrink-0 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[10px] font-bold text-red-700 hover:bg-red-50 dark:border-red-800 dark:bg-slate-900 dark:text-red-300"
+              className="shrink-0 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50 dark:border-red-800 dark:bg-slate-900 dark:text-red-300"
             >
               Retry
             </button>
           ) : (
             <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+              className={`shrink-0 rounded-sm px-2 py-0.5 text-[11px] font-bold ${
                 status === "verified"
                   ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"
                   : dark
@@ -476,7 +476,7 @@ export function TurnstileWidget({
       </div>
 
       {status !== "error" && error && (
-        <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
           {error}
         </p>
       )}

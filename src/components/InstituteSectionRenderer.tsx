@@ -271,10 +271,10 @@ function DynamicExpenseTable({
         </p>
       )}
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5 dark:border-slate-700 dark:bg-[#0b1629]">
+      <div className="ui-section p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3.5 dark:border-slate-800">
           <div>
-            <p className="text-sm font-bold text-[#0B1F3A] dark:text-slate-100">
+            <p className="text-sm font-bold text-brand dark:text-slate-100">
               Annual Cost Calculator (1 Academic Year)
             </p>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -285,7 +285,7 @@ function DynamicExpenseTable({
             </p>
           </div>
           {formattedUpdatedAt && (
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <span className="rounded-sm border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
               Last updated: {formattedUpdatedAt}
             </span>
           )}
@@ -294,7 +294,7 @@ function DynamicExpenseTable({
         {/* Dynamic Selectors */}
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Select Course
             </label>
             <select
@@ -319,7 +319,7 @@ function DynamicExpenseTable({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Select Eligible Scholarship
             </label>
             <select
@@ -337,7 +337,7 @@ function DynamicExpenseTable({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Convert Currency
             </label>
             <select
@@ -364,7 +364,7 @@ function DynamicExpenseTable({
         <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="bg-slate-100 text-[#0B1F3A] dark:bg-slate-800 dark:text-slate-100">
+              <tr className="border-b-2 border-brand text-slate-900">
                 <th className="border-b border-r border-slate-200 px-3.5 py-2.5 font-bold dark:border-slate-700">
                   Expense Item (Per Year)
                 </th>
@@ -380,11 +380,11 @@ function DynamicExpenseTable({
               {/* Annual Course Tuition Row */}
               <tr className="bg-blue-50/40 dark:bg-blue-950/20">
                 <td className="border-b border-r border-slate-200 px-3.5 py-2.5 dark:border-slate-700">
-                  <p className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                  <p className="font-bold text-brand dark:text-slate-100">
                     Annual Tuition Fee
                     {activeCourse ? ` — ${activeCourse.title}` : ""}
                   </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     {tuitionInfo.hasFee
                       ? `${formatCurrencyAmount(convertedPerTermFee, targetCurrency)} / ${tuitionInfo.termLabel} × ${tuitionInfo.termsPerYear} ${tuitionInfo.termLabel}s${courseCurrency !== targetCurrency ? ` (from ${formatCurrencyAmount(Number(activeCourse?.feeAmount ?? 0), courseCurrency)})` : ""}`
                       : "Course fee not configured by institute"}
@@ -413,7 +413,7 @@ function DynamicExpenseTable({
                       {row.label || "Annual Expense"}
                     </p>
                     {row.notes?.trim() && (
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         {row.notes}
                       </p>
                     )}
@@ -434,7 +434,7 @@ function DynamicExpenseTable({
                     <p className="font-semibold text-amber-900 dark:text-amber-200">
                       Scholarship Applied: {activeScholarship.title}
                     </p>
-                    <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
+                    <p className="text-xs text-amber-800/90 dark:text-amber-300/90">
                       {formatScholarshipAmount(activeScholarship)}
                       {activeScholarship.sponsor
                         ? ` · Sponsor: ${activeScholarship.sponsor}`
@@ -443,7 +443,7 @@ function DynamicExpenseTable({
                     {concessionInfo.cappedExcess > 0 &&
                       normalizeAmountType(activeScholarship.amountType) ===
                         "FLAT" && (
-                        <p className="mt-1 text-[11px] font-semibold text-red-700 dark:text-red-300">
+                        <p className="mt-1 text-xs font-semibold text-red-700 dark:text-red-300">
                           Scholarship exceeds annual tuition by{" "}
                           {formatCurrencyAmount(
                             concessionInfo.cappedExcess,
@@ -468,11 +468,11 @@ function DynamicExpenseTable({
               )}
             </tbody>
             <tfoot>
-              <tr className="bg-[#0B1F3A] text-white dark:bg-slate-800">
+              <tr className="bg-brand text-white dark:bg-slate-800">
                 <td className="px-3.5 py-3 font-bold">
                   Final Estimated Annual Cost (1 Year)
                   {totalSavings > 0 && (
-                    <span className="ml-2 inline-block rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                    <span className="ml-2 inline-block rounded-sm bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-200">
                       Saves {formatCurrencyAmount(totalSavings, targetCurrency)}/yr
                     </span>
                   )}
@@ -489,12 +489,12 @@ function DynamicExpenseTable({
         </div>
 
         {expenseTable.note?.trim() && (
-          <p className="mt-3 text-[11px] italic text-slate-500 dark:text-slate-400">
+          <p className="mt-3 text-xs italic text-slate-500 dark:text-slate-400">
             {expenseTable.note}
           </p>
         )}
         {hasConversion && (
-          <p className="mt-2 text-[11px] font-medium text-blue-700 dark:text-blue-300">
+          <p className="mt-2 text-xs font-medium text-blue-700 dark:text-blue-300">
             Converted to {targetCurrency} using{" "}
             {fxSource === "live"
               ? "live exchange rates"
@@ -556,7 +556,7 @@ export function InstituteSectionContent({
         <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="bg-slate-100 text-[#0B1F3A] dark:bg-slate-800 dark:text-slate-100">
+              <tr className="border-b-2 border-brand text-slate-900">
                 {headers.map((header, colIdx) => (
                   <th
                     key={colIdx}
@@ -583,7 +583,7 @@ export function InstituteSectionContent({
                     <tr key={rowIdx}>
                       <td
                         colSpan={headers.length}
-                        className="border-b border-slate-200 bg-slate-100/80 px-3.5 py-2.5 font-semibold text-[#0B1F3A] dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100"
+                        className="border-b border-slate-200 bg-slate-100/80 px-3.5 py-2.5 font-semibold text-brand dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100"
                       >
                         {renderFormattedText(row[0] ?? "")}
                       </td>

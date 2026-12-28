@@ -26,13 +26,13 @@ export function HeroQuickFinder() {
     <form
       onSubmit={handleSearch}
       aria-label="Quick scholarship eligibility finder"
-      className="rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-lg shadow-slate-900/5"
+      className="rounded-2xl bg-white p-2.5 shadow-xl"
     >
-      <div className="grid gap-2 sm:grid-cols-12 sm:items-center">
+      <div className="grid gap-4 sm:grid-cols-12 sm:items-end">
         <div className="sm:col-span-4">
           <label
             htmlFor="hero-degree-level"
-            className="block px-2.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400"
+            className="block pb-1 text-sm font-semibold text-slate-700"
           >
             Degree Level
           </label>
@@ -40,7 +40,7 @@ export function HeroQuickFinder() {
             id="hero-degree-level"
             value={level}
             onChange={(e) => setLevel(e.target.value as DegreeFilter)}
-            className="w-full bg-transparent px-2.5 pb-1.5 pt-0.5 text-xs font-semibold text-slate-900 focus:outline-none"
+            className="h-11 w-full rounded-sm border border-slate-300 bg-white px-3 text-base text-slate-900"
           >
             <option value="ALL">All Academic Levels</option>
             <option value="UG">Undergraduate (UG)</option>
@@ -49,10 +49,10 @@ export function HeroQuickFinder() {
           </select>
         </div>
 
-        <div className="border-t border-slate-100 pt-1.5 sm:col-span-5 sm:border-l sm:border-t-0 sm:pl-2 sm:pt-0">
+        <div className="sm:col-span-5">
           <label
             htmlFor="hero-study-stream"
-            className="block px-2.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400"
+            className="block pb-1 text-sm font-semibold text-slate-700"
           >
             Field of Study
           </label>
@@ -60,7 +60,7 @@ export function HeroQuickFinder() {
             id="hero-study-stream"
             value={stream}
             onChange={(e) => setStream(e.target.value)}
-            className="w-full bg-transparent px-2.5 pb-1.5 pt-0.5 text-xs font-semibold text-slate-900 focus:outline-none"
+            className="h-11 w-full rounded-sm border border-slate-300 bg-white px-3 text-base text-slate-900"
           >
             <option value="ALL">All Accredited Disciplines</option>
             <option value="STEM">Computer Science, AI &amp; Engineering</option>
@@ -72,10 +72,9 @@ export function HeroQuickFinder() {
         <div className="sm:col-span-3">
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-3 text-xs font-bold text-white shadow-xs hover:bg-amber-700 transition-colors"
+            className="h-11 w-full rounded-sm border border-brand px-4 text-base font-semibold text-blue-700 hover:bg-blue-50"
           >
             Find Schemes
-            <span aria-hidden="true">→</span>
           </button>
         </div>
       </div>

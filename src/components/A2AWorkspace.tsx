@@ -282,7 +282,7 @@ export function A2AWorkspace({
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-5xl px-6 py-10">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
+        <div className="ui-section p-8 text-sm text-slate-500">
           Loading A2A Super-Admin workspace...
         </div>
       </div>
@@ -292,11 +292,11 @@ export function A2AWorkspace({
   if (rbac.isAuthorized === false) {
     return (
       <div className="mx-auto w-full max-w-3xl px-6 py-12">
-        <div className="rounded-2xl border border-amber-200 bg-white p-8 text-center shadow-2xs">
-          <span className="inline-block rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-800 border border-amber-200">
+        <div className="ui-section ui-section-warn p-8 text-center">
+          <span className="inline-block rounded-sm bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 border border-amber-200">
             Invite-Only Portal
           </span>
-          <h2 className="font-display mt-3 text-xl font-semibold text-[#0B1F3A]">
+          <h2 className="font-display mt-3 text-xl font-semibold text-brand">
             {rbac.hasPendingInvite
               ? "Accept Your A2A Staff Invitation"
               : "Access Denied — A2A Portal is invite-only."}
@@ -392,17 +392,17 @@ export function A2AWorkspace({
   return (
     <div className="flex flex-1 min-h-0 flex-col lg:flex-row lg:overflow-hidden">
       {/* Full-Height Left Sidebar */}
-      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r">
+      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r ui-sidebar">
         <div className="border-b border-slate-100 p-5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+          <span className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             GCEC Headquarters
           </span>
-          <h2 className="font-display mt-2.5 text-lg font-semibold leading-snug text-[#0B1F3A]">
+          <h2 className="font-display mt-2.5 text-xl font-semibold leading-snug text-slate-900">
             A2A Portal
           </h2>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-900">
+            <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
               {rbac.isSuperAdmin
                 ? "A2A Super-Admin"
                 : "Granular A2A Staff Access"}
@@ -410,13 +410,10 @@ export function A2AWorkspace({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3">
-          <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
-            A2A Operations
-          </p>
+        <div className="flex-1 overflow-y-auto">
           <nav
             aria-label="A2A Workspace"
-            className="flex gap-1.5 overflow-x-auto lg:flex-col lg:space-y-1 lg:gap-0"
+            className="flex gap-1.5 overflow-x-auto lg:flex-col lg:gap-0 lg:divide-y lg:divide-slate-200 dark:divide-white/10"
           >
             {sidebarItems.map((item) => {
               const subItems: {
@@ -540,17 +537,17 @@ export function A2AWorkspace({
                         setExpandedMenus({});
                       }
                     }}
-                    className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
+                    className={`flex shrink-0 items-center justify-between gap-2 px-5 py-3.5 text-left text-[0.95rem] font-semibold transition-colors lg:w-full ${
                       currentTab === item.id
-                        ? "bg-[#0B1F3A] text-white shadow-xs"
-                        : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
+                        ? "bg-blue-50 text-blue-800"
+                        : "text-slate-700 hover:bg-slate-50 hover:text-brand"
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
                       <span
                         className={
                           currentTab === item.id
-                            ? "text-amber-400"
+                            ? "text-blue-700"
                             : "text-slate-400"
                         }
                       >
@@ -567,7 +564,7 @@ export function A2AWorkspace({
                             isExpanded ? "rotate-90" : ""
                           } ${
                             currentTab === item.id
-                              ? "text-amber-300"
+                              ? "text-blue-700"
                               : "text-slate-400"
                           }`}
                         >
@@ -580,10 +577,10 @@ export function A2AWorkspace({
                       )}
                       {typeof item.badge === "number" && (
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          className={`min-w-6 text-right text-sm tabular-nums ${
                             currentTab === item.id
-                              ? "bg-amber-400 text-slate-950"
-                              : "bg-slate-100 text-slate-600"
+                              ? "text-blue-800"
+                              : "text-slate-500"
                           }`}
                         >
                           {item.badge}
@@ -603,7 +600,7 @@ export function A2AWorkspace({
                     >
                       <div className="min-h-0 overflow-hidden">
                         <div
-                          className={`mt-1 ml-4 space-y-0.5 border-l border-slate-200 pl-2.5 transition-transform duration-300 ease-out dark:border-slate-700 ${
+                          className={`ml-12 py-1.5 pr-3 transition-transform duration-300 ease-out dark:border-slate-700 ${
                             isExpanded ? "translate-y-0" : "-translate-y-1"
                           }`}
                         >
@@ -613,10 +610,10 @@ export function A2AWorkspace({
                               type="button"
                               tabIndex={isExpanded ? 0 : -1}
                               onClick={sub.onSelect}
-                              className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                              className={`flex w-full items-center py-1.5 text-left text-sm underline-offset-4 transition-colors ${
                                 sub.active
-                                  ? "bg-amber-50 text-[#0B1F3A] dark:bg-slate-800 dark:text-amber-300"
-                                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0B1F3A] dark:text-slate-400 dark:hover:bg-slate-800/60"
+                                  ? "font-semibold text-blue-800 underline decoration-2"
+                                  : "text-slate-600 hover:underline"
                               }`}
                             >
                               {sub.label}
@@ -632,26 +629,26 @@ export function A2AWorkspace({
           </nav>
         </div>
 
-        <div className="mt-auto shrink-0 border-t border-slate-200 bg-slate-50/90 p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+        <div className="mt-auto shrink-0 border-t border-slate-200 px-5 py-4">
+          <p className="text-[11px] font-bold text-slate-400">
             Portal Tag
           </p>
           <div className="mt-1.5 flex items-center gap-2">
-            <span className="rounded-md bg-[#0B1F3A] px-2.5 py-1 font-mono text-xs font-bold text-amber-300">
+            <span className="font-mono text-xs font-bold text-slate-900">
               A2A-HQ
             </span>
-            <span className="truncate font-mono text-xs font-semibold text-[#0B1F3A]">
+            <span className="truncate font-mono text-xs font-semibold text-brand">
               GCEC Central Control
             </span>
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-500">
+          <p className="mt-1.5 text-xs text-slate-500">
             Admission to Alumni Authority
           </p>
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-[#07111f]">
+      <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-canvas">
         <div className="w-full space-y-5">
           {error && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
@@ -659,14 +656,14 @@ export function A2AWorkspace({
               <button
                 type="button"
                 onClick={() => void loadWorkspace()}
-                className="rounded-md border border-red-200 bg-white px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-100"
+                className="rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100"
               >
                 Retry
               </button>
             </div>
           )}
           {sidebarItems.length === 0 && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            <div className="ui-section p-8 text-center text-sm text-slate-500">
               No A2A Portal sections have been assigned to your role yet.
               Contact your A2A Super-Admin.
             </div>

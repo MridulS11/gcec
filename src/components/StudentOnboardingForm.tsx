@@ -1621,7 +1621,7 @@ export function StudentOnboardingForm() {
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-5xl px-6 py-10">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
+        <div className="ui-section p-8 text-sm text-slate-500">
           Loading student profile...
         </div>
       </div>
@@ -1771,9 +1771,9 @@ export function StudentOnboardingForm() {
         <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r">
           <div className="border-b border-slate-100 p-5">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+              className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-0.5 text-[11px] font-bold ${
                 applicationStatus === "ACCEPTED"
-                  ? "bg-[#0B1F3A] text-amber-300"
+                  ? "bg-brand text-amber-300"
                   : applicationStatus === "OFFERED"
                     ? "bg-purple-100 text-purple-900"
                     : profile.isValidated
@@ -1799,7 +1799,7 @@ export function StudentOnboardingForm() {
                 />
               )}
               <div className="min-w-0 flex-1">
-                <h2 className="font-display truncate text-lg font-semibold leading-snug text-[#0B1F3A]">
+                <h2 className="font-display truncate text-lg font-semibold leading-snug text-brand">
                   {profile.fullName}
                 </h2>
                 <p className="mt-0.5 truncate text-xs text-slate-500">
@@ -1810,7 +1810,7 @@ export function StudentOnboardingForm() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-3">
-            <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+            <p className="px-3 pb-2 text-[11px] font-bold text-slate-400">
               Applicant Workspace
             </p>
             <nav
@@ -1851,8 +1851,8 @@ export function StudentOnboardingForm() {
                       }}
                       className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
                         activeTab === item.id
-                          ? "bg-[#0B1F3A] text-white shadow-xs"
-                          : "text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]"
+                          ? "bg-brand text-white shadow-xs"
+                          : "text-slate-700 hover:bg-slate-50 hover:text-brand"
                       }`}
                     >
                       <span className="flex items-center gap-2.5">
@@ -1889,7 +1889,7 @@ export function StudentOnboardingForm() {
                         )}
                         {typeof item.badge === "number" && (
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            className={`rounded-sm px-2 py-0.5 text-[11px] font-bold ${
                               item.highlight
                                 ? "bg-purple-600 text-white"
                                 : activeTab === item.id
@@ -1928,11 +1928,11 @@ export function StudentOnboardingForm() {
                                   setActiveTab("EXPLORE");
                                   setExploreSubTab(sub.id);
                                 }}
-                                className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                                className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${
                                   activeTab === "EXPLORE" &&
                                   exploreSubTab === sub.id
-                                    ? "bg-amber-50 text-[#0B1F3A] dark:bg-slate-800 dark:text-amber-300"
-                                    : "text-slate-600 hover:bg-slate-50 hover:text-[#0B1F3A] dark:text-slate-400 dark:hover:bg-slate-800/60"
+                                    ? "bg-amber-50 text-brand dark:bg-slate-800 dark:text-amber-300"
+                                    : "text-slate-600 hover:bg-slate-50 hover:text-brand dark:text-slate-400 dark:hover:bg-slate-800/60"
                                 }`}
                               >
                                 {sub.label}
@@ -1949,20 +1949,20 @@ export function StudentOnboardingForm() {
           </div>
 
           <div className="mt-auto shrink-0 border-t border-slate-200 bg-slate-50/90 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+            <p className="text-[11px] font-bold text-slate-400">
               Applicant ID
             </p>
-            <p className="mt-1 font-mono text-sm font-bold text-[#0B1F3A]">
+            <p className="mt-1 font-mono text-sm font-bold text-brand">
               {profile.applicantId}
             </p>
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-xs text-slate-500">
               GCEC Global Scholarship Applicant
             </p>
           </div>
         </aside>
 
         {/* Main Content Area */}
-        <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-[#07111f]">
+        <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-canvas">
           <div className="w-full space-y-5">
             {error && (
               <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
@@ -1985,7 +1985,7 @@ export function StudentOnboardingForm() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("REFERRALS")}
-                  className="rounded-lg bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14325c]"
+                  className="rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
                 >
                   View Offer{offerCount === 1 ? "" : "s"}
                 </button>
@@ -1995,14 +1995,14 @@ export function StudentOnboardingForm() {
             {/* TAB 1: EXPLORE & APPLY */}
             {activeTab === "EXPLORE" && (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-2xs dark:border-slate-800 dark:bg-shell">
                   <div>
-                    <h3 className="text-sm font-bold text-[#0B1F3A] dark:text-slate-100">
+                    <h3 className="text-sm font-bold text-brand dark:text-slate-100">
                       {exploreSubTab === "EXPLORE"
                         ? "Explore Validated Institutes"
                         : "Build & Apply Preferences"}
                     </h3>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       {exploreSubTab === "EXPLORE"
                         ? "Browse institutes by course and location in grid or list view."
                         : "Shortlist institute, course, and scholarship mappings and submit your preferences."}
@@ -2011,7 +2011,7 @@ export function StudentOnboardingForm() {
                   <div
                     role="tablist"
                     aria-label="Explore and Apply Subsections"
-                    className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800"
+                    className="ui-tabs inline-flex flex-wrap"
                   >
                     <button
                       type="button"
@@ -2020,8 +2020,8 @@ export function StudentOnboardingForm() {
                       onClick={() => setExploreSubTab("EXPLORE")}
                       className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
                         exploreSubTab === "EXPLORE"
-                          ? "bg-[#0B1F3A] text-white shadow-2xs dark:bg-blue-600"
-                          : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300"
+                          ? "bg-brand text-white shadow-2xs dark:bg-blue-600"
+                          : "text-slate-600 hover:text-brand dark:text-slate-300"
                       }`}
                     >
                       Explore
@@ -2033,8 +2033,8 @@ export function StudentOnboardingForm() {
                       onClick={() => setExploreSubTab("APPLY")}
                       className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
                         exploreSubTab === "APPLY"
-                          ? "bg-[#0B1F3A] text-white shadow-2xs dark:bg-blue-600"
-                          : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300"
+                          ? "bg-brand text-white shadow-2xs dark:bg-blue-600"
+                          : "text-slate-600 hover:text-brand dark:text-slate-300"
                       }`}
                     >
                       Apply
@@ -2048,8 +2048,8 @@ export function StudentOnboardingForm() {
                 {exploreSubTab === "EXPLORE" ? (
                   <StudentExploreInstitutes />
                 ) : !profile.isValidated ? (
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 shadow-2xs">
-                    <h3 className="text-sm font-bold text-[#0B1F3A]">
+                  <div className="ui-section ui-section-warn p-6">
+                    <h3 className="text-sm font-bold text-brand">
                       Profile Validation In Progress
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-slate-600">
@@ -2060,10 +2060,10 @@ export function StudentOnboardingForm() {
                     </p>
                   </div>
                 ) : applicationStatus === "ACCEPTED" ? (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+                  <div className="ui-section p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h3 className="text-base font-bold text-[#0B1F3A]">
+                        <h3 className="text-base font-bold text-brand">
                           Applied Preferences (Locked)
                         </h3>
                         <p className="mt-0.5 text-xs text-slate-500">
@@ -2072,7 +2072,7 @@ export function StudentOnboardingForm() {
                         </p>
                       </div>
                       {profile.appliedPreferences?.appliedAt && (
-                        <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600">
+                        <span className="rounded-sm bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
                           Applied on{" "}
                           {new Date(
                             profile.appliedPreferences.appliedAt,
@@ -2091,19 +2091,19 @@ export function StudentOnboardingForm() {
                             key={m.key}
                             className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"
                           >
-                            <p className="font-bold text-[#0B1F3A]">
+                            <p className="font-bold text-brand">
                               {m.instituteName}{" "}
-                              <span className="font-mono text-[10px] font-normal text-slate-500">
+                              <span className="font-mono text-[11px] font-normal text-slate-500">
                                 ({m.instituteCode})
                               </span>
                             </p>
                             <p className="mt-1 font-semibold text-blue-800">
                               {m.courseTitle}{" "}
-                              <span className="font-mono text-[10px] text-slate-500">
+                              <span className="font-mono text-[11px] text-slate-500">
                                 ({m.courseCode})
                               </span>
                             </p>
-                            <p className="mt-1 text-[11px] font-medium text-amber-800">
+                            <p className="mt-1 text-xs font-medium text-amber-800">
                               {m.scholarshipTitle
                                 ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
                                 : "Merit Seat (No Scholarship)"}
@@ -2120,10 +2120,10 @@ export function StudentOnboardingForm() {
             return (
               <div className="grid gap-6 lg:grid-cols-3">
                 {/* Hierarchical Search & Discovery Panel */}
-                <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs lg:col-span-2 dark:border-slate-800 dark:bg-[#0b1629]">
+                <div className="space-y-4 ui-section p-6 lg:col-span-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-base font-bold text-[#0B1F3A]">
+                      <h3 className="text-base font-bold text-brand">
                         Explore &amp; Build Application Preferences
                       </h3>
                       <p className="mt-0.5 text-xs text-slate-500">
@@ -2139,7 +2139,7 @@ export function StudentOnboardingForm() {
                       <button
                         type="button"
                         onClick={resetHierarchy}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
                       >
                         Start Over
                       </button>
@@ -2173,7 +2173,7 @@ export function StudentOnboardingForm() {
                         onClick={() => switchSearchMode(tab.id)}
                         className={`rounded-xl px-3.5 py-2 text-left transition-colors ${
                           searchMode === tab.id
-                            ? "bg-[#0B1F3A] text-white"
+                            ? "bg-brand text-white"
                             : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                         }`}
                       >
@@ -2181,7 +2181,7 @@ export function StudentOnboardingForm() {
                           {tab.label}
                         </span>
                         <span
-                          className={`block text-[10px] ${
+                          className={`block text-[11px] ${
                             searchMode === tab.id
                               ? "text-slate-300"
                               : "text-slate-500"
@@ -2194,7 +2194,7 @@ export function StudentOnboardingForm() {
                   </div>
 
                   {/* Breadcrumb Trail */}
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs">
                     {searchMode === "BY_INSTITUTE" && (
                       <>
                         <button
@@ -2202,7 +2202,7 @@ export function StudentOnboardingForm() {
                           onClick={resetHierarchy}
                           className={`font-semibold ${
                             !selectedInst
-                              ? "text-[#0B1F3A]"
+                              ? "text-brand"
                               : "text-blue-700 hover:underline"
                           }`}
                         >
@@ -2220,7 +2220,7 @@ export function StudentOnboardingForm() {
                               }}
                               className={`font-semibold ${
                                 !selectedCourseRow
-                                  ? "text-[#0B1F3A]"
+                                  ? "text-brand"
                                   : "text-blue-700 hover:underline"
                               }`}
                             >
@@ -2231,7 +2231,7 @@ export function StudentOnboardingForm() {
                         {selectedCourseRow && (
                           <>
                             <span className="text-slate-400">→</span>
-                            <span className="font-bold text-[#0B1F3A]">
+                            <span className="font-bold text-brand">
                               3. Scholarships for {selectedCourseRow.courseCode}
                             </span>
                           </>
@@ -2246,7 +2246,7 @@ export function StudentOnboardingForm() {
                           onClick={resetHierarchy}
                           className={`font-semibold ${
                             !selectedCourseGroup
-                              ? "text-[#0B1F3A]"
+                              ? "text-brand"
                               : "text-blue-700 hover:underline"
                           }`}
                         >
@@ -2264,7 +2264,7 @@ export function StudentOnboardingForm() {
                               }}
                               className={`font-semibold ${
                                 !selectedCourseRow
-                                  ? "text-[#0B1F3A]"
+                                  ? "text-brand"
                                   : "text-blue-700 hover:underline"
                               }`}
                             >
@@ -2275,7 +2275,7 @@ export function StudentOnboardingForm() {
                         {selectedCourseRow && (
                           <>
                             <span className="text-slate-400">→</span>
-                            <span className="font-bold text-[#0B1F3A]">
+                            <span className="font-bold text-brand">
                               3. Scholarships at{" "}
                               {selectedCourseRow.instituteCode}
                             </span>
@@ -2291,7 +2291,7 @@ export function StudentOnboardingForm() {
                           onClick={resetHierarchy}
                           className={`font-semibold ${
                             !selectedScholarship
-                              ? "text-[#0B1F3A]"
+                              ? "text-brand"
                               : "text-blue-700 hover:underline"
                           }`}
                         >
@@ -2300,7 +2300,7 @@ export function StudentOnboardingForm() {
                         {selectedScholarship && (
                           <>
                             <span className="text-slate-400">→</span>
-                            <span className="font-bold text-[#0B1F3A]">
+                            <span className="font-bold text-brand">
                               2. Eligible Courses &amp; Institutes for{" "}
                               {selectedScholarship.title}
                             </span>
@@ -2379,19 +2379,19 @@ export function StudentOnboardingForm() {
                                   className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-900/50"
                                 >
                                   <div className="min-w-0">
-                                    <p className="truncate font-bold text-[#0B1F3A] dark:text-slate-100">
+                                    <p className="truncate font-bold text-brand dark:text-slate-100">
                                       {inst.name}{" "}
-                                      <span className="font-mono text-[10px] font-normal text-slate-500">
+                                      <span className="font-mono text-[11px] font-normal text-slate-500">
                                         ({inst.instituteCode})
                                       </span>
                                     </p>
-                                    <p className="mt-0.5 text-[11px] text-slate-500">
+                                    <p className="mt-0.5 text-xs text-slate-500">
                                       {inst.city}, {inst.country} ·{" "}
                                       {instCourseCount} active course
                                       {instCourseCount === 1 ? "" : "s"}
                                     </p>
                                   </div>
-                                  <span className="shrink-0 text-[11px] font-semibold text-blue-700">
+                                  <span className="shrink-0 text-xs font-semibold text-blue-700">
                                     View Courses →
                                   </span>
                                 </button>
@@ -2425,19 +2425,19 @@ export function StudentOnboardingForm() {
                                     className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-900/50"
                                   >
                                     <div className="min-w-0">
-                                      <p className="truncate font-bold text-[#0B1F3A] dark:text-slate-100">
+                                      <p className="truncate font-bold text-brand dark:text-slate-100">
                                         {c.title}{" "}
-                                        <span className="font-mono text-[10px] font-normal text-slate-500">
+                                        <span className="font-mono text-[11px] font-normal text-slate-500">
                                           ({c.courseCode})
                                         </span>
                                       </p>
-                                      <p className="mt-0.5 text-[11px] text-slate-500">
+                                      <p className="mt-0.5 text-xs text-slate-500">
                                         {schCount} matching scholarship
                                         {schCount === 1 ? "" : "s"} (+ Merit Seat
                                         option)
                                       </p>
                                     </div>
-                                    <span className="shrink-0 text-[11px] font-semibold text-blue-700">
+                                    <span className="shrink-0 text-xs font-semibold text-blue-700">
                                       View Scholarships →
                                     </span>
                                   </button>
@@ -2469,18 +2469,18 @@ export function StudentOnboardingForm() {
                                 className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-900/50"
                               >
                                 <div className="min-w-0">
-                                  <p className="truncate font-bold text-[#0B1F3A] dark:text-slate-100">
+                                  <p className="truncate font-bold text-brand dark:text-slate-100">
                                     {g.name}{" "}
-                                    <span className="font-mono text-[10px] font-normal text-slate-500">
+                                    <span className="font-mono text-[11px] font-normal text-slate-500">
                                       ({g.code})
                                     </span>
                                   </p>
-                                  <p className="mt-0.5 text-[11px] text-slate-500">
+                                  <p className="mt-0.5 text-xs text-slate-500">
                                     Offered by {g.instituteCount} institute
                                     {g.instituteCount === 1 ? "" : "s"}
                                   </p>
                                 </div>
-                                <span className="shrink-0 text-[11px] font-semibold text-blue-700">
+                                <span className="shrink-0 text-xs font-semibold text-blue-700">
                                   View Institutes →
                                 </span>
                               </button>
@@ -2514,19 +2514,19 @@ export function StudentOnboardingForm() {
                                     className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-900/50"
                                   >
                                     <div className="min-w-0">
-                                      <p className="truncate font-bold text-[#0B1F3A] dark:text-slate-100">
+                                      <p className="truncate font-bold text-brand dark:text-slate-100">
                                         {r.instituteName}{" "}
-                                        <span className="font-mono text-[10px] font-normal text-slate-500">
+                                        <span className="font-mono text-[11px] font-normal text-slate-500">
                                           ({r.instituteCode})
                                         </span>
                                       </p>
-                                      <p className="mt-0.5 text-[11px] text-slate-500">
+                                      <p className="mt-0.5 text-xs text-slate-500">
                                         {r.title} ({r.courseCode}) · {schCount}{" "}
                                         matching scholarship
                                         {schCount === 1 ? "" : "s"}
                                       </p>
                                     </div>
-                                    <span className="shrink-0 text-[11px] font-semibold text-blue-700">
+                                    <span className="shrink-0 text-xs font-semibold text-blue-700">
                                       View Scholarships →
                                     </span>
                                   </button>
@@ -2542,10 +2542,10 @@ export function StudentOnboardingForm() {
                         selectedCourseRow && (
                           <>
                             <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs dark:border-blue-900/60 dark:bg-blue-950/40">
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+                              <p className="text-[11px] font-bold text-blue-700 dark:text-blue-300">
                                 Selected Combination
                               </p>
-                              <p className="mt-0.5 font-bold text-[#0B1F3A] dark:text-slate-100">
+                              <p className="mt-0.5 font-bold text-brand dark:text-slate-100">
                                 {selectedCourseRow.instituteName} (
                                 {selectedCourseRow.instituteCode}) —{" "}
                                 {selectedCourseRow.title} (
@@ -2565,14 +2565,14 @@ export function StudentOnboardingForm() {
                                 >
                                   <div className="min-w-0">
                                     <div className="flex flex-wrap items-center gap-2">
-                                      <span className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                                      <span className="font-bold text-brand dark:text-slate-100">
                                         {sch.title}
                                       </span>
-                                      <span className="rounded-full bg-[#0B1F3A] px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                                      <span className="rounded-sm bg-brand px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300">
                                         {sch.percentage}% Coverage
                                       </span>
                                     </div>
-                                    <p className="mt-0.5 text-[11px] text-slate-500">
+                                    <p className="mt-0.5 text-xs text-slate-500">
                                       Adds {selectedCourseRow.instituteName} +{" "}
                                       {selectedCourseRow.title} + {sch.title}
                                     </p>
@@ -2585,10 +2585,10 @@ export function StudentOnboardingForm() {
                                         sch,
                                       )
                                     }
-                                    className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                                    className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                                       added
                                         ? "border border-emerald-300 bg-emerald-50 text-emerald-800"
-                                        : "bg-[#0B1F3A] text-white hover:bg-[#14325c]"
+                                        : "bg-brand text-white hover:bg-brand-hover"
                                     }`}
                                   >
                                     {added ? "Added ✓" : "Add to List"}
@@ -2606,10 +2606,10 @@ export function StudentOnboardingForm() {
                               return (
                                 <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
                                   <div className="min-w-0">
-                                    <p className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                                    <p className="font-bold text-brand dark:text-slate-100">
                                       Merit Seat (No Scholarship)
                                     </p>
-                                    <p className="mt-0.5 text-[11px] text-slate-500">
+                                    <p className="mt-0.5 text-xs text-slate-500">
                                       Apply for {selectedCourseRow.title} at{" "}
                                       {selectedCourseRow.instituteName} without
                                       a scholarship scheme.
@@ -2623,10 +2623,10 @@ export function StudentOnboardingForm() {
                                         null,
                                       )
                                     }
-                                    className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                                    className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                                       meritAdded
                                         ? "border border-emerald-300 bg-emerald-50 text-emerald-800"
-                                        : "bg-[#0B1F3A] text-white hover:bg-[#14325c]"
+                                        : "bg-brand text-white hover:bg-brand-hover"
                                     }`}
                                   >
                                     {meritAdded ? "Added ✓" : "Add to List"}
@@ -2661,19 +2661,19 @@ export function StudentOnboardingForm() {
                                   >
                                     <div className="min-w-0">
                                       <div className="flex flex-wrap items-center gap-2">
-                                        <span className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                                        <span className="font-bold text-brand dark:text-slate-100">
                                           {sch.title}
                                         </span>
-                                        <span className="rounded-full bg-[#0B1F3A] px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                                        <span className="rounded-sm bg-brand px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300">
                                           {sch.percentage}% Coverage
                                         </span>
                                       </div>
-                                      <p className="mt-0.5 text-[11px] text-slate-500">
+                                      <p className="mt-0.5 text-xs text-slate-500">
                                         {pairCount} eligible Course + Institute
                                         combination{pairCount === 1 ? "" : "s"}
                                       </p>
                                     </div>
-                                    <span className="shrink-0 text-[11px] font-semibold text-blue-700">
+                                    <span className="shrink-0 text-xs font-semibold text-blue-700">
                                       View Courses &amp; Institutes →
                                     </span>
                                   </button>
@@ -2703,13 +2703,13 @@ export function StudentOnboardingForm() {
                                     className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 dark:border-slate-800 dark:bg-slate-900/50"
                                   >
                                     <div className="min-w-0">
-                                      <p className="truncate font-bold text-[#0B1F3A] dark:text-slate-100">
+                                      <p className="truncate font-bold text-brand dark:text-slate-100">
                                         {c.title}{" "}
-                                        <span className="font-mono text-[10px] font-normal text-slate-500">
+                                        <span className="font-mono text-[11px] font-normal text-slate-500">
                                           ({c.courseCode})
                                         </span>
                                       </p>
-                                      <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                                         {c.instituteName} ({c.instituteCode}) ·{" "}
                                         <span className="font-semibold text-amber-800 dark:text-amber-300">
                                           {selectedScholarship.title} (
@@ -2725,10 +2725,10 @@ export function StudentOnboardingForm() {
                                           selectedScholarship,
                                         )
                                       }
-                                      className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                                      className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                                         added
                                           ? "border border-emerald-300 bg-emerald-50 text-emerald-800"
-                                          : "bg-[#0B1F3A] text-white hover:bg-[#14325c]"
+                                          : "bg-brand text-white hover:bg-brand-hover"
                                       }`}
                                     >
                                       {added ? "Added ✓" : "Add to List"}
@@ -2755,9 +2755,9 @@ export function StudentOnboardingForm() {
                 </div>
 
                 {/* My Application List */}
-                <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+                <div className="flex flex-col ui-section p-6">
                   <div className="border-b border-slate-100 pb-3">
-                    <h3 className="text-base font-bold text-[#0B1F3A]">
+                    <h3 className="text-base font-bold text-brand">
                       My Application List ({draftMappings.length})
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -2765,7 +2765,7 @@ export function StudentOnboardingForm() {
                       to submit.
                     </p>
                     {profile.appliedPreferences?.appliedAt && (
-                      <p className="mt-1.5 text-[11px] font-semibold text-emerald-700">
+                      <p className="mt-1.5 text-xs font-semibold text-emerald-700">
                         Last applied:{" "}
                         {new Date(
                           profile.appliedPreferences.appliedAt,
@@ -2793,19 +2793,19 @@ export function StudentOnboardingForm() {
                           className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
                         >
                           <div className="min-w-0 space-y-1">
-                            <p className="truncate font-bold text-[#0B1F3A]">
+                            <p className="truncate font-bold text-brand">
                               {m.instituteName}{" "}
-                              <span className="font-mono text-[10px] font-normal text-slate-500">
+                              <span className="font-mono text-[11px] font-normal text-slate-500">
                                 ({m.instituteCode})
                               </span>
                             </p>
                             <p className="truncate font-semibold text-blue-800">
                               {m.courseTitle}{" "}
-                              <span className="font-mono text-[10px] text-slate-500">
+                              <span className="font-mono text-[11px] text-slate-500">
                                 ({m.courseCode})
                               </span>
                             </p>
-                            <span className="inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                            <span className="inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
                               {m.scholarshipTitle
                                 ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
                                 : "Merit Seat (No Scholarship)"}
@@ -2838,7 +2838,7 @@ export function StudentOnboardingForm() {
                     type="button"
                     disabled={savingPreferences || draftMappings.length === 0}
                     onClick={handleApplyPreferences}
-                    className="mt-6 w-full rounded-xl bg-[#0B1F3A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                    className="mt-6 w-full rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
                   >
                     {savingPreferences
                       ? "Submitting..."
@@ -2863,8 +2863,8 @@ export function StudentOnboardingForm() {
                 applicationStatus === "ACCEPTED";
               return (
               <div className="space-y-6">
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-                  <h3 className="text-base font-bold text-[#0B1F3A]">
+                <div className="ui-section p-6">
+                  <h3 className="text-base font-bold text-brand">
                     Edit Profile — Courses of Interest, Certifications &amp;
                     Extracurriculars
                   </h3>
@@ -2877,7 +2877,7 @@ export function StudentOnboardingForm() {
 
                   {isProfileFrozen && (
                     <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-                      <p className="font-bold uppercase tracking-wider text-amber-800">
+                      <p className="font-bold text-amber-800">
                         Profile Frozen · Already Referred
                       </p>
                       <p className="mt-1 leading-relaxed">
@@ -2898,15 +2898,15 @@ export function StudentOnboardingForm() {
                   <div className="mt-5 space-y-3 border-t border-slate-100 pt-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A]">
+                        <h4 className="text-xs font-bold text-brand">
                           Courses of Interest (Required · 1 to 5)
                         </h4>
-                        <p className="mt-0.5 text-[11px] text-slate-500">
+                        <p className="mt-0.5 text-xs text-slate-500">
                           A2A officers use these courses to match you with
                           eligible institutes and scholarships.
                         </p>
                       </div>
-                      <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
+                      <span className="rounded-sm border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-800">
                         {interestedCourses.length} / 5 selected
                       </span>
                     </div>
@@ -2916,7 +2916,7 @@ export function StudentOnboardingForm() {
                         {interestedCourses.map((c) => (
                           <span
                             key={`ep-sel-${c.masterCourseId}`}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A] px-3 py-1 text-[11px] font-semibold text-white"
+                            className="inline-flex items-center gap-1.5 rounded-sm bg-brand px-3 py-1 text-xs font-semibold text-white"
                           >
                             {c.title}
                             {!isProfileFrozen && (
@@ -2973,7 +2973,7 @@ export function StudentOnboardingForm() {
                               key={`ep-mc-${mc.id}`}
                               className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${
                                 selected
-                                  ? "border-[#0B1F3A] bg-blue-50/80 text-[#0B1F3A]"
+                                  ? "border-brand bg-blue-50/80 text-brand"
                                   : disabled
                                     ? "cursor-not-allowed border-slate-200 bg-slate-100/70 text-slate-400"
                                     : "cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-blue-300"
@@ -3003,13 +3003,13 @@ export function StudentOnboardingForm() {
                                   });
                                   setExtrasError(null);
                                 }}
-                                className="mt-0.5 accent-[#0B1F3A]"
+                                className="mt-0.5 accent-brand"
                               />
                               <span className="min-w-0 flex-1">
                                 <span className="block font-semibold leading-snug">
                                   {mc.name}
                                 </span>
-                                <span className="font-mono text-[10px] text-slate-500">
+                                <span className="font-mono text-[11px] text-slate-500">
                                   {mc.code} · {mc.level}
                                 </span>
                               </span>
@@ -3021,7 +3021,7 @@ export function StudentOnboardingForm() {
 
                   {/* Certifications */}
                   <div className="mt-6 space-y-3 border-t border-slate-100 pt-5">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                    <h4 className="text-xs font-bold text-amber-700">
                       Certifications ({certifications.length})
                     </h4>
 
@@ -3033,10 +3033,10 @@ export function StudentOnboardingForm() {
                             className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
                           >
                             <div>
-                              <p className="font-bold text-[#0B1F3A]">
+                              <p className="font-bold text-brand">
                                 {cert.title}
                               </p>
-                              <p className="text-[11px] text-slate-600">
+                              <p className="text-xs text-slate-600">
                                 {cert.issuer}
                                 {cert.year ? ` · ${cert.year}` : ""}
                                 {cert.document?.name
@@ -3058,7 +3058,7 @@ export function StudentOnboardingForm() {
                                       ),
                                   })
                                 }
-                                className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                                className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
                               >
                                 Remove
                               </button>
@@ -3069,7 +3069,7 @@ export function StudentOnboardingForm() {
                     )}
 
                     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      <p className="text-xs font-bold text-slate-600">
                         Add Certification
                       </p>
                       <div className="grid gap-3 sm:grid-cols-3">
@@ -3108,17 +3108,17 @@ export function StudentOnboardingForm() {
                             className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50"
                           />
                           {uploadingCert && (
-                            <p className="mt-1 text-[11px] text-blue-700">
+                            <p className="mt-1 text-xs text-blue-700">
                               Uploading certificate...
                             </p>
                           )}
                           {certUploadError && (
-                            <p className="mt-1 text-[11px] font-medium text-red-600">
+                            <p className="mt-1 text-xs font-medium text-red-600">
                               {certUploadError}
                             </p>
                           )}
                           {newCertDoc && (
-                            <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                            <p className="mt-1 text-xs font-semibold text-emerald-700">
                               Attached: {newCertDoc.name}
                             </p>
                           )}
@@ -3127,7 +3127,7 @@ export function StudentOnboardingForm() {
                           type="button"
                           disabled={isProfileFrozen || uploadingCert}
                           onClick={handleAddCertification}
-                          className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-100 disabled:opacity-50"
+                          className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-brand hover:bg-slate-100 disabled:opacity-50"
                         >
                           + Add Certification
                         </button>
@@ -3137,7 +3137,7 @@ export function StudentOnboardingForm() {
 
                   {/* Extracurriculars */}
                   <div className="mt-6 space-y-3 border-t border-slate-100 pt-5">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-blue-700">
+                    <h4 className="text-xs font-bold text-blue-700">
                       Extracurricular Activities ({extracurriculars.length})
                     </h4>
 
@@ -3149,11 +3149,11 @@ export function StudentOnboardingForm() {
                             className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
                           >
                             <div>
-                              <p className="font-bold text-[#0B1F3A]">
+                              <p className="font-bold text-brand">
                                 {ext.activity}
                               </p>
                               {(ext.roleOrAchievement || ext.year) && (
-                                <p className="text-[11px] text-slate-600">
+                                <p className="text-xs text-slate-600">
                                   {[ext.roleOrAchievement, ext.year]
                                     .filter(Boolean)
                                     .join(" · ")}
@@ -3174,7 +3174,7 @@ export function StudentOnboardingForm() {
                                       ),
                                   })
                                 }
-                                className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                                className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
                               >
                                 Remove
                               </button>
@@ -3185,7 +3185,7 @@ export function StudentOnboardingForm() {
                     )}
 
                     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      <p className="text-xs font-bold text-slate-600">
                         Add Extracurricular Activity
                       </p>
                       <div className="grid gap-3 sm:grid-cols-3">
@@ -3218,7 +3218,7 @@ export function StudentOnboardingForm() {
                             type="button"
                             disabled={isProfileFrozen}
                             onClick={handleAddExtracurricular}
-                            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-100 disabled:opacity-50"
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-brand hover:bg-slate-100 disabled:opacity-50"
                           >
                             + Add
                           </button>
@@ -3232,7 +3232,7 @@ export function StudentOnboardingForm() {
                       type="button"
                       disabled={isProfileFrozen || savingExtras || uploadingCert}
                       onClick={handleSaveProfileExtras}
-                      className="rounded-xl bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+                      className="rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
                     >
                       {isProfileFrozen
                         ? "Profile Frozen"
@@ -3287,7 +3287,7 @@ export function StudentOnboardingForm() {
                     {pagedHistoryEntries.map((entry, idx) => (
                         <div key={`${entry.appliedAt}-${idx}`} className="space-y-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-slate-200">
+                            <span className="text-xs font-bold text-brand dark:text-slate-200">
                               {idx === 0 && historyPagination.page === 1
                                 ? "Latest Applied Preferences"
                                 : `Submission #${Math.max(
@@ -3407,7 +3407,7 @@ export function StudentOnboardingForm() {
                     <DataListShell key={group.instituteId}>
                       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <h4 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
+                          <h4 className="text-base font-bold text-brand dark:text-slate-100">
                             {group.instituteName}
                           </h4>
                           <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
@@ -3511,7 +3511,7 @@ export function StudentOnboardingForm() {
                                         rejectingReferralId === ref.id
                                       }
                                       onClick={() => handleAcceptOffer(ref.id)}
-                                      className="rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                                      className="rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                                     >
                                       {acceptingReferralId === ref.id
                                         ? "Accepting..."
@@ -3568,11 +3568,11 @@ export function StudentOnboardingForm() {
       <form
         noValidate
         onSubmit={handleSubmit}
-        className="space-y-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-8"
+        className="space-y-6 ui-section p-4 sm:p-8"
       >
       <div className="border-b border-slate-100 pb-4">
         <span
-          className={`rounded-md px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ${
+          className={`rounded-md px-2.5 py-1 text-xs font-bold ${
             profile?.reviewRequired
               ? "bg-amber-100 text-amber-900"
               : "bg-blue-50 text-blue-800"
@@ -3582,7 +3582,7 @@ export function StudentOnboardingForm() {
             ? "Re-Application Required"
             : "Student Sign-Up Registration Form"}
         </span>
-        <h2 className="font-display mt-2 text-xl font-semibold text-[#0B1F3A]">
+        <h2 className="font-display mt-2 text-xl font-semibold text-brand">
           {profile?.reviewRequired
             ? "Re-Submit Personal & Academic Details"
             : "Complete Personal & Academic Details"}
@@ -3596,7 +3596,7 @@ export function StudentOnboardingForm() {
 
       {profile?.reviewRequired && profile.reviewComment && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-xs text-amber-950">
-          <p className="font-bold uppercase tracking-wider text-amber-800">
+          <p className="font-bold text-amber-800">
             Reviewer Comment for Re-Application
           </p>
           <p className="mt-1.5 whitespace-pre-line leading-relaxed">
@@ -3607,7 +3607,7 @@ export function StudentOnboardingForm() {
 
       {/* Section 1: Personal */}
       <div className="space-y-4">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-[#0B1F3A]">
+        <h3 className="text-sm font-bold text-brand">
           1. Personal Information
         </h3>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -3632,7 +3632,7 @@ export function StudentOnboardingForm() {
               }`}
             />
             {fieldErrors.fullName && (
-              <p className="mt-1 text-[11px] font-medium text-red-600">
+              <p className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.fullName}
               </p>
             )}
@@ -3657,7 +3657,7 @@ export function StudentOnboardingForm() {
               }`}
             />
             {fieldErrors.dateOfBirth && (
-              <p className="mt-1 text-[11px] font-medium text-red-600">
+              <p className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.dateOfBirth}
               </p>
             )}
@@ -3692,7 +3692,7 @@ export function StudentOnboardingForm() {
               ))}
             </select>
             {fieldErrors.nationality && (
-              <p className="mt-1 text-[11px] font-medium text-red-600">
+              <p className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.nationality}
               </p>
             )}
@@ -3718,7 +3718,7 @@ export function StudentOnboardingForm() {
               }`}
             />
             {fieldErrors.passportNo && (
-              <p className="mt-1 text-[11px] font-medium text-red-600">
+              <p className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.passportNo}
               </p>
             )}
@@ -3758,7 +3758,7 @@ export function StudentOnboardingForm() {
               />
             </div>
             {fieldErrors.phone ? (
-              <p className="mt-1 text-[11px] font-medium text-red-600">
+              <p className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.phone}
               </p>
             ) : (
@@ -3770,7 +3770,7 @@ export function StudentOnboardingForm() {
                     ? `${rule.minDigits} digits`
                     : `${rule.minDigits}–${rule.maxDigits} digits`;
                 return (
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500">
                     Country code{" "}
                     <strong className="text-slate-700">{phoneDialCode}</strong>{" "}
                     auto-applied for {nationality} ({digitLabel}, e.g.{" "}
@@ -3805,7 +3805,7 @@ export function StudentOnboardingForm() {
                   className="h-16 w-16 shrink-0 rounded-full border border-slate-300 object-cover shadow-2xs"
                 />
               ) : (
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[10px] font-semibold text-slate-400">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[11px] font-semibold text-slate-400">
                   No Photo
                 </div>
               )}
@@ -3818,12 +3818,12 @@ export function StudentOnboardingForm() {
                   className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3.5 file:py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
                 />
                 {uploadingPhoto && (
-                  <p className="text-[11px] font-medium text-blue-700">
+                  <p className="text-xs font-medium text-blue-700">
                     Uploading photo...
                   </p>
                 )}
                 {studentPhotoUrl && !uploadingPhoto && (
-                  <div className="flex items-center gap-3 text-[11px]">
+                  <div className="flex items-center gap-3 text-xs">
                     <span className="font-semibold text-emerald-700">
                       Photo uploaded
                     </span>
@@ -3850,7 +3850,7 @@ export function StudentOnboardingForm() {
               </div>
             </div>
             {fieldErrors.photoUrl && (
-              <p className="mt-1 text-[11px] font-medium text-red-600">
+              <p className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.photoUrl}
               </p>
             )}
@@ -3862,14 +3862,14 @@ export function StudentOnboardingForm() {
       <div className="space-y-4 border-t border-slate-200 pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[#0B1F3A]">
+            <h3 className="text-sm font-bold text-brand">
               2. Secondary School Information
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
               Required academic record from your high school / secondary board.
             </p>
           </div>
-          <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-800 border border-blue-200">
+          <span className="rounded-sm bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold uppercase text-blue-800 border border-blue-200">
             Default Qualification
           </span>
         </div>
@@ -3971,7 +3971,7 @@ export function StudentOnboardingForm() {
               }`}
             />
             {secOverallScoreError && (
-              <p className="mt-1 text-[11px] font-medium text-red-600">
+              <p className="mt-1 text-xs font-medium text-red-600">
                 {secOverallScoreError}
               </p>
             )}
@@ -3981,10 +3981,10 @@ export function StudentOnboardingForm() {
         {/* Secondary School Subject Scoring Config (applies once to all subjects) */}
         <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-4">
           <div>
-            <p className="text-xs font-bold text-[#0B1F3A]">
+            <p className="text-xs font-bold text-brand">
               Subject Scoring Format (applies to all secondary subjects)
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-600">
+            <p className="mt-0.5 text-xs text-slate-600">
               Choose whether your subjects use a numeric Score, a Grade, or both,
               and set the highest value possible once.
             </p>
@@ -4015,7 +4015,7 @@ export function StudentOnboardingForm() {
             <div className="grid gap-3 pt-1 sm:grid-cols-2">
               {secUseSubjectScore && (
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-slate-700">
                     Highest Score Possible
                   </label>
                   <div className="mt-1 flex items-center gap-2">
@@ -4062,7 +4062,7 @@ export function StudentOnboardingForm() {
                             setSecSubjectScoreErrorByIdx({});
                           }
                         }}
-                        className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                        className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                           secMaxSubjectScore === preset
                             ? "border-blue-600 bg-blue-600 text-white"
                             : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
@@ -4077,7 +4077,7 @@ export function StudentOnboardingForm() {
 
               {secUseSubjectGrade && (
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-slate-700">
                     Highest Grade Possible
                   </label>
                   <select
@@ -4134,7 +4134,7 @@ export function StudentOnboardingForm() {
           </div>
 
           {!secSubjectsReady && (
-            <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+            <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-500">
               Select Score and/or Grade above and set the highest value possible
               to unlock subject entry.
             </p>
@@ -4195,12 +4195,12 @@ export function StudentOnboardingForm() {
                         placeholder="Score"
                         className="w-24 px-2.5 py-2 text-xs focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
                       />
-                      <span className="border-l border-slate-200 bg-slate-100 px-2 py-2 text-[11px] font-semibold text-slate-600">
+                      <span className="border-l border-slate-200 bg-slate-100 px-2 py-2 text-xs font-semibold text-slate-600">
                         / {secMaxSubjectScore || "?"}
                       </span>
                     </div>
                     {secSubjectScoreErrorByIdx[idx] && (
-                      <span className="mt-0.5 text-[10px] font-medium text-red-600">
+                      <span className="mt-0.5 text-[11px] font-medium text-red-600">
                         Cannot exceed {secMaxSubjectScore}
                       </span>
                     )}
@@ -4269,7 +4269,7 @@ export function StudentOnboardingForm() {
             </p>
           )}
           {secTranscriptError && (
-            <p className="mt-1 text-[11px] font-medium text-red-600">
+            <p className="mt-1 text-xs font-medium text-red-600">
               {secTranscriptError}
             </p>
           )}
@@ -4286,7 +4286,7 @@ export function StudentOnboardingForm() {
       <div className="space-y-4 border-t border-slate-200 pt-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[#0B1F3A]">
+            <h3 className="text-sm font-bold text-brand">
               3. Graduation Academic Information (Optional)
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -4437,7 +4437,7 @@ export function StudentOnboardingForm() {
                   }`}
                 />
                 {gradOverallScoreError && (
-                  <p className="mt-1 text-[11px] font-medium text-red-600">
+                  <p className="mt-1 text-xs font-medium text-red-600">
                     {gradOverallScoreError}
                   </p>
                 )}
@@ -4447,10 +4447,10 @@ export function StudentOnboardingForm() {
             {/* Graduation Subject Scoring Config (applies once to all subjects) */}
             <div className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
               <div>
-                <p className="text-xs font-bold text-[#0B1F3A]">
+                <p className="text-xs font-bold text-brand">
                   Subject Scoring Format (applies to all graduation subjects)
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-600">
+                <p className="mt-0.5 text-xs text-slate-600">
                   Choose whether your subjects use a numeric Score, a Grade, or
                   both, and set the highest value possible once.
                 </p>
@@ -4481,7 +4481,7 @@ export function StudentOnboardingForm() {
                 <div className="grid gap-3 pt-1 sm:grid-cols-2">
                   {gradUseSubjectScore && (
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700">
+                      <label className="block text-xs font-semibold text-slate-700">
                         Highest Score Possible
                       </label>
                       <input
@@ -4526,7 +4526,7 @@ export function StudentOnboardingForm() {
                                 setGradSubjectScoreErrorByIdx({});
                               }
                             }}
-                            className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                            className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                               gradMaxSubjectScore === preset
                                 ? "border-blue-600 bg-blue-600 text-white"
                                 : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
@@ -4541,7 +4541,7 @@ export function StudentOnboardingForm() {
 
                   {gradUseSubjectGrade && (
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700">
+                      <label className="block text-xs font-semibold text-slate-700">
                         Highest Grade Possible
                       </label>
                       <select
@@ -4598,7 +4598,7 @@ export function StudentOnboardingForm() {
               </div>
 
               {!gradSubjectsReady && (
-                <p className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-500">
+                <p className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-xs text-slate-500">
                   Select Score and/or Grade above and set the highest value
                   possible to unlock subject entry.
                 </p>
@@ -4674,12 +4674,12 @@ export function StudentOnboardingForm() {
                             placeholder="Score"
                             className="w-24 px-2.5 py-2 text-xs focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
                           />
-                          <span className="border-l border-slate-200 bg-slate-100 px-2 py-2 text-[11px] font-semibold text-slate-600">
+                          <span className="border-l border-slate-200 bg-slate-100 px-2 py-2 text-xs font-semibold text-slate-600">
                             / {gradMaxSubjectScore || "?"}
                           </span>
                         </div>
                         {gradSubjectScoreErrorByIdx[idx] && (
-                          <span className="mt-0.5 text-[10px] font-medium text-red-600">
+                          <span className="mt-0.5 text-[11px] font-medium text-red-600">
                             Cannot exceed {gradMaxSubjectScore}
                           </span>
                         )}
@@ -4755,7 +4755,7 @@ export function StudentOnboardingForm() {
                 </p>
               )}
               {gradTranscriptError && (
-                <p className="mt-1 text-[11px] font-medium text-red-600">
+                <p className="mt-1 text-xs font-medium text-red-600">
                   {gradTranscriptError}
                 </p>
               )}
@@ -4774,7 +4774,7 @@ export function StudentOnboardingForm() {
       <div className="space-y-3 border-t border-slate-100 pt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[#0B1F3A]">
+            <h3 className="text-sm font-bold text-brand">
               Courses of Interest (Required · 1 to 5)
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -4782,7 +4782,7 @@ export function StudentOnboardingForm() {
               match you to relevant institutes and scholarships.
             </p>
           </div>
-          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
+          <span className="rounded-sm border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-800">
             {interestedCourses.length} / 5 selected
           </span>
         </div>
@@ -4792,7 +4792,7 @@ export function StudentOnboardingForm() {
             {interestedCourses.map((c) => (
               <span
                 key={`sel-${c.masterCourseId}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A] px-3 py-1 text-[11px] font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-sm bg-brand px-3 py-1 text-xs font-semibold text-white"
               >
                 {c.title}
                 <button
@@ -4848,7 +4848,7 @@ export function StudentOnboardingForm() {
                   key={mc.id}
                   className={`flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${
                     selected
-                      ? "border-[#0B1F3A] bg-blue-50/80 text-[#0B1F3A]"
+                      ? "border-brand bg-blue-50/80 text-brand"
                       : disabled
                         ? "cursor-not-allowed border-slate-200 bg-slate-100/70 text-slate-400"
                         : "border-slate-200 bg-white text-slate-700 hover:border-blue-300"
@@ -4876,13 +4876,13 @@ export function StudentOnboardingForm() {
                       if (error) setError(null);
                       scheduleValidation("interestedCourses");
                     }}
-                    className="mt-0.5 accent-[#0B1F3A]"
+                    className="mt-0.5 accent-brand"
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold leading-snug">
                       {mc.name}
                     </span>
-                    <span className="font-mono text-[10px] text-slate-500">
+                    <span className="font-mono text-[11px] text-slate-500">
                       {mc.code} · {mc.level}
                     </span>
                   </span>
@@ -4891,7 +4891,7 @@ export function StudentOnboardingForm() {
             })}
         </div>
         {fieldErrors.interestedCourses && (
-          <p className="mt-1 text-[11px] font-medium text-red-600">
+          <p className="mt-1 text-xs font-medium text-red-600">
             {fieldErrors.interestedCourses}
           </p>
         )}
@@ -4900,7 +4900,7 @@ export function StudentOnboardingForm() {
       <button
         type="submit"
         disabled={submitting || uploadingSec || uploadingGrad}
-        className="rounded-lg bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50"
+        className="rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
       >
         {submitting
           ? profile?.reviewRequired

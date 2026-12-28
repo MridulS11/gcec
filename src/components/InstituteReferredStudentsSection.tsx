@@ -181,7 +181,7 @@ export function InstituteReferredStudentsSection({
 
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A]">
+        <p className="text-xs font-bold text-brand">
           Personal Information
         </p>
         <dl className="mt-2 space-y-1.5">
@@ -218,7 +218,7 @@ export function InstituteReferredStudentsSection({
     return (
       <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+          <p className="text-xs font-bold text-amber-700">
             Merit Credentials
           </p>
           {entries.length === 0 && certifications.length === 0 ? (
@@ -241,7 +241,7 @@ export function InstituteReferredStudentsSection({
 
         {certifications.length > 0 && (
           <div className="border-t border-slate-100 pt-2.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-bold text-slate-500">
               Certifications ({certifications.length})
             </p>
             <div className="mt-1.5 space-y-1.5">
@@ -251,10 +251,10 @@ export function InstituteReferredStudentsSection({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-100 bg-slate-50 px-2.5 py-1.5"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-[#0B1F3A]">
+                    <p className="truncate font-semibold text-brand">
                       {cert.title}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       {cert.issuer}
                       {cert.year ? ` · ${cert.year}` : ""}
                     </p>
@@ -270,7 +270,7 @@ export function InstituteReferredStudentsSection({
                           url: cert.document!.url,
                         })
                       }
-                      className="shrink-0 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-800 hover:bg-blue-100"
+                      className="shrink-0 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
                     >
                       View Certificate
                     </button>
@@ -283,7 +283,7 @@ export function InstituteReferredStudentsSection({
 
         {extracurriculars.length > 0 && (
           <div className="border-t border-slate-100 pt-2.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-bold text-slate-500">
               Extracurricular Activities ({extracurriculars.length})
             </p>
             <div className="mt-1.5 space-y-1">
@@ -295,7 +295,7 @@ export function InstituteReferredStudentsSection({
                   <span className="font-semibold text-slate-800">
                     {ext.activity}
                   </span>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-xs text-slate-500">
                     {[ext.roleOrAchievement, ext.year]
                       .filter(Boolean)
                       .join(" · ")}
@@ -365,7 +365,7 @@ export function InstituteReferredStudentsSection({
         {/* Secondary Education */}
         <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+            <p className="text-xs font-bold text-blue-700">
               Secondary Education
             </p>
             {edu.secondaryTranscriptUrl && (
@@ -385,7 +385,7 @@ export function InstituteReferredStudentsSection({
                     url: edu.secondaryTranscriptUrl,
                   })
                 }
-                className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
+                className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100"
               >
                 View Document
               </button>
@@ -436,7 +436,7 @@ export function InstituteReferredStudentsSection({
                   <button
                     type="button"
                     onClick={() => toggleSubjects(secKey)}
-                    className="flex w-full items-center justify-between text-left text-[11px] font-semibold text-slate-600 hover:text-[#0B1F3A]"
+                    className="flex w-full items-center justify-between text-left text-xs font-semibold text-slate-600 hover:text-brand"
                   >
                     <span>Subjects Studied ({secSubjects.length})</span>
                     <span>{secExpanded ? "▲ Hide" : "▼ Show"}</span>
@@ -446,7 +446,7 @@ export function InstituteReferredStudentsSection({
                       {secSubjects.map((subj) => (
                         <span
                           key={subj}
-                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700"
                         >
                           {subj}
                         </span>
@@ -462,7 +462,7 @@ export function InstituteReferredStudentsSection({
         {/* Graduation Education */}
         <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+            <p className="text-xs font-bold text-indigo-700">
               Graduation Education
             </p>
             {edu.graduationTranscriptUrl && (
@@ -482,7 +482,7 @@ export function InstituteReferredStudentsSection({
                     url: edu.graduationTranscriptUrl,
                   })
                 }
-                className="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100"
+                className="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
               >
                 View Document
               </button>
@@ -540,7 +540,7 @@ export function InstituteReferredStudentsSection({
                   <button
                     type="button"
                     onClick={() => toggleSubjects(gradKey)}
-                    className="flex w-full items-center justify-between text-left text-[11px] font-semibold text-slate-600 hover:text-[#0B1F3A]"
+                    className="flex w-full items-center justify-between text-left text-xs font-semibold text-slate-600 hover:text-brand"
                   >
                     <span>Subjects Studied ({gradSubjects.length})</span>
                     <span>{gradExpanded ? "▲ Hide" : "▼ Show"}</span>
@@ -550,7 +550,7 @@ export function InstituteReferredStudentsSection({
                       {gradSubjects.map((subj) => (
                         <span
                           key={subj}
-                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700"
                         >
                           {subj}
                         </span>
@@ -643,7 +643,7 @@ export function InstituteReferredStudentsSection({
                         {/* Applied Preferences */}
                         <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-700 dark:bg-slate-900">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                            <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
                               Applied Preferences (Institute · Course ·
                               Scholarship)
                             </p>
@@ -666,19 +666,19 @@ export function InstituteReferredStudentsSection({
                                   key={m.key}
                                   className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50"
                                 >
-                                  <p className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                                  <p className="font-bold text-brand dark:text-slate-100">
                                     {m.instituteName}{" "}
-                                    <span className="font-mono text-[10px] font-normal text-slate-500">
+                                    <span className="font-mono text-[11px] font-normal text-slate-500">
                                       ({m.instituteCode})
                                     </span>
                                   </p>
                                   <p className="mt-1 font-semibold text-blue-800 dark:text-blue-300">
                                     {m.courseTitle}{" "}
-                                    <span className="font-mono text-[10px] text-slate-500">
+                                    <span className="font-mono text-[11px] text-slate-500">
                                       ({m.courseCode})
                                     </span>
                                   </p>
-                                  <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                                  <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
                                     {m.scholarshipTitle
                                       ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
                                       : "Merit Seat (No Scholarship)"}
@@ -691,7 +691,7 @@ export function InstituteReferredStudentsSection({
                               {prefs?.courses?.map((c) => (
                                 <span
                                   key={c.key}
-                                  className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-900"
+                                  className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-900"
                                 >
                                   {c.title} ({c.code})
                                 </span>

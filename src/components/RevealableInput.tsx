@@ -192,7 +192,7 @@ export function RevealableInput({
         </button>
       </div>
       {error && (
-        <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
           {error}
         </p>
       )}

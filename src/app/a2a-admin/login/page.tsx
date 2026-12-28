@@ -129,7 +129,7 @@ export default function A2AAdminLoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ preset: "SUPER_ADMIN" }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.redirectTo) {
         router.push(data.redirectTo);
         router.refresh();
@@ -162,7 +162,7 @@ export default function A2AAdminLoginPage() {
           turnstileToken: token || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || "Failed to send OTP.";
         setFormError(msg);
@@ -220,7 +220,7 @@ export default function A2AAdminLoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ newPassword: password }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || "Failed to update password.";
         setFormError(msg);
@@ -268,7 +268,7 @@ export default function A2AAdminLoginPage() {
           turnstileToken: turnstileToken || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || "Failed to send OTP.";
         setFormError(msg);
@@ -294,12 +294,12 @@ export default function A2AAdminLoginPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 font-sans">
-      <header className="border-b border-slate-800 bg-[#0B1F3A]">
+      <header className="border-b border-slate-800 bg-brand">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3.5">
           <Link href="/" className="focus:outline-none">
             <GcecLogo variant="dark" portalEnd="Admin End" />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 [&_.theme-toggle]:border-white/25 [&_.theme-toggle]:text-white [&_.theme-toggle:hover]:bg-white/10 [&_.theme-toggle_svg]:text-amber-300">
             <ThemeToggle />
             <Link
               href="/"
@@ -311,13 +311,10 @@ export default function A2AAdminLoginPage() {
         </div>
       </header>
 
-      <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12">
+      <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12 lg:pl-[38%]">
         <AuthBackground dark />
-        <div className="relative z-10 w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/95 p-6 shadow-2xl backdrop-blur-xs sm:p-8">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-400">
-            Restricted Diplomatic &amp; HQ Access
-          </p>
-          <h1 className="font-display mt-1 text-2xl font-semibold text-white">
+        <div className="relative z-10 w-full max-w-md sm:px-4 lg:ml-8">
+                    <h1 className="font-display text-3xl font-semibold text-white">
             {mode === "LOGIN"
               ? "A2A Admin Login"
               : mode === "SIGNUP"
@@ -478,7 +475,7 @@ export default function A2AAdminLoginPage() {
                 disabled={
                   sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)
                 }
-                className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-blue-300 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-blue-200 disabled:opacity-50 transition-colors"
               >
                 {sendingOtp ? "Sending OTP..." : "Send Password Reset OTP"}
               </button>
@@ -540,7 +537,7 @@ export default function A2AAdminLoginPage() {
               <button
                 type="submit"
                 disabled={resettingPassword}
-                className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-blue-300 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-blue-200 disabled:opacity-50 transition-colors"
               >
                 {resettingPassword ? "Updating Password..." : "Update Password"}
               </button>
@@ -581,7 +578,7 @@ export default function A2AAdminLoginPage() {
                       }`}
                     />
                     {fieldErrors.fullName && (
-                      <p className="mt-1 text-[11px] font-medium text-red-400">
+                      <p className="mt-1 text-xs font-medium text-red-400">
                         {fieldErrors.fullName}
                       </p>
                     )}
@@ -638,7 +635,7 @@ export default function A2AAdminLoginPage() {
                   }`}
                 />
                 {fieldErrors.email && (
-                  <p className="mt-1 text-[11px] font-medium text-red-400">
+                  <p className="mt-1 text-xs font-medium text-red-400">
                     {fieldErrors.email}
                   </p>
                 )}
@@ -723,7 +720,7 @@ export default function A2AAdminLoginPage() {
               <button
                 type="submit"
                 disabled={sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)}
-                className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-blue-300 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-blue-200 disabled:opacity-50 transition-colors"
               >
                 {sendingOtp
                   ? "Sending OTP..."
@@ -784,7 +781,7 @@ export default function A2AAdminLoginPage() {
 
           {quickLoginEnabled && (
             <div className="mt-5 border-t border-slate-800 pt-4">
-              <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <p className="text-center text-xs font-semibold text-slate-500">
                 Quick Demo Login
               </p>
               <button

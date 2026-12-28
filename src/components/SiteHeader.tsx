@@ -12,22 +12,22 @@ export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 w-full bg-white/90 backdrop-blur-lg">
       {/* Main Navigation Bar */}
       <div className="border-b border-slate-200/90">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3.5 py-3 sm:gap-7 sm:px-6 sm:py-3.5">
-          <Link href="/" className="min-w-0 focus:outline-none">
+          <Link href="/" className="min-w-0 rounded-lg sm:shrink-0">
             <GcecLogo />
           </Link>
 
-          <div className="flex shrink-0 items-center gap-3 sm:gap-7">
+          <div className="flex shrink-0 items-center gap-3 xl:gap-7">
             <nav
               aria-label="Primary"
-              className="hidden items-center gap-7 text-sm font-semibold text-slate-700 lg:flex"
+              className="hidden items-center gap-5 text-sm font-semibold text-slate-700 lg:flex xl:gap-7"
             >
               <a
                 href="#scholarships"
-                className="hover:text-[#0B1F3A] transition-colors"
+                className="hover:text-brand transition-colors"
               >
                 Scholarships
               </a>
@@ -44,7 +44,7 @@ export function SiteHeader() {
                   onClick={() =>
                     setOpenMenu(openMenu === "PARTNERS" ? null : "PARTNERS")
                   }
-                  className="inline-flex items-center gap-1.5 py-1 hover:text-[#0B1F3A] transition-colors"
+                  className="inline-flex items-center gap-1.5 py-1 hover:text-brand transition-colors"
                 >
                   Partners
                   <svg
@@ -63,13 +63,13 @@ export function SiteHeader() {
                 </button>
                 {openMenu === "PARTNERS" && (
                   <div className="absolute left-0 top-full z-30 w-64 pt-2">
-                    <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10">
+                    <div className="ui-pop rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
                       <a
                         href="#scholarship-providers"
                         onClick={() => setOpenMenu(null)}
                         className="block rounded-lg px-3.5 py-2.5 hover:bg-slate-50 transition-colors"
                       >
-                        <p className="text-sm font-semibold text-[#0B1F3A]">
+                        <p className="text-sm font-semibold text-brand">
                           Scholarship Providers
                         </p>
                         <p className="mt-0.5 text-xs font-normal text-slate-500">
@@ -81,7 +81,7 @@ export function SiteHeader() {
                         onClick={() => setOpenMenu(null)}
                         className="block rounded-lg px-3.5 py-2.5 hover:bg-slate-50 transition-colors"
                       >
-                        <p className="text-sm font-semibold text-[#0B1F3A]">
+                        <p className="text-sm font-semibold text-brand">
                           Universities
                         </p>
                         <p className="mt-0.5 text-xs font-normal text-slate-500">
@@ -95,7 +95,7 @@ export function SiteHeader() {
 
               <a
                 href="#guidelines"
-                className="hover:text-[#0B1F3A] transition-colors"
+                className="hover:text-brand transition-colors"
               >
                 Guidelines
               </a>
@@ -112,7 +112,7 @@ export function SiteHeader() {
                   onClick={() =>
                     setOpenMenu(openMenu === "GRIEVANCES" ? null : "GRIEVANCES")
                   }
-                  className="inline-flex items-center gap-1.5 py-1 hover:text-[#0B1F3A] transition-colors"
+                  className="inline-flex items-center gap-1.5 py-1 hover:text-brand transition-colors"
                 >
                   Grievances
                   <svg
@@ -131,13 +131,13 @@ export function SiteHeader() {
                 </button>
                 {openMenu === "GRIEVANCES" && (
                   <div className="absolute left-0 top-full z-30 w-60 pt-2">
-                    <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10">
+                    <div className="ui-pop rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
                       <a
                         href="#grievances-student"
                         onClick={() => setOpenMenu(null)}
                         className="block rounded-lg px-3.5 py-2.5 hover:bg-slate-50 transition-colors"
                       >
-                        <p className="text-sm font-semibold text-[#0B1F3A]">
+                        <p className="text-sm font-semibold text-brand">
                           Student
                         </p>
                         <p className="mt-0.5 text-xs font-normal text-slate-500">
@@ -149,7 +149,7 @@ export function SiteHeader() {
                         onClick={() => setOpenMenu(null)}
                         className="block rounded-lg px-3.5 py-2.5 hover:bg-slate-50 transition-colors"
                       >
-                        <p className="text-sm font-semibold text-[#0B1F3A]">
+                        <p className="text-sm font-semibold text-brand">
                           University
                         </p>
                         <p className="mt-0.5 text-xs font-normal text-slate-500">
@@ -163,16 +163,16 @@ export function SiteHeader() {
             </nav>
 
             <div className="hidden items-center gap-2.5 sm:flex">
-              <ThemeToggle />
+              <ThemeToggle compact />
               <Link
                 href="/login"
-                className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#14325c] transition-colors"
+                className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
               >
                 Sign Up / Login
               </Link>
               <Link
                 href="/a2a-admin/login"
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-amber-500/60 hover:bg-amber-50/40 hover:text-[#0B1F3A] transition-colors"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-amber-500/60 hover:bg-amber-50/40 hover:text-brand transition-colors"
               >
                 A2A Login
               </Link>
@@ -209,7 +209,7 @@ export function SiteHeader() {
 
         {/* Mobile Drawer */}
         {mobileOpen && (
-          <div className="border-t border-slate-200 bg-white px-6 py-4 lg:hidden">
+          <div className="ui-pop border-t border-slate-200 bg-white px-6 py-4 lg:hidden">
             <div className="space-y-3 text-sm font-semibold text-slate-800">
               <a
                 href="#scholarships"
@@ -218,8 +218,8 @@ export function SiteHeader() {
               >
                 Scholarships
               </a>
-              <div className="space-y-1.5 border-l-2 border-amber-500 pl-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              <div className="space-y-1.5 pl-4">
+                <p className="text-xs font-bold text-slate-400">
                   Partners
                 </p>
                 <a
@@ -244,8 +244,8 @@ export function SiteHeader() {
               >
                 Guidelines
               </a>
-              <div className="space-y-1.5 border-l-2 border-amber-500 pl-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              <div className="space-y-1.5 pl-4">
+                <p className="text-xs font-bold text-slate-400">
                   Grievances
                 </p>
                 <a
@@ -266,7 +266,7 @@ export function SiteHeader() {
               <div className="flex flex-wrap gap-2.5 pt-3 sm:hidden">
                 <Link
                   href="/login"
-                  className="flex-1 rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-center text-sm font-semibold text-white"
+                  className="flex-1 rounded-lg bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white"
                 >
                   Sign Up / Login
                 </Link>

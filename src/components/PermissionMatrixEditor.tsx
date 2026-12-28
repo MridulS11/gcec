@@ -117,7 +117,7 @@ export function PermissionMatrixEditor({
   return (
     <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
       <div>
-        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+        <label className="block text-xs font-bold text-slate-600">
           Access Level
         </label>
         <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
@@ -126,13 +126,13 @@ export function PermissionMatrixEditor({
             onClick={() => onAccessLevelChange("VC_REGISTRAR")}
             className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
               accessLevel === "VC_REGISTRAR"
-                ? "border-[#0B1F3A] bg-[#0B1F3A] text-white"
+                ? "border-brand bg-brand text-white"
                 : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
             <p className="font-bold">Vice-Chancellor / Registrar Office</p>
             <p
-              className={`mt-0.5 text-[11px] ${
+              className={`mt-0.5 text-xs ${
                 accessLevel === "VC_REGISTRAR"
                   ? "text-amber-300"
                   : "text-slate-500"
@@ -146,13 +146,13 @@ export function PermissionMatrixEditor({
             onClick={() => onAccessLevelChange("CUSTOM")}
             className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
               accessLevel === "CUSTOM"
-                ? "border-[#0B1F3A] bg-[#0B1F3A] text-white"
+                ? "border-brand bg-brand text-white"
                 : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
             <p className="font-bold">Custom / Granular Access</p>
             <p
-              className={`mt-0.5 text-[11px] ${
+              className={`mt-0.5 text-xs ${
                 accessLevel === "CUSTOM" ? "text-amber-300" : "text-slate-500"
               }`}
             >
@@ -165,7 +165,7 @@ export function PermissionMatrixEditor({
       {accessLevel === "CUSTOM" && (
         <>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+            <p className="text-xs font-bold text-slate-600">
               Section Permissions
             </p>
             <div className="mt-2 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
@@ -176,7 +176,7 @@ export function PermissionMatrixEditor({
                 >
                   <div>
                     <p className="font-semibold text-slate-800">{sec.label}</p>
-                    <p className="text-[11px] text-slate-500">{sec.desc}</p>
+                    <p className="text-xs text-slate-500">{sec.desc}</p>
                   </div>
                   <div className="flex items-center gap-4">
                     <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
@@ -186,7 +186,7 @@ export function PermissionMatrixEditor({
                         onChange={(e) =>
                           togglePerm(sec.key, "view", e.target.checked)
                         }
-                        className="accent-[#0B1F3A]"
+                        className="accent-brand"
                       />
                       View
                     </label>
@@ -198,7 +198,7 @@ export function PermissionMatrixEditor({
                           onChange={(e) =>
                             togglePerm(sec.key, "manage", e.target.checked)
                           }
-                          className="accent-[#0B1F3A]"
+                          className="accent-brand"
                         />
                         Manage
                       </label>
@@ -211,20 +211,20 @@ export function PermissionMatrixEditor({
 
           <div>
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              <p className="text-xs font-bold text-slate-600">
                 Department &amp; Sub-Department Scope
               </p>
               {scopedDepartmentIds.length > 0 && (
                 <button
                   type="button"
                   onClick={() => onScopedDepartmentIdsChange([])}
-                  className="text-[11px] font-semibold text-blue-700 hover:underline"
+                  className="text-xs font-semibold text-blue-700 hover:underline"
                 >
                   Reset to All Departments
                 </button>
               )}
             </div>
-            <p className="mt-0.5 text-[11px] text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500">
               Leave unchecked for access across all departments, or select
               specific departments/sub-departments.
             </p>
@@ -243,7 +243,7 @@ export function PermissionMatrixEditor({
                           type="checkbox"
                           checked={scopedDepartmentIds.includes(parent.id)}
                           onChange={() => toggleDeptScope(parent.id)}
-                          className="accent-[#0B1F3A]"
+                          className="accent-brand"
                         />
                         <span>
                           {parent.name} ({parent.code})
@@ -260,7 +260,7 @@ export function PermissionMatrixEditor({
                                 type="checkbox"
                                 checked={scopedDepartmentIds.includes(sub.id)}
                                 onChange={() => toggleDeptScope(sub.id)}
-                                className="accent-[#0B1F3A]"
+                                className="accent-brand"
                               />
                               <span>
                                 {sub.name} ({sub.code})

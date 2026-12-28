@@ -186,7 +186,7 @@ const STATUS_BADGE: Record<
   },
   ACCEPTED: {
     label: "Accepted",
-    style: "bg-[#0B1F3A] text-amber-300 border-[#0B1F3A]",
+    style: "bg-brand text-amber-300 border-brand",
   },
 };
 
@@ -306,7 +306,7 @@ export function AdminStudentsClient({
 
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-3.5">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A]">
+        <p className="text-xs font-bold text-brand">
           Personal Information
         </p>
         <dl className="mt-2 space-y-1.5 text-xs">
@@ -379,7 +379,7 @@ export function AdminStudentsClient({
         {/* Secondary Education Card */}
         <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+            <p className="text-xs font-bold text-blue-700">
               Secondary Education
             </p>
             {edu.secondaryTranscriptUrl && (
@@ -398,7 +398,7 @@ export function AdminStudentsClient({
                     url: edu.secondaryTranscriptUrl,
                   })
                 }
-                className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
+                className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100"
               >
                 View Document
               </button>
@@ -449,7 +449,7 @@ export function AdminStudentsClient({
                   <button
                     type="button"
                     onClick={() => toggleSubjects(secKey)}
-                    className="flex w-full items-center justify-between text-left text-[11px] font-semibold text-slate-600 hover:text-[#0B1F3A]"
+                    className="flex w-full items-center justify-between text-left text-xs font-semibold text-slate-600 hover:text-brand"
                   >
                     <span>Subjects Studied ({secSubjects.length})</span>
                     <span>{secExpanded ? "▲ Hide" : "▼ Show"}</span>
@@ -459,7 +459,7 @@ export function AdminStudentsClient({
                       {secSubjects.map((subj) => (
                         <span
                           key={subj}
-                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700"
                         >
                           {subj}
                         </span>
@@ -475,7 +475,7 @@ export function AdminStudentsClient({
         {/* Graduation Education Card */}
         <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+            <p className="text-xs font-bold text-indigo-700">
               Graduation Education
             </p>
             {edu.graduationTranscriptUrl && (
@@ -494,7 +494,7 @@ export function AdminStudentsClient({
                     url: edu.graduationTranscriptUrl,
                   })
                 }
-                className="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100"
+                className="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
               >
                 View Document
               </button>
@@ -552,7 +552,7 @@ export function AdminStudentsClient({
                   <button
                     type="button"
                     onClick={() => toggleSubjects(gradKey)}
-                    className="flex w-full items-center justify-between text-left text-[11px] font-semibold text-slate-600 hover:text-[#0B1F3A]"
+                    className="flex w-full items-center justify-between text-left text-xs font-semibold text-slate-600 hover:text-brand"
                   >
                     <span>Subjects Studied ({gradSubjects.length})</span>
                     <span>{gradExpanded ? "▲ Hide" : "▼ Show"}</span>
@@ -562,7 +562,7 @@ export function AdminStudentsClient({
                       {gradSubjects.map((subj) => (
                         <span
                           key={subj}
-                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700"
                         >
                           {subj}
                         </span>
@@ -598,7 +598,7 @@ export function AdminStudentsClient({
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs space-y-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+          <p className="text-xs font-bold text-amber-700">
             Merit Credentials
           </p>
           {entries.length === 0 && certifications.length === 0 ? (
@@ -621,7 +621,7 @@ export function AdminStudentsClient({
 
         {certifications.length > 0 && (
           <div className="border-t border-slate-100 pt-2.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-bold text-slate-500">
               Certifications ({certifications.length})
             </p>
             <div className="mt-1.5 space-y-1.5">
@@ -631,10 +631,10 @@ export function AdminStudentsClient({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-100 bg-slate-50 px-2.5 py-1.5"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-[#0B1F3A]">
+                    <p className="truncate font-semibold text-brand">
                       {cert.title}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       {cert.issuer}
                       {cert.year ? ` · ${cert.year}` : ""}
                     </p>
@@ -650,7 +650,7 @@ export function AdminStudentsClient({
                           url: cert.document!.url,
                         })
                       }
-                      className="shrink-0 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-800 hover:bg-blue-100"
+                      className="shrink-0 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
                     >
                       View Certificate
                     </button>
@@ -663,7 +663,7 @@ export function AdminStudentsClient({
 
         {extracurriculars.length > 0 && (
           <div className="border-t border-slate-100 pt-2.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-bold text-slate-500">
               Extracurricular Activities ({extracurriculars.length})
             </p>
             <div className="mt-1.5 space-y-1">
@@ -675,7 +675,7 @@ export function AdminStudentsClient({
                   <span className="font-semibold text-slate-800">
                     {ext.activity}
                   </span>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-xs text-slate-500">
                     {[ext.roleOrAchievement, ext.year]
                       .filter(Boolean)
                       .join(" · ")}
@@ -1054,7 +1054,7 @@ export function AdminStudentsClient({
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
+      <div className="ui-section p-8 text-sm text-slate-500">
         Loading students...
       </div>
     );
@@ -1062,9 +1062,9 @@ export function AdminStudentsClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-4 ui-section p-5">
         <div>
-          <h2 className="text-base font-bold text-[#0B1F3A]">
+          <h2 className="text-base font-bold text-brand">
             Manage Students
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -1073,14 +1073,14 @@ export function AdminStudentsClient({
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+        <div className="ui-tabs inline-flex flex-wrap">
           <button
             type="button"
             onClick={() => setSubTab("APPLICATIONS")}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               subTab === "APPLICATIONS"
-                ? "bg-[#0B1F3A] text-white"
-                : "text-slate-600 hover:text-[#0B1F3A]"
+                ? "bg-brand text-white"
+                : "text-slate-600 hover:text-brand"
             }`}
           >
             Applications ({appsBadgeCount})
@@ -1090,8 +1090,8 @@ export function AdminStudentsClient({
             onClick={() => setSubTab("VERIFIED")}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               subTab === "VERIFIED"
-                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
-                : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white"
+                ? "bg-brand text-white dark:bg-blue-600"
+                : "text-slate-600 hover:text-brand dark:text-slate-300 dark:hover:text-white"
             }`}
           >
             Verified Students ({verifiedBadgeCount})
@@ -1186,7 +1186,7 @@ export function AdminStudentsClient({
                           <div className="space-y-4">
                             {s.reviewRequired && s.reviewComment && (
                               <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-                                <p className="font-bold uppercase tracking-wider text-amber-800">
+                                <p className="font-bold text-amber-800">
                                   Active Review Comment (Re-application requested)
                                 </p>
                                 <p className="mt-1 whitespace-pre-line">
@@ -1392,7 +1392,7 @@ export function AdminStudentsClient({
                               return (
                                 <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-700 dark:bg-slate-900">
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                                    <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
                                       Applied Preferences (Institute · Course ·
                                       Scholarship)
                                     </p>
@@ -1415,19 +1415,19 @@ export function AdminStudentsClient({
                                           key={m.key}
                                           className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50"
                                         >
-                                          <p className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                                          <p className="font-bold text-brand dark:text-slate-100">
                                             {m.instituteName}{" "}
-                                            <span className="font-mono text-[10px] font-normal text-slate-500">
+                                            <span className="font-mono text-[11px] font-normal text-slate-500">
                                               ({m.instituteCode})
                                             </span>
                                           </p>
                                           <p className="mt-1 font-semibold text-blue-800 dark:text-blue-300">
                                             {m.courseTitle}{" "}
-                                            <span className="font-mono text-[10px] text-slate-500">
+                                            <span className="font-mono text-[11px] text-slate-500">
                                               ({m.courseCode})
                                             </span>
                                           </p>
-                                          <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                                          <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
                                             {m.scholarshipTitle
                                               ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
                                               : "Merit Seat (No Scholarship)"}
@@ -1438,7 +1438,7 @@ export function AdminStudentsClient({
                                   ) : (
                                     <div className="mt-3 grid gap-3 md:grid-cols-3">
                                       <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                        <p className="text-[11px] font-bold text-slate-500">
                                           Courses ({appliedCourses.length})
                                         </p>
                                         {appliedCourses.length === 0 ? (
@@ -1450,7 +1450,7 @@ export function AdminStudentsClient({
                                             {appliedCourses.map((c) => (
                                               <span
                                                 key={c.key}
-                                                className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-900"
+                                                className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-900"
                                               >
                                                 {c.title} ({c.code})
                                                 {c.instituteCode
@@ -1463,7 +1463,7 @@ export function AdminStudentsClient({
                                       </div>
 
                                       <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                        <p className="text-[11px] font-bold text-slate-500">
                                           Institutes ({appliedInsts.length})
                                         </p>
                                         {appliedInsts.length === 0 ? (
@@ -1475,7 +1475,7 @@ export function AdminStudentsClient({
                                             {appliedInsts.map((inst) => (
                                               <span
                                                 key={inst.id}
-                                                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800"
+                                                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-800"
                                               >
                                                 {inst.name} (
                                                 {inst.instituteCode})
@@ -1486,7 +1486,7 @@ export function AdminStudentsClient({
                                       </div>
 
                                       <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                        <p className="text-[11px] font-bold text-slate-500">
                                           Scholarships (
                                           {appliedScholarships.length})
                                         </p>
@@ -1499,7 +1499,7 @@ export function AdminStudentsClient({
                                             {appliedScholarships.map((sch) => (
                                               <span
                                                 key={sch.id}
-                                                className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                                                className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900"
                                               >
                                                 {sch.title} ({sch.percentage}%)
                                               </span>
@@ -1516,7 +1516,7 @@ export function AdminStudentsClient({
                             {/* Existing Referrals & Offers Status */}
                             {s.referrals?.length > 0 && (
                               <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-700 dark:bg-slate-900">
-                                <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-slate-200">
+                                <p className="mb-3 text-xs font-bold text-brand dark:text-slate-200">
                                   Institute Referrals &amp; Offer Tracking
                                 </p>
                                 <DataListBody>
@@ -1604,12 +1604,12 @@ export function AdminStudentsClient({
                               return (
                                 <div className="space-y-3 rounded-xl border border-blue-200 bg-white p-4 dark:border-blue-800/60 dark:bg-slate-900">
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-slate-200">
+                                    <p className="text-xs font-bold text-brand dark:text-slate-200">
                                       Refer Student to Validated Institute(s) with
                                       Scholarship
                                     </p>
                                     {interested.length > 0 && (
-                                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+                                      <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
                                         <input
                                           type="checkbox"
                                           checked={showAll}
@@ -1619,7 +1619,7 @@ export function AdminStudentsClient({
                                               [s.id]: e.target.checked,
                                             }))
                                           }
-                                          className="accent-[#0B1F3A]"
+                                          className="accent-brand"
                                         />
                                         Show all institutes &amp; courses
                                       </label>
@@ -1628,13 +1628,13 @@ export function AdminStudentsClient({
 
                                   {interested.length > 0 && (
                                     <div className="flex flex-wrap items-center gap-1.5">
-                                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                      <span className="text-[11px] font-bold text-slate-500">
                                         Student Interested Courses:
                                       </span>
                                       {interested.map((c) => (
                                         <span
                                           key={`int-${c.masterCourseId}`}
-                                          className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"
+                                          className="rounded-sm border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"
                                         >
                                           {c.title}
                                         </span>
@@ -1644,7 +1644,7 @@ export function AdminStudentsClient({
 
                                   <div className="grid gap-4 md:grid-cols-2">
                                     <div>
-                                      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                      <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                                         {hasInterestFilter
                                           ? `Matching Institutes (${visibleInstitutes.length})`
                                           : `Select Validated Institutes (${visibleInstitutes.length})`}
@@ -1698,11 +1698,11 @@ export function AdminStudentsClient({
                                                         courseOptions,
                                                       )
                                                     }
-                                                    className="accent-[#0B1F3A]"
+                                                    className="accent-brand"
                                                   />
                                                   <span>
                                                     {inst.name}{" "}
-                                                    <span className="font-mono text-[10px] text-slate-500">
+                                                    <span className="font-mono text-[11px] text-slate-500">
                                                       ({inst.instituteCode})
                                                     </span>
                                                   </span>
@@ -1741,7 +1741,7 @@ export function AdminStudentsClient({
                                                             },
                                                           );
                                                         }}
-                                                        className={`w-full rounded-md border bg-white px-2.5 py-1.5 text-[11px] focus:outline-none dark:bg-slate-800 ${
+                                                        className={`w-full rounded-md border bg-white px-2.5 py-1.5 text-xs focus:outline-none dark:bg-slate-800 ${
                                                           !chosenCourseId &&
                                                           referErrorByStudent[
                                                             s.id
@@ -1777,7 +1777,7 @@ export function AdminStudentsClient({
 
                                     <div className="space-y-3">
                                       <div>
-                                        <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                        <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                                           Attach Scholarship Scheme
                                         </label>
                                         <select
@@ -1811,7 +1811,7 @@ export function AdminStudentsClient({
                                           selectedInsts.length === 0
                                         }
                                         onClick={() => handleRefer(s.id)}
-                                        className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                                        className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                                       >
                                         {busyId === s.id
                                           ? "Referring..."
@@ -1891,11 +1891,11 @@ export function AdminStudentsClient({
           role="dialog"
           aria-modal="true"
           aria-label="Confirm Re-Referral"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          className="ui-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#0b1629]">
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-shell">
             <div>
-              <h3 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
+              <h3 className="text-base font-bold text-brand dark:text-slate-100">
                 Confirm Re-Referral
               </h3>
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
@@ -1922,7 +1922,7 @@ export function AdminStudentsClient({
                       : ""
                   }
                 >
-                  <p className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                  <p className="font-bold text-brand dark:text-slate-100">
                     {dup.instituteName} ({dup.instituteCode})
                   </p>
                   <p className="text-slate-700 dark:text-slate-300">
@@ -1935,7 +1935,7 @@ export function AdminStudentsClient({
                       {dup.scholarshipLabel}
                     </span>
                   </p>
-                  <p className="mt-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                  <p className="mt-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
                     Previous Status:{" "}
                     {dup.previousStatus === "DECLINED"
                       ? "Rejected"
@@ -1984,7 +1984,7 @@ export function AdminStudentsClient({
                     reReferNote,
                   )
                 }
-                className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 {busyId === pendingDuplicateRefer.studentId
                   ? "Proceeding..."
@@ -2001,14 +2001,14 @@ export function AdminStudentsClient({
           role="dialog"
           aria-modal="true"
           aria-label="Mark Student Application for Review"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          className="ui-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
         >
           <form
             onSubmit={handleMarkReview}
-            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#0b1629]"
+            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-shell"
           >
             <div>
-              <h3 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
+              <h3 className="text-base font-bold text-brand dark:text-slate-100">
                 Mark Application for Review
               </h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -2049,7 +2049,7 @@ export function AdminStudentsClient({
               <button
                 type="submit"
                 disabled={submittingReview}
-                className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
               >
                 {submittingReview ? "Submitting..." : "Confirm Mark as Review"}
               </button>

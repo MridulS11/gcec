@@ -251,12 +251,12 @@ function A2APermissionMatrixEditor({
   return (
     <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
       <div>
-        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+        <label className="block text-xs font-bold text-slate-600">
           Access Level
         </label>
         <div className="mt-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700">
           <p className="font-bold">Custom / Granular Access</p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500">
             Choose exact A2A section permissions &amp; department scope.{" "}
             <span className="font-semibold text-amber-700">
               A2A Super-Admin cannot be granted here — it can only be transferred from the current Super-Admin.
@@ -268,7 +268,7 @@ function A2APermissionMatrixEditor({
       {accessLevel === "CUSTOM" && (
         <>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+            <p className="text-xs font-bold text-slate-600">
               Section Permissions
             </p>
             <div className="mt-2 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
@@ -279,7 +279,7 @@ function A2APermissionMatrixEditor({
                 >
                   <div>
                     <p className="font-semibold text-slate-800">{sec.label}</p>
-                    <p className="text-[11px] text-slate-500">{sec.desc}</p>
+                    <p className="text-xs text-slate-500">{sec.desc}</p>
                   </div>
                   <div className="flex items-center gap-4">
                     <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
@@ -289,7 +289,7 @@ function A2APermissionMatrixEditor({
                         onChange={(e) =>
                           togglePerm(sec.key, "view", e.target.checked)
                         }
-                        className="accent-[#0B1F3A]"
+                        className="accent-brand"
                       />
                       View
                     </label>
@@ -301,7 +301,7 @@ function A2APermissionMatrixEditor({
                           onChange={(e) =>
                             togglePerm(sec.key, "manage", e.target.checked)
                           }
-                          className="accent-[#0B1F3A]"
+                          className="accent-brand"
                         />
                         Manage
                       </label>
@@ -314,20 +314,20 @@ function A2APermissionMatrixEditor({
 
           <div>
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              <p className="text-xs font-bold text-slate-600">
                 A2A Department Scope
               </p>
               {scopedDepartmentIds.length > 0 && (
                 <button
                   type="button"
                   onClick={() => onScopedDepartmentIdsChange([])}
-                  className="text-[11px] font-semibold text-blue-700 hover:underline"
+                  className="text-xs font-semibold text-blue-700 hover:underline"
                 >
                   Reset to All Departments
                 </button>
               )}
             </div>
-            <p className="mt-0.5 text-[11px] text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500">
               Leave unchecked for all A2A departments, or select specific A2A
               departments.
             </p>
@@ -341,11 +341,11 @@ function A2APermissionMatrixEditor({
                     type="checkbox"
                     checked={scopedDepartmentIds.includes(d.id)}
                     onChange={() => toggleDept(d.id)}
-                    className="accent-[#0B1F3A]"
+                    className="accent-brand"
                   />
                   <span>
                     {d.name}{" "}
-                    <span className="font-mono text-[10px] text-slate-400">
+                    <span className="font-mono text-[11px] text-slate-400">
                       ({d.code})
                     </span>
                   </span>
@@ -1154,9 +1154,9 @@ export function A2AStaffSection({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 ui-section p-4">
         <div>
-          <h3 className="text-base font-bold text-[#0B1F3A]">
+          <h3 className="text-base font-bold text-brand">
             Manage A2A Staff, Roles &amp; Departments
           </h3>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -1165,14 +1165,14 @@ export function A2AStaffSection({
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+        <div className="ui-tabs inline-flex flex-wrap">
           <button
             type="button"
             onClick={() => setSubTab("STAFF_INVITES")}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === "STAFF_INVITES"
-                ? "bg-[#0B1F3A] text-white"
-                : "text-slate-600 hover:text-[#0B1F3A]"
+                ? "bg-brand text-white"
+                : "text-slate-600 hover:text-brand"
             }`}
           >
             Staff &amp; Invites ({staffMembers.length})
@@ -1182,8 +1182,8 @@ export function A2AStaffSection({
             onClick={() => setSubTab("ROLES_ACCESS")}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === "ROLES_ACCESS"
-                ? "bg-[#0B1F3A] text-white"
-                : "text-slate-600 hover:text-[#0B1F3A]"
+                ? "bg-brand text-white"
+                : "text-slate-600 hover:text-brand"
             }`}
           >
             Roles &amp; Access ({roles.length})
@@ -1193,8 +1193,8 @@ export function A2AStaffSection({
             onClick={() => setSubTab("DEPARTMENTS")}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === "DEPARTMENTS"
-                ? "bg-[#0B1F3A] text-white"
-                : "text-slate-600 hover:text-[#0B1F3A]"
+                ? "bg-brand text-white"
+                : "text-slate-600 hover:text-brand"
             }`}
           >
             A2A Departments ({departments.length})
@@ -1210,10 +1210,10 @@ export function A2AStaffSection({
 
       {/* SUBTAB 1: STAFF & INVITES (2 Divisions) */}
       {subTab === "STAFF_INVITES" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+        <div className="ui-section p-6">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
-              <h4 className="text-sm font-bold text-[#0B1F3A]">
+              <h4 className="text-sm font-bold text-brand">
                 A2A Staff Directory &amp; Invites
               </h4>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -1221,14 +1221,14 @@ export function A2AStaffSection({
                 invite new A2A staff with an attached role.
               </p>
             </div>
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+            <div className="ui-tabs inline-flex flex-wrap">
               <button
                 type="button"
                 onClick={() => setDivision("VIEW_STAFF")}
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
                   division === "VIEW_STAFF"
-                    ? "bg-[#0B1F3A] text-white"
-                    : "text-slate-600 hover:text-[#0B1F3A]"
+                    ? "bg-brand text-white"
+                    : "text-slate-600 hover:text-brand"
                 }`}
               >
                 Staff ({staffMembers.length})
@@ -1238,8 +1238,8 @@ export function A2AStaffSection({
                 onClick={() => setDivision("SEND_INVITES")}
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
                   division === "SEND_INVITES"
-                    ? "bg-[#0B1F3A] text-white"
-                    : "text-slate-600 hover:text-[#0B1F3A]"
+                    ? "bg-brand text-white"
+                    : "text-slate-600 hover:text-brand"
                 }`}
               >
                 Send Invites ({pendingInvites.length} pending)
@@ -1252,7 +1252,7 @@ export function A2AStaffSection({
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="grid gap-2.5 md:grid-cols-4">
                   <div className="md:col-span-2">
-                    <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <label className="mb-1 block text-[11px] font-bold text-slate-500">
                       Search A2A Staff
                     </label>
                     <input
@@ -1267,7 +1267,7 @@ export function A2AStaffSection({
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <label className="mb-1 block text-[11px] font-bold text-slate-500">
                       Department
                     </label>
                     <select
@@ -1288,7 +1288,7 @@ export function A2AStaffSection({
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <label className="mb-1 block text-[11px] font-bold text-slate-500">
                       Role
                     </label>
                     <select
@@ -1354,7 +1354,7 @@ export function A2AStaffSection({
                               <div className="space-y-4">
                                 {roles.length > 0 && (
                                   <div>
-                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                       Role
                                     </label>
                                     <select
@@ -1393,7 +1393,7 @@ export function A2AStaffSection({
                                 )}
 
                                 {selectedRole && (
-                                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+                                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand dark:text-slate-200">
                                     <input
                                       type="checkbox"
                                       checked={staffExtraAccess}
@@ -1415,7 +1415,7 @@ export function A2AStaffSection({
                                             [],
                                         );
                                       }}
-                                      className="accent-[#0B1F3A]"
+                                      className="accent-brand"
                                     />
                                     <span>
                                       Add extra access on top of this role
@@ -1442,7 +1442,7 @@ export function A2AStaffSection({
                                   type="button"
                                   disabled={saving}
                                   onClick={() => handleSaveStaffRole(m.id)}
-                                  className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                                  className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                                 >
                                   {saving ? "Saving..." : "Save Staff Role"}
                                 </button>
@@ -1540,7 +1540,7 @@ export function A2AStaffSection({
           {division === "SEND_INVITES" && (
             <div className="mt-5 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <p className="text-xs font-bold text-slate-400">
                   Sent A2A Invitations ({invitePagination.total})
                 </p>
                 <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
@@ -1559,7 +1559,7 @@ export function A2AStaffSection({
                         onError(null);
                         setShowInviteModal(true);
                       }}
-                      className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                      className="shrink-0 rounded-sm bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600 dark:hover:bg-blue-500"
                     >
                       + Send A2A Invite
                     </button>
@@ -1618,7 +1618,7 @@ export function A2AStaffSection({
                                 </select>
 
                                 {selectedInvRole && (
-                                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+                                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand dark:text-slate-200">
                                     <input
                                       type="checkbox"
                                       checked={invExtraAccess}
@@ -1640,7 +1640,7 @@ export function A2AStaffSection({
                                             [],
                                         );
                                       }}
-                                      className="accent-[#0B1F3A]"
+                                      className="accent-brand"
                                     />
                                     <span>
                                       Add extra access on top of this role
@@ -1665,7 +1665,7 @@ export function A2AStaffSection({
                                   type="button"
                                   disabled={saving}
                                   onClick={() => handleSaveInviteRole(inv.id)}
-                                  className="rounded-xl bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white dark:bg-blue-600"
+                                  className="rounded-xl bg-brand px-4 py-1.5 text-xs font-semibold text-white dark:bg-blue-600"
                                 >
                                   {saving ? "Saving..." : "Save Invite Access"}
                                 </button>
@@ -1739,10 +1739,10 @@ export function A2AStaffSection({
 
       {/* SUBTAB 2: ROLES & ACCESS */}
       {subTab === "ROLES_ACCESS" && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+        <div className="ui-section p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h4 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
+              <h4 className="text-base font-bold text-brand dark:text-slate-100">
                 A2A Roles &amp; Access Definitions ({rolePagination.total})
               </h4>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -1766,7 +1766,7 @@ export function A2AStaffSection({
                     onError(null);
                     setShowCreateRole(true);
                   }}
-                  className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                  className="shrink-0 rounded-sm bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   + Create A2A Role
                 </button>
@@ -1850,7 +1850,7 @@ export function A2AStaffSection({
                               <button
                                 type="submit"
                                 disabled={saving}
-                                className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white dark:bg-blue-600"
+                                className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white dark:bg-blue-600"
                               >
                                 {saving
                                   ? "Saving..."
@@ -1923,10 +1923,10 @@ export function A2AStaffSection({
 
       {/* SUBTAB 3: A2A DEPARTMENTS */}
       {subTab === "DEPARTMENTS" && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+        <div className="ui-section p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h4 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
+              <h4 className="text-base font-bold text-brand dark:text-slate-100">
                 A2A Departments ({deptPagination.total})
               </h4>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -1950,7 +1950,7 @@ export function A2AStaffSection({
                     onError(null);
                     setShowAddDeptModal(true);
                   }}
-                  className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                  className="shrink-0 rounded-sm bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   + Add Department
                 </button>
@@ -2040,7 +2040,7 @@ export function A2AStaffSection({
         <form onSubmit={handleSendInvite} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Staff Email
               </label>
               <input
@@ -2053,7 +2053,7 @@ export function A2AStaffSection({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Designation
               </label>
               <input
@@ -2069,12 +2069,12 @@ export function A2AStaffSection({
 
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Attach A2A Role (Required)
               </label>
               {selectedInviteRole && (
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                  className={`rounded-sm px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                     previewInviteCustom
                       ? "border border-amber-300 bg-amber-100 text-amber-900"
                       : "bg-blue-100 text-blue-900"
@@ -2112,7 +2112,7 @@ export function A2AStaffSection({
             </select>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand dark:text-slate-200">
             <input
               type="checkbox"
               checked={addExtraAccess}
@@ -2132,7 +2132,7 @@ export function A2AStaffSection({
                   );
                 }
               }}
-              className="accent-[#0B1F3A]"
+              className="accent-brand"
             />
             <span>
               Add extra access on top of this role (shows{" "}
@@ -2163,7 +2163,7 @@ export function A2AStaffSection({
             <button
               type="submit"
               disabled={sendingInvite}
-              className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              className="rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               {sendingInvite ? "Sending..." : "Send A2A Staff Invite"}
             </button>
@@ -2219,7 +2219,7 @@ export function A2AStaffSection({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white dark:bg-blue-600"
+              className="rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white dark:bg-blue-600"
             >
               {saving ? "Creating..." : "Create A2A Role"}
             </button>
@@ -2237,7 +2237,7 @@ export function A2AStaffSection({
       >
         <form onSubmit={handleAddDepartment} className="space-y-4">
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Department Code
             </label>
             <input
@@ -2250,7 +2250,7 @@ export function A2AStaffSection({
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Department Name
             </label>
             <input
@@ -2263,7 +2263,7 @@ export function A2AStaffSection({
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Region / Scope (Optional)
             </label>
             <input
@@ -2285,7 +2285,7 @@ export function A2AStaffSection({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600"
+              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600"
             >
               {saving ? "Adding..." : "Add Department"}
             </button>
@@ -2302,7 +2302,7 @@ export function A2AStaffSection({
       >
         <form onSubmit={handleSaveDept} className="space-y-4">
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Department Code
             </label>
             <input
@@ -2314,7 +2314,7 @@ export function A2AStaffSection({
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Department Name
             </label>
             <input
@@ -2326,7 +2326,7 @@ export function A2AStaffSection({
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Region / Scope
             </label>
             <input
@@ -2347,7 +2347,7 @@ export function A2AStaffSection({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600"
+              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600"
             >
               {saving ? "Saving..." : "Save Changes"}
             </button>
@@ -2433,7 +2433,7 @@ export function A2AStaffSection({
                 type="button"
                 disabled={transferringSuperAdmin}
                 onClick={() => void handleTransferSuperAdmin(confirmTransferStaff)}
-                className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 {transferringSuperAdmin
                   ? "Transferring..."

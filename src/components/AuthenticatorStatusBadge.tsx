@@ -54,7 +54,7 @@ export function AuthenticatorStatusBadge({
   return (
     <>
       {status === "connected" ? (
-        <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
           <svg
             className="h-3.5 w-3.5 shrink-0 text-emerald-600"
             viewBox="0 0 24 24"
@@ -95,10 +95,10 @@ export function AuthenticatorStatusBadge({
             />
           </svg>
           <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-bold leading-tight text-amber-950">
+            <span className="block text-xs font-bold leading-tight text-amber-950">
               Authenticator not connected
             </span>
-            <span className="mt-0.5 block text-[10px] font-medium text-amber-800">
+            <span className="mt-0.5 block text-[11px] font-medium text-amber-800">
               Click to connect your app →
             </span>
           </span>

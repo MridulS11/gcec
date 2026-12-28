@@ -178,7 +178,7 @@ export function InstituteActivitySection({
           type="button"
           disabled={refreshing}
           onClick={handleRefresh}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-brand hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
         >
           <svg
             viewBox="0 0 24 24"
@@ -206,9 +206,9 @@ export function InstituteActivitySection({
               setDeptFilter("ALL");
               setPage(1);
             }}
-            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+            className={`rounded-sm px-3 py-1 text-xs font-semibold transition-colors ${
               deptFilter === "ALL"
-                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                ? "bg-brand text-white dark:bg-blue-600"
                 : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             }`}
           >
@@ -221,9 +221,9 @@ export function InstituteActivitySection({
                 setDeptFilter("GENERAL");
                 setPage(1);
               }}
-              className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+              className={`rounded-sm px-3 py-1 text-xs font-semibold transition-colors ${
                 deptFilter === "GENERAL"
-                  ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                  ? "bg-brand text-white dark:bg-blue-600"
                   : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
               }`}
             >
@@ -238,9 +238,9 @@ export function InstituteActivitySection({
                 setDeptFilter(String(d.id));
                 setPage(1);
               }}
-              className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+              className={`rounded-sm px-3 py-1 text-xs font-semibold transition-colors ${
                 deptFilter === String(d.id)
-                  ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
+                  ? "bg-brand text-white dark:bg-blue-600"
                   : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
               }`}
             >
@@ -254,7 +254,7 @@ export function InstituteActivitySection({
       <div className="mb-5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/40">
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <label className="mb-1 block text-[11px] font-bold text-slate-500">
               Search Activity
             </label>
             <input
@@ -270,7 +270,7 @@ export function InstituteActivitySection({
           </div>
 
           <div>
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <label className="mb-1 block text-[11px] font-bold text-slate-500">
               User
             </label>
             <select
@@ -291,7 +291,7 @@ export function InstituteActivitySection({
           </div>
 
           <div>
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <label className="mb-1 block text-[11px] font-bold text-slate-500">
               Department
             </label>
             <select
@@ -319,7 +319,7 @@ export function InstituteActivitySection({
           </div>
 
           <div>
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <label className="mb-1 block text-[11px] font-bold text-slate-500">
               Category
             </label>
             <select
@@ -341,7 +341,7 @@ export function InstituteActivitySection({
           </div>
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
             Showing {pagedActivities.length} of {pagination.total} record
             {pagination.total === 1 ? "" : "s"}

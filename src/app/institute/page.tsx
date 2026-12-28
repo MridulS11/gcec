@@ -14,8 +14,8 @@ async function InstituteContent() {
 
   return (
     <div className="min-h-screen lg:h-dvh lg:overflow-hidden flex flex-col bg-slate-50 text-slate-900 font-sans">
-      <div className="shrink-0 border-b border-slate-800 bg-[#0B1F3A] text-slate-200">
-        <div className="mx-auto flex max-w-full items-center justify-between gap-2 px-3.5 py-1.5 text-[11px] sm:px-6">
+      <div className="shrink-0 border-b border-slate-800 bg-brand text-slate-200">
+        <div className="mx-auto flex max-w-full items-center justify-between gap-2 px-3.5 py-1.5 text-xs sm:px-6">
           <span className="inline-flex shrink-0 items-center gap-2 font-medium">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
             <span className="hidden sm:inline">GCEC · Institute Management Workspace</span>

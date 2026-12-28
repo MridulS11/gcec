@@ -48,7 +48,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
       aria-pressed={isDark}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className={`theme-toggle inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-300/90 bg-transparent text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100/80 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 ${
+      className={`theme-toggle inline-flex items-center justify-center gap-1.5 rounded-sm border border-slate-300/90 bg-transparent text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100/80 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 ${
         compact ? "h-9 w-9 p-0" : "min-h-[38px] px-3.5"
       }`}
     >

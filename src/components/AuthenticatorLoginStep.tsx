@@ -115,8 +115,8 @@ export function AuthenticatorLoginStep({
         disabled={submitting || code.length !== 6}
         className={`w-full rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50 ${
           dark
-            ? "bg-amber-500 font-bold text-slate-950 hover:bg-amber-400"
-            : "bg-[#0B1F3A] text-white hover:bg-[#14325c]"
+            ? "bg-amber-500 font-bold text-slate-950 hover:bg-brand-hover"
+            : "bg-brand text-white hover:bg-brand-hover"
         }`}
       >
         {submitting ? "Verifying Code..." : "Verify & Login"}

@@ -21,7 +21,7 @@ export function ActionModal({
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-2.5 sm:p-4 backdrop-blur-xs"
+      className="ui-overlay fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-2.5 sm:p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
@@ -29,15 +29,15 @@ export function ActionModal({
       }}
     >
       <div
-        className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0b1629] ${maxWidthClass}`}
+        className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-shell ${maxWidthClass}`}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4 dark:border-slate-800">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="font-display text-2xl font-semibold text-slate-900">
               {title}
             </h3>
             {subtitle && (
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-sm text-slate-600">
                 {subtitle}
               </p>
             )}
@@ -80,15 +80,15 @@ export function ConfirmDeleteModal({
 
   return (
     <div
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
+      className="ui-overlay fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
         if (!busy && e.target === e.currentTarget) onCancel();
       }}
     >
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-red-200 bg-white shadow-2xl dark:border-red-900/60 dark:bg-[#0b1629]">
-        <div className="flex items-start gap-3 border-b border-red-100 bg-red-50/70 px-6 py-4 dark:border-red-900/40 dark:bg-red-950/30">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-red-200 bg-white shadow-2xl dark:border-red-900/60 dark:bg-shell">
+        <div className="flex items-start gap-3 border-b border-slate-200 px-6 py-5">
           <span
             aria-hidden="true"
             className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white"
@@ -96,7 +96,7 @@ export function ConfirmDeleteModal({
             !
           </span>
           <div>
-            <h3 className="text-sm font-bold text-red-900 dark:text-red-200">
+            <h3 className="font-display text-xl font-semibold text-slate-900">
               {title}
             </h3>
             <p className="mt-0.5 text-xs text-red-700 dark:text-red-300">
@@ -105,7 +105,7 @@ export function ConfirmDeleteModal({
           </div>
         </div>
 
-        <div className="space-y-3 px-6 py-5 text-xs text-slate-600 dark:text-slate-300">
+        <div className="space-y-3 px-6 py-5 text-sm text-slate-700">
           <p>
             Are you sure you want to permanently remove{" "}
             <span className="font-bold text-slate-900 dark:text-white">

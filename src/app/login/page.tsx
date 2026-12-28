@@ -179,7 +179,7 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ preset, email: validEmail }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.redirectTo) {
         router.push(data.redirectTo);
         router.refresh();
@@ -212,7 +212,7 @@ export default function LoginPage() {
           turnstileToken: token || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || "Failed to send OTP.";
         setFormError(msg);
@@ -270,7 +270,7 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ newPassword: password }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || "Failed to update password.";
         setFormError(msg);
@@ -317,7 +317,7 @@ export default function LoginPage() {
           turnstileToken: turnstileToken || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || "Failed to send OTP.";
         setFormError(msg);
@@ -352,7 +352,7 @@ export default function LoginPage() {
             <ThemeToggle />
             <Link
               href="/"
-              className="text-sm font-semibold text-slate-600 hover:text-[#0B1F3A]"
+              className="text-sm font-semibold text-slate-600 hover:text-brand"
             >
               ← Back to Home
             </Link>
@@ -360,13 +360,10 @@ export default function LoginPage() {
         </div>
       </header>
 
-      <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12">
+      <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12 lg:pl-[38%]">
         <AuthBackground />
-        <div className="relative z-10 w-full max-w-md rounded-2xl border border-slate-200/90 bg-white/95 p-6 shadow-lg shadow-slate-900/5 backdrop-blur-xs sm:p-8">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-700">
-            Official Applicant &amp; Partner Access
-          </p>
-          <h1 className="font-display mt-1 text-2xl font-semibold text-[#0B1F3A]">
+        <div className="relative z-10 w-full max-w-md sm:px-4 lg:ml-8">
+                    <h1 className="font-display text-3xl font-semibold text-brand">
             {mode === "LOGIN"
               ? "Login to A2A Portal"
               : mode === "SIGNUP"
@@ -519,7 +516,7 @@ export default function LoginPage() {
                 disabled={
                   sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)
                 }
-                className="w-full rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50 transition-colors"
               >
                 {sendingOtp ? "Sending OTP..." : "Send Password Reset OTP"}
               </button>
@@ -579,7 +576,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={resettingPassword}
-                className="w-full rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50 transition-colors"
               >
                 {resettingPassword ? "Updating Password..." : "Update Password"}
               </button>
@@ -619,7 +616,7 @@ export default function LoginPage() {
                     }`}
                   />
                   {fieldErrors.fullName && (
-                    <p className="mt-1 text-[11px] font-medium text-red-600">
+                    <p className="mt-1 text-xs font-medium text-red-600">
                       {fieldErrors.fullName}
                     </p>
                   )}
@@ -652,7 +649,7 @@ export default function LoginPage() {
                   }`}
                 />
                 {fieldErrors.email && (
-                  <p className="mt-1 text-[11px] font-medium text-red-600">
+                  <p className="mt-1 text-xs font-medium text-red-600">
                     {fieldErrors.email}
                   </p>
                 )}
@@ -734,7 +731,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)}
-                className="w-full rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50 transition-colors"
               >
                 {sendingOtp
                   ? "Sending OTP..."
@@ -755,7 +752,7 @@ export default function LoginPage() {
             <div className="mt-4">
               <div className="relative flex items-center py-2">
                 <div className="flex-grow border-t border-slate-200" />
-                <span className="mx-3 shrink text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="mx-3 shrink text-xs font-semibold text-slate-400">
                   Or
                 </span>
                 <div className="flex-grow border-t border-slate-200" />
@@ -831,7 +828,7 @@ export default function LoginPage() {
 
           {quickLoginEnabled && (
             <div className="mt-5 border-t border-slate-200 pt-4">
-              <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <p className="text-center text-xs font-semibold text-slate-400">
                 Quick Demo Login
               </p>
               <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">

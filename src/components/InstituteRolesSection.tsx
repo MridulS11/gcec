@@ -585,7 +585,7 @@ export function InstituteRolesSection({
                   onError(null);
                   setShowCreateForm(true);
                 }}
-                className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="shrink-0 rounded-sm bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 + Create New Role
               </button>
@@ -646,7 +646,7 @@ export function InstituteRolesSection({
                           >
                             <div className="grid gap-3 sm:grid-cols-2">
                               <div>
-                                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                   Role Name
                                 </label>
                                 <input
@@ -660,7 +660,7 @@ export function InstituteRolesSection({
                                 />
                               </div>
                               <div>
-                                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                   Description
                                 </label>
                                 <input
@@ -685,7 +685,7 @@ export function InstituteRolesSection({
                             <button
                               type="submit"
                               disabled={savingRoleDef}
-                              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600"
+                              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600"
                             >
                               {savingRoleDef
                                 ? "Saving..."
@@ -819,7 +819,7 @@ export function InstituteRolesSection({
                         <div className="space-y-4">
                           {roles.length > 0 && (
                             <div>
-                              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                 Assigned Role
                               </label>
                               <select
@@ -843,14 +843,14 @@ export function InstituteRolesSection({
                           )}
 
                           {selectedAssignRole && (
-                            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+                            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand dark:text-slate-200">
                               <input
                                 type="checkbox"
                                 checked={assignExtraAccess}
                                 onChange={(e) =>
                                   handleToggleAssignExtra(e.target.checked)
                                 }
-                                className="accent-[#0B1F3A]"
+                                className="accent-brand"
                               />
                               <span>
                                 Add extra access on top of &ldquo;
@@ -876,7 +876,7 @@ export function InstituteRolesSection({
                             type="button"
                             disabled={savingAssignment}
                             onClick={() => handleSaveAssignment(m.id)}
-                            className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600"
+                            className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600"
                           >
                             {savingAssignment
                               ? "Saving..."
@@ -962,7 +962,7 @@ export function InstituteRolesSection({
         <form onSubmit={handleCreateRole} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Role Name
               </label>
               <input
@@ -975,7 +975,7 @@ export function InstituteRolesSection({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Description (Optional)
               </label>
               <input
@@ -1009,7 +1009,7 @@ export function InstituteRolesSection({
             <button
               type="submit"
               disabled={creating}
-              className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              className="rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               {creating ? "Creating..." : "Create Role"}
             </button>

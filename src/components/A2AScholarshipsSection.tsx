@@ -446,7 +446,7 @@ export function A2AScholarshipsSection({
                   onError(null);
                   setShowCreateModal(true);
                 }}
-                className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="shrink-0 rounded-sm bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 + Add Scholarship
               </button>
@@ -602,7 +602,7 @@ export function A2AScholarshipsSection({
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Scholarship Title
               </label>
               <input
@@ -615,7 +615,7 @@ export function A2AScholarshipsSection({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Sponsor (Optional)
               </label>
               <input
@@ -631,7 +631,7 @@ export function A2AScholarshipsSection({
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Amount Type
               </label>
               <select
@@ -647,7 +647,7 @@ export function A2AScholarshipsSection({
             </div>
             {amountType === "PERCENTAGE" ? (
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Scholarship Percentage (% per sem/tri)
                 </label>
                 <input
@@ -666,7 +666,7 @@ export function A2AScholarshipsSection({
             ) : (
               <>
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                     Flat Amount
                   </label>
                   <input
@@ -682,7 +682,7 @@ export function A2AScholarshipsSection({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                     Currency
                   </label>
                   <select
@@ -702,7 +702,7 @@ export function A2AScholarshipsSection({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Description (Optional)
             </label>
             <textarea
@@ -718,20 +718,20 @@ export function A2AScholarshipsSection({
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-900/50">
               <div className="flex items-center justify-between">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
                   Courses Offered For ({selectedCourseIds.length} selected)
                 </p>
                 {selectedCourseIds.length > 0 && (
                   <button
                     type="button"
                     onClick={handleClearCreateCourses}
-                    className="text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                    className="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"
                   >
                     All Courses
                   </button>
                 )}
               </div>
-              <p className="mt-0.5 text-[11px] text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-500">
                 Leave unchecked for all courses, or select specific catalog
                 courses.
               </p>
@@ -745,11 +745,11 @@ export function A2AScholarshipsSection({
                       type="checkbox"
                       checked={selectedCourseIds.includes(mc.id)}
                       onChange={() => handleToggleCreateCourse(mc.id)}
-                      className="accent-[#0B1F3A]"
+                      className="accent-brand"
                     />
                     <span className="truncate">
                       {mc.name}{" "}
-                      <span className="font-mono text-[10px] text-slate-400">
+                      <span className="font-mono text-[11px] text-slate-400">
                         ({mc.code})
                       </span>
                     </span>
@@ -760,7 +760,7 @@ export function A2AScholarshipsSection({
 
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-900/50">
               <div className="flex items-center justify-between">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
                   Institutes Eligible ({selectedInstIds.length} selected ·{" "}
                   {eligibleInstitutesForCreate.length} eligible)
                 </p>
@@ -768,13 +768,13 @@ export function A2AScholarshipsSection({
                   <button
                     type="button"
                     onClick={() => setSelectedInstIds([])}
-                    className="text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                    className="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"
                   >
                     All Eligible
                   </button>
                 )}
               </div>
-              <p className="mt-0.5 text-[11px] text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-500">
                 {selectedCourseIds.length > 0
                   ? "Showing only validated institutes offering the selected course(s)."
                   : "Showing validated institutes with at least one active catalog course."}
@@ -809,17 +809,17 @@ export function A2AScholarshipsSection({
                                 inst.id,
                               )
                             }
-                            className="accent-[#0B1F3A]"
+                            className="accent-brand"
                           />
                           <span className="truncate">
                             {inst.name}{" "}
-                            <span className="font-mono text-[10px] text-slate-400">
+                            <span className="font-mono text-[11px] text-slate-400">
                               ({inst.instituteCode})
                             </span>
                           </span>
                         </span>
                         {matchingCodes.length > 0 && (
-                          <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                          <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
                             {matchingCodes.join(", ")}
                           </span>
                         )}
@@ -832,12 +832,12 @@ export function A2AScholarshipsSection({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand dark:text-slate-200">
               <input
                 type="checkbox"
                 checked={isPublished}
                 onChange={(e) => setIsPublished(e.target.checked)}
-                className="accent-[#0B1F3A]"
+                className="accent-brand"
               />
               <span>Publish immediately (visible for student referrals)</span>
             </label>
@@ -853,7 +853,7 @@ export function A2AScholarshipsSection({
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-xl bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 {saving
                   ? "Saving..."
@@ -881,7 +881,7 @@ export function A2AScholarshipsSection({
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
                   Title
                 </label>
                 <input
@@ -893,7 +893,7 @@ export function A2AScholarshipsSection({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
                   Sponsor (Optional)
                 </label>
                 <input
@@ -909,7 +909,7 @@ export function A2AScholarshipsSection({
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
                   Amount Type
                 </label>
                 <select
@@ -925,7 +925,7 @@ export function A2AScholarshipsSection({
               </div>
               {editAmountType === "PERCENTAGE" ? (
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
                     Percentage (% per sem/tri)
                   </label>
                   <input
@@ -944,7 +944,7 @@ export function A2AScholarshipsSection({
               ) : (
                 <>
                   <div>
-                    <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
                       Flat Amount
                     </label>
                     <input
@@ -960,7 +960,7 @@ export function A2AScholarshipsSection({
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
                       Currency
                     </label>
                     <select
@@ -980,7 +980,7 @@ export function A2AScholarshipsSection({
             </div>
 
             <div>
-              <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
                 Description (Optional)
               </label>
               <textarea
@@ -995,7 +995,7 @@ export function A2AScholarshipsSection({
 
             <div className="grid gap-3 md:grid-cols-2">
               <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <p className="mb-1.5 text-[11px] font-bold text-slate-500">
                   Eligible Courses ({editCourseIds.length} selected)
                 </p>
                 {masterCourses.map((mc) => (
@@ -1007,7 +1007,7 @@ export function A2AScholarshipsSection({
                       type="checkbox"
                       checked={editCourseIds.includes(mc.id)}
                       onChange={() => handleToggleEditCourse(mc.id)}
-                      className="accent-[#0B1F3A]"
+                      className="accent-brand"
                     />
                     <span>
                       {mc.name} ({mc.code})
@@ -1016,7 +1016,7 @@ export function A2AScholarshipsSection({
                 ))}
               </div>
               <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <p className="mb-1.5 text-[11px] font-bold text-slate-500">
                   Eligible Institutes ({editInstIds.length} selected ·{" "}
                   {eligibleInstitutesForEdit.length} eligible)
                 </p>
@@ -1045,14 +1045,14 @@ export function A2AScholarshipsSection({
                             onChange={() =>
                               toggleId(editInstIds, setEditInstIds, inst.id)
                             }
-                            className="accent-[#0B1F3A]"
+                            className="accent-brand"
                           />
                           <span className="truncate">
                             {inst.name} ({inst.instituteCode})
                           </span>
                         </span>
                         {matchingCodes.length > 0 && (
-                          <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                          <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
                             {matchingCodes.join(", ")}
                           </span>
                         )}
@@ -1064,12 +1064,12 @@ export function A2AScholarshipsSection({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={editPublished}
                   onChange={(e) => setEditPublished(e.target.checked)}
-                  className="accent-[#0B1F3A]"
+                  className="accent-brand"
                 />
                 <span>Published</span>
               </label>
@@ -1084,7 +1084,7 @@ export function A2AScholarshipsSection({
                 <button
                   type="submit"
                   disabled={busyId === editingId}
-                  className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                  className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   {busyId === editingId ? "Saving..." : "Save Changes"}
                 </button>

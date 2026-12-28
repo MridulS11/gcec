@@ -542,7 +542,7 @@ export function AdminInstitutesClient({
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-slate-800 dark:bg-[#0b1629] dark:text-slate-400">
+      <div className="ui-section p-8 text-sm text-slate-500 dark:text-slate-400">
         Loading institutes...
       </div>
     );
@@ -550,9 +550,9 @@ export function AdminInstitutesClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+      <div className="flex flex-wrap items-center justify-between gap-4 ui-section p-5">
         <div>
-          <h2 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100">
+          <h2 className="text-base font-bold text-brand dark:text-slate-100">
             Manage Institutes
           </h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -561,14 +561,14 @@ export function AdminInstitutesClient({
           </p>
         </div>
 
-        <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-900">
+        <div className="ui-tabs inline-flex flex-wrap">
           <button
             type="button"
             onClick={() => setSubTab("PENDING")}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               subTab === "PENDING"
-                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
-                : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white"
+                ? "bg-brand text-white dark:bg-blue-600"
+                : "text-slate-600 hover:text-brand dark:text-slate-300 dark:hover:text-white"
             }`}
           >
             Pending Validation ({pendingTotalBadge})
@@ -578,8 +578,8 @@ export function AdminInstitutesClient({
             onClick={() => setSubTab("VALIDATED")}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               subTab === "VALIDATED"
-                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
-                : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white"
+                ? "bg-brand text-white dark:bg-blue-600"
+                : "text-slate-600 hover:text-brand dark:text-slate-300 dark:hover:text-white"
             }`}
           >
             Validated Institutes ({validatedTotalBadge})
@@ -589,8 +589,8 @@ export function AdminInstitutesClient({
             onClick={() => setSubTab("CATALOG")}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               subTab === "CATALOG"
-                ? "bg-[#0B1F3A] text-white dark:bg-blue-600"
-                : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white"
+                ? "bg-brand text-white dark:bg-blue-600"
+                : "text-slate-600 hover:text-brand dark:text-slate-300 dark:hover:text-white"
             }`}
           >
             Course Catalog ({catalogTotalBadge})
@@ -665,7 +665,7 @@ export function AdminInstitutesClient({
                       secondary={inst.instituteCode}
                     />
                     {inst.reviewRequired && inst.reviewComment && (
-                      <p className="mt-1 line-clamp-2 rounded-md border border-amber-200 bg-amber-50/80 px-2 py-1 text-[10px] text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                      <p className="mt-1 line-clamp-2 rounded-md border border-amber-200 bg-amber-50/80 px-2 py-1 text-[11px] text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
                         <span className="font-bold">Review note:</span>{" "}
                         {inst.reviewComment}
                       </p>
@@ -689,7 +689,7 @@ export function AdminInstitutesClient({
                               url: d.url,
                             })
                           }
-                          className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
+                          className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
                         >
                           {inst.documents.length === 1
                             ? "View Document"
@@ -830,7 +830,7 @@ export function AdminInstitutesClient({
                                 url: d.url,
                               })
                             }
-                            className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
+                            className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
                           >
                             {inst.documents.length === 1
                               ? "View Document"
@@ -924,7 +924,7 @@ export function AdminInstitutesClient({
                   setError(null);
                   setShowAddMasterModal(true);
                 }}
-                className="shrink-0 rounded-full bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="shrink-0 rounded-sm bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 + Add Master Course
               </button>
@@ -1006,7 +1006,7 @@ export function AdminInstitutesClient({
         <form onSubmit={handleAddMasterCourse} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Course Code
               </label>
               <input
@@ -1019,7 +1019,7 @@ export function AdminInstitutesClient({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Degree Level
               </label>
               <select
@@ -1035,7 +1035,7 @@ export function AdminInstitutesClient({
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Course Name
             </label>
             <input
@@ -1058,7 +1058,7 @@ export function AdminInstitutesClient({
             <button
               type="submit"
               disabled={addingMaster}
-              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               {addingMaster ? "Adding..." : "Add Master Course"}
             </button>
@@ -1077,7 +1077,7 @@ export function AdminInstitutesClient({
         <form onSubmit={handleSaveMasterCourse} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Course Code
               </label>
               <input
@@ -1089,7 +1089,7 @@ export function AdminInstitutesClient({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Degree Level
               </label>
               <select
@@ -1105,7 +1105,7 @@ export function AdminInstitutesClient({
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Course Name
             </label>
             <input
@@ -1127,7 +1127,7 @@ export function AdminInstitutesClient({
             <button
               type="submit"
               disabled={savingCourse}
-              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               {savingCourse ? "Saving..." : "Save Changes"}
             </button>
@@ -1149,7 +1149,7 @@ export function AdminInstitutesClient({
       >
         <form onSubmit={handleSaveInstitute} className="space-y-4">
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Institute Name
             </label>
             <input
@@ -1162,7 +1162,7 @@ export function AdminInstitutesClient({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Head / VC / Registrar Name
               </label>
               <input
@@ -1173,7 +1173,7 @@ export function AdminInstitutesClient({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Registrar Contact
               </label>
               <input
@@ -1185,7 +1185,7 @@ export function AdminInstitutesClient({
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Website
             </label>
             <input
@@ -1196,7 +1196,7 @@ export function AdminInstitutesClient({
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Address
             </label>
             <input
@@ -1217,7 +1217,7 @@ export function AdminInstitutesClient({
             <button
               type="submit"
               disabled={savingInst}
-              className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14325c] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               {savingInst ? "Saving..." : "Save Changes"}
             </button>
@@ -1273,7 +1273,7 @@ export function AdminInstitutesClient({
             only.
           </p>
           <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Reviewer Comment (Required)
             </label>
             <textarea
@@ -1306,7 +1306,7 @@ export function AdminInstitutesClient({
             <button
               type="submit"
               disabled={submittingReview}
-              className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
             >
               {submittingReview ? "Submitting..." : "Confirm Mark as Review"}
             </button>

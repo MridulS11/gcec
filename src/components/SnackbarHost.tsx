@@ -110,7 +110,7 @@ export function SnackbarHost() {
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm shadow-lg backdrop-blur-md transition-all ${styleClasses}`}
+            className={`ui-pop pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm shadow-lg backdrop-blur-md transition-all ${styleClasses}`}
           >
             <span
               aria-hidden="true"

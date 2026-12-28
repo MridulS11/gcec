@@ -1,17 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, Fraunces } from "next/font/google";
+import { Source_Sans_3, Source_Serif_4 } from "next/font/google";
 import { SnackbarHost } from "@/components/SnackbarHost";
 import "./globals.css";
 
-const dmSans = DM_Sans({
-  variable: "--font-dm-sans",
+const uiFont = Source_Sans_3({
+  variable: "--font-ui",
   subsets: ["latin"],
 });
 
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
+const headingFont = Source_Serif_4({
+  variable: "--font-heading",
   subsets: ["latin"],
-  style: ["normal", "italic"],
 });
 
 export const viewport: Viewport = {
@@ -30,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${dmSans.variable} ${fraunces.variable} h-full antialiased scroll-smooth`}
+      className={`${uiFont.variable} ${headingFont.variable} h-full antialiased scroll-smooth`}
     >
       <head>
         <script
@@ -39,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col overflow-x-clip font-sans bg-white text-slate-900 dark:bg-[#07111f] dark:text-slate-100 transition-colors">
+      <body className="min-h-full flex flex-col overflow-x-clip font-sans bg-white text-slate-900 dark:bg-canvas dark:text-slate-100 transition-colors">
         {children}
         <SnackbarHost />
       </body>

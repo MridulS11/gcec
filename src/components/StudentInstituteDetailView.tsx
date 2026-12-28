@@ -175,7 +175,7 @@ export function StudentInstituteDetailView({
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-6xl px-6 py-10">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-slate-800 dark:bg-[#0b1629]">
+        <div className="ui-section p-8 text-sm text-slate-500">
           Loading institute details...
         </div>
       </div>
@@ -191,7 +191,7 @@ export function StudentInstituteDetailView({
         >
           ← Back to Student Portal
         </Link>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-semibold text-red-700">
+        <div className="flex flex-wrap items-center justify-between gap-3 ui-section border-red-200 bg-red-50 p-6 text-sm font-semibold text-red-700">
           <span>{error || "Institute not found."}</span>
           <button
             type="button"
@@ -226,7 +226,7 @@ export function StudentInstituteDetailView({
       </div>
 
       {/* Hero / Preview Info Card */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-shell">
         <div className="grid gap-0 md:grid-cols-[320px_1fr]">
           <div className="aspect-[16/10] w-full bg-slate-100 md:aspect-auto md:min-h-[240px] dark:bg-slate-900">
             {institute.photoUrl ? (
@@ -246,15 +246,15 @@ export function StudentInstituteDetailView({
           <div className="flex flex-col justify-between p-6">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-blue-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-blue-800 border border-blue-200">
+                <span className="rounded-md bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-bold text-blue-800 border border-blue-200">
                   {institute.instituteCode}
                 </span>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 border border-emerald-200">
+                <span className="rounded-sm bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 border border-emerald-200">
                   Validated Partner
                 </span>
               </div>
 
-              <h1 className="font-display mt-3 text-2xl font-semibold text-[#0B1F3A] sm:text-3xl dark:text-slate-100">
+              <h1 className="font-display mt-3 text-2xl font-semibold text-brand sm:text-3xl dark:text-slate-100">
                 {institute.name}
               </h1>
 
@@ -274,7 +274,7 @@ export function StudentInstituteDetailView({
             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
               {institute.address && (
                 <span>
-                  <strong className="text-[#0B1F3A] dark:text-slate-200">
+                  <strong className="text-brand dark:text-slate-200">
                     Address:
                   </strong>{" "}
                   {institute.address}
@@ -282,7 +282,7 @@ export function StudentInstituteDetailView({
               )}
               {institute.registrarPhone && (
                 <span>
-                  <strong className="text-[#0B1F3A] dark:text-slate-200">
+                  <strong className="text-brand dark:text-slate-200">
                     Registrar:
                   </strong>{" "}
                   {institute.registrarPhone}
@@ -290,7 +290,7 @@ export function StudentInstituteDetailView({
               )}
               {institute.website && (
                 <span>
-                  <strong className="text-[#0B1F3A] dark:text-slate-200">
+                  <strong className="text-brand dark:text-slate-200">
                     Website:
                   </strong>{" "}
                   <a
@@ -313,8 +313,8 @@ export function StudentInstituteDetailView({
       </div>
 
       {/* Eligible Scholarships — top section beneath General Information */}
-      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 shadow-2xs dark:border-amber-900/50 dark:bg-amber-950/20">
-        <h2 className="font-display text-lg font-semibold text-[#0B1F3A] dark:text-amber-200">
+      <div className="ui-section ui-section-warn p-6">
+        <h2 className="font-display text-lg font-semibold text-brand dark:text-amber-200">
           Eligible Scholarships ({scholarships.length})
         </h2>
         {scholarships.length === 0 ? (
@@ -331,10 +331,10 @@ export function StudentInstituteDetailView({
                   className="rounded-xl border border-amber-300 bg-white px-4 py-3 text-xs shadow-2xs dark:border-amber-800 dark:bg-slate-900"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <span className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                    <span className="font-bold text-brand dark:text-slate-100">
                       {s.title}
                     </span>
-                    <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
+                    <span className="shrink-0 rounded-sm bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
                       {formatScholarshipAmount(s)}
                     </span>
                   </div>
@@ -344,13 +344,13 @@ export function StudentInstituteDetailView({
                     onClick={() =>
                       toggleNumberKey(setExpandedScholarshipIds, s.id)
                     }
-                    className="mt-2 text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                    className="mt-2 text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"
                   >
                     {isOpen ? "Hide details" : "Read more"}
                   </button>
 
                   {isOpen && (
-                    <dl className="mt-2.5 space-y-1.5 border-t border-amber-100 pt-2.5 text-[11px] dark:border-slate-800">
+                    <dl className="mt-2.5 space-y-1.5 border-t border-amber-100 pt-2.5 text-xs dark:border-slate-800">
                       <div className="flex justify-between gap-3">
                         <dt className="font-medium text-slate-500 dark:text-slate-400">
                           Sponsor
@@ -393,7 +393,7 @@ export function StudentInstituteDetailView({
               key={sec.id}
               className="space-y-3 border-t border-slate-200/80 pt-8 first:border-t-0 first:pt-0 dark:border-slate-800"
             >
-              <h2 className="font-display text-2xl font-semibold tracking-tight text-[#0B1F3A] dark:text-slate-100">
+              <h2 className="font-display text-2xl font-semibold tracking-tight text-brand dark:text-slate-100">
                 {sec.title}
               </h2>
               <InstituteSectionContent
@@ -407,9 +407,9 @@ export function StudentInstituteDetailView({
       )}
 
       {/* Courses Offered — 3-level cascading: Course -> Year -> Sem/Tri */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+      <div className="ui-section p-6">
         <div className="border-b border-slate-100 pb-4 dark:border-slate-800">
-          <h2 className="font-display text-xl font-semibold text-[#0B1F3A] dark:text-slate-100">
+          <h2 className="font-display text-xl font-semibold text-brand dark:text-slate-100">
             Courses Offered ({courses.length})
           </h2>
           <p className="mt-1 text-xs text-slate-500">
@@ -456,10 +456,10 @@ export function StudentInstituteDetailView({
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-bold text-[#0B1F3A] dark:text-slate-100">
+                        <h3 className="text-sm font-bold text-brand dark:text-slate-100">
                           {course.title}
                         </h3>
-                        <span className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        <span className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                           {course.courseId}
                         </span>
                       </div>
@@ -484,7 +484,7 @@ export function StudentInstituteDetailView({
                           : "Fee not listed"}
                       </span>
 
-                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-brand dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                         Subjects ({courseSubjectsList.length})
                         <svg
                           viewBox="0 0 24 24"
@@ -532,10 +532,10 @@ export function StudentInstituteDetailView({
                               className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/70"
                             >
                               <div className="flex items-center gap-2.5">
-                                <span className="text-xs font-bold text-[#0B1F3A] dark:text-slate-100">
+                                <span className="text-xs font-bold text-brand dark:text-slate-100">
                                   Year {year}
                                 </span>
-                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                <span className="rounded-sm bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                   {yearSubjects.length} subject
                                   {yearSubjects.length === 1 ? "" : "s"}
                                 </span>
@@ -583,7 +583,7 @@ export function StudentInstituteDetailView({
                                           <span className="text-xs font-semibold text-blue-900 dark:text-blue-300">
                                             {termWord} {term}
                                           </span>
-                                          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-800 dark:bg-blue-950/50 dark:text-blue-300">
+                                          <span className="rounded-sm bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800 dark:bg-blue-950/50 dark:text-blue-300">
                                             {termSubjects.length} subject
                                             {termSubjects.length === 1
                                               ? ""
@@ -635,21 +635,21 @@ export function StudentInstituteDetailView({
                                                     className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-700 dark:bg-slate-950/60"
                                                   >
                                                     <div className="flex flex-wrap items-start justify-between gap-1.5">
-                                                      <p className="font-bold text-[#0B1F3A] dark:text-slate-100">
+                                                      <p className="font-bold text-brand dark:text-slate-100">
                                                         {sub.subjectName}
                                                       </p>
                                                       {sub.subjectCode && (
-                                                        <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                        <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                                           {sub.subjectCode}
                                                         </span>
                                                       )}
                                                     </div>
 
                                                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                                      <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-300">
+                                                      <span className="rounded-sm bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-300">
                                                         {sub.credits} Credits
                                                       </span>
-                                                      <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                                                      <span className="text-xs text-slate-600 dark:text-slate-400">
                                                         {sub.weeklyTheoryCount}{" "}
                                                         Theory / wk ·{" "}
                                                         {sub.weeklyLabCount}{" "}
@@ -658,7 +658,7 @@ export function StudentInstituteDetailView({
                                                     </div>
 
                                                     {topics.length > 0 && (
-                                                      <div className="mt-2 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                                                      <div className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                                                         <span className="font-semibold text-slate-700 dark:text-slate-300">
                                                           Topics:
                                                         </span>{" "}

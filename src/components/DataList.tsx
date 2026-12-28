@@ -52,7 +52,7 @@ export function DataListShell({
 }) {
   return (
     <section
-      className={`w-full rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 lg:p-6 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629] ${className}`}
+      className={`w-full py-4 sm:py-5 ${className}`}
     >
       {children}
     </section>
@@ -212,7 +212,7 @@ export function DataListHeader({
     <div
       ref={resizeCtx?.registerHeaderEl}
       style={gridStyle}
-      className={`grid items-center gap-4 rounded-xl bg-slate-50/95 px-4 py-3 text-xs font-medium text-slate-500 dark:bg-slate-800/60 dark:text-slate-400 ${columnsClass} ${className}`}
+      className={`grid items-center gap-4 border-b-2 border-brand px-3 pb-2.5 pt-1 text-sm font-semibold text-slate-900 ${columnsClass} ${className}`}
     >
       {items.map((child, idx) => {
         const isResizing = resizeCtx?.resizingIndex === idx;
@@ -300,7 +300,7 @@ export function DataListBody({
 }) {
   return (
     <div
-      className={`divide-y divide-slate-100 dark:divide-slate-800/70 ${className}`}
+      className={`divide-y divide-slate-200 ${className}`}
     >
       {children}
     </div>
@@ -329,7 +329,7 @@ export function DataListRow({
     <div>
       <div
         style={gridStyle}
-        className={`grid items-center gap-4 px-4 py-4 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/35 ${columnsClass} ${className}`}
+        className={`grid items-center gap-4 px-3 py-4 transition-colors hover:bg-slate-50 ${columnsClass} ${className}`}
       >
         {children}
       </div>
@@ -394,7 +394,7 @@ export function DataListStatusBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-800 shadow-2xs dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 ${className}`}
+      className={`inline-flex items-center gap-2 py-1 text-sm text-slate-800 ${className}`}
     >
       <span
         aria-hidden="true"
@@ -467,7 +467,7 @@ export function DataListSearchInput({
         aria-hidden="true"
         viewBox="0 0 20 20"
         fill="none"
-        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600 dark:text-blue-400"
+        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
       >
         <circle
           cx="9"
@@ -488,7 +488,7 @@ export function DataListSearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-full border border-blue-300/90 bg-blue-50/45 py-2 pl-9 pr-4 text-xs font-medium text-slate-900 shadow-xs transition-colors placeholder:text-slate-500 hover:border-blue-400 hover:bg-blue-50/70 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-blue-500/45 dark:bg-blue-950/35 dark:text-slate-100 dark:placeholder:text-slate-400 dark:hover:border-blue-400/70 dark:focus:border-blue-400 dark:focus:bg-slate-900 dark:focus:ring-blue-500/25"
+        className="h-10 w-full rounded-sm border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-500 hover:border-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
       />
     </div>
   );
@@ -534,7 +534,7 @@ export function DataListPagination({
           </span>
         </span>
         {loading && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700">
             Updating...
           </span>
         )}

@@ -1,50 +1,104 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Design tokens: ink indigo (authority), cobalt (action), marigold (Tailwind amber, the accent). */
+@theme {
+  --color-brand: oklch(32% 0.062 165);
+  --color-brand-hover: oklch(40% 0.08 165);
+  --color-brand-soft: oklch(39% 0.062 165);
+  --color-shell: oklch(20% 0.014 165);
+  --color-canvas: oklch(16% 0.012 165);
+
+  --color-slate-50: oklch(97.8% 0.002 165);
+  --color-slate-100: oklch(95.6% 0.003 165);
+  --color-slate-200: oklch(91.6% 0.004 165);
+  --color-slate-300: oklch(85.6% 0.007 165);
+  --color-slate-400: oklch(60% 0.011 165);
+  --color-slate-500: oklch(52% 0.011 165);
+  --color-slate-600: oklch(44% 0.012 165);
+  --color-slate-700: oklch(36% 0.013 165);
+  --color-slate-800: oklch(28% 0.013 165);
+  --color-slate-900: oklch(21% 0.013 165);
+  --color-slate-950: oklch(15% 0.012 165);
+
+  --color-blue-50: oklch(96.5% 0.014 165);
+  --color-blue-100: oklch(93% 0.028 165);
+  --color-blue-200: oklch(86% 0.05 165);
+  --color-blue-300: oklch(77% 0.075 165);
+  --color-blue-400: oklch(68% 0.092 165);
+  --color-blue-500: oklch(56% 0.096 165);
+  --color-blue-600: oklch(48% 0.09 165);
+  --color-blue-700: oklch(41% 0.078 165);
+  --color-blue-800: oklch(35% 0.064 165);
+  --color-blue-900: oklch(30% 0.05 165);
+  --color-blue-950: oklch(22% 0.035 165);
+
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: 0 14px 34px -12px oklch(27% 0.034 165 / 0.22);
+  --shadow-xl: 0 22px 48px -16px oklch(27% 0.034 165 / 0.26);
+  --shadow-2xl: 0 32px 70px -22px oklch(27% 0.034 165 / 0.36);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: oklch(100% 0 0);
+  --foreground: oklch(21% 0.018 165);
 }
 
 html.dark {
   color-scheme: dark;
-  --background: oklch(14.2% 0.022 252);
-  --card: oklch(18.5% 0.026 252);
-  --surface-soft: oklch(21.8% 0.028 252);
-  --muted: oklch(25.5% 0.03 252);
-  --foreground: oklch(96.5% 0.005 250);
-  --ink-soft: oklch(86% 0.014 250);
-  --muted-foreground: oklch(73% 0.016 250);
-  --primary: oklch(76% 0.125 245);
-  --primary-foreground: oklch(15% 0.035 250);
+  --background: oklch(15% 0.011 165);
+  --card: oklch(19.5% 0.013 165);
+  --surface-soft: oklch(22.8% 0.014 165);
+  --muted: oklch(26.5% 0.016 165);
+  --foreground: oklch(96.5% 0.002 165);
+  --ink-soft: oklch(86.5% 0.006 165);
+  --muted-foreground: oklch(74% 0.009 165);
+  --primary: oklch(78% 0.09 165);
+  --primary-foreground: oklch(15% 0.018 165);
   --border: oklch(100% 0 0 / 0.11);
-  --input: oklch(100% 0 0 / 0.16);
-  --accent-gold: oklch(80% 0.13 82);
-  scrollbar-color: oklch(34% 0.03 250) transparent;
+  --input: oklch(100% 0 0 / 0.17);
+  --accent-gold: oklch(82% 0.135 80);
+  scrollbar-color: oklch(36% 0.018 165) transparent;
 }
 
 html.dark ::selection {
-  background-color: oklch(76% 0.125 245 / 0.32);
+  background-color: oklch(75% 0.052 165 / 0.34);
   color: var(--foreground);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-serif: var(--font-fraunces), Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-heading), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-ui), ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 .font-display {
-  font-family: var(--font-fraunces), Georgia, Cambria, serif;
+  font-family: var(--font-heading), var(--font-ui), ui-sans-serif, sans-serif;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
 }
-
 /* ScholarBridge-style OKLCH Layered Dark Mode */
 html.dark body,
 html.dark div.min-h-screen.bg-slate-50,
@@ -63,7 +117,7 @@ html.dark header.bg-white\/95 {
 }
 
 /* Elevated top announcement bar matching .dark .announcement-bar */
-html.dark div.border-b.bg-\[\#0B1F3A\] {
+html.dark div.border-b.bg-brand {
   background-color: var(--card) !important;
   border-color: oklch(100% 0 0 / 0.1) !important;
   color: var(--foreground) !important;
@@ -114,27 +168,27 @@ html.dark .shadow-2xl {
 }
 
 /* Luminous primary CTA buttons & active nav pills with deep dark text */
-html.dark :is(button, a).bg-\[\#0B1F3A\] {
+html.dark :is(button, a).bg-brand {
   background-color: var(--primary) !important;
   color: var(--primary-foreground) !important;
 }
 
-html.dark :is(button, a).bg-\[\#0B1F3A\]:hover {
-  background-color: oklch(81% 0.12 245) !important;
+html.dark :is(button, a).bg-brand:hover {
+  background-color: oklch(81% 0.046 165) !important;
 }
 
-html.dark :is(button, a).bg-\[\#0B1F3A\] svg {
+html.dark :is(button, a).bg-brand svg {
   color: var(--primary-foreground) !important;
 }
 
-html.dark aside :is(button, a).bg-\[\#0B1F3A\] {
+html.dark aside :is(button, a).bg-brand {
   color: var(--primary-foreground) !important;
 }
 
 /* Selected dark-navy chips/pills */
-html.dark span.bg-\[\#0B1F3A\] {
-  background-color: oklch(30% 0.075 248) !important;
-  border: 1px solid oklch(76% 0.125 245 / 0.45);
+html.dark span.bg-brand {
+  background-color: oklch(30% 0.030 165) !important;
+  border: 1px solid oklch(76% 0.050 165 / 0.45);
   color: var(--foreground) !important;
 }
 
@@ -164,7 +218,7 @@ html.dark .divide-slate-200 > :not(:last-child) {
 }
 
 /* Soft off-white typography hierarchy */
-html.dark .text-\[\#0B1F3A\],
+html.dark .text-brand,
 html.dark .text-slate-900 {
   color: var(--foreground) !important;
 }
@@ -193,7 +247,7 @@ html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):fo
 html.dark select:focus,
 html.dark textarea:focus {
   border-color: var(--primary) !important;
-  box-shadow: 0 0 0 2px oklch(76% 0.125 245 / 0.25);
+  box-shadow: 0 0 0 2px oklch(76% 0.050 165 / 0.25);
 }
 
 html.dark select option {
@@ -206,25 +260,25 @@ html.dark input[type="file"] {
 }
 
 html.dark input[type="file"]::file-selector-button {
-  background-color: oklch(29% 0.065 248) !important;
-  color: oklch(84% 0.1 245) !important;
-  border: 1px solid oklch(74% 0.11 245 / 0.3) !important;
+  background-color: oklch(29% 0.026 165) !important;
+  color: oklch(84% 0.040 165) !important;
+  border: 1px solid oklch(74% 0.044 165 / 0.3) !important;
   cursor: pointer;
 }
 
 html.dark input[type="file"]::file-selector-button:hover {
-  background-color: oklch(34% 0.075 248) !important;
+  background-color: oklch(34% 0.030 165) !important;
 }
 
 html.dark :is(input, select, textarea):disabled {
-  background-color: oklch(19% 0.02 252 / 0.7) !important;
-  color: oklch(58% 0.014 250) !important;
+  background-color: oklch(19% 0.008 165 / 0.7) !important;
+  color: oklch(58% 0.006 165) !important;
   border-color: oklch(100% 0 0 / 0.08) !important;
 }
 
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: oklch(60% 0.016 248) !important;
+  color: oklch(60% 0.006 165) !important;
 }
 
 /* Hover states on light interactive elements */
@@ -233,7 +287,7 @@ html.dark .hover\:bg-slate-100:hover {
   background-color: var(--muted) !important;
 }
 
-html.dark .hover\:text-\[\#0B1F3A\]:hover {
+html.dark .hover\:text-brand:hover {
   color: var(--foreground) !important;
 }
 
@@ -244,21 +298,21 @@ html.dark .bg-blue-50\/70,
 html.dark .bg-blue-50\/60,
 html.dark .bg-blue-50\/50,
 html.dark .bg-blue-100 {
-  background-color: oklch(29% 0.062 248 / 0.55) !important;
+  background-color: oklch(29% 0.025 165 / 0.55) !important;
 }
 html.dark .border-blue-100,
 html.dark .border-blue-200,
 html.dark .border-blue-300 {
-  border-color: oklch(72% 0.115 245 / 0.32) !important;
+  border-color: oklch(72% 0.046 165 / 0.32) !important;
 }
 html.dark .text-blue-600,
 html.dark .text-blue-700,
 html.dark .text-blue-800,
 html.dark .text-blue-900 {
-  color: oklch(81% 0.115 245) !important;
+  color: oklch(81% 0.046 165) !important;
 }
 html.dark .hover\:bg-blue-100:hover {
-  background-color: oklch(34% 0.072 248 / 0.7) !important;
+  background-color: oklch(34% 0.029 165 / 0.7) !important;
 }
 
 html.dark .bg-emerald-50,
@@ -328,17 +382,17 @@ html.dark .text-purple-900 {
 
 html.dark .bg-indigo-50,
 html.dark .bg-indigo-100 {
-  background-color: oklch(28% 0.07 270 / 0.48) !important;
+  background-color: oklch(28% 0.028 165 / 0.48) !important;
 }
 html.dark .border-indigo-200 {
-  border-color: oklch(72% 0.12 270 / 0.35) !important;
+  border-color: oklch(72% 0.048 165 / 0.35) !important;
 }
 html.dark .text-indigo-700,
 html.dark .text-indigo-800 {
-  color: oklch(81% 0.115 270) !important;
+  color: oklch(81% 0.046 165) !important;
 }
 html.dark .hover\:bg-indigo-100:hover {
-  background-color: oklch(34% 0.08 270 / 0.65) !important;
+  background-color: oklch(34% 0.032 165 / 0.65) !important;
 }
 
 /* Subtle GPU-composited ambient motion for authentication background */
@@ -538,3 +592,90 @@ html.dark .hover\:bg-indigo-100:hover {
 .animate-captcha-shimmer {
   animation: gcec-captcha-shimmer 1.2s ease-in-out infinite;
 }
+
+/* ── Interaction layer ─────────────────────────────────────────────
+   Looks and motion only. Kept in layers so utilities still override. */
+@layer base {
+  :root { accent-color: var(--color-blue-600); }
+  ::selection { background-color: oklch(79% 0.046 165 / 0.35); }
+  h1, h2, h3 { text-wrap: balance; }
+  table { font-variant-numeric: tabular-nums; }
+  input, select, textarea { caret-color: var(--color-blue-600); }
+
+  :where(button, a, summary, [role="button"], input, select, textarea):focus-visible {
+    outline: 2px solid var(--color-blue-500);
+    outline-offset: 2px;
+  }
+
+  :where(button, a, input, select, textarea) {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, translate, scale;
+    transition-duration: 180ms;
+    transition-timing-function: var(--ease-out);
+  }
+
+  :where(button, summary, [role="button"]):where(:not(:disabled)) { cursor: pointer; }
+  :where(button, [role="button"]):where(:not(:disabled)):active { scale: 0.98; }
+  :where(tbody tr) { transition: background-color 150ms ease; }
+  :where(tbody tr:hover) { background-color: color-mix(in oklab, var(--color-blue-500) 6%, transparent); }
+}
+
+@keyframes ui-fade { from { opacity: 0; } }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+@keyframes ui-drop { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+@keyframes ui-route { from { transform: scaleX(0); } }
+
+/* fill-mode "backwards": no transform is left behind to trap fixed children. */
+.ui-overlay { animation: ui-fade 180ms ease backwards; }
+.ui-overlay > * { animation: ui-rise 280ms var(--ease-out) backwards; }
+.ui-pop { animation: ui-drop 180ms var(--ease-out) backwards; }
+
+/* The admission-to-alumni route: draws once, the landing page's one authored moment. */
+.ui-route { transform-origin: left; animation: ui-route 1.4s var(--ease-out) 0.25s backwards; }
+
+/* FAQ disclosure opens smoothly where the browser supports it. */
+details::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition: block-size 260ms var(--ease-out), content-visibility 260ms allow-discrete;
+}
+details[open]::details-content { block-size: auto; }
+:root { interpolate-size: allow-keywords; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* A ruled section: ink line above, open sides. Replaces the floating card. */
+@layer components {
+  .ui-section { border-top: 2px solid var(--color-brand); padding-inline: 0 !important; }
+  .ui-section-warn { border-top-color: var(--color-amber-500); }
+  :where(html.dark) .ui-section { border-top-color: var(--primary); }
+  :where(html.dark) .ui-section-warn { border-top-color: var(--color-amber-400); }
+}
+
+@layer components {
+  /* Tabs: a baseline rule, the current one underlined in ink. */
+  .ui-tabs { border-bottom: 1px solid var(--color-slate-300); column-gap: 1.5rem; }
+  .ui-tabs > button {
+    background: transparent !important; box-shadow: none !important; border: 0; border-radius: 0;
+    border-bottom: 3px solid transparent; margin-bottom: -1px; padding: 0.6rem 0.125rem; font-size: 0.875rem;
+  }
+  .ui-tabs > button:is(.bg-white, .bg-brand, [aria-selected="true"], [aria-pressed="true"]) {
+    border-bottom-color: var(--color-brand); color: var(--foreground) !important;
+  }
+  :where(html.dark) .ui-tabs { border-bottom-color: var(--border); }
+  :where(html.dark) .ui-tabs > button:is(.bg-white, .bg-brand) { border-bottom-color: var(--primary); }
+  .ui-sidebar > div:first-child { border-bottom: 2px solid var(--color-brand); }
+  :where(html.dark) .ui-sidebar > div:first-child { border-bottom-color: var(--primary); }
+}
+
+/* Every dialog: ink cap and serif headings. */
+.ui-overlay > * { border-top: 4px solid var(--color-brand); }
+.ui-overlay > *:has(.bg-red-600) { border-top-color: var(--color-red-600); }
+.ui-overlay :is(h2, h3) { font-family: var(--font-heading), Georgia, serif; }
+html.dark .ui-overlay > * { border-top-color: var(--primary); }

@@ -183,7 +183,7 @@ export function AuthenticatorOnboardingModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-2.5 sm:p-4 backdrop-blur-xs"
+      className="ui-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-2.5 sm:p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="authenticator-modal-title"
@@ -227,7 +227,7 @@ export function AuthenticatorOnboardingModal({
               <h2
                 id="authenticator-modal-title"
                 className={`font-display text-lg font-semibold ${
-                  dark ? "text-white" : "text-[#0B1F3A]"
+                  dark ? "text-white" : "text-brand"
                 }`}
               >
                 {title}
@@ -294,8 +294,8 @@ export function AuthenticatorOnboardingModal({
                 onClick={handleStartScan}
                 className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50 ${
                   dark
-                    ? "bg-amber-500 text-slate-950 hover:bg-amber-400"
-                    : "bg-[#0B1F3A] text-white hover:bg-[#14325c]"
+                    ? "bg-brand text-white hover:bg-brand-hover"
+                    : "bg-brand text-white hover:bg-brand-hover"
                 }`}
               >
                 {loadingSetup ? "Generating QR Code..." : "Scan QR Code"}
@@ -384,7 +384,7 @@ export function AuthenticatorOnboardingModal({
                   <button
                     type="button"
                     onClick={handleCopyManualKey}
-                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                    className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold ${
                       dark
                         ? "bg-slate-800 text-amber-300 hover:bg-slate-700"
                         : "bg-white text-blue-700 border border-slate-300 hover:bg-slate-100"
@@ -413,15 +413,15 @@ export function AuthenticatorOnboardingModal({
                     Confirm identity to replace existing authenticator
                   </p>
                 </div>
-                <div className="flex gap-1.5 text-[11px]">
+                <div className="flex gap-1.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setReauthMode("CODE")}
                     className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
                       reauthMode === "CODE"
                         ? dark
-                          ? "bg-amber-500 text-slate-950"
-                          : "bg-[#0B1F3A] text-white"
+                          ? "bg-brand text-white"
+                          : "bg-brand text-white"
                         : dark
                           ? "bg-slate-800 text-slate-300"
                           : "bg-white text-slate-700 border border-slate-300"
@@ -435,8 +435,8 @@ export function AuthenticatorOnboardingModal({
                     className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
                       reauthMode === "PASSWORD"
                         ? dark
-                          ? "bg-amber-500 text-slate-950"
-                          : "bg-[#0B1F3A] text-white"
+                          ? "bg-brand text-white"
+                          : "bg-brand text-white"
                         : dark
                           ? "bg-slate-800 text-slate-300"
                           : "bg-white text-slate-700 border border-slate-300"
@@ -522,8 +522,8 @@ export function AuthenticatorOnboardingModal({
                 }
                 className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50 ${
                   dark
-                    ? "bg-amber-500 text-slate-950 hover:bg-amber-400"
-                    : "bg-[#0B1F3A] text-white hover:bg-[#14325c]"
+                    ? "bg-brand text-white hover:bg-brand-hover"
+                    : "bg-brand text-white hover:bg-brand-hover"
                 }`}
               >
                 {verifying

@@ -96,18 +96,13 @@ export function FeaturedScholarships() {
   return (
     <section
       id="scholarships"
-      className="border-b border-slate-200/80 bg-slate-50/70 py-18 lg:py-22"
+      className="border-t border-slate-200 py-20"
     >
       <div className="mx-auto max-w-7xl px-6">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div>
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-amber-700">
-              <span className="h-2 w-2 rounded-full bg-amber-500" />
-              Active Funding Programmes
-            </div>
-            <h2 className="font-display mt-2.5 text-3xl font-semibold tracking-tight text-[#0B1F3A] sm:text-4xl">
-              Featured Scholarship{" "}
-              <em className="font-normal italic text-blue-700">Schemes</em>
+            <h2 className="font-display text-3xl font-semibold text-slate-900 sm:text-4xl">
+              Featured Scholarship Schemes
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
               Administered jointly by GCEC headquarters, overseas Missions, and
@@ -116,7 +111,7 @@ export function FeaturedScholarships() {
           </div>
 
           {/* Filter Pills */}
-          <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+          <div className="flex flex-wrap gap-1">
             {TABS.map((tab) => (
               <button
                 key={tab.id}
@@ -125,9 +120,9 @@ export function FeaturedScholarships() {
                   setActiveLevel(tab.id);
                   setActiveStream("ALL");
                 }}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-sm px-3.5 py-2 text-sm font-semibold transition-colors ${
                   activeLevel === tab.id
-                    ? "bg-[#0B1F3A] text-white shadow-xs"
+                    ? "bg-brand text-white shadow-xs"
                     : "text-slate-600 hover:text-slate-950"
                 }`}
               >
@@ -137,88 +132,44 @@ export function FeaturedScholarships() {
           </div>
         </div>
 
-        <div className="mt-9 grid gap-5 md:grid-cols-2">
+        <ul className="mt-9 border-t-2 border-brand">
           {filtered.map((scheme) => (
-            <article
+            <li
               key={scheme.code}
-              className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs transition-all hover:border-blue-300 hover:shadow-md"
+              className="group grid gap-x-10 gap-y-3 border-b border-slate-200 py-6 transition-colors hover:bg-slate-50 lg:grid-cols-12"
             >
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-md bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-700">
-                      {scheme.code}
-                    </span>
-                    <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800">
-                      {scheme.levelLabel}
-                    </span>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-                    {scheme.cycle}
-                  </span>
-                </div>
-
-                <h3 className="mt-4 text-lg font-bold text-[#0B1F3A] group-hover:text-blue-800 transition-colors">
+              <div className="lg:col-span-5">
+                <h3 className="font-display text-2xl font-semibold text-slate-900">
                   {scheme.title}
                 </h3>
-                <p className="mt-1 text-xs font-semibold text-amber-700">
-                  Provider: {scheme.provider}
-                </p>
-
-                <p className="mt-3 rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-700">
-                  {scheme.coverage}
+                <p className="mt-1 text-sm text-slate-500">
+                  {scheme.provider} <span className="ml-2 font-mono text-xs">{scheme.code}</span>
                 </p>
               </div>
-
-              <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                <span className="text-xs font-semibold text-slate-500">
-                  Allocation:{" "}
-                  <strong className="text-slate-800">{scheme.seats}</strong>
-                </span>
+              <div className="text-base leading-relaxed text-slate-700 lg:col-span-4">
+                <p>{scheme.coverage}</p>
+              </div>
+              <div className="text-sm text-slate-600 lg:col-span-3 lg:text-right">
+                <p>{scheme.levelLabel}</p>
+                <p>
+                  {scheme.seats}, {scheme.cycle}
+                </p>
                 <Link
                   href="/login"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-[#0B1F3A]"
+                  className="mt-2 inline-block font-semibold text-blue-700 underline underline-offset-4 hover:decoration-2"
                 >
                   Check Eligibility &amp; Apply
-                  <span aria-hidden="true">→</span>
                 </Link>
               </div>
-            </article>
+            </li>
           ))}
-        </div>
+        </ul>
 
-        {/* Partner Scholarship Providers Strip */}
-        <div
-          id="scholarship-providers"
-          className="mt-10 rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-2xs"
-        >
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-700">
-                Partner Scholarship Providers
-              </p>
-              <p className="mt-0.5 text-sm font-semibold text-[#0B1F3A]">
-                Co-funded across diplomatic missions, research councils, and
-                bilateral cultural trusts
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-700">
-              <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
-                Ministry of External Affairs
-              </span>
-              <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
-                Bilateral Cultural Councils
-              </span>
-              <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
-                National Research Foundations
-              </span>
-              <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
-                Technical University Consortia
-              </span>
-            </div>
-          </div>
-        </div>
+        <p id="scholarship-providers" className="mt-6 max-w-4xl text-sm leading-relaxed text-slate-600">
+          <strong className="text-slate-900">Partner Scholarship Providers:</strong>{" "}
+          Ministry of External Affairs, Bilateral Cultural Councils, National
+          Research Foundations and Technical University Consortia.
+        </p>
       </div>
     </section>
   );

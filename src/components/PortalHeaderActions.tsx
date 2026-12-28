@@ -166,7 +166,7 @@ export function PortalHeaderActions({
           aria-label="Profile menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((prev) => !prev)}
-          className="inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-[#0B1F3A] text-xs font-bold text-amber-300 shadow-2xs transition-colors hover:border-amber-400/70 dark:border-slate-700"
+          className="inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-brand text-xs font-bold text-amber-300 shadow-2xs transition-colors hover:border-amber-400/70 dark:border-slate-700"
         >
           {photoUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element */
@@ -182,10 +182,10 @@ export function PortalHeaderActions({
 
         {menuOpen && (
           <div className="absolute right-0 top-full z-40 w-[min(19rem,calc(100vw-1rem))] pt-2">
-            <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900">
+            <div className="ui-pop rounded-xl border border-slate-200 bg-white p-3.5 shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900">
               {/* Identity Header */}
               <div className="flex items-start gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0B1F3A] text-sm font-bold text-amber-300">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand text-sm font-bold text-amber-300">
                   {photoUrl ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
@@ -198,17 +198,17 @@ export function PortalHeaderActions({
                   )}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold text-[#0B1F3A] dark:text-slate-100">
+                  <p className="truncate text-xs font-bold text-brand dark:text-slate-100">
                     {name || "User"}
                   </p>
-                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                     {email}
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <span className="rounded-sm bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {portalLabel}
                     </span>
-                    <span className="truncate rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                    <span className="truncate rounded-sm bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                       {role}
                     </span>
                   </div>
@@ -217,16 +217,16 @@ export function PortalHeaderActions({
 
               {/* Authenticator App Section */}
               <div className="border-b border-slate-100 py-3 dark:border-slate-800">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <p className="text-[11px] font-bold text-slate-400">
                   Two-Factor Security
                 </p>
                 {authStatus === "loading" ? (
-                  <p className="mt-1.5 text-[11px] text-slate-400">
+                  <p className="mt-1.5 text-xs text-slate-400">
                     Checking authenticator status...
                   </p>
                 ) : authStatus === "connected" ? (
                   <div className="mt-2 space-y-2">
-                    <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
                       <span className="h-2 w-2 rounded-full bg-emerald-500" />
                       Authenticator Connected
                     </div>
@@ -237,7 +237,7 @@ export function PortalHeaderActions({
                           setMenuOpen(false);
                           setOnboardModalOpen(true);
                         }}
-                        className="w-full rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-center text-[11px] font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-300 dark:hover:bg-blue-950/60"
+                        className="w-full rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-center text-xs font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-300 dark:hover:bg-blue-950/60"
                       >
                         Replace Authenticator
                       </button>
@@ -251,7 +251,7 @@ export function PortalHeaderActions({
                           clearDisconnectErrors();
                           setDisconnectModalOpen(true);
                         }}
-                        className="w-full rounded-lg border border-red-200 bg-red-50/70 px-3 py-1.5 text-center text-[11px] font-semibold text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-950/60"
+                        className="w-full rounded-lg border border-red-200 bg-red-50/70 px-3 py-1.5 text-center text-xs font-semibold text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-950/60"
                       >
                         Disconnect Authenticator
                       </button>
@@ -259,7 +259,7 @@ export function PortalHeaderActions({
                   </div>
                 ) : (
                   <div className="mt-2 space-y-2">
-                    <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                    <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
                       <span className="h-2 w-2 rounded-full bg-amber-500" />
                       Authenticator Not Connected
                     </div>
@@ -269,7 +269,7 @@ export function PortalHeaderActions({
                         setMenuOpen(false);
                         setOnboardModalOpen(true);
                       }}
-                      className="w-full rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-center text-[11px] font-semibold text-white hover:bg-[#14325c] dark:bg-blue-600 dark:hover:bg-blue-500"
+                      className="w-full rounded-lg bg-brand px-3 py-1.5 text-center text-xs font-semibold text-white hover:bg-brand-hover dark:bg-blue-600 dark:hover:bg-blue-500"
                     >
                       Connect Authenticator App
                     </button>
@@ -320,10 +320,10 @@ export function PortalHeaderActions({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          className="ui-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
         >
           <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-            <h3 className="text-sm font-bold text-[#0B1F3A] dark:text-slate-100">
+            <h3 className="text-sm font-bold text-brand dark:text-slate-100">
               Disconnect Authenticator App
             </h3>
             <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
@@ -336,7 +336,7 @@ export function PortalHeaderActions({
               className="mt-4 space-y-3"
             >
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                   6-Digit Authenticator Code
                 </label>
                 <div className="mt-1">

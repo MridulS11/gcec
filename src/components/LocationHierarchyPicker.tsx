@@ -199,7 +199,7 @@ export function LocationHierarchyPicker({
 
   return (
     <div className="space-y-2">
-      <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200">
+      <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand dark:text-slate-200">
         <input
           type="checkbox"
           checked={fillWithPincode}
@@ -213,7 +213,7 @@ export function LocationHierarchyPicker({
               setResolvedLabel("");
             }
           }}
-          className="h-3.5 w-3.5 rounded accent-[#0B1F3A]"
+          className="h-3.5 w-3.5 rounded accent-brand"
         />
         <span>Fill location automatically with Pincode</span>
       </label>
@@ -221,7 +221,7 @@ export function LocationHierarchyPicker({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* 1. Pincode / Postal Code FIRST (auto-fills Country, State, City if not manually set) */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+          <label className="block text-xs font-bold text-slate-600">
             Pincode / Postal Code
           </label>
           <input
@@ -241,7 +241,7 @@ export function LocationHierarchyPicker({
             className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:bg-slate-900 dark:text-slate-100 ${inputBorder(errors?.pincode)}`}
           />
           {errors?.pincode && (
-            <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+            <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.pincode}
             </p>
           )}
@@ -249,7 +249,7 @@ export function LocationHierarchyPicker({
 
         {/* 2. Country */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+          <label className="block text-xs font-bold text-slate-600">
             Country
           </label>
           <select
@@ -274,7 +274,7 @@ export function LocationHierarchyPicker({
             ))}
           </select>
           {errors?.country && (
-            <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+            <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.country}
             </p>
           )}
@@ -282,7 +282,7 @@ export function LocationHierarchyPicker({
 
         {/* 3. State (locked until Country is selected) */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+          <label className="block text-xs font-bold text-slate-600">
             State
           </label>
           <select
@@ -308,7 +308,7 @@ export function LocationHierarchyPicker({
             ))}
           </select>
           {errors?.state && (
-            <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+            <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.state}
             </p>
           )}
@@ -316,7 +316,7 @@ export function LocationHierarchyPicker({
 
         {/* 4. City (locked until State is selected) */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+          <label className="block text-xs font-bold text-slate-600">
             City
           </label>
           <select
@@ -345,14 +345,14 @@ export function LocationHierarchyPicker({
             ))}
           </select>
           {errors?.city && (
-            <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+            <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.city}
             </p>
           )}
         </div>
       </div>
 
-      <div className="min-h-[16px] text-[11px]">
+      <div className="min-h-[16px] text-xs">
         {!fillWithPincode ? (
           <p className="text-slate-500">
             Manual location mode — entering or updating the pincode will not

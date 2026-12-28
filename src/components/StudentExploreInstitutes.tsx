@@ -116,10 +116,10 @@ export function StudentExploreInstitutes() {
   return (
     <div className="space-y-5">
       {/* Search, Course/Location Filters & View Switcher */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-[#0b1629]">
+      <div className="ui-section p-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-full min-w-0 sm:min-w-[200px] sm:flex-1">
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <label className="mb-1 block text-[11px] font-bold text-slate-500">
               Search Institutes
             </label>
             <input
@@ -135,7 +135,7 @@ export function StudentExploreInstitutes() {
           </div>
 
           <div className="w-full sm:w-52">
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <label className="mb-1 block text-[11px] font-bold text-slate-500">
               Filter by Course
             </label>
             <select
@@ -156,7 +156,7 @@ export function StudentExploreInstitutes() {
           </div>
 
           <div className="w-full sm:w-48">
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <label className="mb-1 block text-[11px] font-bold text-slate-500">
               Filter by Location
             </label>
             <select
@@ -180,7 +180,7 @@ export function StudentExploreInstitutes() {
           <div
             role="group"
             aria-label="Institute view mode"
-            className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800"
+            className="ui-tabs inline-flex flex-wrap"
           >
             <button
               type="button"
@@ -188,8 +188,8 @@ export function StudentExploreInstitutes() {
               aria-pressed={viewMode === "GRID"}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                 viewMode === "GRID"
-                  ? "bg-[#0B1F3A] text-white shadow-2xs dark:bg-blue-600"
-                  : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300"
+                  ? "bg-brand text-white shadow-2xs dark:bg-blue-600"
+                  : "text-slate-600 hover:text-brand dark:text-slate-300"
               }`}
             >
               <svg
@@ -212,8 +212,8 @@ export function StudentExploreInstitutes() {
               aria-pressed={viewMode === "LIST"}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                 viewMode === "LIST"
-                  ? "bg-[#0B1F3A] text-white shadow-2xs dark:bg-blue-600"
-                  : "text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300"
+                  ? "bg-brand text-white shadow-2xs dark:bg-blue-600"
+                  : "text-slate-600 hover:text-brand dark:text-slate-300"
               }`}
             >
               <svg
@@ -235,7 +235,7 @@ export function StudentExploreInstitutes() {
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
             Showing {institutes.length} of {pagination.total} institute
             {pagination.total === 1 ? "" : "s"}
@@ -263,7 +263,7 @@ export function StudentExploreInstitutes() {
           <button
             type="button"
             onClick={() => void loadInstitutes()}
-            className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+            className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
           >
             Try Again
           </button>
@@ -271,11 +271,11 @@ export function StudentExploreInstitutes() {
       )}
 
       {loading && institutes.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-[#0b1629]">
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-shell">
           Loading institutes...
         </div>
       ) : institutes.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-[#0b1629]">
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-shell">
           {hasFilters
             ? "No institutes match your selected course or location filters."
             : "No validated institutes are listed yet."}
@@ -287,7 +287,7 @@ export function StudentExploreInstitutes() {
             <Link
               key={inst.id}
               href={`/student/institutes/${inst.id}`}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs transition-all hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-[#0b1629] dark:hover:border-blue-700"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs transition-all hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-shell dark:hover:border-blue-700"
             >
               <div className="aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-900">
                 {inst.photoUrl ? (
@@ -298,7 +298,7 @@ export function StudentExploreInstitutes() {
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <div className="flex h-full w-full items-center justify-center text-xs font-bold text-slate-400">
                     {inst.instituteCode}
                   </div>
                 )}
@@ -306,7 +306,7 @@ export function StudentExploreInstitutes() {
 
               <div className="flex flex-1 flex-col justify-between p-4">
                 <div>
-                  <h4 className="font-display text-base font-semibold leading-snug text-[#0B1F3A] group-hover:text-blue-700 dark:text-slate-100 dark:group-hover:text-blue-400">
+                  <h4 className="font-display text-base font-semibold leading-snug text-brand group-hover:text-blue-700 dark:text-slate-100 dark:group-hover:text-blue-400">
                     {inst.name}
                   </h4>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -314,7 +314,7 @@ export function StudentExploreInstitutes() {
                   </p>
                 </div>
 
-                <span className="mt-4 inline-flex w-fit items-center gap-1 rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-[#14325c] dark:bg-blue-600 dark:group-hover:bg-blue-500">
+                <span className="mt-4 inline-flex w-fit items-center gap-1 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-brand-hover dark:bg-blue-600 dark:group-hover:bg-blue-500">
                   Read More →
                 </span>
               </div>
@@ -328,7 +328,7 @@ export function StudentExploreInstitutes() {
             <Link
               key={inst.id}
               href={`/student/institutes/${inst.id}`}
-              className="group flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-all hover:border-blue-300 hover:shadow-md sm:flex-row sm:items-center dark:border-slate-800 dark:bg-[#0b1629] dark:hover:border-blue-700"
+              className="group flex flex-col gap-4 ui-section p-4 transition-all sm:flex-row sm:items-center"
             >
               <div className="h-32 w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-28 sm:w-44 dark:bg-slate-900">
                 {inst.photoUrl ? (
@@ -339,7 +339,7 @@ export function StudentExploreInstitutes() {
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <div className="flex h-full w-full items-center justify-center text-xs font-bold text-slate-400">
                     {inst.instituteCode}
                   </div>
                 )}
@@ -348,14 +348,14 @@ export function StudentExploreInstitutes() {
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h4 className="font-display text-lg font-semibold leading-snug text-[#0B1F3A] group-hover:text-blue-700 dark:text-slate-100 dark:group-hover:text-blue-400">
+                    <h4 className="font-display text-lg font-semibold leading-snug text-brand group-hover:text-blue-700 dark:text-slate-100 dark:group-hover:text-blue-400">
                       {inst.name}
                     </h4>
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       {formatLocation(inst)}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-[#14325c] dark:bg-blue-600 dark:group-hover:bg-blue-500">
+                  <span className="shrink-0 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-brand-hover dark:bg-blue-600 dark:group-hover:bg-blue-500">
                     Read More →
                   </span>
                 </div>
