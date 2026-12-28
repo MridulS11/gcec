@@ -98,7 +98,7 @@ export function OtpVerificationStep({
           turnstileToken: requiresCaptcha ? turnstileToken : undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || "Invalid or expired OTP.";
         setError(msg);
@@ -169,7 +169,7 @@ export function OtpVerificationStep({
           isResend: true,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || "Unable to resend OTP.";
         setError(msg);
