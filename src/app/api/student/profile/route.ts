@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, count, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   institutes,
   studentReferrals,
@@ -117,7 +118,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const email = session.email.trim().toLowerCase();
+  return withSessionRls(session, async () => {
+const email = session.email.trim().toLowerCase();
   const [profile] = await db
     .select()
     .from(studentSubmissions)
@@ -305,6 +307,7 @@ export async function GET(req: NextRequest) {
     referrals,
     applicationStatus,
   });
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -313,7 +316,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const normalizedEmail = session.email.trim().toLowerCase();
+  return withSessionRls(session, async () => {
+const normalizedEmail = session.email.trim().toLowerCase();
   const existing = await db
     .select()
     .from(studentSubmissions)
@@ -566,6 +570,7 @@ export async function POST(req: NextRequest) {
     }
     throw err;
   }
+  });
 }
 
 const AppliedMappingSchema = z.object({
@@ -633,7 +638,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json().catch(() => null);
+  return withSessionRls(session, async () => {
+const body = await req.json().catch(() => null);
   const parsed = PatchStudentSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -983,4 +989,5 @@ export async function PATCH(req: NextRequest) {
     }
     throw err;
   }
+  });
 }

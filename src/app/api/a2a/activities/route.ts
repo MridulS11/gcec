@@ -12,6 +12,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import { a2aActivities } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { resolveA2AContext } from "@/lib/a2a-rbac";
@@ -23,7 +24,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -107,5 +109,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     activities: rows,
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
+  });
   });
 }

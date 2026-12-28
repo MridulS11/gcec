@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import {
   instituteActivities,
   instituteInvitations,
@@ -182,219 +183,253 @@ export async function resolveInstituteContext(
 ): Promise<ResolvedInstituteContext | null> {
   const email = rawEmail.trim().toLowerCase();
 
-  const [ownedInstitute] = await db
-    .select()
-    .from(institutes)
-    .where(eq(institutes.ownerEmail, email))
-    .limit(1);
-
-  if (ownedInstitute) {
-    const [existingCreator] = await db
-      .select()
-      .from(instituteMembers)
-      .where(
-        and(
-          eq(instituteMembers.instituteId, ownedInstitute.id),
-          eq(instituteMembers.email, email),
-        ),
-      )
-      .limit(1);
-
-    let creatorMember = existingCreator ?? null;
-    if (!creatorMember) {
-      const [existingSuperAdmin] = await db
-        .select({ id: instituteMembers.id })
-        .from(instituteMembers)
-        .where(
-          and(
-            eq(instituteMembers.instituteId, ownedInstitute.id),
-            eq(instituteMembers.accessLevel, "SUPER_ADMIN"),
-          ),
-        )
+  return withRlsContext(
+    { mode: "user", portal: "INSTITUTE", userEmail: email },
+    async () => {
+      const [ownedInstitute] = await db
+        .select()
+        .from(institutes)
+        .where(eq(institutes.ownerEmail, email))
         .limit(1);
 
-      const memberCode = await generateNextMemberCode(
-        ownedInstitute.id,
-        ownedInstitute.shortTag,
-      );
-      creatorMember =
-        (
-          await db
+      if (ownedInstitute) {
+        return withRlsContext(
+          {
+            mode: "user",
+            portal: "INSTITUTE",
+            userEmail: email,
+            instituteId: ownedInstitute.id,
+          },
+          async () => {
+            const [existingCreator] = await db
+              .select()
+              .from(instituteMembers)
+              .where(
+                and(
+                  eq(instituteMembers.instituteId, ownedInstitute.id),
+                  eq(instituteMembers.email, email),
+                ),
+              )
+              .limit(1);
+
+            let creatorMember = existingCreator ?? null;
+            if (!creatorMember) {
+              const [existingSuperAdmin] = await db
+                .select({ id: instituteMembers.id })
+                .from(instituteMembers)
+                .where(
+                  and(
+                    eq(instituteMembers.instituteId, ownedInstitute.id),
+                    eq(instituteMembers.accessLevel, "SUPER_ADMIN"),
+                  ),
+                )
+                .limit(1);
+
+              const memberCode = await generateNextMemberCode(
+                ownedInstitute.id,
+                ownedInstitute.shortTag,
+              );
+              creatorMember =
+                (
+                  await db
+                    .insert(instituteMembers)
+                    .values({
+                      instituteId: ownedInstitute.id,
+                      memberCode,
+                      email,
+                      fullName: ownedInstitute.officialName ?? null,
+                      designation: existingSuperAdmin
+                        ? "VC / Registrar"
+                        : "Institute Super-Admin (Creator)",
+                      accessLevel: existingSuperAdmin ? "VC_REGISTRAR" : "SUPER_ADMIN",
+                      permissions: FULL_PERMISSIONS,
+                      scopedDepartmentIds: [],
+                      isCreator: !existingSuperAdmin,
+                    })
+                    .onConflictDoNothing()
+                    .returning()
+                )[0] ?? null;
+            }
+
+            const ownerLevel: InstituteAccessLevel =
+              creatorMember?.accessLevel === "SUPER_ADMIN" || !creatorMember
+                ? "SUPER_ADMIN"
+                : creatorMember.accessLevel === "VC_REGISTRAR"
+                  ? "VC_REGISTRAR"
+                  : "CUSTOM";
+            const ownerScoped = Array.isArray(creatorMember?.scopedDepartmentIds)
+              ? (creatorMember.scopedDepartmentIds as unknown[]).filter(
+                  (id): id is number => typeof id === "number",
+                )
+              : [];
+
+            return {
+              institute: ownedInstitute,
+              member: creatorMember ?? null,
+              isSuperAdmin: ownerLevel === "SUPER_ADMIN",
+              accessLevel: ownerLevel,
+              permissions: normalizePermissions(
+                ownerLevel,
+                creatorMember?.permissions ?? FULL_PERMISSIONS,
+              ),
+              scopedDepartmentIds:
+                ownerLevel === "SUPER_ADMIN" || ownerLevel === "VC_REGISTRAR"
+                  ? []
+                  : ownerScoped,
+            };
+          },
+        );
+      }
+
+      const [memberRow] = await db
+        .select()
+        .from(instituteMembers)
+        .where(eq(instituteMembers.email, email))
+        .orderBy(desc(instituteMembers.updatedAt))
+        .limit(1);
+
+      if (memberRow) {
+        const [inst] = await withRlsContext(
+          {
+            mode: "user",
+            portal: "INSTITUTE",
+            userEmail: email,
+            instituteId: memberRow.instituteId,
+          },
+          () =>
+            db
+              .select()
+              .from(institutes)
+              .where(eq(institutes.id, memberRow.instituteId))
+              .limit(1),
+        );
+
+        if (inst) {
+          const level = (
+            memberRow.accessLevel === "SUPER_ADMIN"
+              ? "SUPER_ADMIN"
+              : memberRow.accessLevel === "VC_REGISTRAR"
+                ? "VC_REGISTRAR"
+                : "CUSTOM"
+          ) as InstituteAccessLevel;
+
+          const scoped = Array.isArray(memberRow.scopedDepartmentIds)
+            ? (memberRow.scopedDepartmentIds as unknown[]).filter(
+                (id): id is number => typeof id === "number",
+              )
+            : [];
+
+          return {
+            institute: inst,
+            member: memberRow,
+            isSuperAdmin: level === "SUPER_ADMIN",
+            accessLevel: level,
+            permissions: normalizePermissions(level, memberRow.permissions),
+            scopedDepartmentIds:
+              level === "SUPER_ADMIN" || level === "VC_REGISTRAR" ? [] : scoped,
+          };
+        }
+      }
+
+      // Backward compatibility for invitations accepted prior to institute_members
+      const [acceptedInvite] = await db
+        .select()
+        .from(instituteInvitations)
+        .where(
+          and(
+            eq(instituteInvitations.invitedEmail, email),
+            eq(instituteInvitations.status, "ACCEPTED"),
+          ),
+        )
+        .orderBy(desc(instituteInvitations.respondedAt))
+        .limit(1);
+
+      if (!acceptedInvite) return null;
+
+      return withRlsContext(
+        {
+          mode: "user",
+          portal: "INSTITUTE",
+          userEmail: email,
+          instituteId: acceptedInvite.instituteId,
+        },
+        async () => {
+          const [inst] = await db
+            .select()
+            .from(institutes)
+            .where(eq(institutes.id, acceptedInvite.instituteId))
+            .limit(1);
+
+          if (!inst) return null;
+
+          const level: InstituteAccessLevel =
+            acceptedInvite.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM";
+          const perms = normalizePermissions(level, acceptedInvite.permissions);
+          const inviteScoped = Array.isArray(acceptedInvite.scopedDepartmentIds)
+            ? (acceptedInvite.scopedDepartmentIds as unknown[]).filter(
+                (id): id is number => typeof id === "number",
+              )
+            : acceptedInvite.departmentId
+              ? [acceptedInvite.departmentId]
+              : [];
+
+          const [existingByEmail] = await db
+            .select({ memberCode: instituteMembers.memberCode })
+            .from(instituteMembers)
+            .where(
+              and(
+                eq(instituteMembers.instituteId, inst.id),
+                eq(instituteMembers.email, email),
+              ),
+            )
+            .limit(1);
+
+          const memberCode =
+            existingByEmail?.memberCode ??
+            (await generateNextMemberCode(inst.id, inst.shortTag));
+
+          const [inserted] = await db
             .insert(instituteMembers)
             .values({
-              instituteId: ownedInstitute.id,
+              instituteId: inst.id,
               memberCode,
+              roleId: acceptedInvite.roleId ?? null,
+              roleName: acceptedInvite.roleName ?? null,
+              hasCustomAccess: acceptedInvite.hasCustomAccess ?? false,
               email,
-              fullName: ownedInstitute.officialName ?? null,
-              designation: existingSuperAdmin
-                ? "VC / Registrar"
-                : "Institute Super-Admin (Creator)",
-              accessLevel: existingSuperAdmin ? "VC_REGISTRAR" : "SUPER_ADMIN",
-              permissions: FULL_PERMISSIONS,
-              scopedDepartmentIds: [],
-              isCreator: !existingSuperAdmin,
+              designation: acceptedInvite.designation,
+              accessLevel: level,
+              permissions: perms,
+              scopedDepartmentIds: level === "VC_REGISTRAR" ? [] : inviteScoped,
+              isCreator: false,
             })
-            .onConflictDoNothing()
-            .returning()
-        )[0] ?? null;
-    }
+            .onConflictDoUpdate({
+              target: [instituteMembers.instituteId, instituteMembers.email],
+              set: {
+                roleId: acceptedInvite.roleId ?? null,
+                roleName: acceptedInvite.roleName ?? null,
+                hasCustomAccess: acceptedInvite.hasCustomAccess ?? false,
+                designation: acceptedInvite.designation,
+                accessLevel: level,
+                permissions: perms,
+                scopedDepartmentIds: level === "VC_REGISTRAR" ? [] : inviteScoped,
+                updatedAt: new Date(),
+              },
+            })
+            .returning();
 
-    const ownerLevel: InstituteAccessLevel =
-      creatorMember?.accessLevel === "SUPER_ADMIN" || !creatorMember
-        ? "SUPER_ADMIN"
-        : creatorMember.accessLevel === "VC_REGISTRAR"
-          ? "VC_REGISTRAR"
-          : "CUSTOM";
-    const ownerScoped = Array.isArray(creatorMember?.scopedDepartmentIds)
-      ? (creatorMember.scopedDepartmentIds as unknown[]).filter(
-          (id): id is number => typeof id === "number",
-        )
-      : [];
-
-    return {
-      institute: ownedInstitute,
-      member: creatorMember ?? null,
-      isSuperAdmin: ownerLevel === "SUPER_ADMIN",
-      accessLevel: ownerLevel,
-      permissions: normalizePermissions(
-        ownerLevel,
-        creatorMember?.permissions ?? FULL_PERMISSIONS,
-      ),
-      scopedDepartmentIds:
-        ownerLevel === "SUPER_ADMIN" || ownerLevel === "VC_REGISTRAR"
-          ? []
-          : ownerScoped,
-    };
-  }
-
-  const [memberRow] = await db
-    .select()
-    .from(instituteMembers)
-    .where(eq(instituteMembers.email, email))
-    .orderBy(desc(instituteMembers.updatedAt))
-    .limit(1);
-
-  if (memberRow) {
-    const [inst] = await db
-      .select()
-      .from(institutes)
-      .where(eq(institutes.id, memberRow.instituteId))
-      .limit(1);
-
-    if (inst) {
-      const level = (
-        memberRow.accessLevel === "SUPER_ADMIN"
-          ? "SUPER_ADMIN"
-          : memberRow.accessLevel === "VC_REGISTRAR"
-            ? "VC_REGISTRAR"
-            : "CUSTOM"
-      ) as InstituteAccessLevel;
-
-      const scoped = Array.isArray(memberRow.scopedDepartmentIds)
-        ? (memberRow.scopedDepartmentIds as unknown[]).filter(
-            (id): id is number => typeof id === "number",
-          )
-        : [];
-
-      return {
-        institute: inst,
-        member: memberRow,
-        isSuperAdmin: level === "SUPER_ADMIN",
-        accessLevel: level,
-        permissions: normalizePermissions(level, memberRow.permissions),
-        scopedDepartmentIds:
-          level === "SUPER_ADMIN" || level === "VC_REGISTRAR" ? [] : scoped,
-      };
-    }
-  }
-
-  // Backward compatibility for invitations accepted prior to institute_members
-  const [acceptedInvite] = await db
-    .select()
-    .from(instituteInvitations)
-    .where(
-      and(
-        eq(instituteInvitations.invitedEmail, email),
-        eq(instituteInvitations.status, "ACCEPTED"),
-      ),
-    )
-    .orderBy(desc(instituteInvitations.respondedAt))
-    .limit(1);
-
-  if (!acceptedInvite) return null;
-
-  const [inst] = await db
-    .select()
-    .from(institutes)
-    .where(eq(institutes.id, acceptedInvite.instituteId))
-    .limit(1);
-
-  if (!inst) return null;
-
-  const level: InstituteAccessLevel =
-    acceptedInvite.accessLevel === "VC_REGISTRAR" ? "VC_REGISTRAR" : "CUSTOM";
-  const perms = normalizePermissions(level, acceptedInvite.permissions);
-  const inviteScoped = Array.isArray(acceptedInvite.scopedDepartmentIds)
-    ? (acceptedInvite.scopedDepartmentIds as unknown[]).filter(
-        (id): id is number => typeof id === "number",
-      )
-    : acceptedInvite.departmentId
-      ? [acceptedInvite.departmentId]
-      : [];
-
-  const [existingByEmail] = await db
-    .select({ memberCode: instituteMembers.memberCode })
-    .from(instituteMembers)
-    .where(
-      and(
-        eq(instituteMembers.instituteId, inst.id),
-        eq(instituteMembers.email, email),
-      ),
-    )
-    .limit(1);
-
-  const memberCode =
-    existingByEmail?.memberCode ??
-    (await generateNextMemberCode(inst.id, inst.shortTag));
-
-  const [inserted] = await db
-    .insert(instituteMembers)
-    .values({
-      instituteId: inst.id,
-      memberCode,
-      roleId: acceptedInvite.roleId ?? null,
-      roleName: acceptedInvite.roleName ?? null,
-      hasCustomAccess: acceptedInvite.hasCustomAccess ?? false,
-      email,
-      designation: acceptedInvite.designation,
-      accessLevel: level,
-      permissions: perms,
-      scopedDepartmentIds: level === "VC_REGISTRAR" ? [] : inviteScoped,
-      isCreator: false,
-    })
-    .onConflictDoUpdate({
-      target: [instituteMembers.instituteId, instituteMembers.email],
-      set: {
-        roleId: acceptedInvite.roleId ?? null,
-        roleName: acceptedInvite.roleName ?? null,
-        hasCustomAccess: acceptedInvite.hasCustomAccess ?? false,
-        designation: acceptedInvite.designation,
-        accessLevel: level,
-        permissions: perms,
-        scopedDepartmentIds: level === "VC_REGISTRAR" ? [] : inviteScoped,
-        updatedAt: new Date(),
-      },
-    })
-    .returning();
-
-  return {
-    institute: inst,
-    member: inserted ?? null,
-    isSuperAdmin: false,
-    accessLevel: level,
-    permissions: perms,
-    scopedDepartmentIds: level === "VC_REGISTRAR" ? [] : inviteScoped,
-  };
+          return {
+            institute: inst,
+            member: inserted ?? null,
+            isSuperAdmin: false,
+            accessLevel: level,
+            permissions: perms,
+            scopedDepartmentIds: level === "VC_REGISTRAR" ? [] : inviteScoped,
+          };
+        },
+      );
+    },
+  );
 }
 
 /**

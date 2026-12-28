@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   courseSubjects,
   courses,
@@ -43,7 +44,8 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (!ctx.permissions.courses.view) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.courses.view) {
     return NextResponse.json(
       { error: "You do not have permission to view courses." },
       { status: 403 },
@@ -139,6 +141,7 @@ export async function GET(req: NextRequest) {
     courseSubjects: pageSubjects,
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
   });
+  }, { instituteId: ctx.institute.id });
 }
 
 const CourseSchema = z.object({
@@ -188,7 +191,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.courses.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.courses.manage) {
     return NextResponse.json(
       { error: "You do not have permission to add or manage courses." },
       { status: 403 },
@@ -310,6 +314,7 @@ export async function POST(req: NextRequest) {
       { status: 500 },
     );
   }
+  }, { instituteId: ctx.institute.id });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -326,7 +331,8 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.courses.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.courses.manage) {
     return NextResponse.json(
       { error: "You do not have permission to manage courses." },
       { status: 403 },
@@ -448,6 +454,7 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, course: updated });
+  }, { instituteId: ctx.institute.id });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -464,7 +471,8 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.courses.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.courses.manage) {
     return NextResponse.json(
       { error: "You do not have permission to delete courses." },
       { status: 403 },
@@ -515,4 +523,5 @@ export async function DELETE(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true });
+  }, { instituteId: ctx.institute.id });
 }

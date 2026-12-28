@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, gte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   a2aStaffInvitations,
   a2aStaffMembers,
@@ -60,7 +61,8 @@ export async function GET() {
     });
   }
 
-  const email = session.email.toLowerCase();
+  return withSessionRls(session, async () => {
+const email = session.email.toLowerCase();
   const userKey = `${session.portal}:${email}`;
   const cutoff = new Date(Date.now() - SEVEN_DAYS_MS);
   const notifications: NotificationItem[] = [];
@@ -487,6 +489,7 @@ export async function GET() {
     offers: [],
     notifications,
   });
+  });
 }
 
 const RespondSchema = z.discriminatedUnion("action", [
@@ -510,7 +513,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json().catch(() => null);
+  return withSessionRls(session, async () => {
+const body = await req.json().catch(() => null);
   const parsed = RespondSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -764,4 +768,5 @@ export async function PATCH(req: NextRequest) {
   }
 
   return NextResponse.json({ ok: true, status: nextStatus });
+  });
 }

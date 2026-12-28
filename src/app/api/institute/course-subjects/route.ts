@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   courses,
   courseSubjects,
@@ -69,7 +70,8 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.courses.view) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.courses.view) {
     return NextResponse.json(
       { error: "You do not have permission to view course subjects." },
       { status: 403 },
@@ -124,6 +126,7 @@ export async function GET(req: NextRequest) {
     );
 
   return NextResponse.json({ course, subjects });
+  }, { instituteId: ctx.institute.id });
 }
 
 export async function POST(req: NextRequest) {
@@ -140,7 +143,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.courses.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.courses.manage) {
     return NextResponse.json(
       { error: "You do not have permission to add subjects to courses." },
       { status: 403 },
@@ -237,6 +241,7 @@ export async function POST(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, subject: created });
+  }, { instituteId: ctx.institute.id });
 }
 
 export async function PUT(req: NextRequest) {
@@ -253,7 +258,8 @@ export async function PUT(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.courses.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.courses.manage) {
     return NextResponse.json(
       { error: "You do not have permission to manage course subjects." },
       { status: 403 },
@@ -491,6 +497,7 @@ export async function PUT(req: NextRequest) {
     subjects: result.subjects,
     stats: result.stats,
   });
+  }, { instituteId: ctx.institute.id });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -507,7 +514,8 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.courses.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.courses.manage) {
     return NextResponse.json(
       { error: "You do not have permission to configure course subjects." },
       { status: 403 },
@@ -626,6 +634,7 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, subject: updated });
+  }, { instituteId: ctx.institute.id });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -642,7 +651,8 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.courses.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.courses.manage) {
     return NextResponse.json(
       { error: "You do not have permission to delete course subjects." },
       { status: 403 },
@@ -711,4 +721,5 @@ export async function DELETE(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true });
+  }, { instituteId: ctx.institute.id });
 }

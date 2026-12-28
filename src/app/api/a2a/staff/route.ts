@@ -3,6 +3,7 @@ import { revokeSessionsByEmail } from "@/lib/session-store";
 import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   a2aRoles,
   a2aStaffInvitations,
@@ -24,7 +25,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -159,6 +161,7 @@ export async function GET(req: NextRequest) {
     staffMembers: rows,
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
   });
+  });
 }
 
 const SectionPermSchema = z.object({
@@ -191,7 +194,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -294,6 +298,7 @@ export async function POST(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, invitation: created });
+  });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -302,7 +307,8 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -390,6 +396,7 @@ export async function DELETE(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true });
+  });
 }
 
 const TransferA2ASuperAdminSchema = z.object({
@@ -403,7 +410,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -506,5 +514,6 @@ export async function PATCH(req: NextRequest) {
     ok: true,
     newSuperAdminEmail: nextEmail,
     newSuperAdminMemberId: target.id,
+  });
   });
 }

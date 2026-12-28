@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db, withDbRetry } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   a2aStaffMembers,
   instituteMembers,
@@ -53,72 +54,78 @@ async function resolveUploaderIdentity(
 
   try {
     return await withDbRetry(async () => {
-      if (slot === "student_photo" || portal === "STUDENT") {
-        const [student] = await db
-          .select({ applicantId: studentSubmissions.applicantId })
-          .from(studentSubmissions)
-          .where(eq(studentSubmissions.email, normalizedEmail))
-          .limit(1);
-        return {
-          scope: "student" as const,
-          uploaderId: sanitizeFolderId(student?.applicantId || fallback),
-        };
-      }
-
-      if (slot === "institute_banner" || slot === "institute_section_image") {
-        const [owned] = await db
-          .select({ instituteCode: institutes.instituteCode })
-          .from(institutes)
-          .where(eq(institutes.ownerEmail, normalizedEmail))
-          .limit(1);
-        if (owned?.instituteCode) {
+      const safePortal =
+        portal === "STUDENT" || portal === "INSTITUTE" || portal === "A2A"
+          ? portal
+          : "STUDENT";
+      return withSessionRls({ userId, email: normalizedEmail, portal: safePortal }, async () => {
+        if (slot === "student_photo" || portal === "STUDENT") {
+          const [student] = await db
+            .select({ applicantId: studentSubmissions.applicantId })
+            .from(studentSubmissions)
+            .where(eq(studentSubmissions.email, normalizedEmail))
+            .limit(1);
           return {
-            scope: "institute" as const,
-            uploaderId: sanitizeFolderId(owned.instituteCode),
+            scope: "student" as const,
+            uploaderId: sanitizeFolderId(student?.applicantId || fallback),
           };
         }
-        const [member] = await db
-          .select({ instituteId: instituteMembers.instituteId })
+
+        if (slot === "institute_banner" || slot === "institute_section_image") {
+          const [owned] = await db
+            .select({ instituteCode: institutes.instituteCode })
+            .from(institutes)
+            .where(eq(institutes.ownerEmail, normalizedEmail))
+            .limit(1);
+          if (owned?.instituteCode) {
+            return {
+              scope: "institute" as const,
+              uploaderId: sanitizeFolderId(owned.instituteCode),
+            };
+          }
+          const [member] = await db
+            .select({ instituteId: instituteMembers.instituteId })
+            .from(instituteMembers)
+            .where(eq(instituteMembers.email, normalizedEmail))
+            .limit(1);
+          if (member) {
+            const [inst] = await db
+              .select({ instituteCode: institutes.instituteCode })
+              .from(institutes)
+              .where(eq(institutes.id, member.instituteId))
+              .limit(1);
+            if (inst?.instituteCode) {
+              return {
+                scope: "institute" as const,
+                uploaderId: sanitizeFolderId(inst.instituteCode),
+              };
+            }
+          }
+          return { scope: "institute" as const, uploaderId: fallback };
+        }
+
+        if (portal === "A2A") {
+          const [staff] = await db
+            .select({ staffCode: a2aStaffMembers.staffCode })
+            .from(a2aStaffMembers)
+            .where(eq(a2aStaffMembers.email, normalizedEmail))
+            .limit(1);
+          return {
+            scope: "staff" as const,
+            uploaderId: sanitizeFolderId(staff?.staffCode || fallback),
+          };
+        }
+
+        const [instMember] = await db
+          .select({ memberCode: instituteMembers.memberCode })
           .from(instituteMembers)
           .where(eq(instituteMembers.email, normalizedEmail))
           .limit(1);
-        if (member) {
-          const [inst] = await db
-            .select({ instituteCode: institutes.instituteCode })
-            .from(institutes)
-            .where(eq(institutes.id, member.instituteId))
-            .limit(1);
-          if (inst?.instituteCode) {
-            return {
-              scope: "institute" as const,
-              uploaderId: sanitizeFolderId(inst.instituteCode),
-            };
-          }
-        }
-        return { scope: "institute" as const, uploaderId: fallback };
-      }
-
-      if (portal === "A2A") {
-        const [staff] = await db
-          .select({ staffCode: a2aStaffMembers.staffCode })
-          .from(a2aStaffMembers)
-          .where(eq(a2aStaffMembers.email, normalizedEmail))
-          .limit(1);
         return {
           scope: "staff" as const,
-          uploaderId: sanitizeFolderId(staff?.staffCode || fallback),
+          uploaderId: sanitizeFolderId(instMember?.memberCode || fallback),
         };
-      }
-
-      const [instMember] = await db
-        .select({ memberCode: instituteMembers.memberCode })
-        .from(instituteMembers)
-        .where(eq(instituteMembers.email, normalizedEmail))
-        .limit(1);
-      return {
-        scope: "staff" as const,
-        uploaderId: sanitizeFolderId(instMember?.memberCode || fallback),
-      };
+      });
     });
   } catch {
     const scope =

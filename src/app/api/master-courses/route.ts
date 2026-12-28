@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { asc, count, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withRlsContext, withSessionRls } from "@/db/rls";
 import { masterCourses } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { ensureMasterCourses } from "@/lib/master-courses";
@@ -25,36 +26,38 @@ export async function GET(req: NextRequest) {
   const { page, pageSize, offset, pattern, isPaginated } =
     parsePaginationParams(req.nextUrl.searchParams, { defaultPageSize: 10 });
 
-  if (!isPaginated) {
-    const list = await ensureMasterCourses();
-    return NextResponse.json({ masterCourses: list });
-  }
+  return withRlsContext({ mode: "public_read" }, async () => {
+    if (!isPaginated) {
+      const list = await ensureMasterCourses();
+      return NextResponse.json({ masterCourses: list });
+    }
 
-  await ensureMasterCourses();
+    await ensureMasterCourses();
 
-  const whereClause = pattern
-    ? or(
-        ilike(masterCourses.name, pattern),
-        ilike(masterCourses.code, pattern),
-        ilike(masterCourses.level, pattern),
-      )
-    : undefined;
+    const whereClause = pattern
+      ? or(
+          ilike(masterCourses.name, pattern),
+          ilike(masterCourses.code, pattern),
+          ilike(masterCourses.level, pattern),
+        )
+      : undefined;
 
-  const [[totalRow], rows] = await Promise.all([
-    db.select({ total: count() }).from(masterCourses).where(whereClause),
-    db
-      .select()
-      .from(masterCourses)
-      .where(whereClause)
-      .orderBy(asc(masterCourses.name), asc(masterCourses.id))
-      .limit(pageSize)
-      .offset(offset),
-  ]);
+    const [[totalRow], rows] = await Promise.all([
+      db.select({ total: count() }).from(masterCourses).where(whereClause),
+      db
+        .select()
+        .from(masterCourses)
+        .where(whereClause)
+        .orderBy(asc(masterCourses.name), asc(masterCourses.id))
+        .limit(pageSize)
+        .offset(offset),
+    ]);
 
-  const total = Number(totalRow?.total ?? 0);
-  return NextResponse.json({
-    masterCourses: rows,
-    pagination: buildPaginationMeta(page, pageSize, total),
+    const total = Number(totalRow?.total ?? 0);
+    return NextResponse.json({
+      masterCourses: rows,
+      pagination: buildPaginationMeta(page, pageSize, total),
+    });
   });
 }
 
@@ -89,27 +92,29 @@ export async function POST(req: NextRequest) {
   const name = parsed.data.name;
 
   try {
-    const [created] = await db
-      .insert(masterCourses)
-      .values({
-        code,
-        name,
-        level: parsed.data.level,
-      })
-      .returning();
+    return await withSessionRls(session, async () => {
+      const [created] = await db
+        .insert(masterCourses)
+        .values({
+          code,
+          name,
+          level: parsed.data.level,
+        })
+        .returning();
 
-    await recordA2AActivity({
-      actorEmail: session.email,
-      actorName: ctx.staff?.fullName ?? session.name,
-      actorStaffCode: ctx.staff?.staffCode ?? null,
-      action: "MASTER_COURSE_ADDED",
-      entityType: "MASTER_COURSE",
-      entityLabel: `${created.name} (${created.code})`,
-      departmentId: null,
-      details: `Added ${created.level} course to standardized catalog`,
+      await recordA2AActivity({
+        actorEmail: session.email,
+        actorName: ctx.staff?.fullName ?? session.name,
+        actorStaffCode: ctx.staff?.staffCode ?? null,
+        action: "MASTER_COURSE_ADDED",
+        entityType: "MASTER_COURSE",
+        entityLabel: `${created.name} (${created.code})`,
+        departmentId: null,
+        details: `Added ${created.level} course to standardized catalog`,
+      });
+
+      return NextResponse.json({ ok: true, masterCourse: created });
     });
-
-    return NextResponse.json({ ok: true, masterCourse: created });
   } catch (err) {
     const pgCode =
       (err as { code?: string; cause?: { code?: string } })?.code ??
@@ -167,35 +172,37 @@ export async function PATCH(req: NextRequest) {
   }
 
   try {
-    const [updated] = await db
-      .update(masterCourses)
-      .set({
-        code: parsed.data.code.toUpperCase(),
-        name: parsed.data.name,
-        level: parsed.data.level,
-      })
-      .where(eq(masterCourses.id, parsed.data.masterCourseId))
-      .returning();
+    return await withSessionRls(session, async () => {
+      const [updated] = await db
+        .update(masterCourses)
+        .set({
+          code: parsed.data.code.toUpperCase(),
+          name: parsed.data.name,
+          level: parsed.data.level,
+        })
+        .where(eq(masterCourses.id, parsed.data.masterCourseId))
+        .returning();
 
-    if (!updated) {
-      return NextResponse.json(
-        { error: "Master course not found." },
-        { status: 404 },
-      );
-    }
+      if (!updated) {
+        return NextResponse.json(
+          { error: "Master course not found." },
+          { status: 404 },
+        );
+      }
 
-    await recordA2AActivity({
-      actorEmail: session.email,
-      actorName: ctx.staff?.fullName ?? session.name,
-      actorStaffCode: ctx.staff?.staffCode ?? null,
-      action: "MASTER_COURSE_UPDATED",
-      entityType: "MASTER_COURSE",
-      entityLabel: `${updated.name} (${updated.code})`,
-      departmentId: null,
-      details: `Updated master course (${updated.level})`,
+      await recordA2AActivity({
+        actorEmail: session.email,
+        actorName: ctx.staff?.fullName ?? session.name,
+        actorStaffCode: ctx.staff?.staffCode ?? null,
+        action: "MASTER_COURSE_UPDATED",
+        entityType: "MASTER_COURSE",
+        entityLabel: `${updated.name} (${updated.code})`,
+        departmentId: null,
+        details: `Updated master course (${updated.level})`,
+      });
+
+      return NextResponse.json({ ok: true, masterCourse: updated });
     });
-
-    return NextResponse.json({ ok: true, masterCourse: updated });
   } catch (err) {
     const pgCode =
       (err as { code?: string; cause?: { code?: string } })?.code ??
@@ -241,31 +248,33 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
-  const [existing] = await db
-    .select()
-    .from(masterCourses)
-    .where(eq(masterCourses.id, masterCourseId))
-    .limit(1);
+  return withSessionRls(session, async () => {
+    const [existing] = await db
+      .select()
+      .from(masterCourses)
+      .where(eq(masterCourses.id, masterCourseId))
+      .limit(1);
 
-  if (!existing) {
-    return NextResponse.json(
-      { error: "Master course not found." },
-      { status: 404 },
-    );
-  }
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Master course not found." },
+        { status: 404 },
+      );
+    }
 
-  await db.delete(masterCourses).where(eq(masterCourses.id, existing.id));
+    await db.delete(masterCourses).where(eq(masterCourses.id, existing.id));
 
-  await recordA2AActivity({
-    actorEmail: session.email,
-    actorName: ctx.staff?.fullName ?? session.name,
-    actorStaffCode: ctx.staff?.staffCode ?? null,
-    action: "MASTER_COURSE_DELETED",
-    entityType: "MASTER_COURSE",
-    entityLabel: `${existing.name} (${existing.code})`,
-    departmentId: null,
-    details: "Removed standardized master course from catalog",
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: "MASTER_COURSE_DELETED",
+      entityType: "MASTER_COURSE",
+      entityLabel: `${existing.name} (${existing.code})`,
+      departmentId: null,
+      details: "Removed standardized master course from catalog",
+    });
+
+    return NextResponse.json({ ok: true });
   });
-
-  return NextResponse.json({ ok: true });
 }

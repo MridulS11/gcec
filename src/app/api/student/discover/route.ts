@@ -12,6 +12,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   courses,
   institutes,
@@ -61,7 +62,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  try {
+  return withSessionRls(session, async () => {
+try {
     const [profile] = await db
       .select({
         id: studentSubmissions.id,
@@ -693,4 +695,5 @@ export async function GET(req: NextRequest) {
       { status: 500 },
     );
   }
+  });
 }

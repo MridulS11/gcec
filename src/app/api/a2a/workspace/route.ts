@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, count, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   a2aActivities,
   a2aDepartments,
@@ -27,7 +28,8 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  try {
+  return withSessionRls(session, async () => {
+try {
 
     const ctx = await resolveA2AContext(
       session.email,
@@ -245,4 +247,5 @@ export async function GET() {
       { status: 500 },
     );
   }
+  });
 }

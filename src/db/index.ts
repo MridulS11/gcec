@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
+import { getActiveRlsStore } from "./rls-storage";
 
 // Reuse the pg Pool across hot reloads in dev so Next.js doesn't leak connections.
 const globalForDb = globalThis as unknown as {
@@ -121,5 +122,22 @@ export async function withDbRetry<T>(
   throw lastError;
 }
 
-export const db = drizzle(pool, { schema });
+export const rawDb = drizzle(pool, { schema });
+
+type DbInstance = typeof rawDb;
+
+/**
+ * Transparent Proxy over `rawDb`: when executed inside `withRlsContext(...)`,
+ * every query automatically runs on the active transaction carrying the
+ * transaction-local `app.*` RLS GUCs (safe for `pool.max = 1`).
+ */
+export const db: DbInstance = new Proxy(rawDb, {
+  get(target, prop, receiver) {
+    const active = getActiveRlsStore<DbInstance>();
+    const impl = active?.tx ?? target;
+    const value = Reflect.get(impl, prop, active ? impl : receiver);
+    return typeof value === "function" ? value.bind(impl) : value;
+  },
+});
+
 export { pool };

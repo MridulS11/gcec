@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, count, desc, eq, ilike, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   courses,
   institutes,
@@ -20,7 +21,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -94,6 +96,7 @@ export async function GET(req: NextRequest) {
     pending: all.filter((i) => i.validationStatus !== "VALIDATED"),
     validated: all.filter((i) => i.validationStatus === "VALIDATED"),
   });
+  });
 }
 
 const InstitutePatchSchema = z.union([
@@ -132,7 +135,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -284,6 +288,7 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, institute: updated });
+  });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -292,7 +297,8 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -389,4 +395,5 @@ export async function DELETE(req: NextRequest) {
       { status: 409 },
     );
   }
+  });
 }

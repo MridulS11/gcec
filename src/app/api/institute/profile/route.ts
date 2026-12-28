@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import { institutes } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
@@ -29,7 +30,8 @@ export async function PATCH(req: NextRequest) {
   }
 
   // Only top admins or unscoped department managers may edit the institute-wide landing page.
-  const canEdit =
+  return withSessionRls(session, async () => {
+const canEdit =
     ctx.isSuperAdmin ||
     ctx.accessLevel === "VC_REGISTRAR" ||
     (ctx.permissions.departments.manage && ctx.scopedDepartmentIds.length === 0);
@@ -143,4 +145,5 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, institute: updated });
+  }, { instituteId: ctx.institute.id });
 }

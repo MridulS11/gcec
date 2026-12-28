@@ -11,6 +11,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   instituteDepartments,
   instituteInvitations,
@@ -44,7 +45,8 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (!ctx.permissions.members.view && !ctx.permissions.rolesAccess.view) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.members.view && !ctx.permissions.rolesAccess.view) {
     return NextResponse.json(
       { error: "You do not have permission to view institute members." },
       { status: 403 },
@@ -186,6 +188,7 @@ export async function GET(req: NextRequest) {
     members: rows,
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
   });
+  }, { instituteId: ctx.institute.id });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -202,7 +205,8 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
-  const authorized =
+  return withSessionRls(session, async () => {
+const authorized =
     ctx.isSuperAdmin ||
     ctx.accessLevel === "VC_REGISTRAR" ||
     ctx.permissions.members.manage ||
@@ -333,6 +337,7 @@ export async function DELETE(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true });
+  }, { instituteId: ctx.institute.id });
 }
 
 const TransferSuperAdminSchema = z.object({
@@ -354,7 +359,8 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  if (!ctx.isSuperAdmin || ctx.accessLevel !== "SUPER_ADMIN") {
+  return withSessionRls(session, async () => {
+if (!ctx.isSuperAdmin || ctx.accessLevel !== "SUPER_ADMIN") {
     return NextResponse.json(
       {
         error:
@@ -461,4 +467,5 @@ export async function PATCH(req: NextRequest) {
     newSuperAdminEmail: nextOwnerEmail,
     newSuperAdminMemberId: target.id,
   });
+  }, { instituteId: ctx.institute.id });
 }

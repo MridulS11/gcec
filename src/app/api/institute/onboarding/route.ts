@@ -3,6 +3,7 @@ import { asc, desc, eq } from "drizzle-orm";
 import { and } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   deleteProcessedImageSetsByUrls,
   extractGcecCloudinaryImagePublicId,
@@ -161,7 +162,8 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveInstituteContext(session.email);
+  return withSessionRls(session, async () => {
+const ctx = await resolveInstituteContext(session.email);
   if (!ctx) {
     const email = session.email.trim().toLowerCase();
     const myJoinRequests = await db
@@ -207,10 +209,11 @@ export async function GET() {
     });
   }
 
-  const allDepts = await db
-    .select()
-    .from(instituteDepartments)
-    .where(eq(instituteDepartments.instituteId, ctx.institute.id));
+  return withSessionRls(session, async () => {
+    const allDepts = await db
+      .select()
+      .from(instituteDepartments)
+      .where(eq(instituteDepartments.instituteId, ctx.institute.id));
 
   const visibleDepts = ctx.permissions.departments.view
     ? allDepts.filter((d) => canAccessDepartment(ctx, d.id, allDepts))
@@ -568,6 +571,8 @@ export async function GET() {
       scopedDepartmentIds: ctx.scopedDepartmentIds,
     },
   });
+  }, { instituteId: ctx.institute.id });
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -577,6 +582,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    return await withSessionRls(session, async () => {
     const email = session.email.trim().toLowerCase();
     const existing = await db
       .select()
@@ -837,6 +843,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ ok: true, institute: created });
+    });
   } catch (err) {
     if (isUniqueViolation(err)) {
       return NextResponse.json(

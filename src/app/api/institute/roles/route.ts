@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, asc, count, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   instituteDepartments,
   instituteInvitations,
@@ -106,7 +107,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ roles: [] });
   }
 
-  if (!ctx.permissions.rolesAccess.view && !ctx.permissions.members.view) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.rolesAccess.view && !ctx.permissions.members.view) {
     return NextResponse.json(
       { error: "You do not have permission to view institute roles." },
       { status: 403 },
@@ -181,6 +183,7 @@ export async function GET(req: NextRequest) {
     roles: rows,
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
   });
+  }, { instituteId: ctx.institute.id });
 }
 
 export async function POST(req: NextRequest) {
@@ -197,7 +200,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!canManageRoles(ctx)) {
+  return withSessionRls(session, async () => {
+if (!canManageRoles(ctx)) {
     return NextResponse.json(
       { error: "You do not have permission to create roles." },
       { status: 403 },
@@ -286,6 +290,7 @@ export async function POST(req: NextRequest) {
       { status: 500 },
     );
   }
+  }, { instituteId: ctx.institute.id });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -302,7 +307,8 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  if (!canManageRoles(ctx)) {
+  return withSessionRls(session, async () => {
+if (!canManageRoles(ctx)) {
     return NextResponse.json(
       { error: "You do not have permission to update Roles & Access." },
       { status: 403 },
@@ -772,6 +778,7 @@ export async function PATCH(req: NextRequest) {
   }
 
   return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }, { instituteId: ctx.institute.id });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -788,7 +795,8 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
-  if (!canManageRoles(ctx)) {
+  return withSessionRls(session, async () => {
+if (!canManageRoles(ctx)) {
     return NextResponse.json(
       { error: "You do not have permission to delete roles." },
       { status: 403 },
@@ -881,4 +889,5 @@ export async function DELETE(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true });
+  }, { instituteId: ctx.institute.id });
 }

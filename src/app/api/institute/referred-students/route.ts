@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, count, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   courses,
   instituteDepartments,
@@ -32,7 +33,8 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (!ctx.permissions.referredStudents.view) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.referredStudents.view) {
     return NextResponse.json(
       { error: "You do not have permission to view referred students." },
       { status: 403 },
@@ -186,6 +188,7 @@ export async function GET(req: NextRequest) {
     students: referralRows,
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
   });
+  }, { instituteId: ctx.institute.id });
 }
 
 const OfferSchema = z.object({
@@ -207,7 +210,8 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.referredStudents.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.referredStudents.manage) {
     return NextResponse.json(
       { error: "You do not have permission to manage referred students." },
       { status: 403 },
@@ -308,4 +312,5 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, referral: updated });
+  }, { instituteId: ctx.institute.id });
 }

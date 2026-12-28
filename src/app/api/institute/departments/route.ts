@@ -15,6 +15,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import { courses, instituteDepartments } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
@@ -39,7 +40,8 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (!ctx.permissions.departments.view) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.departments.view) {
     return NextResponse.json(
       { error: "You do not have permission to view departments." },
       { status: 403 },
@@ -172,6 +174,7 @@ export async function GET(req: NextRequest) {
     departments: grouped,
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
   });
+  }, { instituteId: ctx.institute.id });
 }
 
 const DeptItemSchema = z.object({
@@ -208,7 +211,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.departments.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.departments.manage) {
     return NextResponse.json(
       { error: "You do not have permission to manage departments." },
       { status: 403 },
@@ -327,6 +331,7 @@ export async function POST(req: NextRequest) {
       { status: 409 },
     );
   }
+  }, { instituteId: ctx.institute.id });
 }
 
 const UpdateInstDeptSchema = z.object({
@@ -349,7 +354,8 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.departments.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.departments.manage) {
     return NextResponse.json(
       { error: "You do not have permission to manage departments." },
       { status: 403 },
@@ -421,6 +427,7 @@ export async function PATCH(req: NextRequest) {
       { status: 409 },
     );
   }
+  }, { instituteId: ctx.institute.id });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -437,7 +444,8 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.departments.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.departments.manage) {
     return NextResponse.json(
       { error: "You do not have permission to delete departments." },
       { status: 403 },
@@ -530,4 +538,5 @@ export async function DELETE(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true });
+  }, { instituteId: ctx.institute.id });
 }

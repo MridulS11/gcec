@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   instituteDepartments,
   instituteJoinRequests,
@@ -80,7 +81,8 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (!ctx.permissions.members.view && !ctx.permissions.rolesAccess.view) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.members.view && !ctx.permissions.rolesAccess.view) {
     return NextResponse.json(
       { error: "You do not have permission to view joining requests." },
       { status: 403 },
@@ -175,6 +177,7 @@ export async function GET(req: NextRequest) {
     pendingCount: Number(pendingRow?.total ?? 0),
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
   });
+  }, { instituteId: ctx.institute.id });
 }
 
 const CreateJoinRequestSchema = z.object({
@@ -193,7 +196,8 @@ export async function POST(req: NextRequest) {
 
   const email = session.email.trim().toLowerCase();
   const existingCtx = await resolveInstituteContext(email);
-  if (existingCtx) {
+  return withSessionRls(session, async () => {
+if (existingCtx) {
     return NextResponse.json(
       { error: "You are already associated with an institute." },
       { status: 409 },
@@ -305,6 +309,7 @@ export async function POST(req: NextRequest) {
       instituteCode: inst.instituteCode,
     },
   });
+  });
 }
 
 const PatchJoinRequestSchema = z.discriminatedUnion("action", [
@@ -337,7 +342,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json().catch(() => null);
+  return withSessionRls(session, async () => {
+const body = await req.json().catch(() => null);
   const parsed = PatchJoinRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -635,5 +641,6 @@ export async function PATCH(req: NextRequest) {
     ok: true,
     status: "ACCEPTED",
     memberCode,
+  });
   });
 }

@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import { courses, institutes, masterCourses, scholarships } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
@@ -127,7 +128,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -208,6 +210,7 @@ export async function GET(req: NextRequest) {
     scholarships: rows,
     pagination: buildPaginationMeta(page, pageSize, total),
   });
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -216,7 +219,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -276,6 +280,7 @@ export async function POST(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, scholarship: created });
+  });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -284,7 +289,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -415,6 +421,7 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, scholarship: updated });
+  });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -423,7 +430,8 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -467,4 +475,5 @@ export async function DELETE(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true });
+  });
 }

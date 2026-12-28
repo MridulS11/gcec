@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
 import { db, withDbRetry } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import { courses, institutes } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
@@ -11,7 +12,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const sp = req.nextUrl.searchParams;
+  return withSessionRls(session, async () => {
+const sp = req.nextUrl.searchParams;
   const { page, pageSize, offset } = parsePaginationParams(sp, {
     defaultPageSize: 9,
   });
@@ -150,4 +152,5 @@ export async function GET(req: NextRequest) {
       { status: 503 },
     );
   }
+  });
 }

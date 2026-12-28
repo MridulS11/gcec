@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
 import { db, withDbRetry } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   courses,
   courseSubjects,
@@ -19,7 +20,8 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = await context.params;
+  return withSessionRls(session, async () => {
+const { id } = await context.params;
   const instituteId = Number(id);
   if (!Number.isInteger(instituteId) || instituteId <= 0) {
     return NextResponse.json({ error: "Invalid institute ID." }, { status: 400 });
@@ -147,4 +149,5 @@ export async function GET(
       { status: 503 },
     );
   }
+  });
 }

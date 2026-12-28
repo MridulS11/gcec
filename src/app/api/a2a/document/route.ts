@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   a2aDepartments,
   institutes,
@@ -63,196 +64,212 @@ export async function GET(req: NextRequest) {
     const rawUrl = req.nextUrl.searchParams.get("url") || "";
     const rawName = req.nextUrl.searchParams.get("name") || "document";
 
-    if (session.portal === "STUDENT") {
-      if (!/\/gcec\/student\//i.test(rawUrl)) {
-        return NextResponse.json(
-          { error: "Students may only access their own uploaded files." },
-          { status: 403 },
-        );
-      }
-      const normalizedEmail = session.email.trim().toLowerCase();
-      const [student] = await db
-        .select({
-          applicantId: studentSubmissions.applicantId,
-          photoUrl: studentSubmissions.photoUrl,
-          personalInfo: studentSubmissions.personalInfo,
-          meritCredentials: studentSubmissions.meritCredentials,
-          educationalInfo: studentSubmissions.educationalInfo,
-        })
-        .from(studentSubmissions)
-        .where(eq(studentSubmissions.email, normalizedEmail))
-        .limit(1);
-
-      const allowedUrls = new Set<string>();
-      if (student) {
-        collectUrlsFromValue(student.photoUrl, allowedUrls);
-        collectUrlsFromValue(student.personalInfo, allowedUrls);
-        collectUrlsFromValue(student.meritCredentials, allowedUrls);
-        collectUrlsFromValue(student.educationalInfo, allowedUrls);
-      }
-
-      const fallbackId = sanitizeFolderId(
-        session.userId || normalizedEmail.split("@")[0] || "user",
-      );
-      const allowedPrefixes = [`gcec/student/${fallbackId}/`];
-      if (student?.applicantId) {
-        allowedPrefixes.push(
-          `gcec/student/${sanitizeFolderId(student.applicantId)}/`,
-        );
-      }
-
-      const publicId = extractGcecCloudinaryImagePublicId(rawUrl);
-      const matchesPrefix =
-        publicId !== null &&
-        allowedPrefixes.some((p) =>
-          publicId.toLowerCase().startsWith(p.toLowerCase()),
-        );
-
-      if (!allowedUrls.has(normalizeAssetUrl(rawUrl)) && !matchesPrefix) {
-        return NextResponse.json(
-          { error: "You may only access your own files." },
-          { status: 403 },
-        );
-      }
-    } else if (session.portal === "A2A") {
-      const ctx = await resolveA2AContext(
-        session.email,
-        session.role,
-        session.name,
-      );
-      if (!ctx.isAuthorized) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
-
-      const rawStudentId = Number(req.nextUrl.searchParams.get("studentId"));
-      const studentId =
-        Number.isInteger(rawStudentId) && rawStudentId > 0
-          ? rawStudentId
-          : null;
-      const rawInstituteId = Number(
-        req.nextUrl.searchParams.get("instituteId"),
-      );
-      const instituteId =
-        Number.isInteger(rawInstituteId) && rawInstituteId > 0
-          ? rawInstituteId
-          : null;
-
-      if (/\/gcec\/student\//i.test(rawUrl)) {
-        if (!ctx.isSuperAdmin && !ctx.permissions.students.view) {
+    const authError = await (async (): Promise<NextResponse | null> => {
+      if (session.portal === "STUDENT") {
+        if (!/\/gcec\/student\//i.test(rawUrl)) {
           return NextResponse.json(
-            { error: "You do not have permission to view student documents." },
+            { error: "Students may only access their own uploaded files." },
             { status: 403 },
           );
         }
+        const normalizedEmail = session.email.trim().toLowerCase();
+        return withSessionRls(session, async () => {
+          const [student] = await db
+            .select({
+              applicantId: studentSubmissions.applicantId,
+              photoUrl: studentSubmissions.photoUrl,
+              personalInfo: studentSubmissions.personalInfo,
+              meritCredentials: studentSubmissions.meritCredentials,
+              educationalInfo: studentSubmissions.educationalInfo,
+            })
+            .from(studentSubmissions)
+            .where(eq(studentSubmissions.email, normalizedEmail))
+            .limit(1);
 
-        const rows = studentId
-          ? await db
-              .select({
-                photoUrl: studentSubmissions.photoUrl,
-                personalInfo: studentSubmissions.personalInfo,
-                meritCredentials: studentSubmissions.meritCredentials,
-                educationalInfo: studentSubmissions.educationalInfo,
-              })
-              .from(studentSubmissions)
-              .where(eq(studentSubmissions.id, studentId))
-          : await db
-              .select({
-                photoUrl: studentSubmissions.photoUrl,
-                personalInfo: studentSubmissions.personalInfo,
-                meritCredentials: studentSubmissions.meritCredentials,
-                educationalInfo: studentSubmissions.educationalInfo,
-              })
-              .from(studentSubmissions);
-
-        let allowedRegionTokens: string[] = [];
-        if (!ctx.isSuperAdmin && ctx.scopedDepartmentIds.length > 0) {
-          const deptRows = await db
-            .select({ regionOrCountryScope: a2aDepartments.regionOrCountryScope })
-            .from(a2aDepartments)
-            .where(inArray(a2aDepartments.id, ctx.scopedDepartmentIds));
-          const tokens = new Set<string>();
-          for (const d of deptRows) {
-            const raw = d.regionOrCountryScope?.trim();
-            if (!raw) continue;
-            for (const part of raw.split(",")) {
-              const cleaned = part.trim().toLowerCase();
-              if (cleaned && cleaned !== "all" && cleaned !== "global") {
-                tokens.add(cleaned);
-              }
-            }
+          const allowedUrls = new Set<string>();
+          if (student) {
+            collectUrlsFromValue(student.photoUrl, allowedUrls);
+            collectUrlsFromValue(student.personalInfo, allowedUrls);
+            collectUrlsFromValue(student.meritCredentials, allowedUrls);
+            collectUrlsFromValue(student.educationalInfo, allowedUrls);
           }
-          allowedRegionTokens = Array.from(tokens);
-        }
-        const scopedRows =
-          allowedRegionTokens.length > 0
-            ? rows.filter((row) => {
-                const pInfo = row.personalInfo as Record<string, unknown> | null;
-                const nationality =
-                  typeof pInfo?.nationality === "string"
-                    ? pInfo.nationality.trim().toLowerCase()
-                    : "";
-                return allowedRegionTokens.some(
-                  (token) => nationality === token || nationality.includes(token),
-                );
-              })
-            : rows;
 
-        const allowedUrls = new Set<string>();
-        for (const row of scopedRows) {
-          collectUrlsFromValue(row.photoUrl, allowedUrls);
-          collectUrlsFromValue(row.personalInfo, allowedUrls);
-          collectUrlsFromValue(row.meritCredentials, allowedUrls);
-          collectUrlsFromValue(row.educationalInfo, allowedUrls);
-        }
-
-        if (!allowedUrls.has(normalizeAssetUrl(rawUrl))) {
-          return NextResponse.json(
-            { error: "Document not found in an authorized student record." },
-            { status: 403 },
+          const fallbackId = sanitizeFolderId(
+            session.userId || normalizedEmail.split("@")[0] || "user",
           );
-        }
-      } else if (/\/gcec\/institute\//i.test(rawUrl)) {
-        if (!ctx.isSuperAdmin && !ctx.permissions.institutes.view) {
-          return NextResponse.json(
-            { error: "You do not have permission to view institute documents." },
-            { status: 403 },
-          );
-        }
+          const allowedPrefixes = [`gcec/student/${fallbackId}/`];
+          if (student?.applicantId) {
+            allowedPrefixes.push(
+              `gcec/student/${sanitizeFolderId(student.applicantId)}/`,
+            );
+          }
 
-        const rows = instituteId
-          ? await db
-              .select({
-                photoUrl: institutes.photoUrl,
-                documents: institutes.documents,
-                customSections: institutes.customSections,
-              })
-              .from(institutes)
-              .where(eq(institutes.id, instituteId))
-          : await db
-              .select({
-                photoUrl: institutes.photoUrl,
-                documents: institutes.documents,
-                customSections: institutes.customSections,
-              })
-              .from(institutes);
+          const publicId = extractGcecCloudinaryImagePublicId(rawUrl);
+          const matchesPrefix =
+            publicId !== null &&
+            allowedPrefixes.some((p) =>
+              publicId.toLowerCase().startsWith(p.toLowerCase()),
+            );
 
-        const allowedUrls = new Set<string>();
-        for (const row of rows) {
-          collectUrlsFromValue(row.photoUrl, allowedUrls);
-          collectUrlsFromValue(row.documents, allowedUrls);
-          collectUrlsFromValue(row.customSections, allowedUrls);
-        }
-
-        if (!allowedUrls.has(normalizeAssetUrl(rawUrl))) {
-          return NextResponse.json(
-            { error: "Document not found in an authorized institute record." },
-            { status: 403 },
-          );
-        }
-      } else if (!ctx.isSuperAdmin) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+          if (!allowedUrls.has(normalizeAssetUrl(rawUrl)) && !matchesPrefix) {
+            return NextResponse.json(
+              { error: "You may only access your own files." },
+              { status: 403 },
+            );
+          }
+          return null;
+        });
       }
-    } else {
+
+      if (session.portal === "A2A") {
+        return withSessionRls(session, async () => {
+          const ctx = await resolveA2AContext(
+            session.email,
+            session.role,
+            session.name,
+          );
+          if (!ctx.isAuthorized) {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+          }
+
+          const rawStudentId = Number(req.nextUrl.searchParams.get("studentId"));
+          const studentId =
+            Number.isInteger(rawStudentId) && rawStudentId > 0
+              ? rawStudentId
+              : null;
+          const rawInstituteId = Number(
+            req.nextUrl.searchParams.get("instituteId"),
+          );
+          const instituteId =
+            Number.isInteger(rawInstituteId) && rawInstituteId > 0
+              ? rawInstituteId
+              : null;
+
+          if (/\/gcec\/student\//i.test(rawUrl)) {
+            if (!ctx.isSuperAdmin && !ctx.permissions.students.view) {
+              return NextResponse.json(
+                { error: "You do not have permission to view student documents." },
+                { status: 403 },
+              );
+            }
+
+            const rows = studentId
+              ? await db
+                  .select({
+                    photoUrl: studentSubmissions.photoUrl,
+                    personalInfo: studentSubmissions.personalInfo,
+                    meritCredentials: studentSubmissions.meritCredentials,
+                    educationalInfo: studentSubmissions.educationalInfo,
+                  })
+                  .from(studentSubmissions)
+                  .where(eq(studentSubmissions.id, studentId))
+              : await db
+                  .select({
+                    photoUrl: studentSubmissions.photoUrl,
+                    personalInfo: studentSubmissions.personalInfo,
+                    meritCredentials: studentSubmissions.meritCredentials,
+                    educationalInfo: studentSubmissions.educationalInfo,
+                  })
+                  .from(studentSubmissions);
+
+            let allowedRegionTokens: string[] = [];
+            if (!ctx.isSuperAdmin && ctx.scopedDepartmentIds.length > 0) {
+              const deptRows = await db
+                .select({ regionOrCountryScope: a2aDepartments.regionOrCountryScope })
+                .from(a2aDepartments)
+                .where(inArray(a2aDepartments.id, ctx.scopedDepartmentIds));
+              const tokens = new Set<string>();
+              for (const d of deptRows) {
+                const raw = d.regionOrCountryScope?.trim();
+                if (!raw) continue;
+                for (const part of raw.split(",")) {
+                  const cleaned = part.trim().toLowerCase();
+                  if (cleaned && cleaned !== "all" && cleaned !== "global") {
+                    tokens.add(cleaned);
+                  }
+                }
+              }
+              allowedRegionTokens = Array.from(tokens);
+            }
+            const scopedRows =
+              allowedRegionTokens.length > 0
+                ? rows.filter((row) => {
+                    const pInfo = row.personalInfo as Record<string, unknown> | null;
+                    const nationality =
+                      typeof pInfo?.nationality === "string"
+                        ? pInfo.nationality.trim().toLowerCase()
+                        : "";
+                    return allowedRegionTokens.some(
+                      (token) => nationality === token || nationality.includes(token),
+                    );
+                  })
+                : rows;
+
+            const allowedUrls = new Set<string>();
+            for (const row of scopedRows) {
+              collectUrlsFromValue(row.photoUrl, allowedUrls);
+              collectUrlsFromValue(row.personalInfo, allowedUrls);
+              collectUrlsFromValue(row.meritCredentials, allowedUrls);
+              collectUrlsFromValue(row.educationalInfo, allowedUrls);
+            }
+
+            if (!allowedUrls.has(normalizeAssetUrl(rawUrl))) {
+              return NextResponse.json(
+                { error: "Document not found in an authorized student record." },
+                { status: 403 },
+              );
+            }
+            return null;
+          }
+
+          if (/\/gcec\/institute\//i.test(rawUrl)) {
+            if (!ctx.isSuperAdmin && !ctx.permissions.institutes.view) {
+              return NextResponse.json(
+                { error: "You do not have permission to view institute documents." },
+                { status: 403 },
+              );
+            }
+
+            const rows = instituteId
+              ? await db
+                  .select({
+                    photoUrl: institutes.photoUrl,
+                    documents: institutes.documents,
+                    customSections: institutes.customSections,
+                  })
+                  .from(institutes)
+                  .where(eq(institutes.id, instituteId))
+              : await db
+                  .select({
+                    photoUrl: institutes.photoUrl,
+                    documents: institutes.documents,
+                    customSections: institutes.customSections,
+                  })
+                  .from(institutes);
+
+            const allowedUrls = new Set<string>();
+            for (const row of rows) {
+              collectUrlsFromValue(row.photoUrl, allowedUrls);
+              collectUrlsFromValue(row.documents, allowedUrls);
+              collectUrlsFromValue(row.customSections, allowedUrls);
+            }
+
+            if (!allowedUrls.has(normalizeAssetUrl(rawUrl))) {
+              return NextResponse.json(
+                { error: "Document not found in an authorized institute record." },
+                { status: 403 },
+              );
+            }
+            return null;
+          }
+
+          if (!ctx.isSuperAdmin) {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+          }
+          return null;
+        });
+      }
+
       const instCtx = await resolveInstituteContext(session.email);
       if (
         !instCtx ||
@@ -268,48 +285,57 @@ export async function GET(req: NextRequest) {
         );
       }
 
-      // Enforce referral ownership: an institute may only proxy documents
-      // belonging to students actually referred to that institute.
-      const [referredRows, legacyRows] = await Promise.all([
-        db
-          .select({
-            photoUrl: studentSubmissions.photoUrl,
-            personalInfo: studentSubmissions.personalInfo,
-            meritCredentials: studentSubmissions.meritCredentials,
-            educationalInfo: studentSubmissions.educationalInfo,
-          })
-          .from(studentReferrals)
-          .innerJoin(
-            studentSubmissions,
-            eq(studentReferrals.studentId, studentSubmissions.id),
-          )
-          .where(eq(studentReferrals.instituteId, instCtx.institute.id)),
-        db
-          .select({
-            photoUrl: studentSubmissions.photoUrl,
-            personalInfo: studentSubmissions.personalInfo,
-            meritCredentials: studentSubmissions.meritCredentials,
-            educationalInfo: studentSubmissions.educationalInfo,
-          })
-          .from(studentSubmissions)
-          .where(eq(studentSubmissions.referredInstituteId, instCtx.institute.id)),
-      ]);
+      return withSessionRls(
+        session,
+        async () => {
+          // Enforce referral ownership: an institute may only proxy documents
+          // belonging to students actually referred to that institute.
+          const [referredRows, legacyRows] = await Promise.all([
+            db
+              .select({
+                photoUrl: studentSubmissions.photoUrl,
+                personalInfo: studentSubmissions.personalInfo,
+                meritCredentials: studentSubmissions.meritCredentials,
+                educationalInfo: studentSubmissions.educationalInfo,
+              })
+              .from(studentReferrals)
+              .innerJoin(
+                studentSubmissions,
+                eq(studentReferrals.studentId, studentSubmissions.id),
+              )
+              .where(eq(studentReferrals.instituteId, instCtx.institute.id)),
+            db
+              .select({
+                photoUrl: studentSubmissions.photoUrl,
+                personalInfo: studentSubmissions.personalInfo,
+                meritCredentials: studentSubmissions.meritCredentials,
+                educationalInfo: studentSubmissions.educationalInfo,
+              })
+              .from(studentSubmissions)
+              .where(eq(studentSubmissions.referredInstituteId, instCtx.institute.id)),
+          ]);
 
-      const allowedUrls = new Set<string>();
-      for (const row of [...referredRows, ...legacyRows]) {
-        collectUrlsFromValue(row.photoUrl, allowedUrls);
-        collectUrlsFromValue(row.personalInfo, allowedUrls);
-        collectUrlsFromValue(row.meritCredentials, allowedUrls);
-        collectUrlsFromValue(row.educationalInfo, allowedUrls);
-      }
+          const allowedUrls = new Set<string>();
+          for (const row of [...referredRows, ...legacyRows]) {
+            collectUrlsFromValue(row.photoUrl, allowedUrls);
+            collectUrlsFromValue(row.personalInfo, allowedUrls);
+            collectUrlsFromValue(row.meritCredentials, allowedUrls);
+            collectUrlsFromValue(row.educationalInfo, allowedUrls);
+          }
 
-      if (!allowedUrls.has(normalizeAssetUrl(rawUrl))) {
-        return NextResponse.json(
-          { error: "You may only access documents of students referred to your institute." },
-          { status: 403 },
-        );
-      }
-    }
+          if (!allowedUrls.has(normalizeAssetUrl(rawUrl))) {
+            return NextResponse.json(
+              { error: "You may only access documents of students referred to your institute." },
+              { status: 403 },
+            );
+          }
+          return null;
+        },
+        { instituteId: instCtx.institute.id },
+      );
+    })();
+
+    if (authError) return authError;
 
     const signed = getSignedCloudinaryDownloadUrl(rawUrl);
 

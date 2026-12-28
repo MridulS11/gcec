@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   a2aDepartments,
   courses,
@@ -30,7 +31,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -393,6 +395,7 @@ export async function GET(req: NextRequest) {
     validatedInstitutes,
     scholarships: publishedScholarships,
   });
+  });
 }
 
 const ActionSchema = z.discriminatedUnion("action", [
@@ -429,7 +432,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ctx = await resolveA2AContext(
+  return withSessionRls(session, async () => {
+const ctx = await resolveA2AContext(
     session.email,
     session.role,
     session.name,
@@ -771,4 +775,5 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, student: updated });
+  });
 }

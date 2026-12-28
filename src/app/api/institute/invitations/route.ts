@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import {
   instituteDepartments,
   instituteInvitations,
@@ -43,7 +44,8 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (!ctx.permissions.members.view && !ctx.permissions.rolesAccess.view) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.members.view && !ctx.permissions.rolesAccess.view) {
     return NextResponse.json(
       { error: "You do not have permission to view invitations." },
       { status: 403 },
@@ -114,6 +116,7 @@ export async function GET(req: NextRequest) {
     invitations: rows,
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
   });
+  }, { instituteId: ctx.institute.id });
 }
 
 const SectionPermSchema = z.object({
@@ -155,7 +158,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!ctx.permissions.members.manage) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.members.manage) {
     return NextResponse.json(
       { error: "You do not have permission to invite institute members." },
       { status: 403 },
@@ -286,4 +290,5 @@ export async function POST(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, invitation: created });
+  }, { instituteId: ctx.institute.id });
 }

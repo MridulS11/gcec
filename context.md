@@ -44,7 +44,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 - **`ENABLE` + `FORCE ROW LEVEL SECURITY`** on all **37 / 37** `public` tables with **89** explicit `TO gcec_app` policies.
 - **`anon`, `authenticated`, and `PUBLIC`:** `0` table/sequence grants (strict deny-all).
 - **`gcec_app` role (`NOBYPASSRLS`):** Scoped by private `rls.*` `SECURITY INVOKER` helpers (`rls.mode()`, `rls.portal()`, `rls.user_email()`, `rls.user_id()`, `rls.institute_id()`), plus two cycle-breaking `SECURITY DEFINER` helpers locked to `rls` schema with `SET search_path = ''` and caller-GUC checks (`is_student_referred_to_current_institute`, `is_current_student_submission`).
-- **Wired into auth layer:** All 6 auth helper libraries (`session-store`, `rate-limit`, `totp-challenge`, `totp-user`, `custom-captcha`, `otp`) and all 10 DB-backed `/api/auth/*` routes execute inside `withRlsContext`.
+- **Wired into full API layer:** `src/db/index.ts` exports an `AsyncLocalStorage`-backed transparent `db` proxy (`src/db/rls-storage.ts`, deadlock-safe for `pool.max = 1`) so every `db.*` query inside `withRlsContext` / `withSessionRls` automatically runs on the active transaction carrying the `app.*` GUCs. All **6** auth helper libraries, both RBAC libs (`a2a-rbac`, `institute-rbac`), and all DB-backed API routes (auth, student, institute, A2A, public catalog, document proxy, image upload, invitations) now execute inside `withRlsContext`.
 
 ### Full Schema — 37 PostgreSQL Tables (`src/db/schema.ts`)
 

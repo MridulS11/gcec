@@ -12,6 +12,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { db } from "@/db";
+import { withSessionRls } from "@/db/rls";
 import { instituteActivities, instituteDepartments } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
@@ -35,7 +36,8 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (!ctx.permissions.activity.view) {
+  return withSessionRls(session, async () => {
+if (!ctx.permissions.activity.view) {
     return NextResponse.json(
       { error: "You do not have permission to view institute activity." },
       { status: 403 },
@@ -147,4 +149,5 @@ export async function GET(req: NextRequest) {
     activities: rows,
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
   });
+  }, { instituteId: ctx.institute.id });
 }
