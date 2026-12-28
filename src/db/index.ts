@@ -45,14 +45,26 @@ function normalizeCaCert(raw?: string): string | undefined {
 const databaseCaCert = normalizeCaCert(process.env.DATABASE_CA_CERT);
 const isLocalDb = isLocalPostgresUrl(connectionString);
 
-// Supabase Session Pooler enforces a strict client cap in session mode,
-// so keep max=1 per serverless/worker instance and recycle idle sockets quickly.
-// Verify TLS certificates for every non-local Postgres connection.
+function isSupabaseTransactionPoolerUrl(url?: string): boolean {
+  if (!url || !url.includes("supabase")) return false;
+  try {
+    return new URL(url).port === "6543";
+  } catch {
+    return url.includes(":6543");
+  }
+}
+
+const isSupabaseTransactionPooler =
+  isSupabaseTransactionPoolerUrl(connectionString);
+
+// Supabase Session Pooler (:5432) enforces a strict client cap in session mode,
+// so keep max=1 there; Transaction Pooler (:6543) multiplexes transactions so
+// max=5 is safe for concurrent queries. Verify TLS for every non-local connection.
 const pool =
   globalForDb.pool ??
   new Pool({
     connectionString,
-    max: isSupabase ? 1 : 5,
+    max: isSupabase && !isSupabaseTransactionPooler ? 1 : 5,
     idleTimeoutMillis: 1000,
     connectionTimeoutMillis: 10000,
     allowExitOnIdle: true,

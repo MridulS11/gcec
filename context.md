@@ -36,7 +36,7 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 
 ### Connection, TLS & Pooler Tuning (`src/db/index.ts`, `src/db/rls.ts`)
 - Hosted on PostgreSQL via Supabase Session Pooler (`pooler.supabase.com:5432`).
-- Uses `max: 1` for Supabase pooler connections to avoid `MaxClientsInSessionMode` saturation under concurrent server/API requests.
+- Uses `max: 1` for Supabase Session Pooler (`:5432`) to avoid `MaxClientsInSessionMode` saturation under concurrent server/API requests, and `max: 5` for Supabase Transaction Pooler (`:6543`) and local Postgres.
 - Enforces **verified TLS (`rejectUnauthorized: true`)** for every non-local Postgres URL (with `normalizeCaCert()` supporting PEM, escaped newlines, base64-encoded PEM, or bare DER base64 from `DATABASE_CA_CERT`).
 - Exports `withDbRetry` helper for transient connection/pooler errors and `withRlsContext` (`src/db/rls.ts`) for transaction-local `app.*` GUCs (`mode`, `portal`, `user_email`, `user_id`, `institute_id`).
 
