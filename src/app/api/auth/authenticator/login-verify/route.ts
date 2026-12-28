@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import { totpLoginChallenges, users } from "@/db/schema";
 import {
   SESSION_COOKIE_NAME,
@@ -103,11 +103,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const [dbUser] = await db
-    .select()
-    .from(users)
-    .where(and(eq(users.id, payload.dbUserId), eq(users.isActive, true)))
-    .limit(1);
+  const [dbUser] = await withRlsContext({ mode: "auth_system" }, (tx) =>
+    tx
+      .select()
+      .from(users)
+      .where(and(eq(users.id, payload.dbUserId), eq(users.isActive, true)))
+      .limit(1),
+  );
 
   if (!dbUser || !dbUser.totpEnabled || !dbUser.totpSecretEncrypted) {
     return NextResponse.json(
@@ -119,21 +121,23 @@ export async function POST(req: NextRequest) {
   const now = new Date();
   // Atomically reserve one attempt on the server-side challenge row so concurrent
   // requests cannot bypass the 5-attempt limit or reuse a consumed cookie.
-  const [challenge] = await db
-    .update(totpLoginChallenges)
-    .set({
-      attempts: sql`${totpLoginChallenges.attempts} + 1`,
-    })
-    .where(
-      and(
-        eq(totpLoginChallenges.id, payload.jti),
-        eq(totpLoginChallenges.userId, payload.dbUserId),
-        isNull(totpLoginChallenges.consumedAt),
-        lt(totpLoginChallenges.attempts, MAX_TOTP_CHALLENGE_ATTEMPTS),
-        gt(totpLoginChallenges.expiresAt, now),
-      ),
-    )
-    .returning();
+  const [challenge] = await withRlsContext({ mode: "auth_system" }, (tx) =>
+    tx
+      .update(totpLoginChallenges)
+      .set({
+        attempts: sql`${totpLoginChallenges.attempts} + 1`,
+      })
+      .where(
+        and(
+          eq(totpLoginChallenges.id, payload.jti),
+          eq(totpLoginChallenges.userId, payload.dbUserId),
+          isNull(totpLoginChallenges.consumedAt),
+          lt(totpLoginChallenges.attempts, MAX_TOTP_CHALLENGE_ATTEMPTS),
+          gt(totpLoginChallenges.expiresAt, now),
+        ),
+      )
+      .returning(),
+  );
 
   if (!challenge) {
     const res = NextResponse.json(
@@ -165,10 +169,12 @@ export async function POST(req: NextRequest) {
     });
 
     if (challenge.attempts >= MAX_TOTP_CHALLENGE_ATTEMPTS) {
-      await db
-        .update(totpLoginChallenges)
-        .set({ consumedAt: now })
-        .where(eq(totpLoginChallenges.id, challenge.id));
+      await withRlsContext({ mode: "auth_system" }, (tx) =>
+        tx
+          .update(totpLoginChallenges)
+          .set({ consumedAt: now })
+          .where(eq(totpLoginChallenges.id, challenge.id)),
+      );
       const res = NextResponse.json(
         {
           error:
@@ -202,16 +208,18 @@ export async function POST(req: NextRequest) {
   }
 
   // Atomically mark the pending login challenge consumed so the cookie is strictly single-use.
-  const [consumed] = await db
-    .update(totpLoginChallenges)
-    .set({ consumedAt: now })
-    .where(
-      and(
-        eq(totpLoginChallenges.id, payload.jti),
-        isNull(totpLoginChallenges.consumedAt),
-      ),
-    )
-    .returning({ id: totpLoginChallenges.id });
+  const [consumed] = await withRlsContext({ mode: "auth_system" }, (tx) =>
+    tx
+      .update(totpLoginChallenges)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(totpLoginChallenges.id, payload.jti),
+          isNull(totpLoginChallenges.consumedAt),
+        ),
+      )
+      .returning({ id: totpLoginChallenges.id }),
+  );
 
   if (!consumed) {
     const res = NextResponse.json(
@@ -262,15 +270,17 @@ export async function DELETE(req: NextRequest) {
   const pendingCookie = req.cookies.get(TOTP_LOGIN_COOKIE_NAME)?.value;
   const payload = verifyTotpLoginToken(pendingCookie);
   if (payload?.jti) {
-    await db
-      .update(totpLoginChallenges)
-      .set({ consumedAt: new Date() })
-      .where(
-        and(
-          eq(totpLoginChallenges.id, payload.jti),
-          isNull(totpLoginChallenges.consumedAt),
+    await withRlsContext({ mode: "auth_system" }, (tx) =>
+      tx
+        .update(totpLoginChallenges)
+        .set({ consumedAt: new Date() })
+        .where(
+          and(
+            eq(totpLoginChallenges.id, payload.jti),
+            isNull(totpLoginChallenges.consumedAt),
+          ),
         ),
-      );
+    );
   }
 
   const res = NextResponse.json(

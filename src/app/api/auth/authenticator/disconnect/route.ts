@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import { users } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { decryptTotpSecret, verifyTotpCodeWithStep } from "@/lib/totp";
@@ -111,16 +111,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  await db
-    .update(users)
-    .set({
-      totpEnabled: false,
-      totpSecretEncrypted: null,
-      totpEnrolledAt: null,
-      totpLastUsedStep: null,
-      updatedAt: new Date(),
-    })
-    .where(eq(users.id, dbUser.id));
+  await withRlsContext({ mode: "auth_system" }, (tx) =>
+    tx
+      .update(users)
+      .set({
+        totpEnabled: false,
+        totpSecretEncrypted: null,
+        totpEnrolledAt: null,
+        totpLastUsedStep: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, dbUser.id)),
+  );
 
   await revokeOtherUserSessions(dbUser.id, session.sid);
   void sendBrevoSecurityAlertEmail(dbUser.email, {

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { lt } from "drizzle-orm";
-import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import { captchaUsedNonces } from "@/db/schema";
 
 const DEFAULT_DIFFICULTY = 4; // hex digest starts with "0000" (~65,536 hashes)
@@ -176,15 +176,17 @@ export async function verifyCustomCaptchaToken(params: {
 
   // Purge expired nonces and atomically claim this nonce in Postgres so
   // replay protection holds across all serverless instances.
-  await db
-    .delete(captchaUsedNonces)
-    .where(lt(captchaUsedNonces.expiresAt, new Date(now)));
+  const [claimed] = await withRlsContext({ mode: "auth_system" }, async (tx) => {
+    await tx
+      .delete(captchaUsedNonces)
+      .where(lt(captchaUsedNonces.expiresAt, new Date(now)));
 
-  const [claimed] = await db
-    .insert(captchaUsedNonces)
-    .values({ nonce, expiresAt: new Date(exp) })
-    .onConflictDoNothing()
-    .returning({ nonce: captchaUsedNonces.nonce });
+    return tx
+      .insert(captchaUsedNonces)
+      .values({ nonce, expiresAt: new Date(exp) })
+      .onConflictDoNothing()
+      .returning({ nonce: captchaUsedNonces.nonce });
+  });
 
   if (!claimed) {
     return {

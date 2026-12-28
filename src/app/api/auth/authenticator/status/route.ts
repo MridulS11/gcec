@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { eq, lt } from "drizzle-orm";
-import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import {
   a2aStaffMembers,
   instituteMembers,
@@ -19,9 +19,11 @@ export async function GET() {
   }
 
   // Purge any expired temporary authenticator setup secrets
-  await db
-    .delete(totpSetupChallenges)
-    .where(lt(totpSetupChallenges.expiresAt, new Date()));
+  await withRlsContext({ mode: "auth_system" }, (tx) =>
+    tx
+      .delete(totpSetupChallenges)
+      .where(lt(totpSetupChallenges.expiresAt, new Date())),
+  );
 
   const dbUser = await resolveSessionDbUser(session);
   const connected = Boolean(
@@ -32,45 +34,52 @@ export async function GET() {
   let photoUrl: string | null = null;
   const email = session.email.trim().toLowerCase();
   try {
-    if (session.portal === "STUDENT") {
-      const [student] = await db
-        .select({
-          photoUrl: studentSubmissions.photoUrl,
-          personalInfo: studentSubmissions.personalInfo,
-        })
-        .from(studentSubmissions)
-        .where(eq(studentSubmissions.email, email))
-        .limit(1);
-      const pInfo = student?.personalInfo as Record<string, unknown> | null;
-      const fromPersonal =
-        typeof pInfo?.photoUrl === "string" ? pInfo.photoUrl.trim() : "";
-      photoUrl = toProxiedStudentAssetUrl(
-        student?.photoUrl?.trim() || fromPersonal || null,
-      );
-    } else if (session.portal === "INSTITUTE") {
-      const [member] = await db
-        .select({ photoUrl: instituteMembers.photoUrl })
-        .from(instituteMembers)
-        .where(eq(instituteMembers.email, email))
-        .limit(1);
-      if (member?.photoUrl?.trim()) {
-        photoUrl = member.photoUrl.trim();
-      } else {
-        const [owned] = await db
-          .select({ photoUrl: institutes.photoUrl })
-          .from(institutes)
-          .where(eq(institutes.ownerEmail, email))
-          .limit(1);
-        photoUrl = owned?.photoUrl?.trim() || null;
-      }
-    } else if (session.portal === "A2A") {
-      const [staff] = await db
-        .select({ photoUrl: a2aStaffMembers.photoUrl })
-        .from(a2aStaffMembers)
-        .where(eq(a2aStaffMembers.email, email))
-        .limit(1);
-      photoUrl = staff?.photoUrl?.trim() || null;
-    }
+    photoUrl = await withRlsContext(
+      { mode: "user", portal: session.portal, userEmail: email },
+      async (tx) => {
+        if (session.portal === "STUDENT") {
+          const [student] = await tx
+            .select({
+              photoUrl: studentSubmissions.photoUrl,
+              personalInfo: studentSubmissions.personalInfo,
+            })
+            .from(studentSubmissions)
+            .where(eq(studentSubmissions.email, email))
+            .limit(1);
+          const pInfo = student?.personalInfo as Record<string, unknown> | null;
+          const fromPersonal =
+            typeof pInfo?.photoUrl === "string" ? pInfo.photoUrl.trim() : "";
+          return toProxiedStudentAssetUrl(
+            student?.photoUrl?.trim() || fromPersonal || null,
+          );
+        }
+        if (session.portal === "INSTITUTE") {
+          const [member] = await tx
+            .select({ photoUrl: instituteMembers.photoUrl })
+            .from(instituteMembers)
+            .where(eq(instituteMembers.email, email))
+            .limit(1);
+          if (member?.photoUrl?.trim()) {
+            return member.photoUrl.trim();
+          }
+          const [owned] = await tx
+            .select({ photoUrl: institutes.photoUrl })
+            .from(institutes)
+            .where(eq(institutes.ownerEmail, email))
+            .limit(1);
+          return owned?.photoUrl?.trim() || null;
+        }
+        if (session.portal === "A2A") {
+          const [staff] = await tx
+            .select({ photoUrl: a2aStaffMembers.photoUrl })
+            .from(a2aStaffMembers)
+            .where(eq(a2aStaffMembers.email, email))
+            .limit(1);
+          return staff?.photoUrl?.trim() || null;
+        }
+        return null;
+      },
+    );
   } catch {
     // non-fatal; fall back to initials
   }

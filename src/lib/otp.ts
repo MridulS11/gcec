@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import { otpTokens } from "@/db/schema";
 import {
   buildMfaChangeEmailContent,
@@ -200,14 +200,16 @@ export async function requestOtp(params: {
     params.purpose,
   );
 
-  const [existingRow] = await db
-    .select()
-    .from(otpTokens)
-    .where(
-      and(eq(otpTokens.email, email), eq(otpTokens.purpose, scopedPurpose)),
-    )
-    .orderBy(desc(otpTokens.createdAt))
-    .limit(1);
+  const [existingRow] = await withRlsContext({ mode: "auth_system" }, (tx) =>
+    tx
+      .select()
+      .from(otpTokens)
+      .where(
+        and(eq(otpTokens.email, email), eq(otpTokens.purpose, scopedPurpose)),
+      )
+      .orderBy(desc(otpTokens.createdAt))
+      .limit(1),
+  );
 
   const existingMeta = existingRow?.metadata as Partial<OtpMetadata> | undefined;
 
@@ -305,18 +307,6 @@ export async function requestOtp(params: {
       existingMeta?.pendingSession?.passwordHash,
   };
 
-  // Invalidate any prior unused OTP tokens for this email + portal + purpose
-  await db
-    .update(otpTokens)
-    .set({ used: true })
-    .where(
-      and(
-        eq(otpTokens.email, email),
-        eq(otpTokens.purpose, scopedPurpose),
-        eq(otpTokens.used, false),
-      ),
-    );
-
   const metadata: OtpMetadata = {
     pendingSession,
     resendCount: nextResendCount,
@@ -324,14 +314,28 @@ export async function requestOtp(params: {
     lockedUntil: null,
   };
 
-  await db.insert(otpTokens).values({
-    email,
-    otpHash: hashOtp(otp),
-    purpose: scopedPurpose,
-    attempts: 0,
-    used: false,
-    metadata,
-    expiresAt: new Date(now + OTP_TTL_MS),
+  // Invalidate any prior unused OTP tokens and insert the new token inside auth_system context
+  await withRlsContext({ mode: "auth_system" }, async (tx) => {
+    await tx
+      .update(otpTokens)
+      .set({ used: true })
+      .where(
+        and(
+          eq(otpTokens.email, email),
+          eq(otpTokens.purpose, scopedPurpose),
+          eq(otpTokens.used, false),
+        ),
+      );
+
+    await tx.insert(otpTokens).values({
+      email,
+      otpHash: hashOtp(otp),
+      purpose: scopedPurpose,
+      attempts: 0,
+      used: false,
+      metadata,
+      expiresAt: new Date(now + OTP_TTL_MS),
+    });
   });
 
   const mailResult = await sendBrevoOtpEmail(email, otp, params.purpose, {
@@ -360,104 +364,112 @@ export async function verifyOtp(params: {
   const email = params.email.trim().toLowerCase();
   const scopedPurpose = getScopedPurpose(params.portal, params.purpose);
 
-  const [record] = await db
-    .select()
-    .from(otpTokens)
-    .where(
-      and(
-        eq(otpTokens.email, email),
-        eq(otpTokens.purpose, scopedPurpose),
-        eq(otpTokens.used, false),
-      ),
-    )
-    .orderBy(desc(otpTokens.createdAt))
-    .limit(1);
+  const verifyResult = await withRlsContext({ mode: "auth_system" }, async (tx) => {
+    const [record] = await tx
+      .select()
+      .from(otpTokens)
+      .where(
+        and(
+          eq(otpTokens.email, email),
+          eq(otpTokens.purpose, scopedPurpose),
+          eq(otpTokens.used, false),
+        ),
+      )
+      .orderBy(desc(otpTokens.createdAt))
+      .limit(1);
 
-  if (!record) {
-    return {
-      ok: false as const,
-      error: "No active OTP found. Please request a new one.",
-    };
-  }
-
-  if (now > record.expiresAt.getTime()) {
-    await db
-      .update(otpTokens)
-      .set({ used: true })
-      .where(eq(otpTokens.id, record.id));
-    return {
-      ok: false as const,
-      error: "OTP has expired. Please request a new one.",
-    };
-  }
-
-  // Atomic attempt reservation prevents parallel requests from exceeding MAX_VERIFY_ATTEMPTS.
-  const [reserved] = await db
-    .update(otpTokens)
-    .set({
-      attempts: sql`${otpTokens.attempts} + 1`,
-      used: sql`CASE WHEN ${otpTokens.attempts} + 1 >= ${MAX_VERIFY_ATTEMPTS} THEN true ELSE ${otpTokens.used} END`,
-    })
-    .where(
-      and(
-        eq(otpTokens.id, record.id),
-        eq(otpTokens.used, false),
-        lt(otpTokens.attempts, MAX_VERIFY_ATTEMPTS),
-        gt(otpTokens.expiresAt, new Date(now)),
-      ),
-    )
-    .returning();
-
-  if (!reserved) {
-    return {
-      ok: false as const,
-      error:
-        "OTP expired, already used, or exceeded maximum attempts. Please request a new one.",
-    };
-  }
-
-  const actualBuf = Buffer.from(hashOtp(params.otp.trim()), "hex");
-  const expectedBuf = Buffer.from(reserved.otpHash, "hex");
-  const matches =
-    actualBuf.length === expectedBuf.length &&
-    crypto.timingSafeEqual(actualBuf, expectedBuf);
-
-  if (!matches) {
-    return {
-      ok: false as const,
-      error:
-        reserved.attempts >= MAX_VERIFY_ATTEMPTS
-          ? "Too many invalid OTP attempts. Request a new OTP."
-          : "Invalid OTP. Please check and try again.",
-    };
-  }
-
-  // If this was attempt 1..4, atomically mark the token used so it cannot be replayed.
-  // On attempt 5, the reservation above already set `used = true` exclusively for this caller.
-  if (!reserved.used) {
-    const [claimed] = await db
-      .update(otpTokens)
-      .set({ used: true })
-      .where(and(eq(otpTokens.id, reserved.id), eq(otpTokens.used, false)))
-      .returning({ id: otpTokens.id });
-
-    if (!claimed) {
+    if (!record) {
       return {
         ok: false as const,
-        error: "OTP has already been used. Please request a new one.",
+        error: "No active OTP found. Please request a new one.",
       };
     }
-  }
 
-  const meta = reserved.metadata as Partial<OtpMetadata> | undefined;
-  if (!meta?.pendingSession) {
-    return {
-      ok: false as const,
-      error: "OTP session data is incomplete. Please try again.",
-    };
+    if (now > record.expiresAt.getTime()) {
+      await tx
+        .update(otpTokens)
+        .set({ used: true })
+        .where(eq(otpTokens.id, record.id));
+      return {
+        ok: false as const,
+        error: "OTP has expired. Please request a new one.",
+      };
+    }
+
+    // Atomic attempt reservation prevents parallel requests from exceeding MAX_VERIFY_ATTEMPTS.
+    const [reserved] = await tx
+      .update(otpTokens)
+      .set({
+        attempts: sql`${otpTokens.attempts} + 1`,
+        used: sql`CASE WHEN ${otpTokens.attempts} + 1 >= ${MAX_VERIFY_ATTEMPTS} THEN true ELSE ${otpTokens.used} END`,
+      })
+      .where(
+        and(
+          eq(otpTokens.id, record.id),
+          eq(otpTokens.used, false),
+          lt(otpTokens.attempts, MAX_VERIFY_ATTEMPTS),
+          gt(otpTokens.expiresAt, new Date(now)),
+        ),
+      )
+      .returning();
+
+    if (!reserved) {
+      return {
+        ok: false as const,
+        error:
+          "OTP expired, already used, or exceeded maximum attempts. Please request a new one.",
+      };
+    }
+
+    const actualBuf = Buffer.from(hashOtp(params.otp.trim()), "hex");
+    const expectedBuf = Buffer.from(reserved.otpHash, "hex");
+    const matches =
+      actualBuf.length === expectedBuf.length &&
+      crypto.timingSafeEqual(actualBuf, expectedBuf);
+
+    if (!matches) {
+      return {
+        ok: false as const,
+        error:
+          reserved.attempts >= MAX_VERIFY_ATTEMPTS
+            ? "Too many invalid OTP attempts. Request a new OTP."
+            : "Invalid OTP. Please check and try again.",
+      };
+    }
+
+    // If this was attempt 1..4, atomically mark the token used so it cannot be replayed.
+    // On attempt 5, the reservation above already set `used = true` exclusively for this caller.
+    if (!reserved.used) {
+      const [claimed] = await tx
+        .update(otpTokens)
+        .set({ used: true })
+        .where(and(eq(otpTokens.id, reserved.id), eq(otpTokens.used, false)))
+        .returning({ id: otpTokens.id });
+
+      if (!claimed) {
+        return {
+          ok: false as const,
+          error: "OTP has already been used. Please request a new one.",
+        };
+      }
+    }
+
+    const meta = reserved.metadata as Partial<OtpMetadata> | undefined;
+    if (!meta?.pendingSession) {
+      return {
+        ok: false as const,
+        error: "OTP session data is incomplete. Please try again.",
+      };
+    }
+
+    return { ok: true as const, pendingSession: meta.pendingSession };
+  });
+
+  if (!verifyResult.ok) {
+    return verifyResult;
   }
 
   await clearRateLimit(`otp-send:${scopedPurpose}:${email}`);
 
-  return { ok: true as const, pendingSession: meta.pendingSession };
+  return verifyResult;
 }

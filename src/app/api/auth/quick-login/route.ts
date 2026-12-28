@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db, withDbRetry } from "@/db";
+import { withDbRetry } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import { studentSubmissions } from "@/db/schema";
 import {
   SESSION_COOKIE_NAME,
@@ -69,57 +70,62 @@ const PRESETS: Record<
 };
 
 async function ensureApprovedDemoStudent() {
-  const [existing] = await db
-    .select({
-      id: studentSubmissions.id,
-      isValidated: studentSubmissions.isValidated,
-    })
-    .from(studentSubmissions)
-    .where(eq(studentSubmissions.email, APPROVED_STUDENT_EMAIL))
-    .limit(1);
+  await withRlsContext(
+    { mode: "user", portal: "STUDENT", userEmail: APPROVED_STUDENT_EMAIL },
+    async (tx) => {
+      const [existing] = await tx
+        .select({
+          id: studentSubmissions.id,
+          isValidated: studentSubmissions.isValidated,
+        })
+        .from(studentSubmissions)
+        .where(eq(studentSubmissions.email, APPROVED_STUDENT_EMAIL))
+        .limit(1);
 
-  if (!existing) {
-    await db
-      .insert(studentSubmissions)
-      .values({
-        applicantId: APPROVED_STUDENT_APPLICANT_ID,
-        fullName: "Approved Demo Student",
-        email: APPROVED_STUDENT_EMAIL,
-        isValidated: true,
-        validatedAt: new Date(),
-        coursePreference: "Pending student selection",
-        personalInfo: {
-          nationality: "Global",
-          passportNo: "DEMO-APPROVED-01",
-          dateOfBirth: "2004-05-15",
-          phone: "+1 555-010-2026",
-        },
-        meritCredentials: {
-          secondaryOverallScore: "94%",
-        },
-        educationalInfo: {
-          secondarySchool: "GCEC Global Preparatory Academy",
-          secondaryPassingYear: "2022",
-          secondaryOverallScore: "94%",
-          secondarySubjects:
-            "Mathematics (96%), Physics (93%), Computer Science (95%)",
-        },
-        subjectPreferences: [],
-        institutePreferences: [],
-        appliedPreferences: {
-          institutes: [],
-          courses: [],
-          scholarships: [],
-          appliedAt: null,
-        },
-      })
-      .onConflictDoNothing();
-  } else if (!existing.isValidated) {
-    await db
-      .update(studentSubmissions)
-      .set({ isValidated: true, validatedAt: new Date() })
-      .where(eq(studentSubmissions.id, existing.id));
-  }
+      if (!existing) {
+        await tx
+          .insert(studentSubmissions)
+          .values({
+            applicantId: APPROVED_STUDENT_APPLICANT_ID,
+            fullName: "Approved Demo Student",
+            email: APPROVED_STUDENT_EMAIL,
+            isValidated: true,
+            validatedAt: new Date(),
+            coursePreference: "Pending student selection",
+            personalInfo: {
+              nationality: "Global",
+              passportNo: "DEMO-APPROVED-01",
+              dateOfBirth: "2004-05-15",
+              phone: "+1 555-010-2026",
+            },
+            meritCredentials: {
+              secondaryOverallScore: "94%",
+            },
+            educationalInfo: {
+              secondarySchool: "GCEC Global Preparatory Academy",
+              secondaryPassingYear: "2022",
+              secondaryOverallScore: "94%",
+              secondarySubjects:
+                "Mathematics (96%), Physics (93%), Computer Science (95%)",
+            },
+            subjectPreferences: [],
+            institutePreferences: [],
+            appliedPreferences: {
+              institutes: [],
+              courses: [],
+              scholarships: [],
+              appliedAt: null,
+            },
+          })
+          .onConflictDoNothing();
+      } else if (!existing.isValidated) {
+        await tx
+          .update(studentSubmissions)
+          .set({ isValidated: true, validatedAt: new Date() })
+          .where(eq(studentSubmissions.id, existing.id));
+      }
+    },
+  );
 }
 
 export async function POST(req: NextRequest) {

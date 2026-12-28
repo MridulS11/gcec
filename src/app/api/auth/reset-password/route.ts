@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import { users } from "@/db/schema";
 import {
   PASSWORD_RESET_COOKIE_NAME,
@@ -68,21 +68,23 @@ export async function POST(req: NextRequest) {
   }
 
   const passwordHash = await hashPassword(parsed.data.newPassword);
-  const [updatedUser] = await db
-    .update(users)
-    .set({
-      passwordHash,
-      isEmailVerified: true,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(users.email, resetPayload.email),
-        eq(users.userCategory, resetPayload.userCategory),
-        eq(users.isActive, true),
-      ),
-    )
-    .returning({ id: users.id });
+  const [updatedUser] = await withRlsContext({ mode: "auth_system" }, (tx) =>
+    tx
+      .update(users)
+      .set({
+        passwordHash,
+        isEmailVerified: true,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(users.email, resetPayload.email),
+          eq(users.userCategory, resetPayload.userCategory),
+          eq(users.isActive, true),
+        ),
+      )
+      .returning({ id: users.id }),
+  );
 
   if (!updatedUser) {
     return NextResponse.json(

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import {
   a2aStaffInvitations,
   a2aStaffMembers,
@@ -59,26 +59,28 @@ const PORTAL_LABEL: Record<"STUDENT" | "INSTITUTE" | "A2A", string> = {
 };
 
 async function hasA2AInviteOrMembership(email: string): Promise<boolean> {
-  const [staff] = await db
-    .select({ id: a2aStaffMembers.id })
-    .from(a2aStaffMembers)
-    .where(eq(a2aStaffMembers.email, email))
-    .limit(1);
+  return withRlsContext({ mode: "auth_system" }, async (tx) => {
+    const [staff] = await tx
+      .select({ id: a2aStaffMembers.id })
+      .from(a2aStaffMembers)
+      .where(eq(a2aStaffMembers.email, email))
+      .limit(1);
 
-  if (staff) return true;
+    if (staff) return true;
 
-  const [invite] = await db
-    .select({ id: a2aStaffInvitations.id })
-    .from(a2aStaffInvitations)
-    .where(
-      and(
-        eq(a2aStaffInvitations.invitedEmail, email),
-        inArray(a2aStaffInvitations.status, ["PENDING", "ACCEPTED"]),
-      ),
-    )
-    .limit(1);
+    const [invite] = await tx
+      .select({ id: a2aStaffInvitations.id })
+      .from(a2aStaffInvitations)
+      .where(
+        and(
+          eq(a2aStaffInvitations.invitedEmail, email),
+          inArray(a2aStaffInvitations.status, ["PENDING", "ACCEPTED"]),
+        ),
+      )
+      .limit(1);
 
-  return Boolean(invite);
+    return Boolean(invite);
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -173,11 +175,13 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const [existingUser] = await db
-    .select()
-    .from(users)
-    .where(and(eq(users.email, email), eq(users.userCategory, userCategory)))
-    .limit(1);
+  const [existingUser] = await withRlsContext({ mode: "auth_system" }, (tx) =>
+    tx
+      .select()
+      .from(users)
+      .where(and(eq(users.email, email), eq(users.userCategory, userCategory)))
+      .limit(1),
+  );
 
   let passwordHashForPending: string | undefined;
 

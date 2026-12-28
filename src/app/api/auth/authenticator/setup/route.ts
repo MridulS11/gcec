@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq, lt } from "drizzle-orm";
 import QRCode from "qrcode";
-import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import { totpSetupChallenges } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
@@ -30,22 +30,23 @@ export async function POST() {
   }
 
   const now = new Date();
-  // Clean up any expired setup challenges and supersede previous unverified challenge for this user
-  await db
-    .delete(totpSetupChallenges)
-    .where(lt(totpSetupChallenges.expiresAt, now));
-  await db
-    .delete(totpSetupChallenges)
-    .where(eq(totpSetupChallenges.userId, dbUser.id));
-
   const secret = generateBase32Secret(20);
   const secretEncrypted = encryptTotpSecret(secret);
   const expiresAt = new Date(now.getTime() + CHALLENGE_TTL_MS);
 
-  await db.insert(totpSetupChallenges).values({
-    userId: dbUser.id,
-    secretEncrypted,
-    expiresAt,
+  // Clean up any expired setup challenges, supersede previous challenge, and insert new one
+  await withRlsContext({ mode: "auth_system" }, async (tx) => {
+    await tx
+      .delete(totpSetupChallenges)
+      .where(lt(totpSetupChallenges.expiresAt, now));
+    await tx
+      .delete(totpSetupChallenges)
+      .where(eq(totpSetupChallenges.userId, dbUser.id));
+    await tx.insert(totpSetupChallenges).values({
+      userId: dbUser.id,
+      secretEncrypted,
+      expiresAt,
+    });
   });
 
   const otpauthUri = buildOtpAuthUri({
@@ -80,16 +81,18 @@ export async function DELETE() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  await db
-    .delete(totpSetupChallenges)
-    .where(lt(totpSetupChallenges.expiresAt, new Date()));
-
-  const dbUser = await resolveSessionDbUser(session);
-  if (dbUser) {
-    await db
+  await withRlsContext({ mode: "auth_system" }, async (tx) => {
+    await tx
       .delete(totpSetupChallenges)
-      .where(eq(totpSetupChallenges.userId, dbUser.id));
-  }
+      .where(lt(totpSetupChallenges.expiresAt, new Date()));
+
+    const dbUser = await resolveSessionDbUser(session);
+    if (dbUser) {
+      await tx
+        .delete(totpSetupChallenges)
+        .where(eq(totpSetupChallenges.userId, dbUser.id));
+    }
+  });
 
   return NextResponse.json(
     { ok: true },

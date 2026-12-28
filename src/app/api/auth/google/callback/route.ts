@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
-import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import { users } from "@/db/schema";
 import { hashPassword } from "@/lib/password";
 import {
@@ -129,31 +129,34 @@ export async function GET(req: NextRequest) {
     return redirectWithError(origin, "google_userinfo_failed");
   }
 
-  let dbUser: typeof users.$inferSelect | undefined;
-  let isNewUser = false;
-  const [existing] = await db
-    .select()
-    .from(users)
-    .where(and(eq(users.email, email), eq(users.userCategory, "APPLICANT")))
-    .limit(1);
+  const userResult = await withRlsContext({ mode: "auth_system" }, async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(users)
+      .where(and(eq(users.email, email), eq(users.userCategory, "APPLICANT")))
+      .limit(1);
 
-  if (existing) {
-    if (!existing.isActive) {
-      return redirectWithError(origin, "account_deactivated");
+    if (existing) {
+      if (!existing.isActive) {
+        return { deactivated: true as const };
+      }
+      if (!existing.isEmailVerified) {
+        const [updated] = await tx
+          .update(users)
+          .set({ isEmailVerified: true, updatedAt: new Date() })
+          .where(eq(users.id, existing.id))
+          .returning();
+        return {
+          deactivated: false as const,
+          user: updated ?? existing,
+          isNewUser: false,
+        };
+      }
+      return { deactivated: false as const, user: existing, isNewUser: false };
     }
-    if (!existing.isEmailVerified) {
-      const [updated] = await db
-        .update(users)
-        .set({ isEmailVerified: true, updatedAt: new Date() })
-        .where(eq(users.id, existing.id))
-        .returning();
-      dbUser = updated ?? existing;
-    } else {
-      dbUser = existing;
-    }
-  } else {
+
     const randomPassword = crypto.randomBytes(32).toString("hex");
-    const [created] = await db
+    const [created] = await tx
       .insert(users)
       .values({
         email,
@@ -164,9 +167,14 @@ export async function GET(req: NextRequest) {
         isActive: true,
       })
       .returning();
-    dbUser = created;
-    isNewUser = true;
+    return { deactivated: false as const, user: created, isNewUser: true };
+  });
+
+  if (userResult.deactivated) {
+    return redirectWithError(origin, "account_deactivated");
   }
+  const dbUser: typeof users.$inferSelect | undefined = userResult.user;
+  const isNewUser = userResult.isNewUser;
 
   if (!dbUser) {
     return redirectWithError(origin, "google_login_failed");

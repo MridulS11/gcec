@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { desc, eq, lt } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import { totpSetupChallenges, users } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import {
@@ -76,22 +76,27 @@ export async function POST(req: NextRequest) {
   }
 
   const now = new Date();
-  // Purge expired setup challenges first
-  await db
-    .delete(totpSetupChallenges)
-    .where(lt(totpSetupChallenges.expiresAt, now));
+  // Purge expired setup challenges and fetch the latest challenge under auth_system
+  const challenge = await withRlsContext({ mode: "auth_system" }, async (tx) => {
+    await tx
+      .delete(totpSetupChallenges)
+      .where(lt(totpSetupChallenges.expiresAt, now));
 
-  const [challenge] = await db
-    .select()
-    .from(totpSetupChallenges)
-    .where(eq(totpSetupChallenges.userId, dbUser.id))
-    .orderBy(desc(totpSetupChallenges.id))
-    .limit(1);
+    const [row] = await tx
+      .select()
+      .from(totpSetupChallenges)
+      .where(eq(totpSetupChallenges.userId, dbUser.id))
+      .orderBy(desc(totpSetupChallenges.id))
+      .limit(1);
+    return row ?? null;
+  });
 
   if (!challenge || challenge.expiresAt <= now) {
-    await db
-      .delete(totpSetupChallenges)
-      .where(eq(totpSetupChallenges.userId, dbUser.id));
+    await withRlsContext({ mode: "auth_system" }, (tx) =>
+      tx
+        .delete(totpSetupChallenges)
+        .where(eq(totpSetupChallenges.userId, dbUser.id)),
+    );
     return NextResponse.json(
       {
         error:
@@ -103,9 +108,11 @@ export async function POST(req: NextRequest) {
 
   const secret = decryptTotpSecret(challenge.secretEncrypted);
   if (!secret) {
-    await db
-      .delete(totpSetupChallenges)
-      .where(eq(totpSetupChallenges.userId, dbUser.id));
+    await withRlsContext({ mode: "auth_system" }, (tx) =>
+      tx
+        .delete(totpSetupChallenges)
+        .where(eq(totpSetupChallenges.userId, dbUser.id)),
+    );
     return NextResponse.json(
       {
         error:
@@ -181,20 +188,22 @@ export async function POST(req: NextRequest) {
   }
 
   // Persist user's encrypted TOTP secret and immediately delete the temporary setup challenge
-  await db
-    .update(users)
-    .set({
-      totpSecretEncrypted: encryptTotpSecret(secret),
-      totpEnabled: true,
-      totpEnrolledAt: now,
-      totpLastUsedStep: matchedStep,
-      updatedAt: now,
-    })
-    .where(eq(users.id, dbUser.id));
+  await withRlsContext({ mode: "auth_system" }, async (tx) => {
+    await tx
+      .update(users)
+      .set({
+        totpSecretEncrypted: encryptTotpSecret(secret),
+        totpEnabled: true,
+        totpEnrolledAt: now,
+        totpLastUsedStep: matchedStep,
+        updatedAt: now,
+      })
+      .where(eq(users.id, dbUser.id));
 
-  await db
-    .delete(totpSetupChallenges)
-    .where(eq(totpSetupChallenges.userId, dbUser.id));
+    await tx
+      .delete(totpSetupChallenges)
+      .where(eq(totpSetupChallenges.userId, dbUser.id));
+  });
 
   await revokeOtherUserSessions(dbUser.id, session.sid);
   void sendBrevoSecurityAlertEmail(dbUser.email, {

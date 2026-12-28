@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { withRlsContext } from "@/db/rls";
 import {
   a2aStaffInvitations,
   a2aStaffMembers,
@@ -40,26 +40,28 @@ const PORTAL_TO_CATEGORY: Record<
 };
 
 async function hasA2AInviteOrMembership(email: string): Promise<boolean> {
-  const [staff] = await db
-    .select({ id: a2aStaffMembers.id })
-    .from(a2aStaffMembers)
-    .where(eq(a2aStaffMembers.email, email))
-    .limit(1);
+  return withRlsContext({ mode: "auth_system" }, async (tx) => {
+    const [staff] = await tx
+      .select({ id: a2aStaffMembers.id })
+      .from(a2aStaffMembers)
+      .where(eq(a2aStaffMembers.email, email))
+      .limit(1);
 
-  if (staff) return true;
+    if (staff) return true;
 
-  const [invite] = await db
-    .select({ id: a2aStaffInvitations.id })
-    .from(a2aStaffInvitations)
-    .where(
-      and(
-        eq(a2aStaffInvitations.invitedEmail, email),
-        inArray(a2aStaffInvitations.status, ["PENDING", "ACCEPTED"]),
-      ),
-    )
-    .limit(1);
+    const [invite] = await tx
+      .select({ id: a2aStaffInvitations.id })
+      .from(a2aStaffInvitations)
+      .where(
+        and(
+          eq(a2aStaffInvitations.invitedEmail, email),
+          inArray(a2aStaffInvitations.status, ["PENDING", "ACCEPTED"]),
+        ),
+      )
+      .limit(1);
 
-  return Boolean(invite);
+    return Boolean(invite);
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -150,17 +152,19 @@ export async function POST(req: NextRequest) {
         : "/a2a";
 
   if (parsed.data.purpose === "RESET_PASSWORD") {
-    const [existingUser] = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(
-        and(
-          eq(users.email, email),
-          eq(users.userCategory, userCategory),
-          eq(users.isActive, true),
-        ),
-      )
-      .limit(1);
+    const [existingUser] = await withRlsContext({ mode: "auth_system" }, (tx) =>
+      tx
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          and(
+            eq(users.email, email),
+            eq(users.userCategory, userCategory),
+            eq(users.isActive, true),
+          ),
+        )
+        .limit(1),
+    );
 
     if (!existingUser) {
       return NextResponse.json(
@@ -192,13 +196,37 @@ export async function POST(req: NextRequest) {
   let dbUser: typeof users.$inferSelect | undefined;
 
   if (parsed.data.purpose === "SIGNUP") {
-    const [existing] = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(and(eq(users.email, email), eq(users.userCategory, userCategory)))
-      .limit(1);
+    const signupRes = await withRlsContext({ mode: "auth_system" }, async (tx) => {
+      const [existing] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.email, email), eq(users.userCategory, userCategory)))
+        .limit(1);
 
-    if (existing) {
+      if (existing) {
+        return { status: "EXISTS" as const };
+      }
+
+      if (!pendingSession.passwordHash) {
+        return { status: "NO_PASSWORD" as const };
+      }
+
+      const [inserted] = await tx
+        .insert(users)
+        .values({
+          email,
+          passwordHash: pendingSession.passwordHash,
+          fullName: pendingSession.name,
+          userCategory,
+          isEmailVerified: true,
+          isActive: true,
+        })
+        .returning();
+
+      return { status: "CREATED" as const, user: inserted };
+    });
+
+    if (signupRes.status === "EXISTS") {
       return NextResponse.json(
         {
           error:
@@ -208,32 +236,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!pendingSession.passwordHash) {
+    if (signupRes.status === "NO_PASSWORD") {
       return NextResponse.json(
         { error: "Signup session expired. Please sign up again." },
         { status: 400 },
       );
     }
 
-    const [inserted] = await db
-      .insert(users)
-      .values({
-        email,
-        passwordHash: pendingSession.passwordHash,
-        fullName: pendingSession.name,
-        userCategory,
-        isEmailVerified: true,
-        isActive: true,
-      })
-      .returning();
-
-    dbUser = inserted;
+    dbUser = signupRes.user;
   } else {
-    const [existing] = await db
-      .select()
-      .from(users)
-      .where(and(eq(users.email, email), eq(users.userCategory, userCategory)))
-      .limit(1);
+    const [existing] = await withRlsContext({ mode: "auth_system" }, (tx) =>
+      tx
+        .select()
+        .from(users)
+        .where(and(eq(users.email, email), eq(users.userCategory, userCategory)))
+        .limit(1),
+    );
 
     if (!existing || !existing.isActive) {
       return NextResponse.json(
