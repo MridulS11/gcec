@@ -24,16 +24,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (session.portal === "A2A") {
-    return NextResponse.json(
-      {
-        error:
-          "Two-factor authentication is mandatory for A2A administrators and cannot be disabled. You may replace your authenticator device instead.",
-      },
-      { status: 403 },
-    );
-  }
-
   const body = await req.json().catch(() => null);
   const parsed = DisconnectSchema.safeParse(body);
   if (!parsed.success) {

@@ -9,7 +9,6 @@ import {
   a2aRoles,
   a2aStaffInvitations,
   a2aStaffMembers,
-  users,
 } from "@/db/schema";
 
 export type A2AAccessLevel = "SUPER_ADMIN" | "CUSTOM";
@@ -247,33 +246,6 @@ const resolveA2AContextCached = cache(
     return withRlsContext(
       { mode: "user", portal: "A2A", userEmail: email },
       async () => {
-        // Mandatory MFA for all A2A portal access (fails closed until TOTP is enrolled).
-        const [a2aUser] = await withRlsContext({ mode: "auth_system" }, (tx) =>
-          tx
-            .select({
-              totpEnabled: users.totpEnabled,
-              totpSecretEncrypted: users.totpSecretEncrypted,
-            })
-            .from(users)
-            .where(
-              and(eq(users.email, email), eq(users.userCategory, "A2A_STAFF")),
-            )
-            .limit(1),
-        );
-
-        if (!a2aUser?.totpEnabled || !a2aUser?.totpSecretEncrypted) {
-          return {
-            staff: null,
-            isAuthorized: false,
-            hasPendingInvite: false,
-            isSuperAdmin: false,
-            accessLevel: "CUSTOM",
-            permissions: A2A_NO_PERMISSIONS,
-            scopedDepartmentIds: [],
-            mfaRequired: true,
-          };
-        }
-
         const [existing] = await db
           .select()
           .from(a2aStaffMembers)
