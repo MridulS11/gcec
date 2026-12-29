@@ -11,6 +11,7 @@ import { verifyOtp } from "@/lib/otp";
 import { getTurnstileSiteKey, verifyTurnstileToken } from "@/lib/turnstile";
 import { clearRateLimit, consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createTotpLoginChallenge } from "@/lib/totp-challenge";
+import { createPasswordResetChallenge } from "@/lib/password-reset-challenge";
 import { createDbSession } from "@/lib/session-store";
 import {
   OTP_RESEND_COOKIE_NAME,
@@ -159,7 +160,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const jti = await createPasswordResetChallenge({
+      userId: existingUser.id,
+      email,
+      userCategory,
+    });
     const resetToken = signPasswordResetToken({
+      jti,
       email,
       portal: pendingSession.portal,
       userCategory,
@@ -282,6 +289,10 @@ export async function POST(req: NextRequest) {
     dbUserId: dbUser.id,
     portal: pendingSession.portal,
     role: pendingSession.role,
+    ipAddress: clientIp,
+    userAgent: req.headers.get("user-agent"),
+    email,
+    name: dbUser.fullName,
   });
   const token = signSessionToken({
     userId: `user-${dbUser.id}`,

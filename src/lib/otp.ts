@@ -3,6 +3,7 @@ import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { withRlsContext } from "@/db/rls";
 import { otpTokens } from "@/db/schema";
 import {
+  buildLoginAlertEmailContent,
   buildMfaChangeEmailContent,
   buildOtpEmailContent,
   type EmailPortalType,
@@ -124,6 +125,56 @@ export async function sendBrevoOtpEmail(
       sent: false,
       reason: err instanceof Error ? err.message : "Network error",
     };
+  }
+}
+
+export async function sendBrevoLoginAlertEmail(
+  email: string,
+  params: {
+    portal?: EmailPortalType;
+    recipientName?: string;
+    recipientEmail: string;
+    ipAddress?: string | null;
+    userAgent?: string | null;
+  },
+) {
+  const apiKey = process.env.BREVO_KEY || process.env.BREVO_API_KEY;
+  const senderEmail = process.env.EMAIL_FROM || "noreply@gcec-a2a.example.org";
+  if (!apiKey) return { sent: false, reason: "BREVO_KEY not configured" };
+
+  const { subject, htmlContent, textContent } = buildLoginAlertEmailContent({
+    ...params,
+    recipientEmail: params.recipientEmail || email,
+  });
+
+  try {
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender: { name: "GCEC · A2A Scholarship Portal", email: senderEmail },
+        to: [
+          {
+            email,
+            ...(params.recipientName?.trim()
+              ? { name: params.recipientName.trim() }
+              : {}),
+          },
+        ],
+        subject,
+        htmlContent,
+        textContent,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    return { sent: res.ok };
+  } catch (err) {
+    console.error("[email] sendBrevoLoginAlertEmail failed:", err);
+    return { sent: false };
   }
 }
 

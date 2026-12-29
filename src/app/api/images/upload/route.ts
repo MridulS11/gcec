@@ -18,6 +18,7 @@ import {
 import { isInstituteTopAdmin, resolveInstituteContext } from "@/lib/institute-rbac";
 import { detectFileMimeFromMagicBytes } from "@/lib/file-magic";
 import { consumeRateLimit } from "@/lib/rate-limit";
+import { checkWriteBurstGuard } from "@/lib/request-guards";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -137,6 +138,18 @@ export async function POST(req: NextRequest) {
   const session = await getServerSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const burst = await checkWriteBurstGuard({
+    key: `img-upload:${session.userId}`,
+    maxInWindow: 6,
+    windowSec: 10,
+  });
+  if (!burst.allowed) {
+    return NextResponse.json(
+      { error: "Too many concurrent image uploads. Please wait a moment." },
+      { status: 429, headers: { "Retry-After": String(burst.retryAfterSec) } },
+    );
   }
 
   const uploadLimit = await consumeRateLimit({

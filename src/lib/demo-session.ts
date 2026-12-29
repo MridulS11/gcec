@@ -133,6 +133,7 @@ export const PASSWORD_RESET_COOKIE_NAME = "gcec_pw_reset";
 /** Short-lived (10 min) HMAC-signed cookie proving OTP verification for password reset. */
 export interface PasswordResetPayload {
   purpose: "RESET_PASSWORD";
+  jti: string;
   email: string;
   portal: "STUDENT" | "INSTITUTE" | "A2A";
   userCategory: "APPLICANT" | "INSTITUTE_STAFF" | "A2A_STAFF";
@@ -157,6 +158,7 @@ export function verifyPasswordResetToken(
 ): PasswordResetPayload | null {
   const parsed = verifyHmacToken<PasswordResetPayload>(token, "pwreset:");
   if (!parsed || parsed.purpose !== "RESET_PASSWORD") return null;
+  if (typeof parsed.jti !== "string" || parsed.jti.length === 0) return null;
   return parsed;
 }
 

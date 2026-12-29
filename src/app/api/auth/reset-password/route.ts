@@ -9,7 +9,8 @@ import {
   verifyPasswordResetToken,
 } from "@/lib/demo-session";
 import { hashPassword } from "@/lib/password";
-import { validatePasswordStrength } from "@/lib/password-policy";
+import { validatePasswordOnServer } from "@/lib/password-breach";
+import { consumePasswordResetChallenge } from "@/lib/password-reset-challenge";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { revokeAllUserSessions } from "@/lib/session-store";
 
@@ -57,7 +58,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const strength = validatePasswordStrength(parsed.data.newPassword);
+  const strength = await validatePasswordOnServer(
+    parsed.data.newPassword,
+    resetPayload.email,
+  );
   if (!strength.valid) {
     return NextResponse.json(
       {
@@ -65,6 +69,22 @@ export async function POST(req: NextRequest) {
           strength.error || "Password does not meet complexity requirements.",
       },
       { status: 400 },
+    );
+  }
+
+  // Atomically consume the single-use reset challenge (#21, #84)
+  const consumed = await consumePasswordResetChallenge({
+    jti: resetPayload.jti,
+    email: resetPayload.email,
+    userCategory: resetPayload.userCategory,
+  });
+  if (!consumed) {
+    return NextResponse.json(
+      {
+        error:
+          "This password reset link has already been used or expired. Please request a new OTP.",
+      },
+      { status: 401 },
     );
   }
 
