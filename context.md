@@ -5,8 +5,8 @@
 > - **Repository:** `/Users/m/.gemini/antigravity/scratch/gcec`
 > - **Remotes:** `origin` (`https://github.com/MridulS11/gcec.git`), `marshmallow` (`git@github-marshmallow:MarshmallowMushroom11/gcec.git`)
 > - **Branches (as of 2026-12-29):**
->   - `interface` (UI work): latest code commit `7078eec` (`style(ui): animate the sidebar and blend in its toggle`)
->   - `preview`: `0536c59` (`feat: live OTP cooldown timer, atomic cooldown guard, and RBAC active sessions sections`), fully merged into `interface`
+>   - `preview`: `9f809e8` (includes `interface` merge — `e900b0b`/`7078eec` hideable animated sidebar + WCAG 2.x fixes, `0536c59` live OTP timer / atomic cooldown / RBAC Active Sessions, and `3dd3050` 12 security controls)
+>   - `interface` (UI work): `9f809e8` (fast-forward merged into `preview`)
 >   - `main`: `2c25c33` (`style(ui): new hero with synced slideshow, sign-in backdrop, theme reveal`)
 >   - `chore/add-impeccable-skill`: `3744dc8`
 
@@ -75,22 +75,24 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 - `src/db/index.ts` exports an `AsyncLocalStorage`-backed transparent `db` proxy (`src/db/rls-storage.ts`, deadlock-safe for `pool.max = 1`) so every `db.*` query inside `withRlsContext` / `withSessionRls` automatically runs on the active transaction carrying transaction-local `app.*` GUCs (`app.mode`, `app.portal`, `app.user_email`, `app.user_id`, `app.institute_id`).
 
 ### Row-Level Security (`scripts/apply-rls-policies.sql`)
-- **`ENABLE` + `FORCE ROW LEVEL SECURITY`** on all **37 / 37** `public` tables with **89** explicit `TO gcec_app` policies (`0` permissive `USING (true)` policies).
+- **`ENABLE` + `FORCE ROW LEVEL SECURITY`** on all **39 / 39** `public` tables with explicit `TO gcec_app` policies (`0` permissive `USING (true)` policies).
 - **`anon`, `authenticated`, and `PUBLIC`:** `0` table/sequence grants (strict deny-all).
 - Private `rls` schema holds `SECURITY INVOKER` GUC readers (`mode`, `portal`, `user_email`, `user_id`, `institute_id`) plus two cycle-breaking `SECURITY DEFINER` helpers locked with `SET search_path = ''` (`is_student_referred_to_current_institute`, `is_current_student_submission`).
 - Wired into all auth helpers, both RBAC libs (`a2a-rbac`, `institute-rbac`), and all DB-backed API routes.
-- **Note on Audit Status (2026-12-28):** Last live audit flagged `VULN-24` (`gcec_institute_members_insert` `is_creator` check), `VULN-25` (`gcec_institute_invitations_update` `PENDING` guard / column protection), and `VULN-26` (nested `withRlsContext` concurrency mutex in `src/db/rls.ts`). Verify whether fixes in recent commits (`c6609e8`..`03529d6`) are applied to live Supabase.
+- **Hardening status:** `VULN-24` (`gcec_institute_members_insert` `is_creator` check) and `VULN-25` (`gcec_institute_invitations_update` `PENDING` guard + trigger protecting privilege columns) are applied live to Supabase via migration `harden_rls_vuln_24_25` and verified under `gcec_app`; `VULN-26` (per-level `childMutex` for nested `withRlsContext` calls in `src/db/rls.ts` / `src/db/rls-storage.ts`) is resolved.
 
-### Full Schema — 37 PostgreSQL Tables (`src/db/schema.ts`)
+### Full Schema — 39 PostgreSQL Tables (`src/db/schema.ts`)
 
 | Domain | Tables |
 | --- | --- |
-| **Identity, Auth & Security (7)** | `users`, `sessions`, `otp_tokens`, `totp_setup_challenges`, `totp_login_challenges`, `auth_rate_limits`, `captcha_used_nonces` |
+| **Identity, Auth & Security (9)** | `users`, `sessions` (with `ip_address`, `user_agent`, `last_activity_at`), `otp_tokens`, `totp_setup_challenges`, `totp_login_challenges`, `auth_rate_limits`, `captcha_used_nonces`, `password_reset_challenges`, `idempotency_keys` |
 | **Core Institutes & Curriculum (7)** | `institutes`, `institute_departments`, `department_memberships`, `master_courses`, `courses`, `course_subjects`, `institute_id_counters` |
 | **Institute RBAC, Staff & Activity (5)** | `institute_roles`, `institute_invitations`, `institute_join_requests`, `institute_members`, `institute_activities` |
 | **Students, Scholarships & Referrals (3)** | `student_submissions`, `scholarships`, `student_referrals` |
 | **A2A Admin RBAC & Activity (5)** | `a2a_departments`, `a2a_roles`, `a2a_staff_members`, `a2a_staff_invitations`, `a2a_activities` |
 | **Extended / Legacy Domain (10)** | `scholarship_schemes`, `applications`, `application_documents`, `application_status_history`, `acceptances`, `scholar_onboarding`, `alumni_profiles`, `grievances`, `cms_pages`, `audit_logs` |
+
+- Latest schema migration applied live to Supabase: `add_security_controls_sessions_reset_idempotency` (`sessions.ip_address`, `sessions.user_agent`, `sessions.last_activity_at`, `password_reset_challenges`, and `idempotency_keys`, with `FORCE ROW LEVEL SECURITY` and `0` anon/auth grants).
 
 ### Key Uniqueness Indexes & Sequences
 - `institutes_owner_email_unique_idx` — one institute per owner (`WHERE owner_email IS NOT NULL`)
@@ -105,15 +107,25 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 ## 4. Authentication, Security Headers & Bot Protection
 
 - **Strict Portal Separation:** Users uniquely keyed by `(email, user_category)`: `APPLICANT` (`/student`), `INSTITUTE_STAFF` (`/institute`), `A2A_STAFF` (`/a2a`). A2A Portal is strictly invite-only.
-- **Passwords & OTP (`src/lib/password.ts`, `src/lib/password-policy.ts`, `src/lib/otp.ts`):**
-  - Async salted `scrypt`, min 8 chars + uppercase + digit + special character.
-  - 6-digit email OTP stored hashed in `otp_tokens`, atomic SQL attempt reservation, universal cooldown, persistent 30-min send cap, 8s Brevo timeout, and browser-bound HMAC `gcec_otp_resend` cookie.
+- **Passwords & OTP (`src/lib/password.ts`, `src/lib/password-policy.ts`, `src/lib/password-breach.ts`, `src/lib/password-reset-challenge.ts`, `src/lib/otp.ts`):**
+  - Async salted `scrypt`, **12–128 chars** + uppercase + lowercase + digit + special character, common/breached password denylist (`password-policy.ts`), and HIBP k-anonymity check (`password-breach.ts`).
+  - 6-digit email OTP stored hashed in `otp_tokens`, atomic SQL attempt reservation, universal cooldown with **atomic per-email cross-purpose cooldown guard** (`src/lib/otp.ts`, `0536c59`), live UI cooldown countdown timer (`login/page.tsx`, `a2a-admin/login/page.tsx`, `OtpVerificationStep.tsx`), persistent 30-min send cap, 8s Brevo timeout, and browser-bound HMAC `gcec_otp_resend` cookie.
   - Login failure throttling pairs hard `(IP, account)` lockout with soft per-account progressive delays (prevents lockout DoS) plus dummy async `scrypt` timing equalizer.
-  - Supports `LOGIN`, `SIGNUP`, and `RESET_PASSWORD` (`/api/auth/reset-password` revokes all active user sessions).
+  - Supports `LOGIN`, `SIGNUP`, and `RESET_PASSWORD`. `/api/auth/reset-password` enforces single-use server-side `password_reset_challenges` (`password-reset-challenge.ts`) and revokes all active user sessions.
+- **Request Guards & Replay Protection (`src/lib/request-guards.ts`):**
+  - `Idempotency-Key` replay protection and per-user/per-IP burst/concurrency guards on write-heavy endpoints (`student/profile`, `institute/onboarding`, uploads, `a2a/students`).
 - **Sessions & Quick Login (`src/lib/demo-session.ts`, `src/lib/session-store.ts`, `src/lib/quick-login.ts`):**
   - HMAC-SHA256 `gcec_session` backed by revocable Postgres `sessions` rows (`users.isActive` verified on every request).
+  - Tracks `ip_address`, `user_agent`, and `last_activity_at`; enforces a **30-min inactivity timeout** and **max concurrent active sessions** (`A2A: 1`, `INSTITUTE`/`STUDENT`: `3`).
+  - Sends Brevo security alert emails on logins from unrecognized IP/User-Agent pairs.
+  - Self-service Active Sessions modal (`/api/auth/sessions`, `ActiveSessionsModal.tsx`) for individual users; RBAC-gated portal Active Sessions management (`sessions: { view, manage }`, `/api/a2a/sessions`, `/api/institute/sessions`, `PortalSessionsSection.tsx`) and A2A `REVOKE_SESSIONS` force-logout.
   - `AUTH_SECRET` and `TOTP_ENCRYPTION_KEY` fail closed with no hardcoded fallbacks.
   - `quick-login` gated by `ENVIRONMENT=test` (`403` otherwise); `demo-*` cookies rejected whenever quick login is disabled.
+- **Step-Up Reauthentication (`src/lib/step-up-auth.ts`, `StepUpAuthModal.tsx`):**
+  - Requires current password or TOTP verification for high-risk actions: Super-Admin transfers (`TRANSFER_SUPER_ADMIN`), institute deletion, staff/member removal, and role updates.
+- **Sensitive Data Masking (`src/lib/data-masking.ts`):**
+  - Masks phone numbers and passport numbers in directory/list views (`InstituteMembersSection.tsx`, `A2AStaffSection.tsx`).
+  - *Note:* Data Access Audit (`#95`, logging sensitive PII reads / document downloads to `audit_logs`) is intentionally deferred for now.
 - **TOTP MFA (`src/lib/totp*.ts`, `/api/auth/authenticator/*`):**
   - AES-256-GCM encrypted secrets at rest, single-use `totp_login_challenges` (5-attempt cap), 30s time-step replay protection.
   - Replacing an existing authenticator requires current TOTP code or password, revokes all other sessions, and sends a Brevo security alert email.
@@ -171,11 +183,11 @@ A multi-portal scholarship, admissions, institute onboarding, and referral manag
 
 ---
 
-## 7. Shared Libraries (`src/lib/` — 33 Files) & Scripts (`scripts/` — 11 Files)
+## 7. Shared Libraries (`src/lib/` — 38 Files) & Scripts (`scripts/` — 11 Files)
 
-- **Auth & Security:** `auth-helpers.ts`, `custom-captcha.ts`, `demo-session.ts`, `otp.ts`, `password.ts`, `password-policy.ts`, `quick-login.ts`, `rate-limit.ts`, `session-store.ts`, `totp.ts`, `totp-challenge.ts`, `totp-user.ts`, `turnstile.ts`
+- **Auth & Security:** `auth-helpers.ts`, `custom-captcha.ts`, `demo-session.ts`, `otp.ts`, `password.ts`, `password-breach.ts`, `password-policy.ts`, `password-reset-challenge.ts`, `quick-login.ts`, `rate-limit.ts`, `request-guards.ts`, `session-store.ts`, `step-up-auth.ts`, `totp.ts`, `totp-challenge.ts`, `totp-user.ts`, `turnstile.ts`
 - **RBAC & Domain:** `a2a-rbac.ts`, `institute-rbac.ts`, `rbac-utils.ts`, `id-generator.ts`, `institute-sections.ts`, `master-courses.ts`, `scholarship-utils.ts`, `student-display.ts`
-- **Data, Storage & Formatting:** `cloudinary.ts`, `currency-rates.ts`, `email-templates.ts`, `file-magic.ts`, `locations.ts`, `numeric-input.ts`, `pagination.ts`, `validation.ts`, `activity-format.ts`, `snackbar.ts`
+- **Data, Storage & Formatting:** `cloudinary.ts`, `currency-rates.ts`, `data-masking.ts`, `email-templates.ts`, `file-magic.ts`, `locations.ts`, `numeric-input.ts`, `pagination.ts`, `validation.ts`, `activity-format.ts`, `snackbar.ts`
 - **React Hooks:** `use-debounced-value.ts`, `use-delayed-field-validation.ts`
 - **Scripts (`scripts/`):** `db-ssl.mjs`, `apply-rls-policies.sql`, `apply-rls-policies.mjs`, `create-first-a2a-superadmin.mjs`, `seed-demo-institutes.mjs`, `add-authenticator-tables.mjs`, `add-institute-profile-and-fees.mjs`, `add-join-requests-table.mjs`, `add-photo-columns.mjs`, `add-search-indexes.mjs`, `add-student-review-columns.mjs`
 
