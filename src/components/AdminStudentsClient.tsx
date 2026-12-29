@@ -117,6 +117,8 @@ interface StudentExtracurricularRecord {
 
 interface StudentRecord {
   id: number;
+  userId?: number;
+  isSignedUpOnly?: boolean;
   applicantId: string;
   fullName: string;
   email: string;
@@ -134,6 +136,7 @@ interface StudentRecord {
   referredInstituteId: number | null;
   referrals: StudentReferralItem[];
   applicationStatus:
+    | "SIGNED_UP"
     | "PENDING"
     | "VERIFIED"
     | "REFERRED"
@@ -168,6 +171,10 @@ const STATUS_BADGE: Record<
   StudentRecord["applicationStatus"],
   { label: string; style: string }
 > = {
+  SIGNED_UP: {
+    label: "Signed-up",
+    style: "bg-sky-50 text-sky-800 border-sky-200",
+  },
   PENDING: {
     label: "Pending Approval",
     style: "bg-amber-100 text-amber-900 border-amber-200",
@@ -234,6 +241,7 @@ export function AdminStudentsClient({
     Record<number, boolean>
   >({});
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [notifyingUserId, setNotifyingUserId] = useState<number | null>(null);
   const [pendingDuplicateRefer, setPendingDuplicateRefer] = useState<{
     studentId: number;
     studentName: string;
@@ -775,6 +783,43 @@ export function AdminStudentsClient({
     return () => clearTimeout(id);
   }, [fetchValidated]);
 
+  async function handleNotifySignup(student: StudentRecord) {
+    if (!student.userId) return;
+    setError(null);
+    setSuccessMsg(null);
+    setNotifyingUserId(student.userId);
+    try {
+      const res = await fetch("/api/a2a/students", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "NOTIFY_SIGNUP",
+          userId: student.userId,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        const msg = data.error || "Unable to send reminder email.";
+        setError(msg);
+        showSnackbar(msg, "error");
+        return;
+      }
+      const msg = data.message || `Reminder email sent to ${student.email}.`;
+      setSuccessMsg(msg);
+      showSnackbar(msg);
+      if (onActivity) void onActivity();
+    } catch {
+      const msg = "Network error while sending reminder email.";
+      setError(msg);
+      showSnackbar(msg, "error");
+    } finally {
+      setNotifyingUserId(null);
+    }
+  }
+
   async function handleValidate(studentId: number) {
     setError(null);
     setSuccessMsg(null);
@@ -1162,6 +1207,46 @@ export function AdminStudentsClient({
             ) : (
               <DataListBody>
                 {pending.map((s) => {
+                  if (s.isSignedUpOnly) {
+                    const isSending = notifyingUserId === s.userId;
+                    return (
+                      <DataListRow
+                        key={`signup-${s.userId ?? s.id}`}
+                        columnsClass="grid-cols-[minmax(180px,1.8fr)_minmax(150px,1.3fr)_minmax(120px,1fr)_135px_300px]"
+                      >
+                        <DataListCell
+                          primary={s.fullName}
+                          secondary={`Signed up · ${s.email}`}
+                        />
+                        <DataListCell
+                          primary="Not submitted yet"
+                          secondary="Registration incomplete"
+                        />
+                        <DataListCell
+                          primary="—"
+                          secondary="Awaiting form submission"
+                        />
+                        <div>
+                          <DataListStatusBadge
+                            tone="info"
+                            label="Signed-up"
+                          />
+                        </div>
+                        <DataListActionsMenu
+                          items={[
+                            {
+                              label: isSending ? "Sending..." : "Notify",
+                              tone: "primary",
+                              disabled: isSending,
+                              hidden: !canManage,
+                              onClick: () => void handleNotifySignup(s),
+                            },
+                          ]}
+                        />
+                      </DataListRow>
+                    );
+                  }
+
                   const isOpen = expandedPendingId === s.id;
                   const edu = (s.educationalInfo || {}) as Record<
                     string,

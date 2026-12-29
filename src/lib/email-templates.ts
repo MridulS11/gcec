@@ -466,3 +466,72 @@ export function buildLoginAlertEmailContent(params: {
 
   return { subject, htmlContent, textContent };
 }
+
+export function buildCompleteRegistrationReminderEmailContent(params: {
+  recipientName: string;
+  recipientEmail: string;
+  portalUrl: string;
+}): BuiltEmailContent {
+  const safeBaseUrl = params.portalUrl.replace(/\/+$/, "");
+  const loginUrl = `${safeBaseUrl}/login`;
+  const greeting = params.recipientName.trim()
+    ? `Hello ${params.recipientName.trim()},`
+    : "Hello,";
+
+  const subject = "Action Required: Complete Your GCEC A2A Scholarship Registration";
+
+  const htmlContent = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f6f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f6f9;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0;">
+          <tr>
+            <td style="background-color:#0B1F3A;padding:24px 32px;border-bottom:3px solid #d97706;">
+              <p style="margin:0;font-size:18px;font-weight:700;letter-spacing:0.06em;color:#ffffff;">GCEC</p>
+              <p style="margin:4px 0 0;font-size:11px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#fcd34d;">A2A SCHOLARSHIP PORTAL · REGISTRATION REMINDER</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px;">
+              <h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#0B1F3A;">Complete your scholarship registration</h1>
+              <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#334155;">${escapeHtml(greeting)}</p>
+              <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">Thank you for creating an account on the <strong>GCEC · A2A Scholarship Portal</strong>. We noticed that you have not yet completed and submitted your student application form.</p>
+              <p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#334155;">Please sign in using <strong>${escapeHtml(params.recipientEmail)}</strong> to finish filling in your personal details, academic records, and transcripts so our team can review your application.</p>
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">
+                <tr>
+                  <td style="border-radius:8px;background-color:#0B1F3A;">
+                    <a href="${escapeHtml(loginUrl)}" style="display:inline-block;padding:12px 24px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">Sign In &amp; Complete Registration</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#64748b;">If the button above does not work, open this link in your browser:<br /><a href="${escapeHtml(loginUrl)}" style="color:#0B1F3A;">${escapeHtml(loginUrl)}</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const textContent = [
+    subject,
+    "",
+    greeting,
+    "",
+    "Thank you for creating an account on the GCEC · A2A Scholarship Portal.",
+    "We noticed that you have not yet completed and submitted your student application form.",
+    "",
+    `Please sign in with ${params.recipientEmail} to complete and submit your registration:`,
+    loginUrl,
+  ].join("\n");
+
+  return { subject, htmlContent, textContent };
+}

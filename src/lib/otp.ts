@@ -3,6 +3,7 @@ import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { withRlsContext } from "@/db/rls";
 import { otpTokens } from "@/db/schema";
 import {
+  buildCompleteRegistrationReminderEmailContent,
   buildLoginAlertEmailContent,
   buildMfaChangeEmailContent,
   buildOtpEmailContent,
@@ -175,6 +176,63 @@ export async function sendBrevoLoginAlertEmail(
   } catch (err) {
     console.error("[email] sendBrevoLoginAlertEmail failed:", err);
     return { sent: false };
+  }
+}
+
+export async function sendBrevoRegistrationReminderEmail(
+  email: string,
+  params: {
+    recipientName: string;
+    recipientEmail: string;
+    portalUrl: string;
+  },
+): Promise<{ sent: boolean; reason?: string }> {
+  const apiKey = process.env.BREVO_KEY || process.env.BREVO_API_KEY;
+  const senderEmail = process.env.EMAIL_FROM || "noreply@gcec-a2a.example.org";
+  if (!apiKey) {
+    return { sent: false, reason: "Email service is not configured." };
+  }
+
+  const { subject, htmlContent, textContent } =
+    buildCompleteRegistrationReminderEmailContent({
+      ...params,
+      recipientEmail: params.recipientEmail || email,
+    });
+
+  try {
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender: { name: "GCEC · A2A Scholarship Portal", email: senderEmail },
+        to: [
+          {
+            email,
+            ...(params.recipientName.trim()
+              ? { name: params.recipientName.trim() }
+              : {}),
+          },
+        ],
+        subject,
+        htmlContent,
+        textContent,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      return { sent: false, reason: `Email provider error (HTTP ${res.status}).` };
+    }
+    return { sent: true };
+  } catch (err) {
+    console.error("[email] sendBrevoRegistrationReminderEmail failed:", err);
+    return {
+      sent: false,
+      reason: err instanceof Error ? err.message : "Network error",
+    };
   }
 }
 

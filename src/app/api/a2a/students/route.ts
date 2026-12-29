@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { withSessionRls } from "@/db/rls";
+import { withRlsContext, withSessionRls } from "@/db/rls";
 import {
   a2aDepartments,
   courses,
@@ -20,9 +20,12 @@ import {
   scholarships,
   studentReferrals,
   studentSubmissions,
+  users,
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
+import { sendBrevoRegistrationReminderEmail } from "@/lib/otp";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import {
   checkWriteBurstGuard,
   claimIdempotencyKey,
@@ -145,6 +148,72 @@ const ctx = await resolveA2AContext(session.email);
     .orderBy(desc(scholarships.createdAt));
 
   const instMap = new Map(validatedInstitutes.map((i) => [i.id, i]));
+
+  async function fetchSignedUpOnlyApplicants() {
+    const [applicantUsers, submittedEmailsRows] = await Promise.all([
+      withRlsContext({ mode: "auth_system" }, (tx) =>
+        tx
+          .select({
+            id: users.id,
+            fullName: users.fullName,
+            email: users.email,
+            phone: users.phone,
+            createdAt: users.createdAt,
+          })
+          .from(users)
+          .where(
+            and(
+              eq(users.userCategory, "APPLICANT"),
+              eq(users.isActive, true),
+            ),
+          )
+          .orderBy(desc(users.createdAt), desc(users.id)),
+      ),
+      db
+        .select({ email: studentSubmissions.email })
+        .from(studentSubmissions),
+    ]);
+
+    const submittedEmails = new Set(
+      submittedEmailsRows.map((r) => r.email.trim().toLowerCase()),
+    );
+
+    return applicantUsers
+      .filter((u) => !submittedEmails.has(u.email.trim().toLowerCase()))
+      .map((u) => ({
+        id: -u.id,
+        userId: u.id,
+        applicantId: "Not submitted",
+        fullName: u.fullName,
+        email: u.email,
+        photoUrl: null as string | null,
+        isValidated: false,
+        validatedAt: null as Date | null,
+        reviewRequired: false,
+        reviewComment: null as string | null,
+        reviewMarkedAt: null as Date | null,
+        personalInfo: { phone: u.phone ?? "" },
+        meritCredentials: {},
+        educationalInfo: {},
+        coursePreference: "",
+        subjectPreferences: [] as string[],
+        institutePreferences: [] as string[],
+        appliedPreferences: {
+          mappings: [] as unknown[],
+          institutes: [] as unknown[],
+          courses: [] as unknown[],
+          scholarships: [] as unknown[],
+          interestedCourses: [] as unknown[],
+          appliedAt: null as string | null,
+        },
+        referredInstituteId: null as number | null,
+        referredAt: null as Date | null,
+        referrals: [],
+        createdAt: u.createdAt,
+        applicationStatus: "SIGNED_UP" as const,
+        isSignedUpOnly: true,
+      }));
+  }
 
   function enrichStudents(
     rows: (typeof studentSubmissions.$inferSelect)[],
@@ -294,6 +363,109 @@ const ctx = await resolveA2AContext(session.email);
       : undefined;
 
     const whereClause = searchCond ? and(statusCond, searchCond) : statusCond;
+    const signedUpAll = await fetchSignedUpOnlyApplicants();
+
+    if (statusParam === "PENDING") {
+      const qRaw = (req.nextUrl.searchParams.get("q") || "").trim().toLowerCase();
+      const filteredSignedUp = qRaw
+        ? signedUpAll.filter(
+            (u) =>
+              u.fullName.toLowerCase().includes(qRaw) ||
+              u.email.toLowerCase().includes(qRaw) ||
+              "signed-up".includes(qRaw) ||
+              "signed up".includes(qRaw),
+          )
+        : signedUpAll;
+
+      const [[pendingRow], [validatedRow], allPendingRows] = await Promise.all([
+        db
+          .select({ total: count() })
+          .from(studentSubmissions)
+          .where(eq(studentSubmissions.isValidated, false)),
+        db
+          .select({ total: count() })
+          .from(studentSubmissions)
+          .where(eq(studentSubmissions.isValidated, true)),
+        db
+          .select()
+          .from(studentSubmissions)
+          .where(whereClause)
+          .orderBy(desc(studentSubmissions.createdAt), desc(studentSubmissions.id)),
+      ]);
+
+      type PendingEntry =
+        | { kind: "SUBMISSION"; createdAtMs: number; id: number; row: typeof studentSubmissions.$inferSelect }
+        | { kind: "SIGNUP"; createdAtMs: number; id: number; row: (typeof signedUpAll)[number] };
+
+      const combined: PendingEntry[] = [
+        ...allPendingRows.map((row) => ({
+          kind: "SUBMISSION" as const,
+          createdAtMs: new Date(row.createdAt).getTime(),
+          id: row.id,
+          row,
+        })),
+        ...filteredSignedUp.map((row) => ({
+          kind: "SIGNUP" as const,
+          createdAtMs: new Date(row.createdAt).getTime(),
+          id: row.id,
+          row,
+        })),
+      ].sort((a, b) => b.createdAtMs - a.createdAtMs || b.id - a.id);
+
+      const pageSlice = combined.slice(offset, offset + pageSize);
+      const pageSubRows = pageSlice
+        .filter((e): e is Extract<PendingEntry, { kind: "SUBMISSION" }> => e.kind === "SUBMISSION")
+        .map((e) => e.row);
+
+      const pageIds = pageSubRows.map((s) => s.id);
+      const pageReferrals =
+        pageIds.length > 0
+          ? await db
+              .select({
+                id: studentReferrals.id,
+                studentId: studentReferrals.studentId,
+                instituteId: studentReferrals.instituteId,
+                instituteName: institutes.name,
+                instituteCode: institutes.instituteCode,
+                courseId: studentReferrals.courseId,
+                courseCode: studentReferrals.courseCode,
+                courseTitle: studentReferrals.courseTitle,
+                scholarshipId: studentReferrals.scholarshipId,
+                scholarshipTitle: studentReferrals.scholarshipTitle,
+                scholarshipPercentage: studentReferrals.scholarshipPercentage,
+                status: studentReferrals.status,
+                referredAt: studentReferrals.referredAt,
+                offeredAt: studentReferrals.offeredAt,
+                acceptedAt: studentReferrals.acceptedAt,
+              })
+              .from(studentReferrals)
+              .innerJoin(
+                institutes,
+                eq(studentReferrals.instituteId, institutes.id),
+              )
+              .where(inArray(studentReferrals.studentId, pageIds))
+              .orderBy(desc(studentReferrals.referredAt))
+          : [];
+
+      const enrichedSubById = new Map(
+        enrichStudents(pageSubRows, pageReferrals).map((s) => [s.id, s]),
+      );
+
+      const pageItems = pageSlice.map((e) =>
+        e.kind === "SUBMISSION" ? enrichedSubById.get(e.id)! : e.row,
+      );
+
+      return NextResponse.json({
+        students: pageItems,
+        pagination: buildPaginationMeta(page, pageSize, combined.length),
+        counts: {
+          applications: Number(pendingRow?.total ?? 0) + signedUpAll.length,
+          verified: Number(validatedRow?.total ?? 0),
+        },
+        validatedInstitutes,
+        scholarships: publishedScholarships,
+      });
+    }
 
     const [[totalRow], [pendingRow], [validatedRow], pageRows] =
       await Promise.all([
@@ -353,7 +525,7 @@ const ctx = await resolveA2AContext(session.email);
       students: enrichStudents(pageRows, pageReferrals),
       pagination: buildPaginationMeta(page, pageSize, total),
       counts: {
-        applications: Number(pendingRow?.total ?? 0),
+        applications: Number(pendingRow?.total ?? 0) + signedUpAll.length,
         verified: Number(validatedRow?.total ?? 0),
       },
       validatedInstitutes,
@@ -361,6 +533,7 @@ const ctx = await resolveA2AContext(session.email);
     });
   }
 
+  const signedUpAll = await fetchSignedUpOnlyApplicants();
   const allStudents = await db
     .select()
     .from(studentSubmissions)
@@ -391,7 +564,13 @@ const ctx = await resolveA2AContext(session.email);
     matchesRegionScope(s.personalInfo),
   );
   return NextResponse.json({
-    pending: enriched.filter((s) => !s.isValidated),
+    pending: [
+      ...enriched.filter((s) => !s.isValidated),
+      ...signedUpAll,
+    ].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    ),
     validated: enriched.filter((s) => s.isValidated),
     validatedInstitutes,
     scholarships: publishedScholarships,
@@ -400,6 +579,10 @@ const ctx = await resolveA2AContext(session.email);
 }
 
 const ActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("NOTIFY_SIGNUP"),
+    userId: z.number().int().positive(),
+  }),
   z.object({
     action: z.literal("VALIDATE"),
     studentId: z.number().int().positive(),
@@ -469,6 +652,92 @@ const ctx = await resolveA2AContext(session.email);
       formatZodError(parsed.error, "Invalid action payload"),
       { status: 400 },
     );
+  }
+
+  if (parsed.data.action === "NOTIFY_SIGNUP") {
+    const targetUserId = parsed.data.userId;
+    const cooldown = await consumeRateLimit({
+      key: `notify-signup:${targetUserId}`,
+      maxAttempts: 1,
+      windowSec: 300,
+      lockoutSec: 300,
+    });
+    if (!cooldown.allowed) {
+      return NextResponse.json(
+        {
+          error: `A reminder email was already sent recently. Please wait ${cooldown.retryAfterSec}s before notifying again.`,
+        },
+        { status: 429, headers: { "Retry-After": String(cooldown.retryAfterSec) } },
+      );
+    }
+
+    const [targetUser] = await withRlsContext({ mode: "auth_system" }, (tx) =>
+      tx
+        .select({
+          id: users.id,
+          fullName: users.fullName,
+          email: users.email,
+        })
+        .from(users)
+        .where(
+          and(
+            eq(users.id, targetUserId),
+            eq(users.userCategory, "APPLICANT"),
+            eq(users.isActive, true),
+          ),
+        )
+        .limit(1),
+    );
+
+    if (!targetUser) {
+      return NextResponse.json(
+        { error: "Signed-up student not found." },
+        { status: 404 },
+      );
+    }
+
+    const normalizedEmail = targetUser.email.trim().toLowerCase();
+    const [existingSub] = await db
+      .select({ id: studentSubmissions.id })
+      .from(studentSubmissions)
+      .where(eq(studentSubmissions.email, normalizedEmail))
+      .limit(1);
+
+    if (existingSub) {
+      return NextResponse.json(
+        { error: "This student has already submitted their application." },
+        { status: 409 },
+      );
+    }
+
+    const mailRes = await sendBrevoRegistrationReminderEmail(targetUser.email, {
+      recipientName: targetUser.fullName,
+      recipientEmail: targetUser.email,
+      portalUrl: req.nextUrl.origin,
+    });
+
+    if (!mailRes.sent) {
+      return NextResponse.json(
+        { error: mailRes.reason || "Unable to send reminder email." },
+        { status: 502 },
+      );
+    }
+
+    await recordA2AActivity({
+      actorEmail: session.email,
+      actorName: ctx.staff?.fullName ?? session.name,
+      actorStaffCode: ctx.staff?.staffCode ?? null,
+      action: "STUDENT_SIGNUP_NOTIFIED",
+      entityType: "STUDENT",
+      entityLabel: `${targetUser.fullName} (${targetUser.email})`,
+      departmentId: null,
+      details: "Sent registration completion reminder email to signed-up student",
+    });
+
+    return NextResponse.json({
+      ok: true,
+      message: `Reminder email sent to ${targetUser.email}.`,
+    });
   }
 
   if (parsed.data.action === "VALIDATE") {
