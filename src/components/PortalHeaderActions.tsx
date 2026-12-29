@@ -7,7 +7,7 @@ import { InviteNotifications } from "./InviteNotifications";
 import { AuthenticatorOnboardingModal } from "./AuthenticatorOnboardingModal";
 import { ActiveSessionsModal } from "./ActiveSessionsModal";
 import { RevealableInput } from "./RevealableInput";
-import { ProfileDetailsSection } from "./PortalProfileInfo";
+import { CopyIconButton, ProfileDetailsSection } from "./PortalProfileInfo";
 import { showSnackbar } from "@/lib/snackbar";
 import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
 
@@ -204,9 +204,12 @@ export function PortalHeaderActions({
                   <p className="truncate text-xs font-bold text-brand dark:text-slate-100">
                     {name || "User"}
                   </p>
-                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                    {email}
-                  </p>
+                  <div className="flex min-w-0 items-center gap-1">
+                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      {email}
+                    </p>
+                    {email && <CopyIconButton value={email} label="email" />}
+                  </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <span className="rounded-sm bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {portalLabel}
