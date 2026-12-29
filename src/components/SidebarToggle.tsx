@@ -31,7 +31,7 @@ export function SidebarToggle() {
         onClick={toggle}
         aria-expanded={!hidden}
         title={label}
-        className="ui-sidebar-toggle"
+        className="ui-sidebar-toggle border-slate-200 bg-white text-slate-500"
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 6l-6 6 6 6" />
