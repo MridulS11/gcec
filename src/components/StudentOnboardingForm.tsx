@@ -2931,6 +2931,7 @@ export function StudentOnboardingForm() {
                             {c.title}
                             {!isProfileFrozen && (
                               <button
+                                aria-label="Remove course of interest"
                                 type="button"
                                 onClick={() => {
                                   setInterestedCourses((prev) =>
@@ -4238,6 +4239,7 @@ export function StudentOnboardingForm() {
                 )}
                 {secSubjects.length > 1 && (
                   <button
+                    aria-label={`Remove secondary subject ${idx + 1}`}
                     type="button"
                     onClick={() =>
                       setPendingConfirm({
@@ -4723,6 +4725,7 @@ export function StudentOnboardingForm() {
                     )}
                     {gradSubjects.length > 1 && (
                       <button
+                        aria-label={`Remove graduation subject ${idx + 1}`}
                         type="button"
                         onClick={() =>
                           setPendingConfirm({
@@ -4806,6 +4809,7 @@ export function StudentOnboardingForm() {
               >
                 {c.title}
                 <button
+                  aria-label="Remove course of interest"
                   type="button"
                   onClick={() => {
                     setInterestedCourses((prev) =>

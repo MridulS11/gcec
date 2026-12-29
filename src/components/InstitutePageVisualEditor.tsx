@@ -987,6 +987,7 @@ export function InstitutePageVisualEditor({
                                           />
                                           {block.items.length > 1 && (
                                             <button
+                                              aria-label={`Remove point ${ptIdx + 1}`}
                                               type="button"
                                               onClick={() =>
                                                 setPendingConfirm({
@@ -1272,6 +1273,7 @@ export function InstitutePageVisualEditor({
                                         className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
                                       />
                                       <button
+                                        aria-label={`Remove expense row ${rIdx + 1}`}
                                         type="button"
                                         onClick={() =>
                                           setPendingConfirm({
@@ -1781,6 +1783,7 @@ export function InstitutePageVisualEditor({
                                       />
                                       <div className="absolute right-2 top-2 flex items-center gap-1">
                                         <button
+                                          aria-label={`Move image ${imgIdx + 1} earlier`}
                                           type="button"
                                           disabled={imgIdx === 0}
                                           onClick={() =>
@@ -1803,6 +1806,7 @@ export function InstitutePageVisualEditor({
                                           ←
                                         </button>
                                         <button
+                                          aria-label={`Move image ${imgIdx + 1} later`}
                                           type="button"
                                           disabled={
                                             imgIdx === imgBlock.items.length - 1
@@ -1828,6 +1832,7 @@ export function InstitutePageVisualEditor({
                                           →
                                         </button>
                                         <button
+                                          aria-label={`Remove image ${imgIdx + 1}`}
                                           type="button"
                                           onClick={() =>
                                             setPendingConfirm({
