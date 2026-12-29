@@ -77,7 +77,7 @@ export default function Home() {
         {/* 1. Opening */}
         <section className="relative overflow-hidden bg-brand text-white">
           <svg aria-hidden="true" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" className="pointer-events-none absolute inset-0 h-full w-full text-white/10">
-            <path className="ui-flight-trail" d="M-20 520C220 330 430 380 640 250S1010 40 1220 110" strokeDasharray="4 8" strokeWidth="2" />
+            <path className="ui-flight-trail" d="M-20 520C220 330 430 380 640 250S1010 40 1220 110" strokeDasharray="4 6" strokeWidth="2" />
             <circle cx="1040" cy="640" r="380" />
             <ellipse cx="1040" cy="640" rx="200" ry="380" />
             <path d="M660 640h760M720 450h640" />
