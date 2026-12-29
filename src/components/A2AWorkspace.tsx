@@ -1,5 +1,6 @@
 "use client";
 
+import { PublishProfileDetails } from "./PortalProfileInfo";
 import { useCallback, useEffect, useState } from "react";
 import { AdminStudentsClient } from "./AdminStudentsClient";
 import { AdminInstitutesClient } from "./AdminInstitutesClient";
@@ -394,20 +395,23 @@ export function A2AWorkspace({
       {/* Full-Height Left Sidebar */}
       <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r ui-sidebar">
         <div className="border-b border-slate-100 p-5">
-          <span className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            GCEC Headquarters
-          </span>
-          <h2 className="font-display mt-2.5 text-xl font-semibold leading-snug text-slate-900">
+          <PublishProfileDetails
+            heading="Portal information"
+            name="A2A Portal"
+            status="GCEC Headquarters"
+            rows={[
+              ["Portal ID", "A2A-HQ"],
+              [
+                "Your access",
+                rbac.isSuperAdmin
+                  ? "A2A Super-Admin"
+                  : "Granular A2A Staff Access",
+              ],
+            ]}
+          />
+          <h2 className="font-display text-lg font-semibold leading-snug text-slate-900">
             A2A Portal
           </h2>
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
-              {rbac.isSuperAdmin
-                ? "A2A Super-Admin"
-                : "Granular A2A Staff Access"}
-            </span>
-          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">
@@ -630,19 +634,9 @@ export function A2AWorkspace({
         </div>
 
         <div className="mt-auto shrink-0 border-t border-slate-200 px-5 py-4">
-          <p className="text-[11px] font-bold text-slate-400">
-            Portal Tag
-          </p>
-          <div className="mt-1.5 flex items-center gap-2">
-            <span className="font-mono text-xs font-bold text-slate-900">
-              A2A-HQ
-            </span>
-            <span className="truncate font-mono text-xs font-semibold text-brand">
-              GCEC Central Control
-            </span>
-          </div>
-          <p className="mt-1.5 text-xs text-slate-500">
-            Admission to Alumni Authority
+          <p className="text-xs text-slate-500">Portal ID</p>
+          <p className="mt-0.5 font-mono text-sm font-bold text-slate-900">
+            A2A-HQ
           </p>
         </div>
       </aside>

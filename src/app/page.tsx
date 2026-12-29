@@ -1,3 +1,4 @@
+import { PaperPlane } from "@/components/PaperPlane";
 import Image from "next/image";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -279,6 +280,7 @@ export default function Home() {
         <section className="bg-brand text-white">
           <div className="mx-auto flex max-w-7xl flex-col gap-8 px-6 py-16 md:flex-row md:items-end md:justify-between">
             <div>
+              <PaperPlane className="mb-3 w-40 text-white/70" />
               <h2 className="font-display text-3xl font-semibold text-white sm:text-4xl">
                 Begin your verified scholarship journey today.
               </h2>

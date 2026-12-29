@@ -6,6 +6,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { InviteNotifications } from "./InviteNotifications";
 import { AuthenticatorOnboardingModal } from "./AuthenticatorOnboardingModal";
 import { RevealableInput } from "./RevealableInput";
+import { ProfileDetailsSection } from "./PortalProfileInfo";
 import { showSnackbar } from "@/lib/snackbar";
 import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
 
@@ -182,7 +183,7 @@ export function PortalHeaderActions({
 
         {menuOpen && (
           <div className="absolute right-0 top-full z-40 w-[min(19rem,calc(100vw-1rem))] pt-2">
-            <div className="ui-pop rounded-xl border border-slate-200 bg-white p-3.5 shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900">
+            <div className="ui-pop max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-sm border border-slate-200 bg-white p-3.5 shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900">
               {/* Identity Header */}
               <div className="flex items-start gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand text-sm font-bold text-amber-300">
@@ -214,6 +215,8 @@ export function PortalHeaderActions({
                   </div>
                 </div>
               </div>
+
+              <ProfileDetailsSection />
 
               {/* Authenticator App Section */}
               <div className="border-b border-slate-100 py-3 dark:border-slate-800">

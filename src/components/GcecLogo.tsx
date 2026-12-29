@@ -8,7 +8,7 @@ export function GcecLogo({
   const isDark = variant === "dark";
 
   return (
-    <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+    <div className="ui-logo flex min-w-0 items-center gap-2.5 sm:gap-3">
       <div
         className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border sm:h-10 sm:w-10 ${
           isDark

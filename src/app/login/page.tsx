@@ -522,7 +522,7 @@ export default function LoginPage() {
               </button>
 
               {formError && (
-                <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                   {formError}
                 </p>
               )}
@@ -582,7 +582,7 @@ export default function LoginPage() {
               </button>
 
               {formError && (
-                <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                   {formError}
                 </p>
               )}
@@ -741,7 +741,7 @@ export default function LoginPage() {
               </button>
 
               {formError && (
-                <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                   {formError}
                 </p>
               )}

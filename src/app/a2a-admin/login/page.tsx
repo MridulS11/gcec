@@ -11,7 +11,7 @@ import { RevealableInput } from "@/components/RevealableInput";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { AuthBackground } from "@/components/AuthBackground";
 import { GcecLogo } from "@/components/GcecLogo";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { ThemeToggle, useIsDark } from "@/components/ThemeToggle";
 import { validatePasswordStrength } from "@/lib/password-policy";
 import { showSnackbar } from "@/lib/snackbar";
 import { useDelayedFieldValidation } from "@/lib/use-delayed-field-validation";
@@ -23,6 +23,7 @@ type ResetStep = "CAPTCHA" | "OTP" | "NEW_PASSWORD";
 
 export default function A2AAdminLoginPage() {
   const router = useRouter();
+  const isDark = useIsDark();
   const [mode, setMode] = useState<AuthMode>("LOGIN");
   const [resetStep, setResetStep] = useState<ResetStep>("CAPTCHA");
   const [fullName, setFullName] = useState("");
@@ -293,17 +294,17 @@ export default function A2AAdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 font-sans">
-      <header className="border-b border-slate-800 bg-brand">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
+      <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3.5">
           <Link href="/" className="focus:outline-none">
-            <GcecLogo variant="dark" portalEnd="Admin End" />
+            <GcecLogo portalEnd="Admin End" />
           </Link>
-          <div className="flex items-center gap-3 [&_.theme-toggle]:border-white/25 [&_.theme-toggle]:text-white [&_.theme-toggle:hover]:bg-white/10 [&_.theme-toggle_svg]:text-amber-300">
+          <div className="flex items-center gap-3">
             <ThemeToggle />
             <Link
               href="/"
-              className="text-xs font-semibold text-slate-300 hover:text-white"
+              className="text-sm font-semibold text-slate-600 hover:text-brand"
             >
               ← Public Portal
             </Link>
@@ -312,16 +313,16 @@ export default function A2AAdminLoginPage() {
       </header>
 
       <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12 lg:pl-[38%]">
-        <AuthBackground dark />
+        <AuthBackground dark={isDark} />
         <div className="relative z-10 w-full max-w-md sm:px-4 lg:ml-8">
-                    <h1 className="font-display text-3xl font-semibold text-white">
+                    <h1 className="font-display text-3xl font-semibold text-brand">
             {mode === "LOGIN"
               ? "A2A Admin Login"
               : mode === "SIGNUP"
                 ? "A2A Admin Sign Up"
                 : "Reset Admin Password"}
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-slate-600">
             {mode === "RESET_PASSWORD"
               ? resetStep === "CAPTCHA"
                 ? "Complete security verification to receive your password reset OTP."
@@ -332,7 +333,7 @@ export default function A2AAdminLoginPage() {
           </p>
 
           {/* Login / Sign Up Switcher */}
-          <div className="mt-5 grid grid-cols-2 gap-2 rounded-md bg-slate-950 p-1">
+          <div className="mt-5 grid grid-cols-2 gap-2 rounded-md bg-slate-100 p-1">
             <button
               type="button"
               disabled={otpState !== null || totpChallengeActive || (mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD")}
@@ -346,8 +347,8 @@ export default function A2AAdminLoginPage() {
               }}
               className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
                 mode === "LOGIN"
-                  ? "bg-slate-800 text-white"
-                  : "text-slate-400 hover:text-white"
+                  ? "bg-white text-blue-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               Login
@@ -365,8 +366,8 @@ export default function A2AAdminLoginPage() {
               }}
               className={`rounded-sm px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
                 mode === "SIGNUP"
-                  ? "bg-slate-800 text-white"
-                  : "text-slate-400 hover:text-white"
+                  ? "bg-white text-blue-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               Sign Up
@@ -376,7 +377,7 @@ export default function A2AAdminLoginPage() {
           {totpChallengeActive ? (
             <AuthenticatorLoginStep
               email={email.trim() || undefined}
-              dark
+              dark={isDark}
               onBack={() => {
                 setTotpChallengeActive(false);
                 setFormError(null);
@@ -393,7 +394,7 @@ export default function A2AAdminLoginPage() {
               initialTriesUsed={otpState.triesUsed}
               maxTries={otpState.maxTries}
               turnstileSiteKey={turnstileSiteKey}
-              dark
+              dark={isDark}
               onBack={() => {
                 setOtpState(null);
                 if (mode === "RESET_PASSWORD") {
@@ -428,10 +429,10 @@ export default function A2AAdminLoginPage() {
               }}
               className="mt-6 space-y-4"
             >
-              <div className="rounded-md border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-slate-300">
+              <div className="rounded-md border border-blue-100 bg-blue-50 px-3 py-2.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900">
                 <div className="flex items-center justify-between gap-2">
                   <span>
-                    Resetting password for <strong className="text-white">{email.trim()}</strong>
+                    Resetting password for <strong className="text-slate-900">{email.trim()}</strong>
                   </span>
                   <button
                     type="button"
@@ -442,7 +443,7 @@ export default function A2AAdminLoginPage() {
                       setMode("LOGIN");
                       setResetStep("CAPTCHA");
                     }}
-                    className="shrink-0 font-semibold text-blue-400 hover:underline"
+                    className="shrink-0 font-semibold text-blue-700 hover:underline"
                   >
                     Change
                   </button>
@@ -453,7 +454,7 @@ export default function A2AAdminLoginPage() {
                 <TurnstileWidget
                   siteKey={turnstileSiteKey}
                   action="reset_password"
-                  dark
+                  dark={isDark}
                   resetKey={turnstileResetKey}
                   onTokenChange={(token) => {
                     setTurnstileToken(token);
@@ -465,7 +466,7 @@ export default function A2AAdminLoginPage() {
               )}
 
               {sendingOtp && (
-                <p className="text-xs font-medium text-amber-300">
+                <p className="text-xs font-medium text-blue-700">
                   CAPTCHA verified. Sending password reset OTP...
                 </p>
               )}
@@ -475,31 +476,31 @@ export default function A2AAdminLoginPage() {
                 disabled={
                   sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)
                 }
-                className="w-full rounded-lg bg-blue-300 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-blue-200 disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50 transition-colors"
               >
                 {sendingOtp ? "Sending OTP..." : "Send Password Reset OTP"}
               </button>
 
               {formError && (
-                <p className="rounded-md bg-red-950/60 px-3 py-2 text-xs font-medium text-red-300">
+                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
                   {formError}
                 </p>
               )}
             </form>
           ) : mode === "RESET_PASSWORD" && resetStep === "NEW_PASSWORD" ? (
             <form onSubmit={handleCompletePasswordReset} noValidate className="mt-6 space-y-4">
-              <div className="rounded-md border border-emerald-700/50 bg-emerald-950/40 px-3 py-2.5 text-xs text-emerald-300">
+              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800 dark:border-emerald-700/50 dark:bg-emerald-950/40 dark:text-emerald-300">
                 OTP verified for <strong>{email.trim()}</strong>. Set your new password below.
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-300">
+                <label className="block text-sm font-medium text-slate-700">
                   New Password
                 </label>
                 <div className="mt-1">
                   <RevealableInput
                     required
-                    dark
+                    dark={isDark}
                     value={password}
                     onChange={(val) => {
                       setPassword(val);
@@ -511,17 +512,17 @@ export default function A2AAdminLoginPage() {
                     error={fieldErrors.password}
                   />
                 </div>
-                <PasswordStrengthChecklist password={password} dark />
+                <PasswordStrengthChecklist password={password} dark={isDark} />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-300">
+                <label className="block text-sm font-medium text-slate-700">
                   Confirm New Password
                 </label>
                 <div className="mt-1">
                   <RevealableInput
                     required
-                    dark
+                    dark={isDark}
                     value={confirmPassword}
                     onChange={(val) => {
                       setConfirmPassword(val);
@@ -537,13 +538,13 @@ export default function A2AAdminLoginPage() {
               <button
                 type="submit"
                 disabled={resettingPassword}
-                className="w-full rounded-lg bg-blue-300 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-blue-200 disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50 transition-colors"
               >
                 {resettingPassword ? "Updating Password..." : "Update Password"}
               </button>
 
               {formError && (
-                <p className="rounded-md bg-red-950/60 px-3 py-2 text-xs font-medium text-red-300">
+                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
                   {formError}
                 </p>
               )}
@@ -552,12 +553,12 @@ export default function A2AAdminLoginPage() {
             <form onSubmit={handleSubmitCredentials} noValidate className="mt-6 space-y-4">
               {mode === "SIGNUP" && (
                 <>
-                  <p className="rounded-md border border-amber-500/30 bg-amber-950/40 px-3 py-2 text-xs text-amber-200">
+                  <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
                     Invite-only: Your official email must already have an A2A
                     staff invitation before you can sign up.
                   </p>
                   <div>
-                    <label className="block text-sm font-medium text-slate-300">
+                    <label className="block text-sm font-medium text-slate-700">
                       Full Name
                     </label>
                     <input
@@ -571,26 +572,26 @@ export default function A2AAdminLoginPage() {
                       }}
                       placeholder="Enter your full name"
                       aria-invalid={Boolean(fieldErrors.fullName)}
-                      className={`mt-1 w-full rounded-md border bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none ${
+                      className={`mt-1 w-full rounded-md border bg-white px-3 py-2 text-sm focus:outline-none ${
                         fieldErrors.fullName
                           ? "border-red-500 ring-1 ring-red-500/30 focus:border-red-600"
-                          : "border-slate-700 focus:border-blue-500"
+                          : "border-slate-300 focus:border-blue-600"
                       }`}
                     />
                     {fieldErrors.fullName && (
-                      <p className="mt-1 text-xs font-medium text-red-400">
+                      <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
                         {fieldErrors.fullName}
                       </p>
                     )}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-300">
+                    <label className="block text-sm font-medium text-slate-700">
                       Department / Office
                     </label>
                     <select
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                     >
                       <option value="HQ_SCRUTINY">
                         HQ Admissions &amp; Scrutiny
@@ -614,7 +615,7 @@ export default function A2AAdminLoginPage() {
               )}
 
               <div>
-                <label className="block text-sm font-medium text-slate-300">
+                <label className="block text-sm font-medium text-slate-700">
                   Official Email
                 </label>
                 <input
@@ -628,14 +629,14 @@ export default function A2AAdminLoginPage() {
                   }}
                   placeholder="officer@gcec.gov.in"
                   aria-invalid={Boolean(fieldErrors.email)}
-                  className={`mt-1 w-full rounded-md border bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none ${
+                  className={`mt-1 w-full rounded-md border bg-white px-3 py-2 text-sm focus:outline-none ${
                     fieldErrors.email
                       ? "border-red-500 ring-1 ring-red-500/30 focus:border-red-600"
-                      : "border-slate-700 focus:border-blue-500"
+                      : "border-slate-300 focus:border-blue-600"
                   }`}
                 />
                 {fieldErrors.email && (
-                  <p className="mt-1 text-xs font-medium text-red-400">
+                  <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
                     {fieldErrors.email}
                   </p>
                 )}
@@ -643,14 +644,14 @@ export default function A2AAdminLoginPage() {
 
               <div>
                 <div className="flex items-center justify-between">
-                  <label className="block text-sm font-medium text-slate-300">
+                  <label className="block text-sm font-medium text-slate-700">
                     Password
                   </label>
                   {mode === "LOGIN" && (
                     <button
                       type="button"
                       onClick={handleStartForgotPassword}
-                      className="text-xs font-semibold text-blue-400 hover:underline"
+                      className="text-xs font-semibold text-blue-700 hover:underline"
                     >
                       Forgot password?
                     </button>
@@ -659,7 +660,7 @@ export default function A2AAdminLoginPage() {
                 <div className="mt-1">
                   <RevealableInput
                     required
-                    dark
+                    dark={isDark}
                     value={password}
                     onChange={(val) => {
                       setPassword(val);
@@ -674,19 +675,19 @@ export default function A2AAdminLoginPage() {
                   />
                 </div>
                 {mode === "SIGNUP" && (
-                  <PasswordStrengthChecklist password={password} dark />
+                  <PasswordStrengthChecklist password={password} dark={isDark} />
                 )}
               </div>
 
               {mode === "SIGNUP" && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-300">
+                  <label className="block text-sm font-medium text-slate-700">
                     Confirm Password
                   </label>
                   <div className="mt-1">
                     <RevealableInput
                       required
-                      dark
+                      dark={isDark}
                       value={confirmPassword}
                       onChange={(val) => {
                         setConfirmPassword(val);
@@ -705,7 +706,7 @@ export default function A2AAdminLoginPage() {
                   key={`a2a-turnstile-${mode}`}
                   siteKey={turnstileSiteKey}
                   action={mode === "SIGNUP" ? "signup" : "login"}
-                  dark
+                  dark={isDark}
                   resetKey={turnstileResetKey}
                   error={fieldErrors.captcha}
                   onTokenChange={(token) => {
@@ -720,7 +721,7 @@ export default function A2AAdminLoginPage() {
               <button
                 type="submit"
                 disabled={sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)}
-                className="w-full rounded-lg bg-blue-300 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-blue-200 disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50 transition-colors"
               >
                 {sendingOtp
                   ? "Sending OTP..."
@@ -730,7 +731,7 @@ export default function A2AAdminLoginPage() {
               </button>
 
               {formError && (
-                <p className="rounded-md bg-red-950/60 px-3 py-2 text-xs font-medium text-red-300">
+                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
                   {formError}
                 </p>
               )}
@@ -738,7 +739,7 @@ export default function A2AAdminLoginPage() {
           )}
 
           {!otpState && !totpChallengeActive && (
-            <div className="mt-5 border-t border-slate-800 pt-4 text-center text-sm text-slate-400">
+            <div className="mt-5 border-t border-slate-200 pt-4 text-center text-sm text-slate-600">
               {mode === "LOGIN" ? (
                 <>
                   Need an A2A admin account?{" "}
@@ -752,7 +753,7 @@ export default function A2AAdminLoginPage() {
                       setTurnstileToken("");
                       setMode("SIGNUP");
                     }}
-                    className="font-semibold text-blue-400 hover:underline"
+                    className="font-semibold text-blue-700 hover:underline"
                   >
                     Sign Up
                   </button>
@@ -770,7 +771,7 @@ export default function A2AAdminLoginPage() {
                       setResetStep("CAPTCHA");
                       setMode("LOGIN");
                     }}
-                    className="font-semibold text-blue-400 hover:underline"
+                    className="font-semibold text-blue-700 hover:underline"
                   >
                     Login
                   </button>
@@ -780,7 +781,7 @@ export default function A2AAdminLoginPage() {
           )}
 
           {quickLoginEnabled && (
-            <div className="mt-5 border-t border-slate-800 pt-4">
+            <div className="mt-5 border-t border-slate-200 pt-4">
               <p className="text-center text-xs font-semibold text-slate-500">
                 Quick Demo Login
               </p>
@@ -788,7 +789,7 @@ export default function A2AAdminLoginPage() {
                 type="button"
                 disabled={quickLoading}
                 onClick={handleQuickLogin}
-                className="mt-2.5 w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+                className="mt-2.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
               >
                 {quickLoading ? "Signing in..." : "Super-Admin (A2A Portal)"}
               </button>
@@ -799,7 +800,7 @@ export default function A2AAdminLoginPage() {
       <AuthenticatorOnboardingModal
         open={pendingPortalRedirect !== null}
         allowSkip
-        dark
+        dark={isDark}
         onSkipOrClose={() => {
           const dest = pendingPortalRedirect;
           setPendingPortalRedirect(null);

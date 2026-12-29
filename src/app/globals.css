@@ -722,3 +722,23 @@ html.dark .ui-overlay > * { border-top-color: var(--primary); }
   .ui-sidebar nav { scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); padding-inline-end: 2rem; }
   .ui-sidebar nav button { white-space: nowrap; min-height: 2.75rem; padding-inline: 1rem; }
 }
+
+/* Small moments of play. Reduced-motion settings switch them off above. */
+.ui-spin-in { animation: ui-spin-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.ui-logo svg { transition: transform 0.8s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.ui-logo:hover svg { transform: rotate(360deg); }
+.ui-logo svg + span { transition: transform 0.4s cubic-bezier(0.3, 2, 0.5, 1); }
+.ui-logo:hover svg + span { transform: scale(1.5); }
+.ui-shake { animation: ui-shake 0.4s ease-in-out; }
+.ui-stages > li { animation: ui-arrive 0.5s ease-out backwards; }
+.ui-stages > li:nth-child(2) { animation-delay: 0.12s; }
+.ui-stages > li:nth-child(3) { animation-delay: 0.24s; }
+.ui-stages > li:nth-child(4) { animation-delay: 0.36s; }
+.ui-flight { overflow: visible; }
+.ui-flight-plane { transform-origin: 140px 22px; animation: ui-glide 5s ease-in-out infinite; }
+.ui-flight-trail { animation: ui-trail 1.6s linear infinite; }
+@keyframes ui-spin-in { from { opacity: 0; transform: rotate(-120deg) scale(0.4); } }
+@keyframes ui-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@keyframes ui-arrive { from { opacity: 0; transform: translateX(-12px); } }
+@keyframes ui-glide { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(4px, -6px) rotate(-7deg); } }
+@keyframes ui-trail { to { stroke-dashoffset: -20; } }

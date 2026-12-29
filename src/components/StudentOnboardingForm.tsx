@@ -1,5 +1,6 @@
 "use client";
 
+import { PublishProfileDetails } from "./PortalProfileInfo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   SEEDED_LOCATIONS,
@@ -1768,54 +1769,49 @@ export function StudentOnboardingForm() {
     return (
       <div className="flex flex-1 min-h-0 flex-col lg:flex-row lg:overflow-hidden">
         {/* Full-Height Left Sidebar */}
-        <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r">
-          <div className="border-b border-slate-100 p-5">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-0.5 text-[11px] font-bold ${
-                applicationStatus === "ACCEPTED"
-                  ? "bg-brand text-amber-300"
-                  : applicationStatus === "OFFERED"
-                    ? "bg-purple-100 text-purple-900"
-                    : profile.isValidated
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-amber-100 text-amber-900"
-              }`}
-            >
-              {statusLabel}
-            </span>
-            <div className="mt-2.5 flex items-center gap-3">
-              {profile.photoUrl && (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={
-                    /^https:\/\/res\.cloudinary\.com\/.+\/gcec\/student\//i.test(
+        <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r ui-sidebar">
+          <div className="flex items-center gap-3 border-b border-slate-100 p-5">
+            <PublishProfileDetails
+              heading="Applicant information"
+              name={profile.fullName}
+              photoUrl={
+                profile.photoUrl
+                  ? /^https:\/\/res\.cloudinary\.com\/.+\/gcec\/student\//i.test(
                       profile.photoUrl,
                     )
                       ? `/api/a2a/document?url=${encodeURIComponent(profile.photoUrl)}`
                       : profile.photoUrl
-                  }
-                  alt={profile.fullName}
-                  className="h-11 w-11 shrink-0 rounded-full border border-slate-200 object-cover"
-                />
-              )}
-              <div className="min-w-0 flex-1">
-                <h2 className="font-display truncate text-lg font-semibold leading-snug text-brand">
-                  {profile.fullName}
-                </h2>
-                <p className="mt-0.5 truncate text-xs text-slate-500">
-                  {profile.email}
-                </p>
-              </div>
-            </div>
+                  : null
+              }
+              status={statusLabel}
+              rows={[
+                ["Applicant ID", profile.applicantId],
+                ["Email", profile.email],
+              ]}
+            />
+            {profile.photoUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={
+                  /^https:\/\/res\.cloudinary\.com\/.+\/gcec\/student\//i.test(
+                      profile.photoUrl,
+                    )
+                      ? `/api/a2a/document?url=${encodeURIComponent(profile.photoUrl)}`
+                      : profile.photoUrl
+                }
+                alt=""
+                className="h-14 w-14 shrink-0 rounded-sm border border-slate-200 object-cover"
+              />
+            )}
+            <h2 className="font-display min-w-0 text-lg font-semibold leading-snug text-slate-900">
+              {profile.fullName}
+            </h2>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3">
-            <p className="px-3 pb-2 text-[11px] font-bold text-slate-400">
-              Applicant Workspace
-            </p>
+          <div className="flex-1 overflow-y-auto">
             <nav
               aria-label="Student Portal Navigation"
-              className="flex gap-1.5 overflow-x-auto lg:flex-col lg:space-y-1 lg:gap-0"
+              className="flex gap-1.5 overflow-x-auto lg:flex-col lg:gap-0 lg:divide-y lg:divide-slate-200 dark:divide-white/10"
             >
               {sidebarItems.map((item) => {
                 const subItems =
@@ -1849,9 +1845,9 @@ export function StudentOnboardingForm() {
                           setExpandedMenus({});
                         }
                       }}
-                      className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors lg:w-full ${
+                      className={`flex shrink-0 items-center justify-between gap-2 px-5 py-3.5 text-left text-[0.95rem] font-semibold transition-colors lg:w-full ${
                         activeTab === item.id
-                          ? "bg-brand text-white shadow-xs"
+                          ? "bg-blue-50 text-blue-800"
                           : "text-slate-700 hover:bg-slate-50 hover:text-brand"
                       }`}
                     >
@@ -1859,7 +1855,7 @@ export function StudentOnboardingForm() {
                         <span
                           className={
                             activeTab === item.id
-                              ? "text-amber-400"
+                              ? "text-blue-700"
                               : "text-slate-400"
                           }
                         >
@@ -1876,7 +1872,7 @@ export function StudentOnboardingForm() {
                               isExpanded ? "rotate-90" : ""
                             } ${
                               activeTab === item.id
-                                ? "text-amber-300"
+                                ? "text-blue-700"
                                 : "text-slate-400"
                             }`}
                           >
@@ -1889,12 +1885,12 @@ export function StudentOnboardingForm() {
                         )}
                         {typeof item.badge === "number" && (
                           <span
-                            className={`rounded-sm px-2 py-0.5 text-[11px] font-bold ${
+                            className={`min-w-6 text-right text-sm tabular-nums ${
                               item.highlight
-                                ? "bg-purple-600 text-white"
+                                ? "font-bold text-purple-700"
                                 : activeTab === item.id
-                                  ? "bg-amber-400 text-slate-950"
-                                  : "bg-slate-100 text-slate-600"
+                                  ? "text-blue-800"
+                                  : "text-slate-500"
                             }`}
                           >
                             {item.badge}
@@ -1914,7 +1910,7 @@ export function StudentOnboardingForm() {
                       >
                         <div className="min-h-0 overflow-hidden">
                           <div
-                            className={`mt-1 ml-4 space-y-0.5 border-l border-slate-200 pl-2.5 transition-transform duration-300 ease-out dark:border-slate-700 ${
+                            className={`ml-12 py-1.5 pr-3 transition-transform duration-300 ease-out ${
                               isExpanded ? "translate-y-0" : "-translate-y-1"
                             }`}
                           >
@@ -1928,11 +1924,11 @@ export function StudentOnboardingForm() {
                                   setActiveTab("EXPLORE");
                                   setExploreSubTab(sub.id);
                                 }}
-                                className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${
+                                className={`flex w-full items-center py-1.5 text-left text-sm underline-offset-4 transition-colors ${
                                   activeTab === "EXPLORE" &&
                                   exploreSubTab === sub.id
-                                    ? "bg-amber-50 text-brand dark:bg-slate-800 dark:text-amber-300"
-                                    : "text-slate-600 hover:bg-slate-50 hover:text-brand dark:text-slate-400 dark:hover:bg-slate-800/60"
+                                    ? "font-semibold text-blue-800 underline decoration-2"
+                                    : "text-slate-600 hover:underline"
                                 }`}
                               >
                                 {sub.label}
@@ -1948,18 +1944,13 @@ export function StudentOnboardingForm() {
             </nav>
           </div>
 
-          <div className="mt-auto shrink-0 border-t border-slate-200 bg-slate-50/90 p-4">
-            <p className="text-[11px] font-bold text-slate-400">
-              Applicant ID
-            </p>
-            <p className="mt-1 font-mono text-sm font-bold text-brand">
-              {profile.applicantId}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              GCEC Global Scholarship Applicant
-            </p>
-          </div>
-        </aside>
+          <div className="mt-auto shrink-0 border-t border-slate-200 px-5 py-4">
+          <p className="text-xs text-slate-500">Applicant ID</p>
+          <p className="mt-0.5 font-mono text-sm font-bold text-slate-900">
+            {profile.applicantId}
+          </p>
+        </div>
+      </aside>
 
         {/* Main Content Area */}
         <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-canvas">

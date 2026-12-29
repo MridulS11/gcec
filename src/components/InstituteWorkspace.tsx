@@ -1,5 +1,6 @@
 "use client";
 
+import { PublishProfileDetails } from "./PortalProfileInfo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
@@ -1915,36 +1916,57 @@ export function InstituteWorkspace() {
     <div className="flex flex-1 min-h-0 flex-col lg:flex-row lg:overflow-hidden">
       {/* Full-Height Left Sidebar */}
       <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r ui-sidebar">
-        <div className="border-b border-slate-100 p-5">
-          <span className="inline-flex items-center gap-1.5 rounded-sm bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 border border-emerald-200">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Approved &amp; Listed
-          </span>
-          <div className="mt-2.5 flex items-center gap-2.5">
-            {institute.photoUrl && (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={institute.photoUrl}
-                alt={institute.name}
-                className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
-              />
-            )}
-            <h2 className="font-display text-xl font-semibold leading-snug text-slate-900">
+        <div className="flex items-center gap-3 border-b border-slate-100 p-5">
+          <PublishProfileDetails
+            heading="Institute information"
+            name={institute.name}
+            photoUrl={institute.photoUrl}
+            status="Approved & Listed"
+            rows={[
+              ["Institute ID", institute.instituteCode],
+              ["Short tag", institute.shortTag],
+              [
+                "Address",
+                [
+                  institute.address,
+                  institute.city || institute.cityCode,
+                  institute.state || institute.stateCode,
+                  institute.country || institute.countryCode,
+                  institute.pincode,
+                ]
+                  .filter(Boolean)
+                  .join(", "),
+              ],
+              ...(institute.website
+                ? [["Website", institute.website] as [string, string]]
+                : []),
+              ["Your access", accessBadgeText],
+            ]}
+          />
+          {institute.photoUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={institute.photoUrl}
+              alt=""
+              className="h-14 w-14 shrink-0 rounded-sm border border-slate-200 object-cover"
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="font-display flex h-14 w-14 shrink-0 items-center justify-center rounded-sm bg-brand text-lg font-semibold text-white"
+            >
+              {institute.shortTag.slice(0, 3)}
+            </span>
+          )}
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-semibold leading-snug text-slate-900">
               {institute.name}
             </h2>
-          </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
-              <span className="text-[11px] font-bold text-slate-400">
-                ID
-              </span>
-              <span className="font-mono text-xs font-bold text-brand">
-                {institute.instituteCode}
-              </span>
-            </span>
-            <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
-              {accessBadgeText}
-            </span>
+            {institute.pincode && (
+              <p className="mt-0.5 text-sm text-slate-500">
+                PIN {institute.pincode}
+              </p>
+            )}
           </div>
         </div>
 
@@ -2085,19 +2107,9 @@ export function InstituteWorkspace() {
         </div>
 
         <div className="mt-auto shrink-0 border-t border-slate-200 px-5 py-4">
-          <p className="text-[11px] font-bold text-slate-400">
-            Institute Tag
-          </p>
-          <div className="mt-1.5 flex items-center gap-2">
-            <span className="font-mono text-xs font-bold text-slate-900">
-              {institute.shortTag}
-            </span>
-            <span className="truncate font-mono text-xs font-semibold text-brand">
-              {institute.instituteCode}
-            </span>
-          </div>
-          <p className="mt-1.5 text-xs text-slate-500">
-            {institute.cityCode}, {institute.stateCode}, {institute.countryCode}
+          <p className="text-xs text-slate-500">Institute ID</p>
+          <p className="mt-0.5 font-mono text-sm font-bold text-slate-900">
+            {institute.instituteCode}
           </p>
         </div>
       </aside>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PaperPlane } from "./PaperPlane";
 import {
   Children,
   createContext,
@@ -445,6 +446,7 @@ export function DataListEmpty({
     <div
       className={`px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400 ${className}`}
     >
+      <PaperPlane className="mx-auto mb-3 w-32 text-slate-400" />
       {message}
     </div>
   );

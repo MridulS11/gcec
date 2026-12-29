@@ -1,5 +1,7 @@
 "use client";
 
+import { PaperPlane } from "./PaperPlane";
+
 interface AuthBackgroundProps {
   dark?: boolean;
 }
@@ -12,10 +14,11 @@ export function AuthBackground({ dark = false }: AuthBackgroundProps) {
         dark ? "bg-canvas" : "bg-brand"
       }`}
     >
+      <PaperPlane className="mb-4 w-40 text-white/70" />
       <p className="font-display text-4xl font-semibold leading-tight">
         From admission to alumni.
       </p>
-      <ol className="mt-10 max-w-sm">
+      <ol className="ui-stages mt-10 max-w-sm">
         {[
           "OTP Registration & Application",
           "Overseas Mission Screening",
