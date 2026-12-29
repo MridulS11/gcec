@@ -1,275 +1,203 @@
 # GCEC · A2A Scholarship Portal — Technical Context
 
-> **Living technical reference** for the Global Cultural Exchange Council (GCEC) A2A Scholarship Portal repository. Keep this file updated whenever architecture, database schema, API routes, security mechanisms, or major UI flows change.
+> **Fresh technical reference** for the Global Cultural Exchange Council (GCEC) Admission to Alumni (A2A) Scholarship Portal. Last refreshed **2026-12-29**.
 >
 > - **Repository:** `/Users/m/.gemini/antigravity/scratch/gcec`
 > - **Remotes:** `origin` (`https://github.com/MridulS11/gcec.git`), `marshmallow` (`git@github-marshmallow:MarshmallowMushroom11/gcec.git`)
-> - **Latest verified HEAD before this doc:** `3945f1c` (`preview`; `main` at `3a26fbc`)
+> - **Branches (as of 2026-12-29):**
+>   - `interface` (UI work): latest code commit `7078eec` (`style(ui): animate the sidebar and blend in its toggle`)
+>   - `preview`: `0536c59` (`feat: live OTP cooldown timer, atomic cooldown guard, and RBAC active sessions sections`), fully merged into `interface`
+>   - `main`: `2c25c33` (`style(ui): new hero with synced slideshow, sign-in backdrop, theme reveal`)
+>   - `chore/add-impeccable-skill`: `3744dc8`
 
 ---
 
-## 1. Project Overview & Tech Stack
+## 1. Deployments & Cloud Infrastructure
+
+### Vercel Project
+- **Project:** `gcec` (`prj_JioDJv7mxGBkTbHvBa6ZMaHqOsdn`)
+- **Team:** `info-neo` (`team_HGOAWaGqPNWfeoI6e92kj1RF`)
+- **Runtime Settings:** Next.js `16.5.1`, Node `26.x`, Fluid Compute enabled, default function region **`iad1` (US East)**, function timeout `300s`, build machine `basic` (fixed), standard memory
+- **Protection & Firewall:**
+  - `ssoProtection`: `enabled: true` (`all_except_custom_domains`)
+  - `passwordProtection`: `enabled: false`
+  - `trustedIps`: `enabled: false`
+  - Vercel Firewall (`active`): `configured: false` (default firewall only; no custom WAF/rate-limit rules)
+
+### Active Deployments
+
+> Recorded before the commits listed above; not re-checked against Vercel since.
+
+| Environment / Branch | Commit | Deployment ID | State | URL(s) |
+| --- | --- | --- | --- | --- |
+| **Production (`main`)** | `4b0fad5` | `dpl_2VLVUKPrBCRNUTa6MLi1HeJsBGyT` | `READY` (rollback candidate) | `https://gcec-gamma.vercel.app`, `https://gcec-info-neo.vercel.app`, `https://gcec-git-main-info-neo.vercel.app` |
+| **Preview (`preview`)** | `03529d6` | `dpl_EBZVZjL919TqkZRWNGBYz8DZpMJ4` | `READY` | `https://gcec-git-preview-info-neo.vercel.app` |
+| **Interface (`interface`)** | `ffcb64e` | `dpl_CxKHtA3BocvUAYtr22ATDR9VPTeM` | `READY` | `https://gcec-n99c10psy-info-neo.vercel.app` |
+
+### Database Hosting & Operational Notes
+- **Supabase PostgreSQL:** `aws-1-eu-west-1` (Ireland), Session Pooler (`:5432`, `pool_size: 15`, app uses `max: 1` per serverless worker; `max: 5` for `:6543` Transaction Pooler / local Postgres).
+- **Runtime vs. Admin Roles:** Runtime app connects as **`gcec_app` (`rolsuper: false`, `rolbypassrls: false`)** under `ENABLE` + `FORCE ROW LEVEL SECURITY`. The `postgres` admin role (`BYPASSRLS`, DDL owner) is reserved strictly for local/CI migrations and RLS/bootstrap scripts (`DATABASE_ADMIN_URL`).
+- **Cross-Region Latency:** Vercel functions run in `iad1` (US East) while Supabase is in `aws-1-eu-west-1` (Ireland), adding cross-Atlantic RTT to every DB query.
+- **Preview Env Isolation Risk (`VULN-23`):** `ENVIRONMENT=test` (`quickLoginEnabled: true`) is set on `preview` (`gitBranch: "preview"`), while `DATABASE_URL`, `AUTH_SECRET`, `TOTP_ENCRYPTION_KEY`, `CLOUDINARY_URL`, `BREVO_KEY`, `EMAIL_FROM`, `TURNSTILE_*`, and `GOOGLE_O*` are currently shared across `["production", "preview"]`. Isolate Preview's DB and secrets (or set `ENVIRONMENT=prod` on Preview) before opening access beyond trusted maintainers.
+
+---
+
+## 2. Project Overview & Tech Stack
 
 A multi-portal scholarship, admissions, institute onboarding, and referral management platform connecting **Students**, **Accredited Institutes**, and the **A2A Central Authority (Admin)**.
 
 | Layer | Technology | Version / Notes |
 | --- | --- | --- |
-| Framework | Next.js (App Router, Turbopack, Cache Components, Partial Prefetching) | `16.5.1` |
+| Framework | Next.js (App Router, Turbopack; `cacheComponents` removed in `d82f2b0`) | `16.5.1` |
 | UI Runtime | React / React DOM | `19.3.1` |
 | Language | TypeScript | `^5` |
-| Styling | Tailwind CSS v4 (`@tailwindcss/turbopack`) + OKLCH Dark Mode | `4.3.3` |
-| Database & ORM | PostgreSQL (Supabase Session Pooler) + Drizzle ORM / `pg` | `drizzle-orm ^0.45.4`, `pg ^8.23.1` |
+| Styling | Tailwind CSS v4 (`@tailwindcss/turbopack`) + Prospectus Light/Dark Theme | `4.3.3` |
+| Database & ORM | PostgreSQL (Supabase) + Drizzle ORM / `pg` | `drizzle-orm ^0.45.4`, `pg ^8.23.1` |
 | Validation | Zod | `^4.6.7` |
-| Media Storage | Cloudinary SDK (`cloudinary ^2.11.0`) — 4-copy WebP image pipeline + signed doc downloads | `gcec/<scope>/<uploaderId>/` |
-| MFA / QR | Node `crypto` (AES-256-GCM + TOTP RFC 6238) + `qrcode` | `^1.5.4` |
-| Linting | ESLint + `eslint-config-next` | `^10` |
+| Media Storage | Cloudinary SDK (`cloudinary ^2.11.0`) — 4-copy WebP pipeline + authenticated student docs | `gcec/<scope>/<uploaderId>/` |
+| MFA / QR | Node `crypto` (AES-256-GCM + RFC 6238 TOTP) + `qrcode` | `^1.5.4` |
+| Linting / Overrides | ESLint `^10` (`eslint-config-next 16.5.1`), `overrides.esbuild: "^0.25.0"` | `npm audit`: **`0` vulnerabilities** |
 
-### Scripts (`package.json`)
+### NPM Scripts (`package.json`)
 - `npm run dev` — Local development server
-- `npm run build` — Production build + TypeScript typecheck (`59/59` static/partial routes)
-- `npm run lint` — ESLint (`0` errors / `0` warnings expected)
+- `npm run build` — Production build + TypeScript typecheck
+- `npm run lint` — ESLint
 - `npm run db:generate` / `db:migrate` / `db:push` / `db:studio` — Drizzle Kit commands
 
 ---
 
-## 2. Database Architecture (`src/db/`)
+## 3. Database & Forced RLS Architecture (`src/db/`, `scripts/`)
 
-### Connection, TLS & Pooler Tuning (`src/db/index.ts`, `src/db/rls.ts`)
-- Hosted on PostgreSQL via Supabase Session Pooler (`pooler.supabase.com:5432`).
-- Uses `max: 1` for Supabase Session Pooler (`:5432`) to avoid `MaxClientsInSessionMode` saturation under concurrent server/API requests, and `max: 5` for Supabase Transaction Pooler (`:6543`) and local Postgres.
-- Enforces **verified TLS (`rejectUnauthorized: true`)** for every non-local Postgres URL (with `normalizeCaCert()` supporting PEM, escaped newlines, base64-encoded PEM, or bare DER base64 from `DATABASE_CA_CERT`).
-- Exports `withDbRetry` helper for transient connection/pooler errors and `withRlsContext` (`src/db/rls.ts`) for transaction-local `app.*` GUCs (`mode`, `portal`, `user_email`, `user_id`, `institute_id`).
+### Connection, TLS & Pooler Tuning (`src/db/index.ts`, `src/db/rls.ts`, `src/db/rls-storage.ts`)
+- Enforces **verified TLS (`rejectUnauthorized: true`)** for every non-local Postgres URL via `normalizeCaCert(process.env.DATABASE_CA_CERT)` (supports PEM, escaped `\n`, base64 PEM, or bare DER base64). Migration scripts share `scripts/db-ssl.mjs`.
+- `max: 1` for Supabase Session Pooler (`:5432`) with fast idle cleanup (`idleTimeoutMillis: 1000`); `max: 5` for Transaction Pooler (`:6543`) / local Postgres.
+- Exports `withDbRetry()` for transient pooler/network errors.
+- `src/db/index.ts` exports an `AsyncLocalStorage`-backed transparent `db` proxy (`src/db/rls-storage.ts`, deadlock-safe for `pool.max = 1`) so every `db.*` query inside `withRlsContext` / `withSessionRls` automatically runs on the active transaction carrying transaction-local `app.*` GUCs (`app.mode`, `app.portal`, `app.user_email`, `app.user_id`, `app.institute_id`).
 
-### Row-Level Security (RLS) (`scripts/apply-rls-policies.sql`)
-- **`ENABLE` + `FORCE ROW LEVEL SECURITY`** on all **37 / 37** `public` tables with **89** explicit `TO gcec_app` policies.
+### Row-Level Security (`scripts/apply-rls-policies.sql`)
+- **`ENABLE` + `FORCE ROW LEVEL SECURITY`** on all **37 / 37** `public` tables with **89** explicit `TO gcec_app` policies (`0` permissive `USING (true)` policies).
 - **`anon`, `authenticated`, and `PUBLIC`:** `0` table/sequence grants (strict deny-all).
-- **`gcec_app` role (`NOBYPASSRLS`):** Scoped by private `rls.*` `SECURITY INVOKER` helpers (`rls.mode()`, `rls.portal()`, `rls.user_email()`, `rls.user_id()`, `rls.institute_id()`), plus two cycle-breaking `SECURITY DEFINER` helpers locked to `rls` schema with `SET search_path = ''` and caller-GUC checks (`is_student_referred_to_current_institute`, `is_current_student_submission`).
-- **Wired into full API layer:** `src/db/index.ts` exports an `AsyncLocalStorage`-backed transparent `db` proxy (`src/db/rls-storage.ts`, deadlock-safe for `pool.max = 1`) so every `db.*` query inside `withRlsContext` / `withSessionRls` automatically runs on the active transaction carrying the `app.*` GUCs. All **6** auth helper libraries, both RBAC libs (`a2a-rbac`, `institute-rbac`), and all DB-backed API routes (auth, student, institute, A2A, public catalog, document proxy, image upload, invitations) now execute inside `withRlsContext`.
-- **Role split (`gcec_app` vs `postgres`):** Use `gcec_app` (`NOBYPASSRLS`) for runtime `DATABASE_URL` across both `preview` and `production` (and local app dev) once `LOGIN` is enabled; reserve `postgres` (`BYPASSRLS` + DDL owner) strictly for local/CI migrations, RLS policy updates (`scripts/apply-rls-policies.mjs`), and one-time bootstrap scripts (`DATABASE_ADMIN_URL`).
+- Private `rls` schema holds `SECURITY INVOKER` GUC readers (`mode`, `portal`, `user_email`, `user_id`, `institute_id`) plus two cycle-breaking `SECURITY DEFINER` helpers locked with `SET search_path = ''` (`is_student_referred_to_current_institute`, `is_current_student_submission`).
+- Wired into all auth helpers, both RBAC libs (`a2a-rbac`, `institute-rbac`), and all DB-backed API routes.
+- **Note on Audit Status (2026-12-28):** Last live audit flagged `VULN-24` (`gcec_institute_members_insert` `is_creator` check), `VULN-25` (`gcec_institute_invitations_update` `PENDING` guard / column protection), and `VULN-26` (nested `withRlsContext` concurrency mutex in `src/db/rls.ts`). Verify whether fixes in recent commits (`c6609e8`..`03529d6`) are applied to live Supabase.
 
 ### Full Schema — 37 PostgreSQL Tables (`src/db/schema.ts`)
 
 | Domain | Tables |
 | --- | --- |
-| **Identity, Auth & Security** | `users` (unique on `(email, user_category)`, stores `password_hash`, `totp_secret_encrypted`, `totp_enabled`, `totp_enrolled_at`, `totp_last_used_step`), `sessions`, `otp_tokens`, `totp_setup_challenges`, `totp_login_challenges` (single-use `jti` + 5-attempt cap), `auth_rate_limits` (atomic Postgres rate-limit buckets), `captcha_used_nonces` (PoW nonce replay guard) |
-| **Core Institutes & Curriculum** | `institutes` (`institute_code`, `short_tag`, `owner_email`, `country`/`state`/`city`/`pincode`, `country_code`/`state_code`/`city_code`, `validation_status`, `review_required`, `review_comment`, `review_marked_at`, `documents`, `photo_url`, `description`, `custom_sections`, `is_active`), `institute_departments` (self-referencing `parent_department_id` for sub-departments), `department_memberships`, `master_courses`, `courses` (`course_id`, `course_code`, `master_course_id`, `has_specialization`, `specialization_name`, `start_year`, `duration_years`, `term_type`, `fee_amount`, `fee_currency`, `is_active`), `course_subjects` (`year_number`, `term_number`, `subject_code`, `subject_name`, `credits`, `weekly_theory_count`, `weekly_lab_count`, `topics`), `institute_id_counters` |
-| **Institute RBAC, Staff & Activity** | `institute_roles`, `institute_invitations`, `institute_join_requests`, `institute_members` (`member_code`, `photo_url`, `has_custom_access`, `access_level`, `permissions`, `scoped_department_ids`), `institute_activities` (strictly department-scoped via `department_id`) |
-| **Students, Scholarships & Referrals** | `student_submissions` (`applicant_id`, `photo_url`, `is_validated`, `review_required`, `review_comment`, `review_marked_at`, `personal_info`, `merit_credentials`, `educational_info`, `applied_preferences` including `mappings`, `history`, `interestedCourses`), `scholarships` (`description`, `sponsor`, `amount_type`: `PERCENTAGE` \| `FLAT`, `percentage`, `flat_amount`, `flat_currency`, `eligible_master_course_ids`, `eligible_institute_ids`, `is_published`), `student_referrals` (`course_id`, `course_code`, `course_title`, `status`: `REFERRED` → `OFFERED` → `ACCEPTED` / `DECLINED`, `scholarship_id`, `referred_at`, `offered_at`, `accepted_at`) |
-| **A2A Admin RBAC & Activity** | `a2a_departments`, `a2a_roles`, `a2a_staff_members` (`staff_code`, `photo_url`, `has_custom_access`, `access_level`, `permissions`, `scoped_department_ids`, `is_super_admin`), `a2a_staff_invitations`, `a2a_activities` (strictly department-scoped via `department_id`) |
-| **Extended Platform / Legacy Domain** | `scholarship_schemes`, `applications`, `application_documents`, `application_status_history`, `acceptances`, `scholar_onboarding`, `alumni_profiles`, `grievances`, `cms_pages`, `audit_logs` |
+| **Identity, Auth & Security (7)** | `users`, `sessions`, `otp_tokens`, `totp_setup_challenges`, `totp_login_challenges`, `auth_rate_limits`, `captcha_used_nonces` |
+| **Core Institutes & Curriculum (7)** | `institutes`, `institute_departments`, `department_memberships`, `master_courses`, `courses`, `course_subjects`, `institute_id_counters` |
+| **Institute RBAC, Staff & Activity (5)** | `institute_roles`, `institute_invitations`, `institute_join_requests`, `institute_members`, `institute_activities` |
+| **Students, Scholarships & Referrals (3)** | `student_submissions`, `scholarships`, `student_referrals` |
+| **A2A Admin RBAC & Activity (5)** | `a2a_departments`, `a2a_roles`, `a2a_staff_members`, `a2a_staff_invitations`, `a2a_activities` |
+| **Extended / Legacy Domain (10)** | `scholarship_schemes`, `applications`, `application_documents`, `application_status_history`, `acceptances`, `scholar_onboarding`, `alumni_profiles`, `grievances`, `cms_pages`, `audit_logs` |
 
 ### Key Uniqueness Indexes & Sequences
 - `institutes_owner_email_unique_idx` — one institute per owner (`WHERE owner_email IS NOT NULL`)
 - `student_sub_email_unique_idx` — one student profile per email
 - `student_referrals_single_accepted_idx` — at most one `ACCEPTED` offer per student (`WHERE status = 'ACCEPTED'`)
-- `institute_members_single_super_admin_idx` — exactly one `SUPER_ADMIN` per institute
-- `a2a_staff_members_single_super_admin_idx` — exactly one A2A `SUPER_ADMIN`
-- `student_applicant_id_seq` — atomic Applicant ID sequence
-
-### Search & Pagination (`src/lib/pagination.ts`)
-- All list APIs use server-side pagination (`page`, `pageSize`, `offset`, `q` search pattern) and PostgreSQL `pg_trgm` / `ilike` search indexes.
-- Client components debounce search input via `src/lib/use-debounced-value.ts`.
+- `institute_members_single_super_admin_idx` — single `SUPER_ADMIN` per institute
+- `a2a_staff_members_single_super_admin_idx` — single A2A `SUPER_ADMIN`
+- `student_applicant_id_seq` — atomic Applicant ID sequence (replaces non-atomic `count(*)+1`)
 
 ---
 
-## 3. Authentication, Security & Custom CAPTCHA
+## 4. Authentication, Security Headers & Bot Protection
 
-### Strict Portal Separation
-- Users are uniquely keyed by `(email, user_category)` where `user_category` is:
-  - `APPLICANT` → Student Portal (`/student`)
-  - `INSTITUTE_STAFF` → Institute Portal (`/institute`)
-  - `A2A_STAFF` → A2A Admin Portal (`/a2a`)
-- Registering on one portal does **not** grant login access to any other portal.
-- **A2A Portal is strictly invite-only:** `otp/send` and `otp/verify` verify an active `a2a_staff_members` record or `PENDING`/`ACCEPTED` `a2a_staff_invitations` row before sending/accepting OTPs.
-
-### Passwords, OTP & OAuth
-- **Hashing (`src/lib/password.ts`):** Node `crypto` salted `scrypt` password hashing.
-- **Password Policy (`src/lib/password-policy.ts`):** Minimum 8 characters, at least 1 uppercase letter, 1 digit, and 1 special character; live checklist shown via `PasswordStrengthChecklist.tsx`.
-- **OTP Verification (`src/lib/otp.ts`, `/api/auth/otp/send`, `/api/auth/otp/verify`):**
-  - 6-digit email OTP stored hashed in `otp_tokens` with expiry, resend cooldown, max attempt cap, and temporary lockout.
-  - Verifies account existence before sending login OTPs.
-  - Supports `LOGIN`, `SIGNUP`, and `RESET_PASSWORD` purposes.
-- **Forgot Password (`/api/auth/reset-password`):** Requires valid email input first, passes automatic human verification, verifies OTP, then unlocks new-password form.
-- **Student Google OAuth (`/api/auth/google/start`, `/api/auth/google/callback`):** Enabled for students when Google OAuth env keys are configured.
-- **Quick Demo Logins (`/api/auth/quick-login`):** Includes Student, **A2A-Approved Student** (`approved-student@demo.gcec.org`), and Vice-Chancellor presets.
-- **Session Cookies (`src/lib/demo-session.ts`):** HMAC-SHA256 signed `gcec_session`, plus short-lived signed `totp_login` and `password_reset` cookies.
-
-### TOTP Authenticator App (MFA)
-- **Files:** `src/lib/totp.ts`, `src/lib/totp-user.ts`, `/api/auth/authenticator/{setup,verify,status,login-verify,disconnect}`.
-- **Onboarding (`AuthenticatorOnboardingModal.tsx`):** New users can scan a QR code or skip for now. Temporary setup secrets are stored encrypted (AES-256-GCM) in `totp_setup_challenges` and deleted immediately upon verification or expiry.
-- **Mandatory Login Verification (`AuthenticatorLoginStep.tsx`):** When `totpEnabled === true`, login requires passing the 6-digit TOTP code after email OTP verification.
-- **Verified Disconnect:** Inside the header Profile menu, connected users can disconnect their authenticator **only after verifying a current 6-digit code** via `POST /api/auth/authenticator/disconnect`.
-
-### Automatic Custom GCEC CAPTCHA (`src/lib/custom-captcha.ts`, `/api/auth/captcha`, `src/components/TurnstileWidget.tsx`)
-- Replaced external Cloudflare Turnstile widget with a 100% custom, **automatic SHA-256 Proof-of-Work** check styled in GCEC's navy/amber/emerald design language (light & dark modes).
-- `GET /api/auth/captcha?action=...` issues an HMAC-signed `pow_challenge` (`difficulty: 3`, ~30–100ms in WebCrypto `crypto.subtle.digest`).
-- `POST /api/auth/captcha` verifies the solution and returns a single-use HMAC-signed `verifiedToken` (3-minute TTL, replay-protected via nonce map).
-- Enforced server-side via `verifyTurnstileToken` in both `/api/auth/otp/send` (all non-resend `LOGIN`/`SIGNUP`/`RESET_PASSWORD`) and `/api/auth/otp/verify` (`LOGIN`/`SIGNUP`).
-- Animated UI: dual-ring spinner + amber scanning shimmer (`"Checking you're human..."`), resolving after at least 650ms into a spring-popping emerald shield + drawn checkmark displaying **`Geez, You Not A Robot`** and a **`GCEC Shield`** badge.
-
-### Auth UI Enhancements
-- **`RevealableInput.tsx`:** Used for all password, confirm-password, OTP, and authenticator disconnect inputs. Features an eyebrow + eye toggle showing a real closed eyelid with downward eyelashes when hidden (no slash) and a raised eyebrow with cursor-tracking iris/pupil (via `atan2`) when open.
-- **`AuthBackground.tsx`:** Layered organic wave SVG background with subtle ambient CSS drift animations.
-- **Inline Validation & Delayed Checking (`src/lib/use-delayed-field-validation.ts`):** All auth, onboarding, invite-acceptance, add-course, and authenticator-disconnect forms use `noValidate`, red border highlighting, and inline red warning messages directly beneath invalid fields. Each field is automatically validated **2 seconds after receiving input** (debounced per field via `scheduleValidation`, cancelling stale errors immediately while typing) as well as synchronously on submit via `validateAll`. When a form cannot be submitted due to a validation or server issue, the error message is rendered **directly underneath the submission button**. All file and image upload errors (type, size, server, or network) are rendered inline directly beneath their respective upload fields.
-- **Corporate Transactional Emails (`src/lib/email-templates.ts`, `src/lib/otp.ts`):** Brevo OTP emails (`LOGIN`, `SIGNUP`, `RESET_PASSWORD`) use table-based, inline-CSS corporate HTML templates with a gold accent bar, `#0B1F3A` GCEC header + portal badge, monospace `user-select: all` OTP panel, verification details table, security notice callout, corporate footer, hidden inbox preheader, and a structured plain-text fallback (`textContent`).
+- **Strict Portal Separation:** Users uniquely keyed by `(email, user_category)`: `APPLICANT` (`/student`), `INSTITUTE_STAFF` (`/institute`), `A2A_STAFF` (`/a2a`). A2A Portal is strictly invite-only.
+- **Passwords & OTP (`src/lib/password.ts`, `src/lib/password-policy.ts`, `src/lib/otp.ts`):**
+  - Async salted `scrypt`, min 8 chars + uppercase + digit + special character.
+  - 6-digit email OTP stored hashed in `otp_tokens`, atomic SQL attempt reservation, universal cooldown, persistent 30-min send cap, 8s Brevo timeout, and browser-bound HMAC `gcec_otp_resend` cookie.
+  - Login failure throttling pairs hard `(IP, account)` lockout with soft per-account progressive delays (prevents lockout DoS) plus dummy async `scrypt` timing equalizer.
+  - Supports `LOGIN`, `SIGNUP`, and `RESET_PASSWORD` (`/api/auth/reset-password` revokes all active user sessions).
+- **Sessions & Quick Login (`src/lib/demo-session.ts`, `src/lib/session-store.ts`, `src/lib/quick-login.ts`):**
+  - HMAC-SHA256 `gcec_session` backed by revocable Postgres `sessions` rows (`users.isActive` verified on every request).
+  - `AUTH_SECRET` and `TOTP_ENCRYPTION_KEY` fail closed with no hardcoded fallbacks.
+  - `quick-login` gated by `ENVIRONMENT=test` (`403` otherwise); `demo-*` cookies rejected whenever quick login is disabled.
+- **TOTP MFA (`src/lib/totp*.ts`, `/api/auth/authenticator/*`):**
+  - AES-256-GCM encrypted secrets at rest, single-use `totp_login_challenges` (5-attempt cap), 30s time-step replay protection.
+  - Replacing an existing authenticator requires current TOTP code or password, revokes all other sessions, and sends a Brevo security alert email.
+  - **Change (`03529d6`):** A2A authenticator enrollment is now **optional** instead of mandatory (reversing the earlier mandatory `A2AMfaGate` policy).
+- **Student Google OAuth (`/api/auth/google/{start,callback}`):** CSRF `state` verified with `timingSafeEqual`; requires `email_verified === true`; supports TOTP challenge if enrolled.
+- **Cloudflare Turnstile & PoW Fallback (`src/lib/turnstile.ts`, `src/lib/custom-captcha.ts`, `TurnstileWidget.tsx`):**
+  - Fail-closed against Cloudflare `siteverify` whenever `TURNSTILE_SECRET_KEY`/`TURNSTILE_SECRET` is set (token `<= 2048`, exact `action`, `TURNSTILE_HOSTNAMES` allowlist with `localhost`/`127.0.0.1` stripped in prod — never falls back to local PoW).
+  - Falls back to custom SHA-256 PoW (`difficulty: 4`, Postgres `captcha_used_nonces`) only when Turnstile secret is unset.
+- **HTTP Security Headers (`next.config.ts`):**
+  - Global: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Strict-Transport-Security` (2y preload), `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`, and global CSP (`https://challenges.cloudflare.com` allowed; `'unsafe-eval'` enabled **only** in dev).
+  - `/api/:path*`: `Cache-Control: private, no-store, max-age=0`.
+  - `/api/a2a/document`: `X-Frame-Options: SAMEORIGIN`, strict `default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; object-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`, `Cache-Control: private, no-store`.
 
 ---
 
-## 4. Canonical IDs, Locations & Country Phone Rules
+## 5. UI Design System & Portal Pages
 
-### Canonical ID Generator (`src/lib/id-generator.ts`)
-- Generates structured IDs for Institutes (`<TAG>-<CC><SS><CT>-<YY>`), Courses, Students (`<YY>-<COURSE>-<SEQ>`), Institute Members, and A2A Staff.
+### Redesign Summary (`aacf4cb` → `7078eec` on `interface`)
+- **University Prospectus Aesthetic:** Deep green ink palette, `Source Serif 4` headings over `Source Sans 3` body, square corners, ruled lists/sections in place of heavy cards, matching sidebars/tables/tabs/dialogs.
+- **Responsive & Motion Polish:** Laptop viewport scaling (`147931c`), aligned single-row list toolbars, full-width mobile buttons/search, A2A light mode toggle support, slimmer portal sidebars with bulleted/spaced submenus (`ffcb64e`), and subtle CSS animations (turning logo globe, paper plane, spinning theme icon, login error shake, staggered sign-in side panel).
 
-### Seeded Location Hierarchy & Pincode Toggle (`src/lib/locations.ts`, `src/components/LocationHierarchyPicker.tsx`, `/api/locations/pincode`)
-- 12 seeded countries (`IN`, `US`, `GB`, `CA`, `AU`, `DE`, `SG`, `NP`, `AE`, `JP`, `FR`, `BD`) with cascading Country → State → City options and seeded + API pincode lookup.
-- **Pincode field is placed first.**
-- Includes **"Fill location automatically with Pincode"** checkbox (default checked):
-  - When checked, entering or updating a pincode (≥ 4 chars) automatically updates Country, State, and City.
-  - When unchecked, manual mode keeps Country, State, and City untouched regardless of pincode edits.
+### Hideable Sidebar (`SidebarToggle.tsx`)
+- All three portals can hide the sidebar: an edge tab on large screens, a slim bar below the menu on small ones. Animated, and remembered in `localStorage` (`gcec-sidebar`).
 
-### Country-Based Phone Rules (`src/lib/locations.ts`)
-- Every seeded country defines `{ dialCode, minDigits, maxDigits, groups, placeholder }`.
-- Helpers: `getPhoneRuleForCountry`, `stripDialCode`, `formatPhoneDigitsForCountry`, `validatePhoneForCountry`.
-- Auto-applies dial code, formats digits as typed, enforces max length, and validates exact length on client and server (`StudentOnboardingForm.tsx`, `/api/student/profile`, `InstituteWorkspace.tsx`, `InviteNotifications.tsx`).
+### Accessibility (WCAG 2.x, frontend only)
+- **In place:** form field names, decorative icons hidden, table roles on `DataList`, page titles, skip link, `/sitemap`, darker grey text, text that follows the browser's size setting, a pause-animations button, keyboard column resizing, and dialog/menu focus handling (`A11yRuntime.tsx`).
+- **Partly checked:** 1.3.2, 1.3.3, 1.4.1 (code search only); 1.4.3 and 1.4.4 (some screens only); 3.3.3 (server error messages unchanged).
+- **Needs backend work or not applicable:** 2.2.1, 3.3.4, 1.2.1–1.2.5, 1.4.2, 4.1.1.
+- **Not done:** screen reader testing. Do not claim compliance yet.
 
----
+### App Router Pages (11 `page.tsx` files)
+- Public & Auth: `/` (`src/app/page.tsx`), `/login`, `/a2a-admin/login`, `/sitemap`
+- Student Portal: `/student`, `/student/institutes/[id]`
+- Institute Portal: `/institute`
+- A2A Admin Portal: `/a2a`, `/a2a/students`, `/a2a/institutes`, `/a2a/staff`
 
-## 5. Media & Document Storage Pipeline (Cloudinary)
-
-### 4-Asset WebP Image Pipeline (`src/lib/cloudinary.ts`, `src/app/api/images/upload/route.ts`, `src/components/ImageEditorModal.tsx`)
-- Framed `<ImageEditorModal />` supports `AVATAR_1_1` (`512×512` circular) and `BANNER_16_10` (`1280×800` landscape) with drag/zoom/rotate and `ResizeObserver`-backed responsive sizing.
-- `uploadProcessedImageSet` stores **4 Cloudinary copies** per upload inside `gcec/<scope>/<uploaderId>/`:
-  1. `<prefix>-original` (untouched original for future re-editing)
-  2. `<prefix>-processed` (cropped/positioned editor output)
-  3. `<prefix>-webp` (optimized delivery WebP — URL persisted in DB)
-  4. `<prefix>-thumbnail` (compact WebP thumbnail)
-- Slots: `student_photo`, `institute_banner`, `staff_photo`, `institute_section_image` (unique `section-<ts>-<rand>` prefix).
-
-### End-to-End 4-Copy Image Deletion
-- `src/lib/cloudinary.ts`: Exports `extractGcecCloudinaryImagePublicId`, `expandImageSetPublicIds`, `deleteProcessedImageSetByUrl`, and `deleteProcessedImageSetsByUrls` (`cloudinary.uploader.destroy(..., { resource_type: "image", invalidate: true })`, handling both 4-copy sets and legacy single uploads).
-- `DELETE /api/images/upload`: Requires valid session and enforces portal folder scopes (`STUDENT` → `gcec/student/`, `INSTITUTE` → `gcec/institute/` & `gcec/staff/`, `A2A` → `gcec/`).
-- `PATCH /api/institute/profile`: Diffs old vs. new `photoUrl` and `customSections` image URLs (`extractSectionImageUrls`) and deletes removed/replaced 4-copy sets only after DB save succeeds.
-- `DELETE /api/a2a/institutes`: Cleans up banner and custom section images when an institute is deleted.
-- Client wiring: `deleteUploadedImages` is called immediately on confirmed removal of unsaved/form photos (`StudentOnboardingForm`, `InstituteWorkspace`, `InviteNotifications`, `InstituteProfileSection`, and `InstitutePageVisualEditor` session uploads on removal or **Discard & Close**).
-
-### Signed Document Viewing
-- `GET /api/a2a/document` generates short-lived signed Cloudinary download URLs (`getSignedCloudinaryDownloadUrl`) to avoid 401 ACL failures on PDFs/transcripts.
-- `PortalDocumentModal.tsx` renders uploaded documents directly inside the portal without exposing raw external URLs.
+### Core Portal Capabilities (53 components in `src/components/`)
+- **Student:** Onboarding & review re-application (`StudentOnboardingForm.tsx`), Courses of Interest (1–5), strict score-scale enforcement, Explore Institutes & Apply/Preferences, Edit Profile (freezes upon referral), Application History, Referrals Received (accepting one auto-rejects other pending offers), Institute Detail View with dynamic Annual Expense Calculator (`/api/currency/rates`).
+- **Institute:** Onboard Institute or Join Existing by Code (`/api/institute/join-requests`), parent/sub-departments, courses & CSV `CourseMapperModal`, members/invites/join-requests, referred students, roles & permission matrix, visual Institute Page Editor (blocks, tables, image grids, dynamic expense table), activity logs, and end-to-end `scopedDepartmentIds` isolation.
+- **A2A Admin:** Invite-only granular RBAC, single exclusive Super-Admin with atomic transfer (`TRANSFER_SUPER_ADMIN`, bootstrap via `scripts/create-first-a2a-superadmin.mjs`), Applications & Verified Students (Review/Approve/Refer with duplicate-mapping confirmation), Pending/Validated Institutes & Master Course Catalog, Scholarships (Percentage or Flat Amount), Staff/Roles/Departments, Activity Logs.
+- **Active Sessions (`PortalSessionsSection.tsx`):** A2A and institute portals list and revoke staff sessions, gated by the `sessions` permission.
+- **Media Pipeline (Cloudinary):** 4-copy WebP upload (`original`, `processed`, `webp`, `thumbnail`), magic-byte validation (`file-magic.ts`), scoped deletions (`gcec/<scope>/<id>/`), authenticated delivery for student assets, and signed proxy viewing via `GET /api/a2a/document` + `PortalDocumentModal.tsx`.
+- **Locations & Phones (`src/lib/locations.ts`):** 12 seeded countries, pincode-first lookup (`/api/locations/pincode`, auto-fill toggle), and country-specific phone dial codes/lengths/formatting.
 
 ---
 
-## 6. Portal Breakdown
+## 6. API Route Index (50 Routes)
 
-### A. Student Portal (`/student`, `/student/institutes/[id]`)
-- **Header:** `A2A Scholarship Portal - Student End`
-- **Onboarding & Review Re-Application (`StudentOnboardingForm.tsx`, `/api/student/profile`):**
-  - Pre-fills `fullName` from signup account name on fresh forms.
-  - Photo upload (4-copy pipeline), country selection auto-applying dial code + phone length/formatting validation, passport/ID, DOB.
-  - Secondary school info shown by default; optional Graduation section below.
-  - Scoring criteria selector for overall score + unified Score &/or Grade configuration (with max score / highest grade) applied across all subjects; individual subject grades use a **scale-aware `<select>` dropdown** matched to the selected highest grade scale (clearing incompatible grades if the scale changes, while preserving legacy/draft values during hydration). **Strict max-score enforcement:** students cannot type an Overall Score higher than the selected criteria max (`PERCENTAGE` → `100`, `GPA_4` → `4`, `CGPA_10` → `10`) or any Subject Score higher than **Highest Score Possible** (inline red warning shown; lowering max score clamps existing subject scores).
-  - **Courses of Interest (Required · 1 to 5):** Searchable selector from `/api/master-courses`, enforced on both client (`useDelayedFieldValidation`) and server (`min(1).max(5)` in `/api/student/profile`), saved inside `appliedPreferences.interestedCourses`.
-  - When A2A marks a student as **Review Required**, the form re-opens **pre-filled with all previously entered data** (personal, photo, secondary, graduation, transcripts, interested courses) alongside the reviewer comment shown exclusively during re-application.
-- **Approved Student Sidebar (collapsible submenus, `?tab=&sub=` + `sessionStorage` persistence):**
-  - **Explore & Apply** → *Explore Institutes* (`StudentExploreInstitutes.tsx`, Grid/List views, location/course filters, clickable cards) | *Apply & Preferences* (hierarchical mapping: Institute → Course → Scholarship, Course → Institute → Scholarship, Scholarship → Course+Institute).
-  - **Edit Profile** — Editable **Courses of Interest (1–5)**, Certifications (rendered inside Merit Credentials), and Extracurriculars. The entire Edit Profile section **freezes automatically** (client + server `403`) once the student has been referred to an institute.
-  - **Application History** — Server-paginated preference submission history.
-  - **Referrals Received** — Institute referrals and extended admission offers with accept and reject actions (both requiring clean UX; rejecting uses `ConfirmDeleteModal`, and accepting one offer automatically rejects all other pending offers with `autoRejectedCount` reported in the snackbar). Declined offers also appear as `"Offer Rejected"` in the 7-day notification feed.
-- **Institute Detail Page (`/student/institutes/[id]`, `StudentInstituteDetailView.tsx`):**
-  - Natural inline webpage rendering for custom sections (`InstituteSectionRenderer.tsx`), including formatted text (`A-`/`A+`, bold, italic, underline), customizable tables with single-column full-width rows, image grids, and the **Dynamic Annual Expense Calculator** (course + eligible scholarship selectors + live currency conversion via `/api/currency/rates` + flat scholarship excess clamping).
-  - **Eligible Scholarships** displayed directly below general info with a **`Read more`** text button revealing **Sponsor**, **Amount**, and **Description**.
-  - 3-level cascading accordions: **Course → Year → Sem/Tri → Subjects & Topics**.
-
-### B. Institute Portal (`/institute`)
-- **Header:** `A2A Scholarship Portal - Institute End`
-- **Pre-Validation Entry (`InstituteWorkspace.tsx`):**
-  - **Onboard Institute** (requires institute photo + onboarding staff photo, pincode-checkbox location picker, country-formatted registrar phone, accreditation docs).
-  - **Join Existing Institute by Code** (`/api/institute/join-requests`) — max 1 active pending request per user, withdrawable with confirmation.
-- **Validated Institute Sidebar (granular RBAC + collapsible submenus + refresh persistence):**
-  - **Departments** — Add parent departments, add multiple sub-departments at once, **Configure** both parent and sub-departments, Delete (with confirmation).
-  - **Courses** (`InstituteCoursesSection.tsx`) — Select from standardized `master_courses` (optional specialization checkbox), start year, duration, semester/trimester, **Fees (currency + amount per sem/tri)** directly inside **Add Course**, Pause/Resume, Configure, Delete, and Excel-style **`CourseMapperModal.tsx`** (`Save Data` button, `Import CSV` template prompt with `I have it` / `Import Template`, strict mismatch validation for years/semesters/trimesters/term-type/numeric fields, and discard confirmation on close).
-  - **Members & Invites** (`InstituteMembersSection.tsx`) → *Members Directory* (search by name/email/phone/ID, filter by dept/role, edit access, remove) | *Send Invites* (role attached + unchecked-by-default custom extra access checkbox showing `(custom)` tag; **institute staff invite acceptance does NOT ask for Full Name** — account name is auto-attached) | *Join Requests* (select department & role before accepting, or reject).
-  - **Referred Students** (`InstituteReferredStudentsSection.tsx`) — View full student profiles, extend admission offers.
-  - **Roles & Access** (`InstituteRolesSection.tsx`, `PermissionMatrixEditor.tsx`) — Create/configure reusable roles & granular department/sub-department scopes (role updates reflect live on assigned users).
-  - **Institute Page** (`InstituteProfileSection.tsx`, `InstitutePageVisualEditor.tsx`) — Cascading section manager + full-screen **Visual Page Editor** (interleaved/reorderable `PARAGRAPH` & `POINTS` sub-blocks with **`A-`/`A+` font size, Bold, Italic, Underline** formatting toolbar, `TABLE` up to 8×20 with **single-column full-width rows**, `IMAGES` grid up to 8 images with Per-Image/Per-Grid/Both captions, and **Dynamic Annual `EXPENSE_TABLE` (max 1)** with annual basis notice, `Last updated` timestamp, course & eligible scholarship selectors, **live FX currency converter (`/api/currency/rates`)**, automatic annual tuition from `feeAmount × 2/3`, pre- vs post-concession totals, and flat-scholarship excess clamping so tuition never goes negative, Student Preview mode, discard confirmation on close, orphaned upload cleanup). All numeric inputs across the app use plain text decimal/numeric fields (`inputMode="decimal"` / `"numeric"`) with no browser spinner controls.
-  - **Activity Log** (`InstituteActivitySection.tsx`, `/api/institute/activities`) — `SUPER_ADMIN` and `VC_REGISTRAR` see **all** institute activities (department-scoped + `Institute-Wide` where `departmentId` is `null`), synced with the sidebar badge count in `/api/institute/onboarding`. Other roles remain strictly department-wise (`isNotNull(departmentId)`, scoped to permitted departments). Refresh button includes a spinning reload icon.
-  - **End-to-End Department Scoping (`src/lib/institute-rbac.ts`)** — For any non-`SUPER_ADMIN` / non-`VC_REGISTRAR` role with `scopedDepartmentIds` assigned, **view and management** are strictly scoped to their assigned department(s) and child sub-departments across Departments (no top-level department creation), Courses, Course Subjects, Referred Students (filtered via `courses.instituteDepartmentId` with `OFFER_EXTENDED` logged under the course's department), Members, Invitations, Join Requests, Roles & Access, Activity Logs, and Workspace Bootstrap (`allDepartments` filtered). The **Institute Page** tab and edit endpoint are restricted to `SUPER_ADMIN`, `VC_REGISTRAR`, or unscoped `departments.manage`.
-
-### C. A2A Admin Portal (`/a2a`, `/a2a/students`, `/a2a/institutes`, `/a2a/staff`)
-- **Header:** `A2A Scholarship Portal - Admin End`
-- **Invite-Only Granular RBAC** (`src/lib/a2a-rbac.ts`, `/api/a2a/workspace`).
-- **Sidebar Badges:** **Manage Students** and **Manage Institutes** badges show **Pending Validation** counts.
-- **Collapsible Submenus (chevron left of count badge, refresh persistence):**
-  - **Manage Students** (`AdminStudentsClient.tsx`) → *Applications* (Inspect, **Mark as Review** with comment, Approve) | *Verified Students* (full profile, refined separate Secondary & Graduation sections, collapsed subjects, in-portal doc viewer, **Referrals filtered by student's up-to-5 interested courses & matching scholarships** with `"Show all institutes & courses"` toggle and **required per-institute course selector** stored on `student_referrals.course_id/course_code/course_title`, status tracking `Verified → Referred → Offered → Accepted`). Re-referring a student prompts A2A staff with a **Reason / Note for Re-Referral** input and **Cancel** / **Proceed** buttons when referring the same institute + course + scholarship mapping (or if previously `ACCEPTED`), via client modal + server `409 requiresConfirmation` guard. Selecting **Proceed** always sends the referral through (resetting status to `REFERRED`, clearing `offeredAt`/`acceptedAt`, updating `referredAt`, and logging the optional note in `a2a_activities`).
-  - **Manage Institutes** (`AdminInstitutesClient.tsx`) → *Pending Validation* (Validate, **Mark as Review** with comment triggering pre-filled institute re-application, Configure, Delete) | *Validated Institutes* (Pause/Resume, Configure, Delete with Cloudinary cleanup) | *Course Catalog* (Manage standardized master courses).
-  - **Document Sections Privacy:** Document lists/buttons in `AdminInstitutesClient.tsx`, `InstituteWorkspace.tsx`, and `PortalDocumentModal.tsx` hide raw uploaded filenames, showing clean labels (`View Document`, `Document 1`, `Uploaded Document`) while still passing the filename internally to `/api/a2a/document`.
-  - **Publish Scholarships** (`A2AScholarshipsSection.tsx`) — Supports **Percentage (per sem/tri)** or **Flat Amount (+ currency)**, optional **Sponsor** and **Description**, eligible courses, dynamically filtered eligible institutes (only those offering the selected course), publish/unpublish/configure/delete. Student institute pages show a **`Read more`** toggle revealing sponsor, amount, and description.
-  - **Manage A2A Staff** (`A2AStaffSection.tsx`) → *Staff & Invites* | *Roles & Access* | *Departments*.
-  - **Activity Log** (`A2AActivitySection.tsx`, `/api/a2a/activities`) — **Super Admin** sees **all** A2A activities (department-scoped + `HQ / Portal` where `departmentId` is `null`); other staff roles remain strictly department-wise (`isNotNull(departmentId)`, scoped to permitted departments). Refresh button includes a spinning reload icon.
+- **Auth (15):** `/api/auth/sessions`, `/api/auth/otp/send`, `/api/auth/otp/verify`, `/api/auth/captcha`, `/api/auth/reset-password`, `/api/auth/quick-login`, `/api/auth/logout`, `/api/auth/public-config`, `/api/auth/google/start`, `/api/auth/google/callback`, `/api/auth/authenticator/setup`, `/api/auth/authenticator/verify`, `/api/auth/authenticator/status`, `/api/auth/authenticator/login-verify`, `/api/auth/authenticator/disconnect`
+- **Shared / Public / Utility (7):** `/api/health`, `/api/currency/rates`, `/api/images/upload` (`POST`/`DELETE`), `/api/invitations/my` (`GET`/`PATCH`), `/api/locations/pincode`, `/api/master-courses`, `/api/institutes/validated`
+- **Student (5):** `/api/student/profile`, `/api/student/upload`, `/api/student/discover`, `/api/student/institutes`, `/api/student/institutes/[id]`
+- **Sessions:** `/api/a2a/sessions`, `/api/institute/sessions`
+- **Institute (12):** `/api/institute/onboarding`, `/api/institute/profile`, `/api/institute/upload`, `/api/institute/departments`, `/api/institute/courses`, `/api/institute/course-subjects`, `/api/institute/members`, `/api/institute/invitations`, `/api/institute/join-requests`, `/api/institute/roles`, `/api/institute/referred-students`, `/api/institute/activities`
+- **A2A Admin (9):** `/api/a2a/workspace`, `/api/a2a/students`, `/api/a2a/institutes`, `/api/a2a/scholarships`, `/api/a2a/staff`, `/api/a2a/roles`, `/api/a2a/departments`, `/api/a2a/activities`, `/api/a2a/document`
 
 ---
 
-## 7. Shared UI, Navigation & Notification Architecture
+## 7. Shared Libraries (`src/lib/` — 33 Files) & Scripts (`scripts/` — 11 Files)
 
-- **Portal Header (`GcecLogo.tsx` + `PortalHeaderActions.tsx`):**
-  - Dynamic portal end label: `A2A Scholarship Portal - Student End / Institute End / Admin End`.
-  - **Profile Trigger:** Clean square `h-9 w-9` box showing the user's uploaded profile picture (fetched via `GET /api/auth/authenticator/status`, falling back to initials).
-  - **Hover Profile Menu:** Shows identity, Authenticator status (Connect or verified 6-digit-code Disconnect), and Logout button.
-- **7-Day Notification Center (`InviteNotifications.tsx`, `/api/invitations/my`):**
-  - Hover-expanding dropdown (`pt-2` hover bridge) polling every 30s.
-  - Maintains **last 7 days** of portal-specific notifications (offers, referrals, reviews, verifications, invites, join requests, pending students/institutes).
-  - Per-user read/unread persistence in `localStorage` (`gcec_notif_read_v1:<portal>:<email>`, auto-pruned after 7 days), with **Mark as read / Mark unread** and **Mark all read**.
-  - Clicking a notification marks it read and navigates directly to its modal, route, or tab (via `gcec:navigate-tab` event).
-  - **Bell Alert Animation (`globals.css`):** On new unread notification, rings smoothly for **2 seconds** with **10% zoom** (`scale(1.1)`) and turns **golden** (`amber-400`/`amber-500`), respecting `prefers-reduced-motion`.
-- **Responsive Viewport-Locked Layout & Animated Accordion Sidebar:**
-  - Desktop portals use `lg:h-dvh lg:overflow-hidden` with `lg:h-full` left sidebar and independently scrollable right pane (`lg:overflow-y-auto`) so the sidebar never lifts off the bottom edge when scrolling.
-  - Collapsible sidebar submenus across all 3 portals use smooth CSS Grid accordion transitions (`grid-rows-[0fr]` ↔ `grid-rows-[1fr]`, opacity + subtle vertical slide, `duration-300 ease-out`) and automatically **retract any other expanded menu** when opening a new one.
-  - Responsive across mobile, tablet, and desktop (`overflow-x-clip`, `dvh`-safe modals, `touch-pan-x` tables).
-- **Data Lists (`DataList.tsx`):**
-  - Standardized search-highlighted, server-paginated tables with **bounded, in-place horizontally resizable columns** (drag header edge dividers; growing borrows space from columns to the right while shrinking gives space to the adjacent column; `80px` min width on regular columns, `96px` min width on the last `Actions` column; `minmax(<min>px, <w>fr)` tracks keep header and body aligned within the viewport; double-click divider to reset).
-  - All 19 `Actions` columns across both Institute and A2A portals use portal-rendered **`DataListActionsMenu`** (`createPortal` to `document.body`, auto-flipping upward near viewport bottom, never clipped by horizontal scroll).
-- **Confirmations & Feedback:**
-  - Every remove/delete/withdraw action requires `ConfirmDeleteModal` (`ActionModal.tsx`).
-  - Non-intrusive bottom-right `SnackbarHost.tsx` notifications (~5s) for all user actions.
-- **OKLCH Dark Mode (`ThemeToggle.tsx`, `globals.css`, `GcecLogo.tsx`):**
-  - Deepened layered OKLCH surface hierarchy (`--background`, `--card`, `--surface-soft`, `--muted`, `--primary`, `--accent-gold`), frosted blur headers, elevated modal/dropdown hairline rings & shadows, styled dark native file-upload buttons (`::file-selector-button`) and disabled inputs, full alpha/shade semantic tint coverage (`blue`/`emerald`/`amber`/`red`/`purple`/`indigo`), custom dark scrollbars, and selection highlights.
+- **Auth & Security:** `auth-helpers.ts`, `custom-captcha.ts`, `demo-session.ts`, `otp.ts`, `password.ts`, `password-policy.ts`, `quick-login.ts`, `rate-limit.ts`, `session-store.ts`, `totp.ts`, `totp-challenge.ts`, `totp-user.ts`, `turnstile.ts`
+- **RBAC & Domain:** `a2a-rbac.ts`, `institute-rbac.ts`, `rbac-utils.ts`, `id-generator.ts`, `institute-sections.ts`, `master-courses.ts`, `scholarship-utils.ts`, `student-display.ts`
+- **Data, Storage & Formatting:** `cloudinary.ts`, `currency-rates.ts`, `email-templates.ts`, `file-magic.ts`, `locations.ts`, `numeric-input.ts`, `pagination.ts`, `validation.ts`, `activity-format.ts`, `snackbar.ts`
+- **React Hooks:** `use-debounced-value.ts`, `use-delayed-field-validation.ts`
+- **Scripts (`scripts/`):** `db-ssl.mjs`, `apply-rls-policies.sql`, `apply-rls-policies.mjs`, `create-first-a2a-superadmin.mjs`, `seed-demo-institutes.mjs`, `add-authenticator-tables.mjs`, `add-institute-profile-and-fees.mjs`, `add-join-requests-table.mjs`, `add-photo-columns.mjs`, `add-search-indexes.mjs`, `add-student-review-columns.mjs`
 
 ---
 
-## 8. API Route Index (43 Routes)
+## 8. Environment Variables (Names Only — Never Commit Values)
 
-- **Auth:** `/api/auth/otp/send`, `/api/auth/otp/verify`, `/api/auth/captcha`, `/api/auth/reset-password`, `/api/auth/quick-login`, `/api/auth/logout`, `/api/auth/public-config`, `/api/auth/google/start`, `/api/auth/google/callback`, `/api/auth/authenticator/setup`, `/api/auth/authenticator/verify`, `/api/auth/authenticator/status`, `/api/auth/authenticator/login-verify`, `/api/auth/authenticator/disconnect`
-- **Shared / Media / Utility:** `/api/health`, `/api/currency/rates` (6h cached FX via `open.er-api.com` + fallback), `/api/images/upload` (`POST`/`DELETE`), `/api/invitations/my` (`GET`/`PATCH`), `/api/locations/pincode`, `/api/master-courses`, `/api/institutes/validated`
-- **Shared Helpers (`src/lib/`):** `scholarship-utils.ts` (percentage/flat formatting, annual tuition, clamped concession math), `numeric-input.ts` (plain text decimal/integer sanitizers — zero `type="number"` inputs remain), `currency-rates.ts` (21 currencies + fallback FX rates + `convertCurrency`), `quick-login.ts` (fail-closed `ENVIRONMENT=test` gate for quick demo logins; `demo-*` session cookies are also rejected in `demo-session.ts` whenever quick login is disabled), `rate-limit.ts` (Postgres-backed atomic rate limiting via `auth_rate_limits`), `totp-challenge.ts` (single-use `totp_login_challenges` + `users.totp_last_used_step` replay protection).
-- **Institute & A2A Super-Admin Exclusivity:** Only the first creator of an institute receives `SUPER_ADMIN`. Built-in `superadmin@gcec.gov.in` auto-provisioning is removed — bootstrap the first A2A Super-Admin with `scripts/create-first-a2a-superadmin.mjs`. `SUPER_ADMIN` cannot be granted or edited via roles, invites, join requests, or member access APIs; it can only be atomically transferred via `PATCH /api/institute/members` or `PATCH /api/a2a/staff` (`action: "TRANSFER_SUPER_ADMIN"`). Enforced in Postgres by `institute_members_single_super_admin_idx` and `a2a_staff_members_single_super_admin_idx`.
-- **Security Hardening Summary:**
-  - **Auth & Bot Protection:** Postgres-backed atomic rate limits across all auth endpoints (plus per-`(portal, purpose, email)` rate limiting on `POST /api/auth/otp/verify`, `POST /api/auth/captcha`, and `GET /api/locations/pincode`); `SendOtpSchema` bounds `name` (`<= 120`), `department` (`<= 80`), and `organizationLabel` (`<= 120`); `getClientIp()` trusts only `x-vercel-forwarded-for` on Vercel (or `TRUSTED_PROXY_HEADER` / rightmost `x-forwarded-for` hop otherwise); login password failure throttling pairs a hard `(IP, account)` limit with a soft per-account progressive delay; `otp/send` uses dummy async `scrypt` hashing, fixed non-privileged role defaults, unified `401` on `LOGIN`, generic `200` on `RESET_PASSWORD`, and non-enumerating `isResend=true`; `isResend` requires a non-expired unused OTP row and a browser-bound HMAC `gcec_otp_resend` cookie; `otp.ts` enforces universal cooldowns, persistent 30-min send caps, atomic SQL attempt reservation, and 8s Brevo timeouts; **Cloudflare Turnstile (VULN-21/VULN-22):** `turnstile.ts` fails closed against `siteverify` whenever `TURNSTILE_SECRET_KEY`/`TURNSTILE_SECRET` is set (token `<= 2048`, `success === true`, exact `action`, `TURNSTILE_HOSTNAMES` allowlist with `localhost`/`127.0.0.1` stripped in production — never falls back to local PoW); `TurnstileWidget.tsx` renders Turnstile with explicit `window.turnstile.reset(widgetId)` lifecycle resets and falls back to difficulty-4 PoW (`1_000_000` loop cap, Postgres `captcha_used_nonces`) only when no Turnstile secret is set; global CSP in `next.config.ts` allows `https://challenges.cloudflare.com` in `script-src`, `connect-src`, and `frame-src`.
-  - **MFA & Sessions (SEC-08):** Real sessions are stored in Postgres (`sessions`) and revoked on logout, password reset, and staff removal; `src/lib/password.ts` uses async `crypto.scrypt`; TOTP login challenges are single-use (`jti`), max 5 atomic attempts, with 30s step replay protection; replacing an existing authenticator in `POST /api/auth/authenticator/verify` requires the current 6-digit TOTP code (replay-protected) or account password, sends a Brevo security alert email (`buildMfaChangeEmailContent` / `sendBrevoSecurityAlertEmail`), and revokes all other sessions via `revokeOtherUserSessions()`; disconnecting MFA also emails + revokes other sessions and is blocked (`403`) for `A2A` administrators; `resolveA2AContext()` fails closed until TOTP is enrolled, and `A2ASubpageShell`/`A2ASidebarShell` render `A2AMfaGate`.
-  - **RBAC, Transactions & Integrity (SEC-07, SEC-10):** `a2a-rbac.ts` resolves Super Admin strictly from DB via read-only, React-`cache()`-memoized `resolveA2AContext(email)` (unused `sessionRole`/`sessionName` removed, `ensureA2ASeedData()` memoized once per process and invoked lazily in `/api/a2a/workspace`), and `recordA2AActivity`/`recordInstituteActivity` log audit failures instead of swallowing them; `GET /api/a2a/{roles,departments}` enforce `resolveA2AContext()`; `a2a/students` enforces `regionOrCountryScope`; `DELETE /api/a2a/institutes` (**SEC-07**) checks `student_referrals` & `student_submissions` and deletes courses + institute atomically in `db.transaction()`; `student/profile` (`POST` & `ACCEPT_OFFER`) and `institute/onboarding` (`POST`) use `db.transaction()` + `23505` → `409` backed by unique/partial-unique indexes (**SEC-10**); multi-step writes in `institute/join-requests`, `a2a/roles`, and `a2a/students` run inside `db.transaction()` with status guards; editing certifications/extracurriculars on a validated student resets `isValidated = false` and `validatedAt = null`; internal DB/env errors are sanitized.
-  - **Uploads & Document Proxy (SEC-05, SEC-06):** Uploads validate binary magic bytes (`file-magic.ts`), Cloudinary URL allowlists, and rate limits; `POST`/`DELETE /api/images/upload` require institute page-edit permission (`SUPER_ADMIN`, `VC_REGISTRAR`, or unscoped `departments.manage`) for `institute_banner`/`institute_section_image` (pre-onboarding allows only `institute_banner`); `institute/profile` and `institute/onboarding` resubmissions (**SEC-05**) scope stale Cloudinary deletions to caller folder prefixes; student files & photos (**SEC-06**) upload with Cloudinary `type: "authenticated"` and randomized `student_photo-<hex>` names, served strictly via `/api/a2a/document` (supporting student self-access, referred-institute ownership check, and A2A per-section `students.view`/`institutes.view` + `regionOrCountryScope` + DB record URL check) with no raw unauthenticated fallback; existing 23 public `gcec/student/` assets are migrated to `authenticated` delivery.
-  - **Database TLS, RLS & Dependencies (SEC-18, VULN-15, VULN-24..28):** `src/db/index.ts` and all `scripts/add-*.mjs` migration scripts (`scripts/db-ssl.mjs`) verify TLS (`rejectUnauthorized: true`) for every non-local Postgres URL; demo institute seeding is removed from `GET /api/a2a/institutes` into dev-only `scripts/seed-demo-institutes.mjs`; RLS is enabled and forced on all 37 `public` tables (`scripts/apply-rls-policies.sql`) with `0` `anon`/`authenticated`/`PUBLIC` grants and `withRlsContext` (`src/db/rls.ts`) wired via `AsyncLocalStorage` `db` proxy (`src/db/rls-storage.ts`, per-level `childMutex` serializing concurrent nested context switches — **VULN-26**) into all 6 auth libs, both RBAC libs (`a2a-rbac`, `institute-rbac`), and all DB-backed API routes (10 auth + 28 portal/shared routes); `gcec_institute_members_insert` checks `institutes.owner_email` (**VULN-24**), and `gcec_institute_invitations_update` restricts invitees to `status = 'PENDING'` with `trg_guard_institute_invitation_update` protecting privilege/scope columns (**VULN-25**); `otp/verify` passes trusted `clientIp` to Turnstile (**VULN-27**); `next.config.ts` sets `Permissions-Policy`, strict `default-src 'none'` CSP on `/api/a2a/document`, and `Cache-Control: private, no-store, max-age=0` on `/api/:path*` (**VULN-28**); `package.json` pins `overrides.esbuild: "^0.25.0"` (**VULN-15** — `npm audit` reports `0` vulnerabilities).
-- **Maintenance Scripts (`scripts/`):** `db-ssl.mjs` (shared verified TLS helper), `apply-rls-policies.{sql,mjs}` (37-table forced RLS migration), `create-first-a2a-superadmin.mjs` (one-time A2A Super-Admin bootstrap), `seed-demo-institutes.mjs` (dev-only demo seed), `add-*.mjs` (verified-TLS schema scripts).
-- **Student:** `/api/student/profile`, `/api/student/upload`, `/api/student/discover`, `/api/student/institutes`, `/api/student/institutes/[id]`
-- **Institute:** `/api/institute/onboarding`, `/api/institute/profile`, `/api/institute/upload`, `/api/institute/departments`, `/api/institute/courses`, `/api/institute/course-subjects`, `/api/institute/members`, `/api/institute/invitations`, `/api/institute/join-requests`, `/api/institute/roles`, `/api/institute/referred-students`, `/api/institute/activities`
-- **A2A Admin:** `/api/a2a/workspace`, `/api/a2a/students`, `/api/a2a/institutes`, `/api/a2a/scholarships`, `/api/a2a/staff`, `/api/a2a/roles`, `/api/a2a/departments`, `/api/a2a/activities`, `/api/a2a/document`
-
----
-
-## 9. Environment Variables (Names Only — Never Commit Values)
-
-- **Runtime Environment:** `ENVIRONMENT` (`"test"` enables quick demo logins; `"prod"` or unset disables `/api/auth/quick-login` with `403` and hides quick-login UI via `/api/auth/public-config`), `TRUSTED_PROXY_HEADER` (optional proxy header name outside Vercel)
-- **Database:** `DATABASE_URL` (runtime `gcec_app` connection once enabled), `DATABASE_ADMIN_URL` (optional local/CI-only `postgres` connection for DDL migrations & RLS scripts — never set in Vercel runtime), `DATABASE_CA_CERT` (PEM, base64 PEM, or bare DER base64 for verified Postgres TLS)
-- **Auth & Crypto (fail-closed — no hardcoded fallbacks):** `AUTH_SECRET`, `TOTP_ENCRYPTION_KEY`
-- **Transactional Email (Brevo):** `BREVO_KEY` / `BREVO_API_KEY`, `EMAIL_FROM`
+- **Runtime:** `ENVIRONMENT` (`"test"` enables quick demo logins; `"prod"` or unset disables), `TRUSTED_PROXY_HEADER`
+- **Database:** `DATABASE_URL` (runtime `gcec_app`), `DATABASE_ADMIN_URL` (local/CI DDL only), `DATABASE_CA_CERT`
+- **Auth & Crypto:** `AUTH_SECRET`, `TOTP_ENCRYPTION_KEY`
+- **Email (Brevo):** `BREVO_KEY` / `BREVO_API_KEY`, `EMAIL_FROM`
 - **Google OAuth:** `GOOGLE_OAuth_KEY` / `GOOGLE_CLIENT_ID`, `GOOGLE_Oauth_SECRET` / `GOOGLE_CLIENT_SECRET`
 - **Cloudinary:** `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME`, `API_KEY`/`CLOUDINARY_API_KEY`, `API_SECRET`/`CLOUDINARY_API_SECRET`)
-- **Cloudflare Turnstile (active, fail-closed when secret is set; difficulty-4 PoW fallback when unset):** `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` / `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES` (`gcec-gamma.vercel.app` in prod, `gcec-git-preview-info-neo.vercel.app` in preview, `localhost,127.0.0.1` in local `.env`)
+- **Cloudflare Turnstile:** `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` / `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES`
 
 ---
 
-## 10. Development & Git Conventions
+## 9. Testing, Audits & Git Conventions
 
-1. **Always verify before pushing:** `npm run lint && npm run build` must exit `0` with zero warnings and zero TypeScript errors.
-2. **Never run `git add -A`:** Unrelated local files exist (`.gitignore`, `eslint.config.mjs`, `tsconfig.json`, `performance-testing/`, `security-audit/`). Always stage only the specific files changed for the task.
-3. **Never call `setState` synchronously inside `useEffect`:** ESLint `react-hooks/set-state-in-effect` is active — use lazy `useState(() => ...)` initializers, `useMemo`, or async callbacks.
-4. **Update `context.md`** after architectural, schema, API, or major feature changes so context stays accurate across sessions.
-5. **Active branch:** Push updates to the `preview` branch only (do not push directly to `main`).
+- **Performance Suite (`performance-testing/`):** Grafana k6 framework (9 scenarios, smoke/load/stress/spike configs, `API_INVENTORY.md`, `FINDINGS_REPORT.md`, synthetic cleanup script). Note: live Supabase currently had `0` `gin_trgm_ops` trigram indexes in the last catalog check — re-run `scripts/add-search-indexes.mjs` after migrations to restore indexed `ILIKE` search.
+- **Security Suite (`security-audit/`):** Reports (`executive-summary.md`, `vulnerability-report.md`, domain reports), `remediation/pre-production-checklist.md`, and 48 automated tests (`node --test security-audit/test-cases/*/*.test.ts`).
+- **Verification before push:** `npm run lint && npm run build` must exit `0`.
+- **Do not run `git add -A`:** Local untracked/modified audit & config files exist (`.gitignore`, `AGENTS.md`, `eslint.config.mjs`, `tsconfig.json`, `performance-testing/`, `security-audit/`). Stage only task-specific files.
+- **ESLint rule:** Avoid synchronous `setState` inside `useEffect` (`react-hooks/set-state-in-effect`).
+- **Branch workflow:** Current UI work is on `interface`; `preview` tracks staging/pre-prod; `main` deploys Production (`gcec-gamma.vercel.app`).
