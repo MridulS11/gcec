@@ -2311,6 +2311,7 @@ export function InstituteWorkspace() {
                                             />
                                             {subDeptRows.length > 1 && (
                                               <button
+                                                aria-label={`Remove sub-department ${idx + 1}`}
                                                 type="button"
                                                 onClick={() =>
                                                   setPendingConfirm({

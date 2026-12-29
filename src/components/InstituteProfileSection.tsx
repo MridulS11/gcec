@@ -543,6 +543,7 @@ export function InstituteProfileSection({
                       {canEdit && (
                         <div className="flex shrink-0 items-center gap-1.5">
                           <button
+                            aria-label={`Move section ${idx + 1} up`}
                             type="button"
                             disabled={idx === 0}
                             onClick={() => handleMoveSection(idx, -1)}
@@ -551,6 +552,7 @@ export function InstituteProfileSection({
                             ↑
                           </button>
                           <button
+                            aria-label={`Move section ${idx + 1} down`}
                             type="button"
                             disabled={idx === sections.length - 1}
                             onClick={() => handleMoveSection(idx, 1)}

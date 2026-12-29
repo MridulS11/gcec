@@ -399,6 +399,7 @@ export function ImageEditorModal({
             </p>
           </div>
           <button
+            aria-label="Close"
             type="button"
             disabled={busy}
             onClick={onCancel}
@@ -484,6 +485,7 @@ export function ImageEditorModal({
               Zoom
             </span>
             <button
+              aria-label="Zoom out"
               type="button"
               disabled={busy || zoom <= 1}
               onClick={() => applyZoom(zoom - 0.1)}
@@ -502,6 +504,7 @@ export function ImageEditorModal({
               className="flex-1 accent-brand dark:accent-blue-500"
             />
             <button
+              aria-label="Zoom in"
               type="button"
               disabled={busy || zoom >= 3}
               onClick={() => applyZoom(zoom + 0.1)}
