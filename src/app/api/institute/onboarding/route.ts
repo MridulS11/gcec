@@ -41,6 +41,10 @@ import {
   overlapsAccessibleDepartments,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
+import {
+  checkWriteBurstGuard,
+  claimIdempotencyKey,
+} from "@/lib/request-guards";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -566,6 +570,26 @@ export async function POST(req: NextRequest) {
     const session = await getServerSession();
     if (!session || session.portal !== "INSTITUTE") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const burst = await checkWriteBurstGuard({
+      key: `inst-onboarding-post:${session.userId}`,
+      maxInWindow: 5,
+      windowSec: 10,
+    });
+    if (!burst.allowed) {
+      return NextResponse.json(
+        { error: "Too many concurrent submissions. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(burst.retryAfterSec) } },
+      );
+    }
+
+    const idem = await claimIdempotencyKey(
+      `inst-onboarding-post:${session.userId}`,
+      req.headers.get("idempotency-key"),
+    );
+    if (!idem.ok) {
+      return NextResponse.json({ error: idem.error }, { status: 409 });
     }
 
     return await withSessionRls(session, async () => {

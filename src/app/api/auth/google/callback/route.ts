@@ -204,6 +204,13 @@ export async function GET(req: NextRequest) {
     dbUserId: dbUser.id,
     portal: "STUDENT",
     role: "APPLICANT",
+    ipAddress:
+      req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
+      null,
+    userAgent: req.headers.get("user-agent"),
+    email,
+    name: dbUser.fullName,
   });
   const sessionToken = signSessionToken({
     userId: `user-${dbUser.id}`,

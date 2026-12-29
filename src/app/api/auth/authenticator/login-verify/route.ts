@@ -234,6 +234,10 @@ export async function POST(req: NextRequest) {
     dbUserId: dbUser.id,
     portal: payload.portal,
     role: payload.role,
+    ipAddress: clientIp,
+    userAgent: req.headers.get("user-agent"),
+    email: payload.email,
+    name: dbUser.fullName,
   });
   const sessionToken = signSessionToken({
     userId: `user-${dbUser.id}`,

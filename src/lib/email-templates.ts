@@ -383,3 +383,86 @@ export function buildMfaChangeEmailContent(params: {
 
   return { subject, htmlContent, textContent };
 }
+
+export function buildLoginAlertEmailContent(params: {
+  portal?: EmailPortalType;
+  recipientName?: string;
+  recipientEmail: string;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}): BuiltEmailContent {
+  const portalLabel = getPortalLabel(params.portal);
+  const greeting = resolveGreeting(params.recipientName, params.recipientEmail);
+  const occurredAt = formatUtcTimestamp(new Date());
+  const ip = params.ipAddress?.trim() || "Unknown IP";
+  const ua = params.userAgent?.trim() || "Unknown device";
+  const subject = `[GCEC A2A Portal] New Sign-In Detected (${portalLabel})`;
+
+  const htmlContent = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f1f5f9;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0;">
+          <tr>
+            <td style="background-color:#0B1F3A;padding:24px 32px;border-bottom:3px solid #d97706;">
+              <p style="margin:0;font-size:18px;font-weight:700;letter-spacing:0.06em;color:#ffffff;">GCEC</p>
+              <p style="margin:4px 0 0;font-size:11px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#fcd34d;">SECURITY ALERT · ${escapeHtml(portalLabel)}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px;">
+              <h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#0B1F3A;">New sign-in from an unrecognized device</h1>
+              <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#334155;">${escapeHtml(greeting)}</p>
+              <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">We noticed a sign-in to your GCEC A2A Scholarship Portal account (${escapeHtml(portalLabel)}) from a new IP address or device.</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:20px;">
+                <tr>
+                  <td style="font-size:12px;color:#64748b;padding:3px 0;">Account Email</td>
+                  <td style="font-size:12px;font-weight:600;color:#0f172a;text-align:right;padding:3px 0;">${escapeHtml(params.recipientEmail)}</td>
+                </tr>
+                <tr>
+                  <td style="font-size:12px;color:#64748b;padding:3px 0;">IP Address</td>
+                  <td style="font-size:12px;font-weight:600;color:#0f172a;text-align:right;padding:3px 0;">${escapeHtml(ip)}</td>
+                </tr>
+                <tr>
+                  <td style="font-size:12px;color:#64748b;padding:3px 0;">Device / Browser</td>
+                  <td style="font-size:12px;font-weight:600;color:#0f172a;text-align:right;padding:3px 0;">${escapeHtml(ua.slice(0, 120))}</td>
+                </tr>
+                <tr>
+                  <td style="font-size:12px;color:#64748b;padding:3px 0;">Time</td>
+                  <td style="font-size:12px;font-weight:600;color:#0f172a;text-align:right;padding:3px 0;">${escapeHtml(occurredAt)}</td>
+                </tr>
+              </table>
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#475569;">If this was you, no action is needed. If not, open <strong>Profile → Active Sessions</strong> to sign out unrecognized devices and reset your password immediately.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const textContent = [
+    "New sign-in from an unrecognized device",
+    "",
+    greeting,
+    "",
+    `We noticed a sign-in to your GCEC A2A Scholarship Portal account (${portalLabel}) from a new IP address or device.`,
+    "",
+    `- Account Email: ${params.recipientEmail}`,
+    `- IP Address: ${ip}`,
+    `- Device / Browser: ${ua.slice(0, 120)}`,
+    `- Time: ${occurredAt}`,
+    "",
+    "If this was not you, revoke unrecognized sessions from Profile -> Active Sessions and reset your password immediately.",
+  ].join("\n");
+
+  return { subject, htmlContent, textContent };
+}

@@ -157,6 +157,8 @@ DECLARE
     'otp_tokens',
     'totp_setup_challenges',
     'totp_login_challenges',
+    'password_reset_challenges',
+    'idempotency_keys',
     'auth_rate_limits',
     'captcha_used_nonces',
     -- Group B: Catalog & Scholarships (4)
@@ -231,6 +233,8 @@ DECLARE
     'otp_tokens',
     'totp_setup_challenges',
     'totp_login_challenges',
+    'password_reset_challenges',
+    'idempotency_keys',
     'auth_rate_limits',
     'captcha_used_nonces'
   ];

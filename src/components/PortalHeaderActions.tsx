@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ThemeToggle } from "./ThemeToggle";
 import { InviteNotifications } from "./InviteNotifications";
 import { AuthenticatorOnboardingModal } from "./AuthenticatorOnboardingModal";
+import { ActiveSessionsModal } from "./ActiveSessionsModal";
 import { RevealableInput } from "./RevealableInput";
 import { ProfileDetailsSection } from "./PortalProfileInfo";
 import { showSnackbar } from "@/lib/snackbar";
@@ -43,6 +44,7 @@ export function PortalHeaderActions({
     "loading" | "connected" | "disconnected"
   >("loading");
   const [onboardModalOpen, setOnboardModalOpen] = useState(false);
+  const [sessionsModalOpen, setSessionsModalOpen] = useState(false);
   const [disconnectModalOpen, setDisconnectModalOpen] = useState(false);
   const [disconnectCode, setDisconnectCode] = useState("");
   const [disconnectError, setDisconnectError] = useState<string | null>(null);
@@ -280,8 +282,18 @@ export function PortalHeaderActions({
                 )}
               </div>
 
-              {/* Logout Button */}
-              <div className="pt-2.5">
+              {/* Logout & Sessions */}
+              <div className="space-y-1.5 pt-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setSessionsModalOpen(true);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  Active Sessions
+                </button>
                 <button
                   type="button"
                   disabled={loggingOut}
@@ -389,6 +401,11 @@ export function PortalHeaderActions({
           </div>
         </div>
       )}
+      <ActiveSessionsModal
+        open={sessionsModalOpen}
+        logoutRedirect={logoutRedirect}
+        onClose={() => setSessionsModalOpen(false)}
+      />
     </div>
   );
 }

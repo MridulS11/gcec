@@ -14,6 +14,11 @@ import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 import { deleteProcessedImageSetsByUrls } from "@/lib/cloudinary";
 import { extractSectionImageUrls } from "@/lib/institute-sections";
+import {
+  checkWriteBurstGuard,
+  claimIdempotencyKey,
+} from "@/lib/request-guards";
+import { readStepUpHeaders, verifyStepUpAuth } from "@/lib/step-up-auth";
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
@@ -294,6 +299,37 @@ const ctx = await resolveA2AContext(session.email);
   if (!ctx.isSuperAdmin && !ctx.permissions.institutes.manage) {
     return NextResponse.json(
       { error: "You do not have permission to delete institutes." },
+      { status: 403 },
+    );
+  }
+
+  const burst = await checkWriteBurstGuard({
+    key: `a2a-inst-delete:${session.userId}`,
+    maxInWindow: 4,
+    windowSec: 10,
+  });
+  if (!burst.allowed) {
+    return NextResponse.json(
+      { error: "Too many concurrent requests. Please wait a moment." },
+      { status: 429, headers: { "Retry-After": String(burst.retryAfterSec) } },
+    );
+  }
+
+  const idem = await claimIdempotencyKey(
+    `a2a-inst-delete:${session.userId}`,
+    req.headers.get("idempotency-key"),
+  );
+  if (!idem.ok) {
+    return NextResponse.json({ error: idem.error }, { status: 409 });
+  }
+
+  const stepUp = await verifyStepUpAuth({
+    session,
+    ...readStepUpHeaders(req.headers),
+  });
+  if (!stepUp.ok) {
+    return NextResponse.json(
+      { error: stepUp.error, stepUpRequired: true },
       { status: 403 },
     );
   }

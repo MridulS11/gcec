@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revokeSessionsByEmail } from "@/lib/session-store";
+import { readStepUpHeaders, verifyStepUpAuth } from "@/lib/step-up-auth";
 import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -312,6 +313,17 @@ const ctx = await resolveA2AContext(session.email);
     );
   }
 
+  const stepUp = await verifyStepUpAuth({
+    session,
+    ...readStepUpHeaders(req.headers),
+  });
+  if (!stepUp.ok) {
+    return NextResponse.json(
+      { error: stepUp.error, stepUpRequired: true },
+      { status: 403 },
+    );
+  }
+
   const memberId = Number(req.nextUrl.searchParams.get("memberId"));
   if (!Number.isInteger(memberId) || memberId <= 0) {
     return NextResponse.json(
@@ -387,10 +399,18 @@ const ctx = await resolveA2AContext(session.email);
   });
 }
 
-const TransferA2ASuperAdminSchema = z.object({
-  action: z.literal("TRANSFER_SUPER_ADMIN"),
-  targetMemberId: z.number().int().positive(),
-});
+const PatchA2AStaffSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("TRANSFER_SUPER_ADMIN"),
+    targetMemberId: z.number().int().positive(),
+    stepUpPassword: z.string().optional(),
+    stepUpTotpCode: z.string().optional(),
+  }),
+  z.object({
+    action: z.literal("REVOKE_SESSIONS"),
+    targetMemberId: z.number().int().positive(),
+  }),
+]);
 
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession();
@@ -399,25 +419,73 @@ export async function PATCH(req: NextRequest) {
   }
 
   return withSessionRls(session, async () => {
-const ctx = await resolveA2AContext(session.email);
-  if (!ctx.isSuperAdmin || ctx.accessLevel !== "SUPER_ADMIN") {
-    return NextResponse.json(
-      {
-        error:
-          "Only the current A2A Super-Admin can transfer Super-Admin privileges.",
-      },
-      { status: 403 },
-    );
-  }
+    const ctx = await resolveA2AContext(session.email);
+    if (!ctx.isAuthorized) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
-  const body = await req.json().catch(() => null);
-  const parsed = TransferA2ASuperAdminSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid transfer request." },
-      { status: 400 },
-    );
-  }
+    const body = await req.json().catch(() => null);
+    const parsed = PatchA2AStaffSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid request." },
+        { status: 400 },
+      );
+    }
+
+    // Force-logout a staff member's active sessions (#37)
+    if (parsed.data.action === "REVOKE_SESSIONS") {
+      if (!ctx.isSuperAdmin && !ctx.permissions.staff.manage) {
+        return NextResponse.json(
+          { error: "You do not have permission to revoke staff sessions." },
+          { status: 403 },
+        );
+      }
+      const [target] = await db
+        .select()
+        .from(a2aStaffMembers)
+        .where(eq(a2aStaffMembers.id, parsed.data.targetMemberId))
+        .limit(1);
+      if (!target) {
+        return NextResponse.json(
+          { error: "A2A staff member not found." },
+          { status: 404 },
+        );
+      }
+      await revokeSessionsByEmail(target.email.trim().toLowerCase(), "A2A_STAFF");
+      await recordA2AActivity({
+        actorEmail: session.email,
+        actorName: ctx.staff?.fullName ?? session.name,
+        actorStaffCode: ctx.staff?.staffCode ?? null,
+        action: "STAFF_SESSIONS_REVOKED",
+        entityType: "STAFF",
+        entityLabel: target.fullName || target.email,
+        details: `Force-logged out all active A2A sessions for ${target.email}`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (!ctx.isSuperAdmin || ctx.accessLevel !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        {
+          error:
+            "Only the current A2A Super-Admin can transfer Super-Admin privileges.",
+        },
+        { status: 403 },
+      );
+    }
+
+    const stepUp = await verifyStepUpAuth({
+      session,
+      currentPassword: parsed.data.stepUpPassword,
+      currentTotpCode: parsed.data.stepUpTotpCode,
+    });
+    if (!stepUp.ok) {
+      return NextResponse.json(
+        { error: stepUp.error, stepUpRequired: true },
+        { status: 403 },
+      );
+    }
 
   const [target] = await db
     .select()

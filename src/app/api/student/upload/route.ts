@@ -6,6 +6,7 @@ import {
 } from "@/lib/cloudinary";
 import { detectFileMimeFromMagicBytes } from "@/lib/file-magic";
 import { consumeRateLimit } from "@/lib/rate-limit";
+import { checkWriteBurstGuard } from "@/lib/request-guards";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_TYPES = new Set([
@@ -19,6 +20,18 @@ export async function POST(req: NextRequest) {
   const session = await getServerSession();
   if (!session || session.portal !== "STUDENT") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const burst = await checkWriteBurstGuard({
+    key: `student-upload:${session.userId}`,
+    maxInWindow: 5,
+    windowSec: 10,
+  });
+  if (!burst.allowed) {
+    return NextResponse.json(
+      { error: "Too many concurrent uploads. Please wait a moment." },
+      { status: 429, headers: { "Retry-After": String(burst.retryAfterSec) } },
+    );
   }
 
   const uploadLimit = await consumeRateLimit({

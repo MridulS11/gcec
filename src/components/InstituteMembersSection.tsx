@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { showSnackbar } from "@/lib/snackbar";
+import { maskPhone } from "@/lib/data-masking";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { ActionModal, ConfirmDeleteModal } from "./ActionModal";
@@ -1008,7 +1009,9 @@ export function InstituteMembersSection({
                       </div>
                       <DataListCell
                         primary={m.designation}
-                        secondary={m.phone || m.address || "Institute Member"}
+                        secondary={
+                          m.phone ? maskPhone(m.phone) : m.address || "Institute Member"
+                        }
                       />
                       <DataListCell
                         primary={roleTag}

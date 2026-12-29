@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revokeSessionsByEmail } from "@/lib/session-store";
+import { readStepUpHeaders, verifyStepUpAuth } from "@/lib/step-up-auth";
 import {
   and,
   count,
@@ -219,6 +220,17 @@ const authorized =
     );
   }
 
+  const stepUp = await verifyStepUpAuth({
+    session,
+    ...readStepUpHeaders(req.headers),
+  });
+  if (!stepUp.ok) {
+    return NextResponse.json(
+      { error: stepUp.error, stepUpRequired: true },
+      { status: 403 },
+    );
+  }
+
   const queryMemberId = Number(req.nextUrl.searchParams.get("memberId"));
   let memberId =
     Number.isInteger(queryMemberId) && queryMemberId > 0 ? queryMemberId : 0;
@@ -343,6 +355,8 @@ const authorized =
 const TransferSuperAdminSchema = z.object({
   action: z.literal("TRANSFER_SUPER_ADMIN"),
   targetMemberId: z.number().int().positive(),
+  stepUpPassword: z.string().optional(),
+  stepUpTotpCode: z.string().optional(),
 });
 
 export async function PATCH(req: NextRequest) {
@@ -376,6 +390,18 @@ if (!ctx.isSuperAdmin || ctx.accessLevel !== "SUPER_ADMIN") {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Invalid transfer request." },
       { status: 400 },
+    );
+  }
+
+  const stepUp = await verifyStepUpAuth({
+    session,
+    currentPassword: parsed.data.stepUpPassword,
+    currentTotpCode: parsed.data.stepUpTotpCode,
+  });
+  if (!stepUp.ok) {
+    return NextResponse.json(
+      { error: stepUp.error, stepUpRequired: true },
+      { status: 403 },
     );
   }
 

@@ -9,7 +9,7 @@ import {
 } from "@/lib/auth-helpers";
 import { requestOtp } from "@/lib/otp";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { validatePasswordStrength } from "@/lib/password-policy";
+import { validatePasswordOnServer } from "@/lib/password-breach";
 import {
   OTP_RESEND_COOKIE_NAME,
   authCookieOptions,
@@ -260,7 +260,7 @@ export async function POST(req: NextRequest) {
       );
     }
     if (!isResend) {
-      const strength = validatePasswordStrength(password ?? "");
+      const strength = await validatePasswordOnServer(password ?? "", email);
       if (!strength.valid) {
         return NextResponse.json(
           { error: strength.error || "Password does not meet complexity requirements." },

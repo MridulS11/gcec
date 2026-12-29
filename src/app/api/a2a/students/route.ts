@@ -23,6 +23,10 @@ import {
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
+import {
+  checkWriteBurstGuard,
+  claimIdempotencyKey,
+} from "@/lib/request-guards";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 export async function GET(req: NextRequest) {
@@ -435,6 +439,26 @@ const ctx = await resolveA2AContext(session.email);
       { error: "You do not have permission to manage students." },
       { status: 403 },
     );
+  }
+
+  const burst = await checkWriteBurstGuard({
+    key: `a2a-students-patch:${session.userId}`,
+    maxInWindow: 8,
+    windowSec: 10,
+  });
+  if (!burst.allowed) {
+    return NextResponse.json(
+      { error: "Too many concurrent requests. Please wait a moment." },
+      { status: 429, headers: { "Retry-After": String(burst.retryAfterSec) } },
+    );
+  }
+
+  const idem = await claimIdempotencyKey(
+    `a2a-students:${session.userId}`,
+    req.headers.get("idempotency-key"),
+  );
+  if (!idem.ok) {
+    return NextResponse.json({ error: idem.error }, { status: 409 });
   }
 
   const body = await req.json().catch(() => null);

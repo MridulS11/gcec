@@ -11,6 +11,7 @@ import {
   instituteRoles,
 } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
+import { readStepUpHeaders, verifyStepUpAuth } from "@/lib/step-up-auth";
 import {
   canAccessDepartment,
   extractDepartmentIds,
@@ -319,6 +320,26 @@ if (!canManageRoles(ctx)) {
           parsed.error.issues[0]?.message || "Invalid role update payload",
       },
       { status: 400 },
+    );
+  }
+
+  const rawBody = (body ?? {}) as Record<string, unknown>;
+  const headerStepUp = readStepUpHeaders(req.headers);
+  const stepUp = await verifyStepUpAuth({
+    session,
+    currentPassword:
+      (typeof rawBody.stepUpPassword === "string"
+        ? rawBody.stepUpPassword
+        : null) ?? headerStepUp.currentPassword,
+    currentTotpCode:
+      (typeof rawBody.stepUpTotpCode === "string"
+        ? rawBody.stepUpTotpCode
+        : null) ?? headerStepUp.currentTotpCode,
+  });
+  if (!stepUp.ok) {
+    return NextResponse.json(
+      { error: stepUp.error, stepUpRequired: true },
+      { status: 403 },
     );
   }
 
