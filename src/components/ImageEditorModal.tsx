@@ -491,7 +491,7 @@ export function ImageEditorModal({
             >
               −
             </button>
-            <input
+            <input aria-label="Zoom"
               type="range"
               min="1"
               max="3"
@@ -548,7 +548,7 @@ export function ImageEditorModal({
         </div>
 
         {editorError && (
-          <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
+          <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
             {editorError}
           </p>
         )}

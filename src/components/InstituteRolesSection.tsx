@@ -649,7 +649,7 @@ export function InstituteRolesSection({
                                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                   Role Name
                                 </label>
-                                <input
+                                <input aria-label="Role Name"
                                   type="text"
                                   required
                                   value={editRoleName}
@@ -663,7 +663,7 @@ export function InstituteRolesSection({
                                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                   Description
                                 </label>
-                                <input
+                                <input aria-label="Description"
                                   type="text"
                                   value={editRoleDesc}
                                   onChange={(e) =>
@@ -822,7 +822,7 @@ export function InstituteRolesSection({
                               <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                 Assigned Role
                               </label>
-                              <select
+                              <select aria-label="Assigned Role"
                                 value={assignRoleId}
                                 onChange={(e) =>
                                   handleSelectAssignRole(Number(e.target.value))
@@ -962,10 +962,10 @@ export function InstituteRolesSection({
         <form onSubmit={handleCreateRole} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-instituterolessection-965" className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Role Name
               </label>
-              <input
+              <input id="field-instituterolessection-965"
                 type="text"
                 required
                 value={newName}
@@ -975,10 +975,10 @@ export function InstituteRolesSection({
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-instituterolessection-978" className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Description (Optional)
               </label>
-              <input
+              <input id="field-instituterolessection-978"
                 type="text"
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}

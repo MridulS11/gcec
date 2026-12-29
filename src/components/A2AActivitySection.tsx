@@ -221,10 +221,10 @@ export function A2AActivitySection({
       <div className="mb-5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/40">
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-500">
+            <label htmlFor="field-aaactivitysection-224" className="mb-1 block text-xs font-bold text-slate-500">
               Search Activity
             </label>
-            <input
+            <input id="field-aaactivitysection-224"
               type="search"
               value={searchQuery}
               onChange={(e) => {
@@ -237,10 +237,10 @@ export function A2AActivitySection({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-500">
+            <label htmlFor="field-aaactivitysection-240" className="mb-1 block text-xs font-bold text-slate-500">
               User
             </label>
-            <select
+            <select id="field-aaactivitysection-240"
               value={userFilter}
               onChange={(e) => {
                 setUserFilter(e.target.value);
@@ -258,10 +258,10 @@ export function A2AActivitySection({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-500">
+            <label htmlFor="field-aaactivitysection-261" className="mb-1 block text-xs font-bold text-slate-500">
               Department
             </label>
-            <select
+            <select id="field-aaactivitysection-261"
               value={deptFilter}
               onChange={(e) => {
                 setDeptFilter(e.target.value);
@@ -282,10 +282,10 @@ export function A2AActivitySection({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-500">
+            <label htmlFor="field-aaactivitysection-285" className="mb-1 block text-xs font-bold text-slate-500">
               Category
             </label>
-            <select
+            <select id="field-aaactivitysection-285"
               value={categoryFilter}
               onChange={(e) => {
                 setCategoryFilter(e.target.value);

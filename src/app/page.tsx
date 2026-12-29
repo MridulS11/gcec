@@ -73,7 +73,7 @@ export default function Home() {
     <div id="top" className="min-h-screen flex flex-col bg-white text-slate-900">
       <SiteHeader />
 
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1">
         {/* 1. Opening */}
         <section className="relative overflow-hidden bg-brand text-white">
           <svg aria-hidden="true" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" className="pointer-events-none absolute inset-0 h-full w-full text-white/10">
@@ -343,7 +343,7 @@ export default function Home() {
           <div className="grid gap-8 md:grid-cols-12">
             <div className="md:col-span-5">
               <GcecLogo variant="dark" />
-              <p className="mt-4 max-w-sm text-xs leading-relaxed text-slate-400">
+              <p className="mt-4 max-w-sm text-xs leading-relaxed text-white/70">
                 Global Cultural Exchange Council (GCEC), functioning under the
                 Ministry of External Affairs, manages end-to-end foreign-student
                 scholarships from initial Mission screening to alumni engagement.
@@ -355,7 +355,7 @@ export default function Home() {
                 <h3 className="text-xs font-bold text-amber-400">
                   Scholarships
                 </h3>
-                <ul className="mt-3 space-y-2 text-xs text-slate-400">
+                <ul className="mt-3 space-y-2 text-xs text-white/70">
                   <li>
                     <a href="#scholarships" className="hover:text-white">
                       Active Schemes
@@ -378,7 +378,7 @@ export default function Home() {
                 <h3 className="text-xs font-bold text-amber-400">
                   Partners
                 </h3>
-                <ul className="mt-3 space-y-2 text-xs text-slate-400">
+                <ul className="mt-3 space-y-2 text-xs text-white/70">
                   <li>
                     <a
                       href="#scholarship-providers"
@@ -404,7 +404,7 @@ export default function Home() {
                 <h3 className="text-xs font-bold text-amber-400">
                   Grievances &amp; Access
                 </h3>
-                <ul className="mt-3 space-y-2 text-xs text-slate-400">
+                <ul className="mt-3 space-y-2 text-xs text-white/70">
                   <li>
                     <a href="#grievances-student" className="hover:text-white">
                       Student Redressal
@@ -423,12 +423,17 @@ export default function Home() {
                       A2A Official Login
                     </Link>
                   </li>
+                  <li>
+                    <Link href="/sitemap" className="hover:text-white">
+                      Sitemap
+                    </Link>
+                  </li>
                 </ul>
               </div>
             </div>
           </div>
 
-          <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
+          <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-slate-800/80 pt-6 text-xs text-white/70 sm:flex-row sm:items-center">
             <p>
               © 2026 Global Cultural Exchange Council (GCEC). All rights
               reserved.

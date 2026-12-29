@@ -13,8 +13,8 @@
   --color-slate-100: oklch(95.6% 0.003 165);
   --color-slate-200: oklch(91.6% 0.004 165);
   --color-slate-300: oklch(85.6% 0.007 165);
-  --color-slate-400: oklch(60% 0.011 165);
-  --color-slate-500: oklch(52% 0.011 165);
+  --color-slate-400: oklch(53% 0.011 165);
+  --color-slate-500: oklch(47% 0.011 165);
   --color-slate-600: oklch(44% 0.012 165);
   --color-slate-700: oklch(36% 0.013 165);
   --color-slate-800: oklch(28% 0.013 165);
@@ -602,8 +602,8 @@ html.dark .hover\:bg-indigo-100:hover {
   table { font-variant-numeric: tabular-nums; }
   input, select, textarea { caret-color: var(--color-blue-600); }
 
-  :where(button, a, summary, [role="button"], input, select, textarea):focus-visible {
-    outline: 2px solid var(--color-blue-500);
+  :is(button, a, summary, [role="button"], input, select, textarea):focus-visible {
+    outline: 2px solid var(--color-blue-500) !important;
     outline-offset: 2px;
   }
 
@@ -681,9 +681,9 @@ details[open]::details-content { block-size: auto; }
 html.dark .ui-overlay > * { border-top-color: var(--primary); }
 
 /* Laptops: scale the whole interface with the window so large-screen proportions hold.
-   14px at 1024px wide, up to the normal 16px from about 1440px. */
+   87.5% at 1024px wide, up to the reader's normal size from about 1440px. */
 @media (min-width: 1024px) {
-  html { font-size: clamp(14px, calc(0.5675rem + 0.48vw), 16px); }
+  html { font-size: clamp(87.5%, calc(0.5675rem + 0.48vw), 100%); } /* percentages keep the reader's own text size */
 }
 
 @layer components {
@@ -711,8 +711,8 @@ html.dark .ui-overlay > * { border-top-color: var(--primary); }
   .ui-tabs:not(.grid) > button { flex: none; white-space: nowrap; }
 
   /* Wide lists scroll sideways; the name column stays in view. */
-  html.dark .ui-row > :first-child { background: var(--background); }
-  .ui-row > :first-child { position: sticky; left: 0; z-index: 2; background: var(--color-slate-50); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+  html.dark .ui-row > [role="columnheader"]:first-child, html.dark .ui-row > [role="cell"]:first-child > * { background: var(--background); }
+  .ui-row > :first-child:not([role]), .ui-row > [role="columnheader"]:first-child, .ui-row > [role="cell"]:first-child > * { position: sticky; left: 0; z-index: 2; background: var(--color-slate-50); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
 }
 
 @media (max-width: 1023px) {
@@ -802,3 +802,11 @@ html.dark .ui-moon { opacity: 0; transform: translateY(14px) rotate(120deg) scal
 .ui-moon, .ui-sun { transition-property: transform, opacity, rotate !important; }
 /* Let the icon move while the page-wide reveal runs. */
 .theme-switching .ui-theme-icons > svg { view-transition-name: none; transition: transform 0.6s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.3s ease !important; }
+
+/* Skip link: off screen until a keyboard reaches it. */
+.ui-skip { position: fixed; top: 0.5rem; left: 0.5rem; z-index: 200; transform: translateY(-200%); background: var(--color-brand); color: white; padding: 0.625rem 1rem; font-weight: 600; }
+.ui-skip:focus { transform: none; }
+html.dark .ui-motion-toggle { color: var(--foreground); }
+
+/* The reader has paused looping decoration. */
+.ui-paused :is(.ui-slide, .ui-globe ellipse, .ui-seal-ring, .ui-flight-plane, .ui-flight-trail, [class*="auth-anim-"]) { animation-play-state: paused !important; }

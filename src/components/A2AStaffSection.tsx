@@ -346,7 +346,7 @@ function A2APermissionMatrixEditor({
                   />
                   <span>
                     {d.name}{" "}
-                    <span className="font-mono text-[11px] text-slate-400">
+                    <span className="font-mono text-xs text-slate-400">
                       ({d.code})
                     </span>
                   </span>
@@ -1253,10 +1253,10 @@ export function A2AStaffSection({
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="grid gap-2.5 md:grid-cols-4">
                   <div className="md:col-span-2">
-                    <label className="mb-1 block text-[11px] font-bold text-slate-500">
+                    <label htmlFor="field-aastaffsection-1256" className="mb-1 block text-xs font-bold text-slate-500">
                       Search A2A Staff
                     </label>
-                    <input
+                    <input id="field-aastaffsection-1256"
                       type="search"
                       value={staffSearch}
                       onChange={(e) => {
@@ -1268,10 +1268,10 @@ export function A2AStaffSection({
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold text-slate-500">
+                    <label htmlFor="field-aastaffsection-1271" className="mb-1 block text-xs font-bold text-slate-500">
                       Department
                     </label>
-                    <select
+                    <select id="field-aastaffsection-1271"
                       value={deptFilter}
                       onChange={(e) => {
                         setDeptFilter(e.target.value);
@@ -1289,10 +1289,10 @@ export function A2AStaffSection({
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold text-slate-500">
+                    <label htmlFor="field-aastaffsection-1292" className="mb-1 block text-xs font-bold text-slate-500">
                       Role
                     </label>
-                    <select
+                    <select id="field-aastaffsection-1292"
                       value={roleFilter}
                       onChange={(e) => {
                         setRoleFilter(e.target.value);
@@ -1358,7 +1358,7 @@ export function A2AStaffSection({
                                     <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                       Role
                                     </label>
-                                    <select
+                                    <select aria-label="Role"
                                       value={staffRoleId}
                                       onChange={(e) => {
                                         const nextId = Number(e.target.value);
@@ -1606,7 +1606,7 @@ export function A2AStaffSection({
                           expandedContent={
                             isEditing ? (
                               <div className="space-y-3">
-                                <select
+                                <select aria-label="Role to attach"
                                   value={invRoleId}
                                   onChange={(e) =>
                                     setInvRoleId(Number(e.target.value))
@@ -1819,7 +1819,7 @@ export function A2AStaffSection({
                               className="space-y-4"
                             >
                               <div className="grid gap-3 sm:grid-cols-2">
-                                <input
+                                <input aria-label="Role name"
                                   type="text"
                                   required
                                   value={editRoleName}
@@ -1828,7 +1828,7 @@ export function A2AStaffSection({
                                   }
                                   className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
                                 />
-                                <input
+                                <input aria-label="Role description"
                                   type="text"
                                   value={editRoleDesc}
                                   onChange={(e) =>
@@ -2043,10 +2043,10 @@ export function A2AStaffSection({
         <form onSubmit={handleSendInvite} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-aastaffsection-2046" className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Staff Email
               </label>
-              <input
+              <input id="field-aastaffsection-2046"
                 type="email"
                 required
                 value={inviteEmail}
@@ -2056,10 +2056,10 @@ export function A2AStaffSection({
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-aastaffsection-2059" className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Designation
               </label>
-              <input
+              <input id="field-aastaffsection-2059"
                 type="text"
                 required
                 value={inviteDesignation}
@@ -2077,7 +2077,7 @@ export function A2AStaffSection({
               </label>
               {selectedInviteRole && (
                 <span
-                  className={`rounded-sm px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                  className={`rounded-sm px-2.5 py-0.5 text-xs font-bold uppercase ${
                     previewInviteCustom
                       ? "border border-amber-300 bg-amber-100 text-amber-900"
                       : "bg-blue-100 text-blue-900"
@@ -2088,7 +2088,7 @@ export function A2AStaffSection({
                 </span>
               )}
             </div>
-            <select
+            <select aria-label="Role to attach"
               required
               value={effectiveInviteRoleId}
               onChange={(e) => {
@@ -2184,7 +2184,7 @@ export function A2AStaffSection({
       >
         <form onSubmit={handleCreateRole} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <input
+            <input aria-label="Role Name (e.g. Student Scrutiny Officer)"
               type="text"
               required
               value={newRoleName}
@@ -2192,7 +2192,7 @@ export function A2AStaffSection({
               placeholder="Role Name (e.g. Student Scrutiny Officer)"
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
             />
-            <input
+            <input aria-label="Description (optional)"
               type="text"
               value={newRoleDesc}
               onChange={(e) => setNewRoleDesc(e.target.value)}
@@ -2240,10 +2240,10 @@ export function A2AStaffSection({
       >
         <form onSubmit={handleAddDepartment} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-aastaffsection-2243" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Department Code
             </label>
-            <input
+            <input id="field-aastaffsection-2243"
               type="text"
               required
               value={deptCode}
@@ -2253,10 +2253,10 @@ export function A2AStaffSection({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-aastaffsection-2256" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Department Name
             </label>
-            <input
+            <input id="field-aastaffsection-2256"
               type="text"
               required
               value={deptName}
@@ -2266,10 +2266,10 @@ export function A2AStaffSection({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-aastaffsection-2269" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Region / Scope (Optional)
             </label>
-            <input
+            <input id="field-aastaffsection-2269"
               type="text"
               value={deptScope}
               onChange={(e) => setDeptScope(e.target.value)}
@@ -2305,10 +2305,10 @@ export function A2AStaffSection({
       >
         <form onSubmit={handleSaveDept} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-aastaffsection-2308" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Department Code
             </label>
-            <input
+            <input id="field-aastaffsection-2308"
               type="text"
               required
               value={editDeptCode}
@@ -2317,10 +2317,10 @@ export function A2AStaffSection({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-aastaffsection-2320" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Department Name
             </label>
-            <input
+            <input id="field-aastaffsection-2320"
               type="text"
               required
               value={editDeptName}
@@ -2329,10 +2329,10 @@ export function A2AStaffSection({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-aastaffsection-2332" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Region / Scope
             </label>
-            <input
+            <input id="field-aastaffsection-2332"
               type="text"
               value={editDeptScope}
               onChange={(e) => setEditDeptScope(e.target.value)}

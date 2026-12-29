@@ -49,7 +49,7 @@ export async function A2ASubpageShell({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
         <div className="ui-section p-6">
           <h1 className="font-display text-2xl font-semibold text-brand">
             {title}
@@ -103,7 +103,7 @@ export async function A2ASidebarShell({
         </div>
       </header>
 
-      <main className="flex w-full flex-1 min-h-0 flex-col lg:overflow-y-auto">
+      <main id="main-content" tabIndex={-1} className="flex w-full flex-1 min-h-0 flex-col lg:overflow-y-auto">
         <A2AWorkspace initialTab={initialTab} />
       </main>
     </div>

@@ -530,7 +530,7 @@ export function InviteNotifications() {
             : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
         }`}
       >
-        <svg
+        <svg aria-hidden="true"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -541,7 +541,7 @@ export function InviteNotifications() {
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
         {unreadCount > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">
+          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-xs font-bold text-white">
             {unreadCount}
           </span>
         )}
@@ -556,7 +556,7 @@ export function InviteNotifications() {
                 <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
                   Notifications
                 </p>
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                   Last 7 days
                 </span>
               </div>
@@ -564,7 +564,7 @@ export function InviteNotifications() {
                 <button
                   type="button"
                   onClick={markAllAsRead}
-                  className="text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                  className="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"
                 >
                   Mark all read
                 </button>
@@ -618,7 +618,7 @@ export function InviteNotifications() {
                           {item.message}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] font-medium text-slate-400">
+                          <span className="text-xs font-medium text-slate-400">
                             {formatRelativeTime(item.createdAt)}
                           </span>
                           <button
@@ -631,7 +631,7 @@ export function InviteNotifications() {
                                 markAsRead(item.id);
                               }
                             }}
-                            className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-xs font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                           >
                             {isRead ? "Mark unread" : "Mark as read"}
                           </button>
@@ -650,7 +650,7 @@ export function InviteNotifications() {
       {activeInvite && (
         <div className="ui-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-2.5 sm:p-4">
           <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-6">
-            <span className="rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+            <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
               {acceptStep === "REVIEW"
                 ? "Institute Membership Invitation"
                 : "Step 2 · Personal Information"}
@@ -691,7 +691,7 @@ export function InviteNotifications() {
                 </dl>
 
                 {formError && (
-                  <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                  <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
                     {formError}
                   </p>
                 )}
@@ -750,10 +750,10 @@ export function InviteNotifications() {
 
                 {activeInvite.instituteCode === "A2A-HQ" ? (
                   <div>
-                    <label className="block text-xs font-bold text-slate-600">
+                    <label htmlFor="field-invitenotifications-753" className="block text-xs font-bold text-slate-600">
                       Full Name
                     </label>
-                    <input
+                    <input id="field-invitenotifications-753"
                       type="text"
                       required
                       minLength={2}
@@ -771,7 +771,7 @@ export function InviteNotifications() {
                       }`}
                     />
                     {fieldErrors.fullName && (
-                      <p className="mt-1 text-xs font-medium text-red-600">
+                      <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                         {fieldErrors.fullName}
                       </p>
                     )}
@@ -784,11 +784,11 @@ export function InviteNotifications() {
                 )}
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600">
+                  <label htmlFor="field-invitenotifications-787" className="block text-xs font-bold text-slate-600">
                     Contact Number
                   </label>
                   <div className="mt-1 grid grid-cols-[120px_1fr] gap-2">
-                    <select
+                    <select id="field-invitenotifications-787"
                       value={phoneCountry}
                       onChange={(e) => {
                         const nextCountry = e.target.value;
@@ -807,7 +807,7 @@ export function InviteNotifications() {
                         </option>
                       ))}
                     </select>
-                    <input
+                    <input aria-label={getPhoneRuleForCountry(phoneCountry).placeholder}
                       type="tel"
                       required
                       value={phone}
@@ -830,17 +830,17 @@ export function InviteNotifications() {
                     />
                   </div>
                   {fieldErrors.phone && (
-                    <p className="mt-1 text-xs font-medium text-red-600">
+                    <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                       {fieldErrors.phone}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600">
+                  <label htmlFor="field-invitenotifications-840" className="block text-xs font-bold text-slate-600">
                     Address
                   </label>
-                  <textarea
+                  <textarea id="field-invitenotifications-840"
                     rows={2}
                     required
                     minLength={4}
@@ -858,7 +858,7 @@ export function InviteNotifications() {
                     }`}
                   />
                   {fieldErrors.address && (
-                    <p className="mt-1 text-xs font-medium text-red-600">
+                    <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                       {fieldErrors.address}
                     </p>
                   )}
@@ -866,7 +866,7 @@ export function InviteNotifications() {
 
                 {activeInvite.instituteCode !== "A2A-HQ" && (
                   <div>
-                    <label className="block text-xs font-bold text-slate-600">
+                    <label htmlFor="field-invitenotifications-869" className="block text-xs font-bold text-slate-600">
                       Profile Photo (Required · JPG / PNG / WEBP, max 5 MB)
                     </label>
                     <div
@@ -884,12 +884,12 @@ export function InviteNotifications() {
                           className="h-12 w-12 shrink-0 rounded-full border border-slate-300 object-cover"
                         />
                       ) : (
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[11px] font-semibold text-slate-400">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-xs font-semibold text-slate-400">
                           Photo
                         </div>
                       )}
                       <div className="min-w-0 flex-1 space-y-1">
-                        <input
+                        <input id="field-invitenotifications-869"
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
                           onChange={handleStaffPhotoSelect}
@@ -913,7 +913,7 @@ export function InviteNotifications() {
                       </div>
                     </div>
                     {fieldErrors.photoUrl && (
-                      <p className="mt-1 text-xs font-medium text-red-600">
+                      <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                         {fieldErrors.photoUrl}
                       </p>
                     )}
@@ -943,7 +943,7 @@ export function InviteNotifications() {
                 </div>
 
                 {formError && (
-                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                  <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
                     {formError}
                   </p>
                 )}
@@ -956,7 +956,7 @@ export function InviteNotifications() {
       {activeOffer && (
         <div className="ui-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-2.5 sm:p-4">
           <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-6">
-            <span className="rounded-md bg-purple-100 px-2.5 py-1 text-[11px] font-bold text-purple-900">
+            <span className="rounded-md bg-purple-100 px-2.5 py-1 text-xs font-bold text-purple-900">
               Admission Offer Extended
             </span>
             <h2 className="font-display mt-3 text-xl font-semibold text-brand">
@@ -993,7 +993,7 @@ export function InviteNotifications() {
             </dl>
 
             {formError && (
-              <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+              <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
                 {formError}
               </p>
             )}

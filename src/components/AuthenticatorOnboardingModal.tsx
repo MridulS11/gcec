@@ -204,7 +204,7 @@ export function AuthenticatorOnboardingModal({
                   : "border-blue-200 bg-blue-50 text-blue-700"
               }`}
             >
-              <svg
+              <svg aria-hidden="true"
                 className="h-5 w-5"
                 viewBox="0 0 24 24"
                 fill="none"
@@ -259,7 +259,7 @@ export function AuthenticatorOnboardingModal({
         </div>
 
         {error && (
-          <p
+          <p role="alert"
             className={`mt-4 rounded-lg px-3 py-2 text-xs font-medium ${
               dark
                 ? "bg-red-950/60 text-red-300"
@@ -446,7 +446,7 @@ export function AuthenticatorOnboardingModal({
                   </button>
                 </div>
                 {reauthMode === "CODE" ? (
-                  <input
+                  <input aria-label="Current 6-digit code"
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
@@ -464,7 +464,7 @@ export function AuthenticatorOnboardingModal({
                     }`}
                   />
                 ) : (
-                  <input
+                  <input aria-label="Enter your account password"
                     type="password"
                     autoComplete="current-password"
                     required
@@ -482,7 +482,7 @@ export function AuthenticatorOnboardingModal({
             )}
 
             <div>
-              <label
+              <label htmlFor="field-authenticatoronboardingmodal-485"
                 className={`block text-xs font-semibold ${
                   dark ? "text-slate-300" : "text-slate-700"
                 }`}
@@ -491,7 +491,7 @@ export function AuthenticatorOnboardingModal({
                   ? "Enter 6-digit code from your NEW authenticator app"
                   : "Enter 6-digit code from your authenticator app"}
               </label>
-              <input
+              <input id="field-authenticatoronboardingmodal-485"
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"

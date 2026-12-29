@@ -599,7 +599,7 @@ export function AdminInstitutesClient({
       </div>
 
       {error && (
-        <p className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+        <p role="alert" className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 dark:bg-red-950/60 dark:text-red-300">
           {error}
         </p>
       )}
@@ -665,7 +665,7 @@ export function AdminInstitutesClient({
                       secondary={inst.instituteCode}
                     />
                     {inst.reviewRequired && inst.reviewComment && (
-                      <p className="mt-1 line-clamp-2 rounded-md border border-amber-200 bg-amber-50/80 px-2 py-1 text-[11px] text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                      <p className="mt-1 line-clamp-2 rounded-md border border-amber-200 bg-amber-50/80 px-2 py-1 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
                         <span className="font-bold">Review note:</span>{" "}
                         {inst.reviewComment}
                       </p>
@@ -1006,10 +1006,10 @@ export function AdminInstitutesClient({
         <form onSubmit={handleAddMasterCourse} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-admininstitutesclient-1009" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Course Code
               </label>
-              <input
+              <input id="field-admininstitutesclient-1009"
                 type="text"
                 required
                 value={mcCode}
@@ -1019,10 +1019,10 @@ export function AdminInstitutesClient({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-admininstitutesclient-1022" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Degree Level
               </label>
-              <select
+              <select id="field-admininstitutesclient-1022"
                 value={mcLevel}
                 onChange={(e) => setMcLevel(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
@@ -1035,10 +1035,10 @@ export function AdminInstitutesClient({
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-admininstitutesclient-1038" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Course Name
             </label>
-            <input
+            <input id="field-admininstitutesclient-1038"
               type="text"
               required
               value={mcName}
@@ -1077,10 +1077,10 @@ export function AdminInstitutesClient({
         <form onSubmit={handleSaveMasterCourse} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-admininstitutesclient-1080" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Course Code
               </label>
-              <input
+              <input id="field-admininstitutesclient-1080"
                 type="text"
                 required
                 value={editMcCode}
@@ -1089,10 +1089,10 @@ export function AdminInstitutesClient({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-admininstitutesclient-1092" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Degree Level
               </label>
-              <select
+              <select id="field-admininstitutesclient-1092"
                 value={editMcLevel}
                 onChange={(e) => setEditMcLevel(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
@@ -1105,10 +1105,10 @@ export function AdminInstitutesClient({
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-admininstitutesclient-1108" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Course Name
             </label>
-            <input
+            <input id="field-admininstitutesclient-1108"
               type="text"
               required
               value={editMcName}
@@ -1149,10 +1149,10 @@ export function AdminInstitutesClient({
       >
         <form onSubmit={handleSaveInstitute} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-admininstitutesclient-1152" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Institute Name
             </label>
-            <input
+            <input id="field-admininstitutesclient-1152"
               type="text"
               required
               value={editInstName}
@@ -1162,10 +1162,10 @@ export function AdminInstitutesClient({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-admininstitutesclient-1165" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Head / VC / Registrar Name
               </label>
-              <input
+              <input id="field-admininstitutesclient-1165"
                 type="text"
                 value={editInstOfficial}
                 onChange={(e) => setEditInstOfficial(e.target.value)}
@@ -1173,10 +1173,10 @@ export function AdminInstitutesClient({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-admininstitutesclient-1176" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Registrar Contact
               </label>
-              <input
+              <input id="field-admininstitutesclient-1176"
                 type="text"
                 value={editInstPhone}
                 onChange={(e) => setEditInstPhone(e.target.value)}
@@ -1185,10 +1185,10 @@ export function AdminInstitutesClient({
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-admininstitutesclient-1188" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Website
             </label>
-            <input
+            <input id="field-admininstitutesclient-1188"
               type="text"
               value={editInstWebsite}
               onChange={(e) => setEditInstWebsite(e.target.value)}
@@ -1196,10 +1196,10 @@ export function AdminInstitutesClient({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-admininstitutesclient-1199" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Address
             </label>
-            <input
+            <input id="field-admininstitutesclient-1199"
               type="text"
               value={editInstAddress}
               onChange={(e) => setEditInstAddress(e.target.value)}
@@ -1273,10 +1273,10 @@ export function AdminInstitutesClient({
             only.
           </p>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-admininstitutesclient-1276" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Reviewer Comment (Required)
             </label>
-            <textarea
+            <textarea id="field-admininstitutesclient-1276"
               rows={4}
               required
               value={reviewComment}
@@ -1312,7 +1312,7 @@ export function AdminInstitutesClient({
             </button>
           </div>
           {reviewError && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300">
               {reviewError}
             </p>
           )}

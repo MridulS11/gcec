@@ -254,10 +254,10 @@ export function InstituteActivitySection({
       <div className="mb-5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/40">
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-500">
+            <label htmlFor="field-instituteactivitysection-257" className="mb-1 block text-xs font-bold text-slate-500">
               Search Activity
             </label>
-            <input
+            <input id="field-instituteactivitysection-257"
               type="search"
               value={searchQuery}
               onChange={(e) => {
@@ -270,10 +270,10 @@ export function InstituteActivitySection({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-500">
+            <label htmlFor="field-instituteactivitysection-273" className="mb-1 block text-xs font-bold text-slate-500">
               User
             </label>
-            <select
+            <select id="field-instituteactivitysection-273"
               value={userFilter}
               onChange={(e) => {
                 setUserFilter(e.target.value);
@@ -291,10 +291,10 @@ export function InstituteActivitySection({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-500">
+            <label htmlFor="field-instituteactivitysection-294" className="mb-1 block text-xs font-bold text-slate-500">
               Department
             </label>
-            <select
+            <select id="field-instituteactivitysection-294"
               value={deptFilter}
               onChange={(e) => {
                 setDeptFilter(e.target.value);
@@ -319,10 +319,10 @@ export function InstituteActivitySection({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-500">
+            <label htmlFor="field-instituteactivitysection-322" className="mb-1 block text-xs font-bold text-slate-500">
               Category
             </label>
-            <select
+            <select id="field-instituteactivitysection-322"
               value={categoryFilter}
               onChange={(e) => {
                 setCategoryFilter(e.target.value);

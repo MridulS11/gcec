@@ -191,7 +191,7 @@ export function StudentInstituteDetailView({
         >
           ← Back to Student Portal
         </Link>
-        <div className="flex flex-wrap items-center justify-between gap-3 ui-section border-red-200 bg-red-50 p-6 text-sm font-semibold text-red-700">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 ui-section border-red-200 bg-red-50 p-6 text-sm font-semibold text-red-700">
           <span>{error || "Institute not found."}</span>
           <button
             type="button"
@@ -249,7 +249,7 @@ export function StudentInstituteDetailView({
                 <span className="rounded-md bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-bold text-blue-800 border border-blue-200">
                   {institute.instituteCode}
                 </span>
-                <span className="rounded-sm bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 border border-emerald-200">
+                <span className="rounded-sm bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
                   Validated Partner
                 </span>
               </div>
@@ -334,7 +334,7 @@ export function StudentInstituteDetailView({
                     <span className="font-bold text-brand dark:text-slate-100">
                       {s.title}
                     </span>
-                    <span className="shrink-0 rounded-sm bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
+                    <span className="shrink-0 rounded-sm bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
                       {formatScholarshipAmount(s)}
                     </span>
                   </div>
@@ -459,7 +459,7 @@ export function StudentInstituteDetailView({
                         <h3 className="text-sm font-bold text-brand dark:text-slate-100">
                           {course.title}
                         </h3>
-                        <span className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        <span className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                           {course.courseId}
                         </span>
                       </div>
@@ -486,7 +486,7 @@ export function StudentInstituteDetailView({
 
                       <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-brand dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                         Subjects ({courseSubjectsList.length})
-                        <svg
+                        <svg aria-hidden="true"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="currentColor"
@@ -535,12 +535,12 @@ export function StudentInstituteDetailView({
                                 <span className="text-xs font-bold text-brand dark:text-slate-100">
                                   Year {year}
                                 </span>
-                                <span className="rounded-sm bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                <span className="rounded-sm bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                   {yearSubjects.length} subject
                                   {yearSubjects.length === 1 ? "" : "s"}
                                 </span>
                               </div>
-                              <svg
+                              <svg aria-hidden="true"
                                 viewBox="0 0 24 24"
                                 fill="none"
                                 stroke="currentColor"
@@ -583,14 +583,14 @@ export function StudentInstituteDetailView({
                                           <span className="text-xs font-semibold text-blue-900 dark:text-blue-300">
                                             {termWord} {term}
                                           </span>
-                                          <span className="rounded-sm bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800 dark:bg-blue-950/50 dark:text-blue-300">
+                                          <span className="rounded-sm bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-800 dark:bg-blue-950/50 dark:text-blue-300">
                                             {termSubjects.length} subject
                                             {termSubjects.length === 1
                                               ? ""
                                               : "s"}
                                           </span>
                                         </div>
-                                        <svg
+                                        <svg aria-hidden="true"
                                           viewBox="0 0 24 24"
                                           fill="none"
                                           stroke="currentColor"
@@ -639,14 +639,14 @@ export function StudentInstituteDetailView({
                                                         {sub.subjectName}
                                                       </p>
                                                       {sub.subjectCode && (
-                                                        <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                        <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                                           {sub.subjectCode}
                                                         </span>
                                                       )}
                                                     </div>
 
                                                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                                      <span className="rounded-sm bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-300">
+                                                      <span className="rounded-sm bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-300">
                                                         {sub.credits} Credits
                                                       </span>
                                                       <span className="text-xs text-slate-600 dark:text-slate-400">

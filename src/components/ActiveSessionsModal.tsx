@@ -142,7 +142,7 @@ export function ActiveSessionsModal({
   const otherCount = sessions.filter((s) => !s.isCurrent).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+    <div className="ui-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
       <div className="w-full max-w-lg border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
           <div>
@@ -181,12 +181,12 @@ export function ActiveSessionsModal({
                   <p className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100">
                     <span className="truncate">{summarizeDevice(s.userAgent)}</span>
                     {s.isCurrent && (
-                      <span className="shrink-0 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      <span className="shrink-0 bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                         This device
                       </span>
                     )}
                   </p>
-                  <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
                     IP: {s.ipAddress || "Unknown"} · Last active{" "}
                     {new Date(s.lastActivityAt).toLocaleString()}
                   </p>
@@ -195,7 +195,7 @@ export function ActiveSessionsModal({
                   type="button"
                   disabled={busyId !== null}
                   onClick={() => void handleRevoke(s.id, s.isCurrent)}
-                  className="shrink-0 border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                  className="shrink-0 border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
                 >
                   {busyId === s.id ? "..." : s.isCurrent ? "Sign out" : "Revoke"}
                 </button>
@@ -205,7 +205,7 @@ export function ActiveSessionsModal({
         </div>
 
         {error && (
-          <p className="mt-3 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
+          <p role="alert" className="mt-3 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
             {error}
           </p>
         )}
@@ -223,7 +223,7 @@ export function ActiveSessionsModal({
                 : `Sign out ${otherCount} other device${otherCount > 1 ? "s" : ""}`}
             </button>
           ) : (
-            <span className="text-[11px] text-slate-400">
+            <span className="text-xs text-slate-400">
               No other active sessions
             </span>
           )}

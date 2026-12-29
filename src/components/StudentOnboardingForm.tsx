@@ -1698,7 +1698,7 @@ export function StudentOnboardingForm() {
         label: "Explore & Apply",
         badge: draftMappings.length > 0 ? draftMappings.length : undefined,
         icon: (
-          <svg
+          <svg aria-hidden="true"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -1718,7 +1718,7 @@ export function StudentOnboardingForm() {
             ? certifications.length + extracurriculars.length
             : undefined,
         icon: (
-          <svg
+          <svg aria-hidden="true"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -1735,7 +1735,7 @@ export function StudentOnboardingForm() {
         label: "Preferences History",
         badge: historyEntries.length > 0 ? historyEntries.length : undefined,
         icon: (
-          <svg
+          <svg aria-hidden="true"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -1753,7 +1753,7 @@ export function StudentOnboardingForm() {
         badge: referrals.length,
         highlight: offerCount > 0,
         icon: (
-          <svg
+          <svg aria-hidden="true"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -1769,7 +1769,8 @@ export function StudentOnboardingForm() {
     return (
       <div className="flex flex-1 min-h-0 flex-col lg:flex-row lg:overflow-hidden">
         {/* Full-Height Left Sidebar */}
-        <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r ui-sidebar">
+        <h1 className="sr-only">Student portal workspace</h1>
+      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r ui-sidebar">
           <div className="flex items-center gap-3 border-b border-slate-100 p-5">
             <PublishProfileDetails
               heading="Applicant information"
@@ -1865,7 +1866,7 @@ export function StudentOnboardingForm() {
                       </span>
                       <span className="flex items-center gap-1.5">
                         {hasSubs && (
-                          <svg
+                          <svg aria-hidden="true"
                             viewBox="0 0 20 20"
                             fill="currentColor"
                             className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${
@@ -1956,7 +1957,7 @@ export function StudentOnboardingForm() {
         <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-canvas">
           <div className="w-full space-y-5">
             {error && (
-              <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+              <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
                 {error}
               </p>
             )}
@@ -2084,13 +2085,13 @@ export function StudentOnboardingForm() {
                           >
                             <p className="font-bold text-brand">
                               {m.instituteName}{" "}
-                              <span className="font-mono text-[11px] font-normal text-slate-500">
+                              <span className="font-mono text-xs font-normal text-slate-500">
                                 ({m.instituteCode})
                               </span>
                             </p>
                             <p className="mt-1 font-semibold text-blue-800">
                               {m.courseTitle}{" "}
-                              <span className="font-mono text-[11px] text-slate-500">
+                              <span className="font-mono text-xs text-slate-500">
                                 ({m.courseCode})
                               </span>
                             </p>
@@ -2172,7 +2173,7 @@ export function StudentOnboardingForm() {
                           {tab.label}
                         </span>
                         <span
-                          className={`block text-[11px] ${
+                          className={`block text-xs ${
                             searchMode === tab.id
                               ? "text-slate-300"
                               : "text-slate-500"
@@ -2302,7 +2303,23 @@ export function StudentOnboardingForm() {
                   </div>
 
                   {/* Step Search Bar */}
-                  <input
+                  <input aria-label={
+                      searchMode === "BY_INSTITUTE"
+                        ? !selectedInst
+                          ? "Search validated institutes..."
+                          : !selectedCourseRow
+                            ? `Search courses at ${selectedInst.name}...`
+                            : "Search matching scholarships..."
+                        : searchMode === "BY_COURSE"
+                          ? !selectedCourseGroup
+                            ? "Search courses..."
+                            : !selectedCourseRow
+                              ? `Search institutes offering ${selectedCourseGroup.name}...`
+                              : "Search matching scholarships..."
+                          : !selectedScholarship
+                            ? "Search published scholarships..."
+                            : "Search eligible course or institute pairs..."
+                    }
                     type="search"
                     value={searchQuery}
                     onChange={(e) => {
@@ -2330,7 +2347,7 @@ export function StudentOnboardingForm() {
                   />
 
                   {discoverError && (
-                    <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                    <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
                       {discoverError}
                     </p>
                   )}
@@ -2372,7 +2389,7 @@ export function StudentOnboardingForm() {
                                   <div className="min-w-0">
                                     <p className="truncate font-bold text-brand dark:text-slate-100">
                                       {inst.name}{" "}
-                                      <span className="font-mono text-[11px] font-normal text-slate-500">
+                                      <span className="font-mono text-xs font-normal text-slate-500">
                                         ({inst.instituteCode})
                                       </span>
                                     </p>
@@ -2418,7 +2435,7 @@ export function StudentOnboardingForm() {
                                     <div className="min-w-0">
                                       <p className="truncate font-bold text-brand dark:text-slate-100">
                                         {c.title}{" "}
-                                        <span className="font-mono text-[11px] font-normal text-slate-500">
+                                        <span className="font-mono text-xs font-normal text-slate-500">
                                           ({c.courseCode})
                                         </span>
                                       </p>
@@ -2462,7 +2479,7 @@ export function StudentOnboardingForm() {
                                 <div className="min-w-0">
                                   <p className="truncate font-bold text-brand dark:text-slate-100">
                                     {g.name}{" "}
-                                    <span className="font-mono text-[11px] font-normal text-slate-500">
+                                    <span className="font-mono text-xs font-normal text-slate-500">
                                       ({g.code})
                                     </span>
                                   </p>
@@ -2507,7 +2524,7 @@ export function StudentOnboardingForm() {
                                     <div className="min-w-0">
                                       <p className="truncate font-bold text-brand dark:text-slate-100">
                                         {r.instituteName}{" "}
-                                        <span className="font-mono text-[11px] font-normal text-slate-500">
+                                        <span className="font-mono text-xs font-normal text-slate-500">
                                           ({r.instituteCode})
                                         </span>
                                       </p>
@@ -2533,7 +2550,7 @@ export function StudentOnboardingForm() {
                         selectedCourseRow && (
                           <>
                             <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs dark:border-blue-900/60 dark:bg-blue-950/40">
-                              <p className="text-[11px] font-bold text-blue-700 dark:text-blue-300">
+                              <p className="text-xs font-bold text-blue-700 dark:text-blue-300">
                                 Selected Combination
                               </p>
                               <p className="mt-0.5 font-bold text-brand dark:text-slate-100">
@@ -2559,7 +2576,7 @@ export function StudentOnboardingForm() {
                                       <span className="font-bold text-brand dark:text-slate-100">
                                         {sch.title}
                                       </span>
-                                      <span className="rounded-sm bg-brand px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300">
+                                      <span className="rounded-sm bg-brand px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
                                         {sch.percentage}% Coverage
                                       </span>
                                     </div>
@@ -2655,7 +2672,7 @@ export function StudentOnboardingForm() {
                                         <span className="font-bold text-brand dark:text-slate-100">
                                           {sch.title}
                                         </span>
-                                        <span className="rounded-sm bg-brand px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300">
+                                        <span className="rounded-sm bg-brand px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
                                           {sch.percentage}% Coverage
                                         </span>
                                       </div>
@@ -2696,7 +2713,7 @@ export function StudentOnboardingForm() {
                                     <div className="min-w-0">
                                       <p className="truncate font-bold text-brand dark:text-slate-100">
                                         {c.title}{" "}
-                                        <span className="font-mono text-[11px] font-normal text-slate-500">
+                                        <span className="font-mono text-xs font-normal text-slate-500">
                                           ({c.courseCode})
                                         </span>
                                       </p>
@@ -2786,17 +2803,17 @@ export function StudentOnboardingForm() {
                           <div className="min-w-0 space-y-1">
                             <p className="truncate font-bold text-brand">
                               {m.instituteName}{" "}
-                              <span className="font-mono text-[11px] font-normal text-slate-500">
+                              <span className="font-mono text-xs font-normal text-slate-500">
                                 ({m.instituteCode})
                               </span>
                             </p>
                             <p className="truncate font-semibold text-blue-800">
                               {m.courseTitle}{" "}
-                              <span className="font-mono text-[11px] text-slate-500">
+                              <span className="font-mono text-xs text-slate-500">
                                 ({m.courseCode})
                               </span>
                             </p>
-                            <span className="inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                            <span className="inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">
                               {m.scholarshipTitle
                                 ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
                                 : "Merit Seat (No Scholarship)"}
@@ -2932,7 +2949,7 @@ export function StudentOnboardingForm() {
                       </div>
                     )}
 
-                    <input
+                    <input aria-label="Search courses (e.g. Computer Science, Business, Chemistry)..."
                       type="search"
                       disabled={isProfileFrozen}
                       value={courseInterestQuery}
@@ -3000,7 +3017,7 @@ export function StudentOnboardingForm() {
                                 <span className="block font-semibold leading-snug">
                                   {mc.name}
                                 </span>
-                                <span className="font-mono text-[11px] text-slate-500">
+                                <span className="font-mono text-xs text-slate-500">
                                   {mc.code} · {mc.level}
                                 </span>
                               </span>
@@ -3064,7 +3081,7 @@ export function StudentOnboardingForm() {
                         Add Certification
                       </p>
                       <div className="grid gap-3 sm:grid-cols-3">
-                        <input
+                        <input aria-label="Certification Title (e.g. AWS Cloud Practitioner)"
                           type="text"
                           disabled={isProfileFrozen}
                           value={newCertTitle}
@@ -3072,7 +3089,7 @@ export function StudentOnboardingForm() {
                           placeholder="Certification Title (e.g. AWS Cloud Practitioner)"
                           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400 sm:col-span-1"
                         />
-                        <input
+                        <input aria-label="Issuing Organization (e.g. Coursera / IEEE)"
                           type="text"
                           disabled={isProfileFrozen}
                           value={newCertIssuer}
@@ -3080,7 +3097,7 @@ export function StudentOnboardingForm() {
                           placeholder="Issuing Organization (e.g. Coursera / IEEE)"
                           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                         />
-                        <input
+                        <input aria-label="Year (e.g. 2025)"
                           type="text"
                           disabled={isProfileFrozen}
                           value={newCertYear}
@@ -3104,7 +3121,7 @@ export function StudentOnboardingForm() {
                             </p>
                           )}
                           {certUploadError && (
-                            <p className="mt-1 text-xs font-medium text-red-600">
+                            <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                               {certUploadError}
                             </p>
                           )}
@@ -3180,7 +3197,7 @@ export function StudentOnboardingForm() {
                         Add Extracurricular Activity
                       </p>
                       <div className="grid gap-3 sm:grid-cols-3">
-                        <input
+                        <input aria-label="Activity / Club (e.g. Robotics Society)"
                           type="text"
                           disabled={isProfileFrozen}
                           value={newExtraActivity}
@@ -3188,7 +3205,7 @@ export function StudentOnboardingForm() {
                           placeholder="Activity / Club (e.g. Robotics Society)"
                           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                         />
-                        <input
+                        <input aria-label="Role / Achievement (e.g. Team Lead, 1st Place)"
                           type="text"
                           disabled={isProfileFrozen}
                           value={newExtraRole}
@@ -3197,7 +3214,7 @@ export function StudentOnboardingForm() {
                           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                         />
                         <div className="flex gap-2">
-                          <input
+                          <input aria-label="Year"
                             type="text"
                             disabled={isProfileFrozen}
                             value={newExtraYear}
@@ -3232,7 +3249,7 @@ export function StudentOnboardingForm() {
                           : "Save Profile Updates"}
                     </button>
                     {extrasError && (
-                      <p className="w-full rounded-lg bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700">
+                      <p role="alert" className="w-full rounded-lg bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700">
                         {extrasError}
                       </p>
                     )}
@@ -3603,10 +3620,10 @@ export function StudentOnboardingForm() {
         </h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="field-studentonboardingform-3606" className="block text-xs font-semibold text-slate-700">
               Full Name
             </label>
-            <input
+            <input id="field-studentonboardingform-3606"
               type="text"
               required
               value={fullName}
@@ -3623,16 +3640,16 @@ export function StudentOnboardingForm() {
               }`}
             />
             {fieldErrors.fullName && (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.fullName}
               </p>
             )}
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="field-studentonboardingform-3632" className="block text-xs font-semibold text-slate-700">
               Date of Birth
             </label>
-            <input
+            <input id="field-studentonboardingform-3632"
               type="date"
               required
               value={dateOfBirth}
@@ -3648,16 +3665,16 @@ export function StudentOnboardingForm() {
               }`}
             />
             {fieldErrors.dateOfBirth && (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.dateOfBirth}
               </p>
             )}
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="field-studentonboardingform-3657" className="block text-xs font-semibold text-slate-700">
               Country / Nationality
             </label>
-            <select
+            <select id="field-studentonboardingform-3657"
               required
               value={nationality}
               onChange={(e) => {
@@ -3683,16 +3700,16 @@ export function StudentOnboardingForm() {
               ))}
             </select>
             {fieldErrors.nationality && (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.nationality}
               </p>
             )}
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="field-studentonboardingform-3692" className="block text-xs font-semibold text-slate-700">
               Passport / National ID Number
             </label>
-            <input
+            <input id="field-studentonboardingform-3692"
               type="text"
               required
               value={passportNo}
@@ -3709,13 +3726,13 @@ export function StudentOnboardingForm() {
               }`}
             />
             {fieldErrors.passportNo && (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.passportNo}
               </p>
             )}
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="field-studentonboardingform-3718" className="block text-xs font-semibold text-slate-700">
               Contact Phone Number
             </label>
             <div
@@ -3728,7 +3745,7 @@ export function StudentOnboardingForm() {
               <span className="flex min-w-[74px] shrink-0 items-center justify-center border-r border-slate-200 bg-slate-100 px-3 text-sm font-semibold text-slate-700">
                 {phoneDialCode || "Code"}
               </span>
-              <input
+              <input id="field-studentonboardingform-3718"
                 type="tel"
                 required
                 disabled={!nationality}
@@ -3749,7 +3766,7 @@ export function StudentOnboardingForm() {
               />
             </div>
             {fieldErrors.phone ? (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.phone}
               </p>
             ) : (
@@ -3772,7 +3789,7 @@ export function StudentOnboardingForm() {
             )}
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="field-studentonboardingform-3775" className="block text-xs font-semibold text-slate-700">
               Student Photograph (Required · JPG / PNG / WEBP, max 5 MB)
             </label>
             <div
@@ -3796,12 +3813,12 @@ export function StudentOnboardingForm() {
                   className="h-16 w-16 shrink-0 rounded-full border border-slate-300 object-cover shadow-2xs"
                 />
               ) : (
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[11px] font-semibold text-slate-400">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-xs font-semibold text-slate-400">
                   No Photo
                 </div>
               )}
               <div className="min-w-0 flex-1 space-y-1.5">
-                <input
+                <input id="field-studentonboardingform-3775"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   onChange={handleStudentPhotoSelect}
@@ -3841,7 +3858,7 @@ export function StudentOnboardingForm() {
               </div>
             </div>
             {fieldErrors.photoUrl && (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                 {fieldErrors.photoUrl}
               </p>
             )}
@@ -3860,17 +3877,17 @@ export function StudentOnboardingForm() {
               Required academic record from your high school / secondary board.
             </p>
           </div>
-          <span className="rounded-sm bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold uppercase text-blue-800 border border-blue-200">
+          <span className="rounded-sm bg-blue-50 px-2.5 py-0.5 text-xs font-bold uppercase text-blue-800 border border-blue-200">
             Default Qualification
           </span>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="field-studentonboardingform-3870" className="block text-xs font-semibold text-slate-700">
               Secondary School Name
             </label>
-            <input
+            <input id="field-studentonboardingform-3870"
               type="text"
               required
               value={secInstitutionName}
@@ -3880,10 +3897,10 @@ export function StudentOnboardingForm() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="field-studentonboardingform-3883" className="block text-xs font-semibold text-slate-700">
               Passing Year
             </label>
-            <input
+            <input id="field-studentonboardingform-3883"
               type="text"
               required
               value={secPassingYear}
@@ -3893,10 +3910,10 @@ export function StudentOnboardingForm() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="field-studentonboardingform-3896" className="block text-xs font-semibold text-slate-700">
               Overall Scoring Criteria
             </label>
-            <select
+            <select id="field-studentonboardingform-3896"
               required
               value={secOverallCriteria}
               onChange={(e) => {
@@ -3924,10 +3941,10 @@ export function StudentOnboardingForm() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="field-studentonboardingform-3927" className="block text-xs font-semibold text-slate-700">
               Overall Score
             </label>
-            <input
+            <input id="field-studentonboardingform-3927"
               type="text"
               inputMode={
                 getOverallCriteriaMax(secOverallCriteria) !== null
@@ -3962,7 +3979,7 @@ export function StudentOnboardingForm() {
               }`}
             />
             {secOverallScoreError && (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                 {secOverallScoreError}
               </p>
             )}
@@ -4006,11 +4023,11 @@ export function StudentOnboardingForm() {
             <div className="grid gap-3 pt-1 sm:grid-cols-2">
               {secUseSubjectScore && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label htmlFor="field-studentonboardingform-4009" className="block text-xs font-semibold text-slate-700">
                     Highest Score Possible
                   </label>
                   <div className="mt-1 flex items-center gap-2">
-                    <input
+                    <input id="field-studentonboardingform-4009"
                       type="text"
                       inputMode="decimal"
                       required
@@ -4053,7 +4070,7 @@ export function StudentOnboardingForm() {
                             setSecSubjectScoreErrorByIdx({});
                           }
                         }}
-                        className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${
                           secMaxSubjectScore === preset
                             ? "border-blue-600 bg-blue-600 text-white"
                             : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
@@ -4068,10 +4085,10 @@ export function StudentOnboardingForm() {
 
               {secUseSubjectGrade && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label htmlFor="field-studentonboardingform-4071" className="block text-xs font-semibold text-slate-700">
                     Highest Grade Possible
                   </label>
-                  <select
+                  <select id="field-studentonboardingform-4071"
                     required
                     value={secMaxSubjectGrade}
                     onChange={(e) => {
@@ -4134,7 +4151,7 @@ export function StudentOnboardingForm() {
           <div className="space-y-2">
             {secSubjects.map((row, idx) => (
               <div key={idx} className="flex flex-wrap gap-2 sm:flex-nowrap">
-                <input
+                <input aria-label="Subject (e.g. Mathematics)"
                   type="text"
                   required
                   disabled={!secSubjectsReady}
@@ -4154,8 +4171,7 @@ export function StudentOnboardingForm() {
                           : "border-slate-300"
                       }`}
                     >
-                      <input
-                        type="text"
+                      <input                         type="text"
                         inputMode="decimal"
                         required
                         disabled={!secSubjectsReady}
@@ -4183,7 +4199,8 @@ export function StudentOnboardingForm() {
                           });
                           updateSubjectRow("SECONDARY", idx, "score", cleaned);
                         }}
-                        placeholder="Score"
+                        aria-label="Subject score"
+                                placeholder="Score"
                         className="w-24 px-2.5 py-2 text-xs focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
                       />
                       <span className="border-l border-slate-200 bg-slate-100 px-2 py-2 text-xs font-semibold text-slate-600">
@@ -4191,7 +4208,7 @@ export function StudentOnboardingForm() {
                       </span>
                     </div>
                     {secSubjectScoreErrorByIdx[idx] && (
-                      <span className="mt-0.5 text-[11px] font-medium text-red-600">
+                      <span className="mt-0.5 text-xs font-medium text-red-600">
                         Cannot exceed {secMaxSubjectScore}
                       </span>
                     )}
@@ -4244,10 +4261,10 @@ export function StudentOnboardingForm() {
 
         {/* Secondary School Transcript Upload */}
         <div>
-          <label className="block text-xs font-semibold text-slate-700">
+          <label htmlFor="field-studentonboardingform-4247" className="block text-xs font-semibold text-slate-700">
             Secondary School Report Card / Transcript (PDF, JPG, PNG — max 5 MB)
           </label>
-          <input
+          <input id="field-studentonboardingform-4247"
             type="file"
             accept=".pdf,image/jpeg,image/png,image/webp"
             onChange={(e) => uploadTranscriptFile(e, "SECONDARY")}
@@ -4260,7 +4277,7 @@ export function StudentOnboardingForm() {
             </p>
           )}
           {secTranscriptError && (
-            <p className="mt-1 text-xs font-medium text-red-600">
+            <p role="alert" className="mt-1 text-xs font-medium text-red-600">
               {secTranscriptError}
             </p>
           )}
@@ -4316,10 +4333,10 @@ export function StudentOnboardingForm() {
           <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="field-studentonboardingform-4319" className="block text-xs font-semibold text-slate-700">
                   Degree / Program Name
                 </label>
-                <input
+                <input id="field-studentonboardingform-4319"
                   type="text"
                   required
                   value={gradDegreeName}
@@ -4329,10 +4346,10 @@ export function StudentOnboardingForm() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="field-studentonboardingform-4332" className="block text-xs font-semibold text-slate-700">
                   University / College Name
                 </label>
-                <input
+                <input id="field-studentonboardingform-4332"
                   type="text"
                   required
                   value={gradInstitutionName}
@@ -4342,10 +4359,10 @@ export function StudentOnboardingForm() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="field-studentonboardingform-4345" className="block text-xs font-semibold text-slate-700">
                   Graduation Year
                 </label>
-                <input
+                <input id="field-studentonboardingform-4345"
                   type="text"
                   required
                   value={gradYear}
@@ -4355,10 +4372,10 @@ export function StudentOnboardingForm() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="field-studentonboardingform-4358" className="block text-xs font-semibold text-slate-700">
                   Overall Scoring Criteria
                 </label>
-                <select
+                <select id="field-studentonboardingform-4358"
                   required
                   value={gradOverallCriteria}
                   onChange={(e) => {
@@ -4390,10 +4407,10 @@ export function StudentOnboardingForm() {
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="field-studentonboardingform-4393" className="block text-xs font-semibold text-slate-700">
                   Overall Score
                 </label>
-                <input
+                <input id="field-studentonboardingform-4393"
                   type="text"
                   inputMode={
                     getOverallCriteriaMax(gradOverallCriteria) !== null
@@ -4428,7 +4445,7 @@ export function StudentOnboardingForm() {
                   }`}
                 />
                 {gradOverallScoreError && (
-                  <p className="mt-1 text-xs font-medium text-red-600">
+                  <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                     {gradOverallScoreError}
                   </p>
                 )}
@@ -4472,10 +4489,10 @@ export function StudentOnboardingForm() {
                 <div className="grid gap-3 pt-1 sm:grid-cols-2">
                   {gradUseSubjectScore && (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700">
+                      <label htmlFor="field-studentonboardingform-4475" className="block text-xs font-semibold text-slate-700">
                         Highest Score Possible
                       </label>
-                      <input
+                      <input id="field-studentonboardingform-4475"
                         type="text"
                         inputMode="decimal"
                         required
@@ -4517,7 +4534,7 @@ export function StudentOnboardingForm() {
                                 setGradSubjectScoreErrorByIdx({});
                               }
                             }}
-                            className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                            className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${
                               gradMaxSubjectScore === preset
                                 ? "border-blue-600 bg-blue-600 text-white"
                                 : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
@@ -4532,10 +4549,10 @@ export function StudentOnboardingForm() {
 
                   {gradUseSubjectGrade && (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700">
+                      <label htmlFor="field-studentonboardingform-4535" className="block text-xs font-semibold text-slate-700">
                         Highest Grade Possible
                       </label>
-                      <select
+                      <select id="field-studentonboardingform-4535"
                         required
                         value={gradMaxSubjectGrade}
                         onChange={(e) => {
@@ -4601,7 +4618,7 @@ export function StudentOnboardingForm() {
                     key={idx}
                     className="flex flex-wrap gap-2 sm:flex-nowrap"
                   >
-                    <input
+                    <input aria-label="Subject (e.g. Machine Learning)"
                       type="text"
                       required
                       disabled={!gradSubjectsReady}
@@ -4626,8 +4643,7 @@ export function StudentOnboardingForm() {
                               : "border-slate-300"
                           }`}
                         >
-                          <input
-                            type="text"
+                          <input                             type="text"
                             inputMode="decimal"
                             required
                             disabled={!gradSubjectsReady}
@@ -4662,7 +4678,8 @@ export function StudentOnboardingForm() {
                                 cleaned,
                               );
                             }}
-                            placeholder="Score"
+                            aria-label="Subject score"
+                                placeholder="Score"
                             className="w-24 px-2.5 py-2 text-xs focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
                           />
                           <span className="border-l border-slate-200 bg-slate-100 px-2 py-2 text-xs font-semibold text-slate-600">
@@ -4670,7 +4687,7 @@ export function StudentOnboardingForm() {
                           </span>
                         </div>
                         {gradSubjectScoreErrorByIdx[idx] && (
-                          <span className="mt-0.5 text-[11px] font-medium text-red-600">
+                          <span className="mt-0.5 text-xs font-medium text-red-600">
                             Cannot exceed {gradMaxSubjectScore}
                           </span>
                         )}
@@ -4730,10 +4747,10 @@ export function StudentOnboardingForm() {
 
             {/* Graduation Transcript Upload */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="field-studentonboardingform-4733" className="block text-xs font-semibold text-slate-700">
                 Graduation Transcript / Marksheet (PDF, JPG, PNG — max 5 MB)
               </label>
-              <input
+              <input id="field-studentonboardingform-4733"
                 type="file"
                 accept=".pdf,image/jpeg,image/png,image/webp"
                 onChange={(e) => uploadTranscriptFile(e, "GRADUATION")}
@@ -4746,7 +4763,7 @@ export function StudentOnboardingForm() {
                 </p>
               )}
               {gradTranscriptError && (
-                <p className="mt-1 text-xs font-medium text-red-600">
+                <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                   {gradTranscriptError}
                 </p>
               )}
@@ -4804,7 +4821,7 @@ export function StudentOnboardingForm() {
           </div>
         )}
 
-        <input
+        <input aria-label="Search courses (e.g. Computer Science, Business, Chemistry)..."
           type="search"
           value={courseInterestQuery}
           onChange={(e) => setCourseInterestQuery(e.target.value)}
@@ -4873,7 +4890,7 @@ export function StudentOnboardingForm() {
                     <span className="block font-semibold leading-snug">
                       {mc.name}
                     </span>
-                    <span className="font-mono text-[11px] text-slate-500">
+                    <span className="font-mono text-xs text-slate-500">
                       {mc.code} · {mc.level}
                     </span>
                   </span>
@@ -4882,7 +4899,7 @@ export function StudentOnboardingForm() {
             })}
         </div>
         {fieldErrors.interestedCourses && (
-          <p className="mt-1 text-xs font-medium text-red-600">
+          <p role="alert" className="mt-1 text-xs font-medium text-red-600">
             {fieldErrors.interestedCourses}
           </p>
         )}
@@ -4903,7 +4920,7 @@ export function StudentOnboardingForm() {
       </button>
 
       {error && (
-        <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+        <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
           {error}
         </p>
       )}

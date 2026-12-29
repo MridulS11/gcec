@@ -218,7 +218,7 @@ export function OtpVerificationStep({
       )}
 
       <div>
-        <label
+        <label htmlFor="field-otpverificationstep-221"
           className={`block text-sm font-medium ${
             dark ? "text-slate-300" : "text-slate-700"
           }`}
@@ -226,7 +226,7 @@ export function OtpVerificationStep({
           6-Digit Email OTP
         </label>
         <div className="mt-1">
-          <RevealableInput
+          <RevealableInput id="field-otpverificationstep-221"
             inputMode="numeric"
             autoComplete="off"
             pattern="[0-9]{6}"
@@ -275,7 +275,7 @@ export function OtpVerificationStep({
       </button>
 
       {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
           {error}
         </p>
       )}

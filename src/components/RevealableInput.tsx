@@ -115,7 +115,6 @@ export function RevealableInput({
           }}
           aria-label={revealed ? "Hide value" : "Show value"}
           title={revealed ? "Hide" : "Reveal"}
-          tabIndex={-1}
           className={`absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 transition-colors ${
             dark
               ? "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
@@ -123,7 +122,7 @@ export function RevealableInput({
           }`}
         >
           {revealed ? (
-            <svg
+            <svg aria-hidden="true"
               ref={eyeSvgRef}
               viewBox="0 0 24 24"
               fill="none"
@@ -162,7 +161,7 @@ export function RevealableInput({
               />
             </svg>
           ) : (
-            <svg
+            <svg aria-hidden="true"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -192,7 +191,7 @@ export function RevealableInput({
         </button>
       </div>
       {error && (
-        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
           {error}
         </p>
       )}

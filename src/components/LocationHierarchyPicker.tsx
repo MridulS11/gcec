@@ -221,10 +221,10 @@ export function LocationHierarchyPicker({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* 1. Pincode / Postal Code FIRST (auto-fills Country, State, City if not manually set) */}
         <div>
-          <label className="block text-xs font-bold text-slate-600">
+          <label htmlFor="field-locationhierarchypicker-224" className="block text-xs font-bold text-slate-600">
             Pincode / Postal Code
           </label>
-          <input
+          <input id="field-locationhierarchypicker-224"
             type="text"
             required={required}
             value={pincode}
@@ -241,7 +241,7 @@ export function LocationHierarchyPicker({
             className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:bg-slate-900 dark:text-slate-100 ${inputBorder(errors?.pincode)}`}
           />
           {errors?.pincode && (
-            <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+            <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.pincode}
             </p>
           )}
@@ -249,10 +249,10 @@ export function LocationHierarchyPicker({
 
         {/* 2. Country */}
         <div>
-          <label className="block text-xs font-bold text-slate-600">
+          <label htmlFor="field-locationhierarchypicker-252" className="block text-xs font-bold text-slate-600">
             Country
           </label>
-          <select
+          <select id="field-locationhierarchypicker-252"
             required={required}
             value={country}
             onChange={(e) => {
@@ -274,7 +274,7 @@ export function LocationHierarchyPicker({
             ))}
           </select>
           {errors?.country && (
-            <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+            <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.country}
             </p>
           )}
@@ -282,10 +282,10 @@ export function LocationHierarchyPicker({
 
         {/* 3. State (locked until Country is selected) */}
         <div>
-          <label className="block text-xs font-bold text-slate-600">
+          <label htmlFor="field-locationhierarchypicker-285" className="block text-xs font-bold text-slate-600">
             State
           </label>
-          <select
+          <select id="field-locationhierarchypicker-285"
             required={required}
             disabled={!country}
             value={state}
@@ -308,7 +308,7 @@ export function LocationHierarchyPicker({
             ))}
           </select>
           {errors?.state && (
-            <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+            <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.state}
             </p>
           )}
@@ -316,10 +316,10 @@ export function LocationHierarchyPicker({
 
         {/* 4. City (locked until State is selected) */}
         <div>
-          <label className="block text-xs font-bold text-slate-600">
+          <label htmlFor="field-locationhierarchypicker-319" className="block text-xs font-bold text-slate-600">
             City
           </label>
-          <select
+          <select id="field-locationhierarchypicker-319"
             required={required}
             disabled={!country || !state}
             value={city}
@@ -345,7 +345,7 @@ export function LocationHierarchyPicker({
             ))}
           </select>
           {errors?.city && (
-            <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+            <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.city}
             </p>
           )}

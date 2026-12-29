@@ -362,7 +362,7 @@ export function InstitutePageVisualEditor({
       {/* Sticky Top Editor Toolbar */}
       <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 bg-white px-3 py-2.5 shadow-xs sm:gap-3 sm:px-5 sm:py-3 dark:border-slate-800 dark:bg-shell">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-800 border border-blue-200 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300">
+          <span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-800 border border-blue-200 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300">
             Visual Page Editor
           </span>
           <h2 className="text-sm font-bold text-brand dark:text-slate-100">
@@ -426,7 +426,7 @@ export function InstitutePageVisualEditor({
       >
         <div className="mx-auto w-full max-w-5xl space-y-6">
           {editorError && (
-            <p className="rounded-xl bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
+            <p role="alert" className="rounded-xl bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
               {editorError}
             </p>
           )}
@@ -479,7 +479,7 @@ export function InstitutePageVisualEditor({
                     <span className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-bold text-blue-800">
                       {institute.instituteCode}
                     </span>
-                    <span className="rounded-sm border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                    <span className="rounded-sm border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
                       Validated Partner
                     </span>
                   </div>
@@ -501,7 +501,7 @@ export function InstitutePageVisualEditor({
                         "No detailed description has been added by this institute yet."}
                     </p>
                   ) : (
-                    <textarea
+                    <textarea aria-label="Write your institute overview, accreditation, strengths, and mission..."
                       rows={4}
                       maxLength={4000}
                       value={description}
@@ -591,10 +591,10 @@ export function InstitutePageVisualEditor({
                     {/* Section Controls Header */}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/60">
                       <div className="flex items-center gap-2">
-                        <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                           Section {idx + 1}
                         </span>
-                        <span className="rounded-sm bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                        <span className="rounded-sm bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
                           {getSectionTypeLabel(sec)}
                         </span>
                       </div>
@@ -634,7 +634,7 @@ export function InstitutePageVisualEditor({
                     </div>
 
                     <div className="space-y-4 p-5">
-                      <input
+                      <input aria-label="Section Title (e.g. Campus Facilities, Fee Breakdown, Photo Gallery)"
                         type="text"
                         maxLength={120}
                         value={sec.title}
@@ -773,11 +773,11 @@ export function InstitutePageVisualEditor({
                                                   ],
                                               })
                                             }
-                                            className="rounded px-1.5 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-200 dark:hover:bg-slate-700"
+                                            className="rounded px-1.5 py-0.5 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-200 dark:hover:bg-slate-700"
                                           >
                                             A-
                                           </button>
-                                          <span className="px-1 text-[11px] font-bold text-slate-400">
+                                          <span className="px-1 text-xs font-bold text-slate-400">
                                             {FONT_SIZE_LABELS[curSize]}
                                           </span>
                                           <button
@@ -798,7 +798,7 @@ export function InstitutePageVisualEditor({
                                                   ],
                                               })
                                             }
-                                            className="rounded px-1.5 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-200 dark:hover:bg-slate-700"
+                                            className="rounded px-1.5 py-0.5 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-200 dark:hover:bg-slate-700"
                                           >
                                             A+
                                           </button>
@@ -812,7 +812,7 @@ export function InstitutePageVisualEditor({
                                                 "bold",
                                               )
                                             }
-                                            className={`rounded px-1.5 py-0.5 text-[11px] font-black transition-colors ${
+                                            className={`rounded px-1.5 py-0.5 text-xs font-black transition-colors ${
                                               curStyle.bold
                                                 ? "bg-brand text-white dark:bg-blue-600"
                                                 : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
@@ -829,7 +829,7 @@ export function InstitutePageVisualEditor({
                                                 "italic",
                                               )
                                             }
-                                            className={`rounded px-1.5 py-0.5 text-[11px] font-semibold italic transition-colors ${
+                                            className={`rounded px-1.5 py-0.5 text-xs font-semibold italic transition-colors ${
                                               curStyle.italic
                                                 ? "bg-brand text-white dark:bg-blue-600"
                                                 : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
@@ -846,7 +846,7 @@ export function InstitutePageVisualEditor({
                                                 "underline",
                                               )
                                             }
-                                            className={`rounded px-1.5 py-0.5 text-[11px] font-semibold underline transition-colors ${
+                                            className={`rounded px-1.5 py-0.5 text-xs font-semibold underline transition-colors ${
                                               curStyle.underline
                                                 ? "bg-brand text-white dark:bg-blue-600"
                                                 : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
@@ -868,7 +868,7 @@ export function InstitutePageVisualEditor({
                                         applyBlocks(copy);
                                       }}
                                       title="Move up"
-                                      className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                      className="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                                     >
                                       ↑
                                     </button>
@@ -883,7 +883,7 @@ export function InstitutePageVisualEditor({
                                         applyBlocks(copy);
                                       }}
                                       title="Move down"
-                                      className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                      className="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                                     >
                                       ↓
                                     </button>
@@ -909,7 +909,7 @@ export function InstitutePageVisualEditor({
                                               ),
                                           })
                                         }
-                                        className="rounded border border-red-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
+                                        className="rounded border border-red-200 bg-white px-2 py-0.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400"
                                       >
                                         Remove
                                       </button>
@@ -919,7 +919,7 @@ export function InstitutePageVisualEditor({
 
                                 <div className="p-3">
                                   {block.kind === "PARAGRAPH" ? (
-                                    <textarea
+                                    <textarea aria-label="Write paragraph text... (Tip: highlight text and click B / I / U to format inline)"
                                       ref={(el) => {
                                         textareaRefs.current[block.id] = el;
                                       }}
@@ -957,7 +957,7 @@ export function InstitutePageVisualEditor({
                                           <span className="text-sm font-bold text-slate-400">
                                             •
                                           </span>
-                                          <input
+                                          <input aria-label={`Point ${ptIdx + 1}`}
                                             type="text"
                                             maxLength={500}
                                             value={pt}
@@ -1124,7 +1124,7 @@ export function InstitutePageVisualEditor({
                                 tuition is calculated automatically from each
                                 course&apos;s per-sem/tri fee.
                               </span>
-                              <span className="shrink-0 rounded-sm bg-white/80 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                              <span className="shrink-0 rounded-sm bg-white/80 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:bg-slate-900 dark:text-slate-300">
                                 Last updated: {updatedLabel}
                               </span>
                             </div>
@@ -1134,7 +1134,7 @@ export function InstitutePageVisualEditor({
                                 <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
                                   Expense Currency
                                 </label>
-                                <select
+                                <select aria-label="Expense Currency"
                                   value={et.currency || "USD"}
                                   onChange={(e) =>
                                     updateExpense({ currency: e.target.value })
@@ -1152,7 +1152,7 @@ export function InstitutePageVisualEditor({
                                 <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
                                   Optional Intro Text
                                 </label>
-                                <input
+                                <input aria-label="Optional Intro Text"
                                   type="text"
                                   maxLength={400}
                                   value={sec.content}
@@ -1208,7 +1208,7 @@ export function InstitutePageVisualEditor({
                                       key={row.id}
                                       className="grid gap-2 rounded-lg border border-slate-200 bg-white p-2.5 sm:grid-cols-[1.5fr_140px_1.5fr_auto] dark:border-slate-700 dark:bg-slate-900"
                                     >
-                                      <input
+                                      <input aria-label="Expense name (e.g. Hostel)"
                                         type="text"
                                         maxLength={160}
                                         value={row.label}
@@ -1224,7 +1224,7 @@ export function InstitutePageVisualEditor({
                                         placeholder="Expense name (e.g. Hostel)"
                                         className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
                                       />
-                                      <input
+                                      <input aria-label="Annual cost"
                                         type="text"
                                         inputMode="decimal"
                                         value={
@@ -1255,7 +1255,7 @@ export function InstitutePageVisualEditor({
                                         placeholder="Annual cost"
                                         className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
                                       />
-                                      <input
+                                      <input aria-label="Notes (optional)"
                                         type="text"
                                         maxLength={300}
                                         value={row.notes ?? ""}
@@ -1302,7 +1302,7 @@ export function InstitutePageVisualEditor({
                               <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
                                 Footer Note (Optional)
                               </label>
-                              <input
+                              <input aria-label="Footer Note (Optional)"
                                 type="text"
                                 maxLength={500}
                                 value={et.note ?? ""}
@@ -1423,7 +1423,7 @@ export function InstitutePageVisualEditor({
                                         className="min-w-[140px] border-b border-r border-slate-200 p-2 last:border-r-0 dark:border-slate-700"
                                       >
                                         <div className="flex items-center gap-1">
-                                          <input
+                                          <input aria-label={`Header ${colIdx + 1}`}
                                             type="text"
                                             maxLength={120}
                                             value={h}
@@ -1491,7 +1491,7 @@ export function InstitutePageVisualEditor({
                                                     ),
                                                 })
                                               }
-                                              className="shrink-0 rounded px-1.5 py-1 text-[11px] text-red-600 hover:bg-red-50"
+                                              className="shrink-0 rounded px-1.5 py-1 text-xs text-red-600 hover:bg-red-50"
                                             >
                                               ✕
                                             </button>
@@ -1513,10 +1513,10 @@ export function InstitutePageVisualEditor({
                                           className="border-b border-r border-slate-200 bg-amber-50/40 p-1.5 dark:border-slate-700 dark:bg-amber-950/20"
                                         >
                                           <div className="flex items-center gap-2">
-                                            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">
+                                            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">
                                               1-Col
                                             </span>
-                                            <input
+                                            <input aria-label="Single-column row (e.g. category header or full-width note)..."
                                               type="text"
                                               maxLength={500}
                                               value={row[0] ?? ""}
@@ -1558,7 +1558,7 @@ export function InstitutePageVisualEditor({
                                           key={colIdx}
                                           className="border-b border-r border-slate-200 p-1.5 dark:border-slate-700"
                                         >
-                                          <input
+                                          <input aria-label="Value"
                                             type="text"
                                             maxLength={500}
                                             value={row[colIdx] ?? ""}
@@ -1638,7 +1638,7 @@ export function InstitutePageVisualEditor({
                                                   }),
                                               })
                                             }
-                                            className="rounded px-1.5 py-1 text-[11px] text-red-600 hover:bg-red-50"
+                                            className="rounded px-1.5 py-1 text-xs text-red-600 hover:bg-red-50"
                                           >
                                             ✕
                                           </button>
@@ -1676,7 +1676,7 @@ export function InstitutePageVisualEditor({
                                 <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
                                   Grid Columns
                                 </label>
-                                <select
+                                <select aria-label="Grid Columns"
                                   value={imgBlock.columns}
                                   onChange={(e) =>
                                     updateSection(sec.id, (s) => ({
@@ -1704,7 +1704,7 @@ export function InstitutePageVisualEditor({
                                 <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
                                   Captions
                                 </label>
-                                <select
+                                <select aria-label="Captions"
                                   value={imgBlock.captionMode}
                                   onChange={(e) =>
                                     updateSection(sec.id, (s) => ({
@@ -1752,7 +1752,7 @@ export function InstitutePageVisualEditor({
                               </label>
                             </div>
                             {uploadErrors[sec.id] && (
-                              <p className="text-xs font-medium text-red-600">
+                              <p role="alert" className="text-xs font-medium text-red-600">
                                 {uploadErrors[sec.id]}
                               </p>
                             )}
@@ -1798,7 +1798,7 @@ export function InstitutePageVisualEditor({
                                               };
                                             })
                                           }
-                                          className="rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-bold text-slate-700 disabled:opacity-40"
+                                          className="rounded bg-white/90 px-1.5 py-0.5 text-xs font-bold text-slate-700 disabled:opacity-40"
                                         >
                                           ←
                                         </button>
@@ -1823,7 +1823,7 @@ export function InstitutePageVisualEditor({
                                               };
                                             })
                                           }
-                                          className="rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-bold text-slate-700 disabled:opacity-40"
+                                          className="rounded bg-white/90 px-1.5 py-0.5 text-xs font-bold text-slate-700 disabled:opacity-40"
                                         >
                                           →
                                         </button>
@@ -1863,7 +1863,7 @@ export function InstitutePageVisualEditor({
                                               },
                                             })
                                           }
-                                          className="rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white hover:bg-red-700"
+                                          className="rounded bg-red-600 px-1.5 py-0.5 text-xs font-bold text-white hover:bg-red-700"
                                         >
                                           ✕
                                         </button>
@@ -1871,7 +1871,7 @@ export function InstitutePageVisualEditor({
                                     </div>
                                     {showPerImage && (
                                       <div className="p-2">
-                                        <input
+                                        <input aria-label={`Caption for image ${imgIdx + 1}`}
                                           type="text"
                                           maxLength={300}
                                           value={img.caption ?? ""}
@@ -1906,7 +1906,7 @@ export function InstitutePageVisualEditor({
                                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
                                   Grid Caption
                                 </label>
-                                <input
+                                <input aria-label="Grid Caption"
                                   type="text"
                                   maxLength={500}
                                   value={imgBlock.gridCaption ?? ""}
@@ -2000,7 +2000,7 @@ export function InstitutePageVisualEditor({
                     <span className="truncate font-semibold text-brand dark:text-slate-100">
                       {c.title}
                     </span>
-                    <span className="ml-2 shrink-0 font-mono text-[11px] text-slate-500">
+                    <span className="ml-2 shrink-0 font-mono text-xs text-slate-500">
                       {c.durationYears ? `${c.durationYears}y` : ""}
                     </span>
                   </div>

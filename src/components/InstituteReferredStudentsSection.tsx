@@ -241,7 +241,7 @@ export function InstituteReferredStudentsSection({
 
         {certifications.length > 0 && (
           <div className="border-t border-slate-100 pt-2.5">
-            <p className="text-[11px] font-bold text-slate-500">
+            <p className="text-xs font-bold text-slate-500">
               Certifications ({certifications.length})
             </p>
             <div className="mt-1.5 space-y-1.5">
@@ -270,7 +270,7 @@ export function InstituteReferredStudentsSection({
                           url: cert.document!.url,
                         })
                       }
-                      className="shrink-0 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
+                      className="shrink-0 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-800 hover:bg-blue-100"
                     >
                       View Certificate
                     </button>
@@ -283,7 +283,7 @@ export function InstituteReferredStudentsSection({
 
         {extracurriculars.length > 0 && (
           <div className="border-t border-slate-100 pt-2.5">
-            <p className="text-[11px] font-bold text-slate-500">
+            <p className="text-xs font-bold text-slate-500">
               Extracurricular Activities ({extracurriculars.length})
             </p>
             <div className="mt-1.5 space-y-1">
@@ -668,17 +668,17 @@ export function InstituteReferredStudentsSection({
                                 >
                                   <p className="font-bold text-brand dark:text-slate-100">
                                     {m.instituteName}{" "}
-                                    <span className="font-mono text-[11px] font-normal text-slate-500">
+                                    <span className="font-mono text-xs font-normal text-slate-500">
                                       ({m.instituteCode})
                                     </span>
                                   </p>
                                   <p className="mt-1 font-semibold text-blue-800 dark:text-blue-300">
                                     {m.courseTitle}{" "}
-                                    <span className="font-mono text-[11px] text-slate-500">
+                                    <span className="font-mono text-xs text-slate-500">
                                       ({m.courseCode})
                                     </span>
                                   </p>
-                                  <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                                  <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">
                                     {m.scholarshipTitle
                                       ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
                                       : "Merit Seat (No Scholarship)"}

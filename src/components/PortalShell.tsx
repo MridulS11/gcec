@@ -49,7 +49,7 @@ export function PortalShell({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
         <div className="ui-section p-6">
           <div className="inline-flex items-center gap-2 rounded-sm border border-amber-200 bg-amber-50 px-3 py-0.5 text-xs font-bold text-amber-800">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />

@@ -144,7 +144,7 @@ export function PortalDocumentModal({
               Loading document...
             </div>
           ) : activeError ? (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center text-xs text-red-700">
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-center text-xs text-red-700">
               <p className="font-semibold">Unable to display document</p>
               <p className="mt-1">{activeError}</p>
             </div>

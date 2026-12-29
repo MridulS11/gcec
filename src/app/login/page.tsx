@@ -360,7 +360,7 @@ export default function LoginPage() {
         </div>
       </header>
 
-      <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12 lg:pl-[38%]">
+      <main id="main-content" tabIndex={-1} className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12 lg:pl-[38%]">
         <AuthBackground />
         <div className="relative z-10 w-full max-w-md sm:px-4 lg:ml-8">
                     <h1 className="font-display text-3xl font-semibold text-brand">
@@ -522,7 +522,7 @@ export default function LoginPage() {
               </button>
 
               {formError && (
-                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                <p role="alert" className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                   {formError}
                 </p>
               )}
@@ -534,11 +534,11 @@ export default function LoginPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700">
+                <label htmlFor="field-page-login-537" className="block text-sm font-medium text-slate-700">
                   New Password
                 </label>
                 <div className="mt-1">
-                  <RevealableInput
+                  <RevealableInput id="field-page-login-537"
                     required
                     value={password}
                     onChange={(val) => {
@@ -555,11 +555,11 @@ export default function LoginPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700">
+                <label htmlFor="field-page-login-558" className="block text-sm font-medium text-slate-700">
                   Confirm New Password
                 </label>
                 <div className="mt-1">
-                  <RevealableInput
+                  <RevealableInput id="field-page-login-558"
                     required
                     value={confirmPassword}
                     onChange={(val) => {
@@ -582,7 +582,7 @@ export default function LoginPage() {
               </button>
 
               {formError && (
-                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                <p role="alert" className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                   {formError}
                 </p>
               )}
@@ -591,10 +591,10 @@ export default function LoginPage() {
             <form onSubmit={handleSubmitCredentials} noValidate className="mt-6 space-y-4">
               {mode === "SIGNUP" && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700">
+                  <label htmlFor="field-page-login-594" className="block text-sm font-medium text-slate-700">
                     {role === "STUDENT" ? "Full Name" : "Official Name"}
                   </label>
-                  <input
+                  <input id="field-page-login-594"
                     type="text"
                     required
                     value={fullName}
@@ -616,7 +616,7 @@ export default function LoginPage() {
                     }`}
                   />
                   {fieldErrors.fullName && (
-                    <p className="mt-1 text-xs font-medium text-red-600">
+                    <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                       {fieldErrors.fullName}
                     </p>
                   )}
@@ -624,10 +624,10 @@ export default function LoginPage() {
               )}
 
               <div>
-                <label className="block text-sm font-medium text-slate-700">
+                <label htmlFor="field-page-login-627" className="block text-sm font-medium text-slate-700">
                   {role === "STUDENT" ? "Email Address" : "Institutional Email"}
                 </label>
-                <input
+                <input id="field-page-login-627"
                   type="email"
                   required
                   value={email}
@@ -649,7 +649,7 @@ export default function LoginPage() {
                   }`}
                 />
                 {fieldErrors.email && (
-                  <p className="mt-1 text-xs font-medium text-red-600">
+                  <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                     {fieldErrors.email}
                   </p>
                 )}
@@ -657,7 +657,7 @@ export default function LoginPage() {
 
               <div>
                 <div className="flex items-center justify-between">
-                  <label className="block text-sm font-medium text-slate-700">
+                  <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
                     Password
                   </label>
                   {mode === "LOGIN" && (
@@ -672,6 +672,7 @@ export default function LoginPage() {
                 </div>
                 <div className="mt-1">
                   <RevealableInput
+                    id="login-password" aria-label="••••••••"
                     required
                     value={password}
                     onChange={(val) => {
@@ -693,11 +694,11 @@ export default function LoginPage() {
 
               {mode === "SIGNUP" && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700">
+                  <label htmlFor="field-page-login-696" className="block text-sm font-medium text-slate-700">
                     Confirm Password
                   </label>
                   <div className="mt-1">
-                    <RevealableInput
+                    <RevealableInput id="field-page-login-696"
                       required
                       value={confirmPassword}
                       onChange={(val) => {
@@ -741,7 +742,7 @@ export default function LoginPage() {
               </button>
 
               {formError && (
-                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                <p role="alert" className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                   {formError}
                 </p>
               )}

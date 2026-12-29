@@ -72,7 +72,7 @@ export function AuthenticatorLoginStep({
       </div>
 
       {error && (
-        <p
+        <p role="alert"
           className={`rounded-md px-3 py-2 text-xs font-medium ${
             dark
               ? "bg-red-950/60 text-red-300"
@@ -84,14 +84,14 @@ export function AuthenticatorLoginStep({
       )}
 
       <div>
-        <label
+        <label htmlFor="field-authenticatorloginstep-87"
           className={`block text-sm font-medium ${
             dark ? "text-slate-300" : "text-slate-700"
           }`}
         >
           6-Digit Authenticator Code
         </label>
-        <input
+        <input id="field-authenticatorloginstep-87"
           type="text"
           inputMode="numeric"
           autoComplete="one-time-code"

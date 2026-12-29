@@ -36,7 +36,7 @@ export function GcecLogo({
       </div>
       <div className="min-w-0">
         <p
-          className={`truncate text-[11px] font-semibold ${
+          className={`truncate text-xs font-semibold ${
             isDark ? "text-white/70" : "text-slate-500"
           }`}
         >

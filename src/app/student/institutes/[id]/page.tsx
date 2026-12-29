@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -7,6 +8,8 @@ import { LogoutButton } from "@/components/LogoutButton";
 import { InviteNotifications } from "@/components/InviteNotifications";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { StudentInstituteDetailView } from "@/components/StudentInstituteDetailView";
+
+export const metadata: Metadata = { title: "Institute Details — GCEC" };
 
 async function InstituteDetailContent({
   params,
@@ -47,7 +50,7 @@ async function InstituteDetailContent({
         </div>
       </header>
 
-      <main className="flex w-full flex-1 flex-col">
+      <main id="main-content" tabIndex={-1} className="flex w-full flex-1 flex-col">
         <StudentInstituteDetailView instituteId={id} />
       </main>
     </div>

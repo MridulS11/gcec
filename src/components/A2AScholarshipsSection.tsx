@@ -602,10 +602,10 @@ export function A2AScholarshipsSection({
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-aascholarshipssection-605" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Scholarship Title
               </label>
-              <input
+              <input id="field-aascholarshipssection-605"
                 type="text"
                 required
                 value={title}
@@ -615,10 +615,10 @@ export function A2AScholarshipsSection({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-aascholarshipssection-618" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Sponsor (Optional)
               </label>
-              <input
+              <input id="field-aascholarshipssection-618"
                 type="text"
                 maxLength={160}
                 value={sponsor}
@@ -631,10 +631,10 @@ export function A2AScholarshipsSection({
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-aascholarshipssection-634" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Amount Type
               </label>
-              <select
+              <select id="field-aascholarshipssection-634"
                 value={amountType}
                 onChange={(e) =>
                   setAmountType(e.target.value as ScholarshipAmountType)
@@ -647,10 +647,10 @@ export function A2AScholarshipsSection({
             </div>
             {amountType === "PERCENTAGE" ? (
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-aascholarshipssection-650" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Scholarship Percentage (% per sem/tri)
                 </label>
-                <input
+                <input id="field-aascholarshipssection-650"
                   type="text"
                   inputMode="decimal"
                   required
@@ -666,10 +666,10 @@ export function A2AScholarshipsSection({
             ) : (
               <>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                  <label htmlFor="field-aascholarshipssection-669" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                     Flat Amount
                   </label>
-                  <input
+                  <input id="field-aascholarshipssection-669"
                     type="text"
                     inputMode="decimal"
                     required
@@ -682,10 +682,10 @@ export function A2AScholarshipsSection({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                  <label htmlFor="field-aascholarshipssection-685" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                     Currency
                   </label>
-                  <select
+                  <select id="field-aascholarshipssection-685"
                     value={flatCurrency}
                     onChange={(e) => setFlatCurrency(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
@@ -702,10 +702,10 @@ export function A2AScholarshipsSection({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-aascholarshipssection-705" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Description (Optional)
             </label>
-            <textarea
+            <textarea id="field-aascholarshipssection-705"
               rows={3}
               maxLength={2000}
               value={description}
@@ -749,7 +749,7 @@ export function A2AScholarshipsSection({
                     />
                     <span className="truncate">
                       {mc.name}{" "}
-                      <span className="font-mono text-[11px] text-slate-400">
+                      <span className="font-mono text-xs text-slate-400">
                         ({mc.code})
                       </span>
                     </span>
@@ -813,13 +813,13 @@ export function A2AScholarshipsSection({
                           />
                           <span className="truncate">
                             {inst.name}{" "}
-                            <span className="font-mono text-[11px] text-slate-400">
+                            <span className="font-mono text-xs text-slate-400">
                               ({inst.instituteCode})
                             </span>
                           </span>
                         </span>
                         {matchingCodes.length > 0 && (
-                          <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                          <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
                             {matchingCodes.join(", ")}
                           </span>
                         )}
@@ -881,10 +881,10 @@ export function A2AScholarshipsSection({
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-aascholarshipssection-884" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Title
                 </label>
-                <input
+                <input id="field-aascholarshipssection-884"
                   type="text"
                   required
                   value={editTitle}
@@ -893,10 +893,10 @@ export function A2AScholarshipsSection({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-aascholarshipssection-896" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Sponsor (Optional)
                 </label>
-                <input
+                <input id="field-aascholarshipssection-896"
                   type="text"
                   maxLength={160}
                   value={editSponsor}
@@ -909,10 +909,10 @@ export function A2AScholarshipsSection({
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-aascholarshipssection-912" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Amount Type
                 </label>
-                <select
+                <select id="field-aascholarshipssection-912"
                   value={editAmountType}
                   onChange={(e) =>
                     setEditAmountType(e.target.value as ScholarshipAmountType)
@@ -925,10 +925,10 @@ export function A2AScholarshipsSection({
               </div>
               {editAmountType === "PERCENTAGE" ? (
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                  <label htmlFor="field-aascholarshipssection-928" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                     Percentage (% per sem/tri)
                   </label>
-                  <input
+                  <input id="field-aascholarshipssection-928"
                     type="text"
                     inputMode="decimal"
                     required
@@ -944,10 +944,10 @@ export function A2AScholarshipsSection({
               ) : (
                 <>
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                    <label htmlFor="field-aascholarshipssection-947" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                       Flat Amount
                     </label>
-                    <input
+                    <input id="field-aascholarshipssection-947"
                       type="text"
                       inputMode="decimal"
                       required
@@ -960,10 +960,10 @@ export function A2AScholarshipsSection({
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                    <label htmlFor="field-aascholarshipssection-963" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                       Currency
                     </label>
-                    <select
+                    <select id="field-aascholarshipssection-963"
                       value={editFlatCurrency}
                       onChange={(e) => setEditFlatCurrency(e.target.value)}
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
@@ -980,10 +980,10 @@ export function A2AScholarshipsSection({
             </div>
 
             <div>
-              <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-aascholarshipssection-983" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Description (Optional)
               </label>
-              <textarea
+              <textarea id="field-aascholarshipssection-983"
                 rows={3}
                 maxLength={2000}
                 value={editDescription}
@@ -995,7 +995,7 @@ export function A2AScholarshipsSection({
 
             <div className="grid gap-3 md:grid-cols-2">
               <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-                <p className="mb-1.5 text-[11px] font-bold text-slate-500">
+                <p className="mb-1.5 text-xs font-bold text-slate-500">
                   Eligible Courses ({editCourseIds.length} selected)
                 </p>
                 {masterCourses.map((mc) => (
@@ -1016,7 +1016,7 @@ export function A2AScholarshipsSection({
                 ))}
               </div>
               <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-                <p className="mb-1.5 text-[11px] font-bold text-slate-500">
+                <p className="mb-1.5 text-xs font-bold text-slate-500">
                   Eligible Institutes ({editInstIds.length} selected ·{" "}
                   {eligibleInstitutesForEdit.length} eligible)
                 </p>
@@ -1052,7 +1052,7 @@ export function A2AScholarshipsSection({
                           </span>
                         </span>
                         {matchingCodes.length > 0 && (
-                          <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                          <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
                             {matchingCodes.join(", ")}
                           </span>
                         )}

@@ -47,7 +47,7 @@ export function SiteHeader() {
                   className="inline-flex items-center gap-1.5 py-1 hover:text-brand transition-colors"
                 >
                   Partners
-                  <svg
+                  <svg aria-hidden="true"
                     viewBox="0 0 20 20"
                     fill="currentColor"
                     className={`h-4 w-4 text-slate-400 transition-transform ${
@@ -115,7 +115,7 @@ export function SiteHeader() {
                   className="inline-flex items-center gap-1.5 py-1 hover:text-brand transition-colors"
                 >
                   Grievances
-                  <svg
+                  <svg aria-hidden="true"
                     viewBox="0 0 20 20"
                     fill="currentColor"
                     className={`h-4 w-4 text-slate-400 transition-transform ${
@@ -189,7 +189,7 @@ export function SiteHeader() {
                 onClick={() => setMobileOpen(!mobileOpen)}
                 className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-50"
               >
-              <svg
+              <svg aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"

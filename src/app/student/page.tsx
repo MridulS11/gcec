@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -5,6 +6,8 @@ import { getServerSession } from "@/lib/demo-session";
 import { GcecLogo } from "@/components/GcecLogo";
 import { PortalHeaderActions } from "@/components/PortalHeaderActions";
 import { StudentOnboardingForm } from "@/components/StudentOnboardingForm";
+
+export const metadata: Metadata = { title: "Student Portal — GCEC" };
 
 async function StudentContent() {
   const session = await getServerSession();
@@ -41,7 +44,7 @@ async function StudentContent() {
         </div>
       </header>
 
-      <main className="flex w-full flex-1 min-h-0 flex-col lg:overflow-y-auto">
+      <main id="main-content" tabIndex={-1} className="flex w-full flex-1 min-h-0 flex-col lg:overflow-y-auto">
         <StudentOnboardingForm />
       </main>
     </div>

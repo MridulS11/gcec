@@ -621,7 +621,7 @@ export function AdminStudentsClient({
 
         {certifications.length > 0 && (
           <div className="border-t border-slate-100 pt-2.5">
-            <p className="text-[11px] font-bold text-slate-500">
+            <p className="text-xs font-bold text-slate-500">
               Certifications ({certifications.length})
             </p>
             <div className="mt-1.5 space-y-1.5">
@@ -650,7 +650,7 @@ export function AdminStudentsClient({
                           url: cert.document!.url,
                         })
                       }
-                      className="shrink-0 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
+                      className="shrink-0 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-800 hover:bg-blue-100"
                     >
                       View Certificate
                     </button>
@@ -663,7 +663,7 @@ export function AdminStudentsClient({
 
         {extracurriculars.length > 0 && (
           <div className="border-t border-slate-100 pt-2.5">
-            <p className="text-[11px] font-bold text-slate-500">
+            <p className="text-xs font-bold text-slate-500">
               Extracurricular Activities ({extracurriculars.length})
             </p>
             <div className="mt-1.5 space-y-1">
@@ -1100,7 +1100,7 @@ export function AdminStudentsClient({
       </div>
 
       {error && (
-        <p className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
+        <p role="alert" className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
           {error}
         </p>
       )}
@@ -1417,17 +1417,17 @@ export function AdminStudentsClient({
                                         >
                                           <p className="font-bold text-brand dark:text-slate-100">
                                             {m.instituteName}{" "}
-                                            <span className="font-mono text-[11px] font-normal text-slate-500">
+                                            <span className="font-mono text-xs font-normal text-slate-500">
                                               ({m.instituteCode})
                                             </span>
                                           </p>
                                           <p className="mt-1 font-semibold text-blue-800 dark:text-blue-300">
                                             {m.courseTitle}{" "}
-                                            <span className="font-mono text-[11px] text-slate-500">
+                                            <span className="font-mono text-xs text-slate-500">
                                               ({m.courseCode})
                                             </span>
                                           </p>
-                                          <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                                          <span className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">
                                             {m.scholarshipTitle
                                               ? `${m.scholarshipTitle} (${m.scholarshipPercentage}%)`
                                               : "Merit Seat (No Scholarship)"}
@@ -1438,7 +1438,7 @@ export function AdminStudentsClient({
                                   ) : (
                                     <div className="mt-3 grid gap-3 md:grid-cols-3">
                                       <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                                        <p className="text-[11px] font-bold text-slate-500">
+                                        <p className="text-xs font-bold text-slate-500">
                                           Courses ({appliedCourses.length})
                                         </p>
                                         {appliedCourses.length === 0 ? (
@@ -1463,7 +1463,7 @@ export function AdminStudentsClient({
                                       </div>
 
                                       <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                                        <p className="text-[11px] font-bold text-slate-500">
+                                        <p className="text-xs font-bold text-slate-500">
                                           Institutes ({appliedInsts.length})
                                         </p>
                                         {appliedInsts.length === 0 ? (
@@ -1486,7 +1486,7 @@ export function AdminStudentsClient({
                                       </div>
 
                                       <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                                        <p className="text-[11px] font-bold text-slate-500">
+                                        <p className="text-xs font-bold text-slate-500">
                                           Scholarships (
                                           {appliedScholarships.length})
                                         </p>
@@ -1628,13 +1628,13 @@ export function AdminStudentsClient({
 
                                   {interested.length > 0 && (
                                     <div className="flex flex-wrap items-center gap-1.5">
-                                      <span className="text-[11px] font-bold text-slate-500">
+                                      <span className="text-xs font-bold text-slate-500">
                                         Student Interested Courses:
                                       </span>
                                       {interested.map((c) => (
                                         <span
                                           key={`int-${c.masterCourseId}`}
-                                          className="rounded-sm border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"
+                                          className="rounded-sm border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"
                                         >
                                           {c.title}
                                         </span>
@@ -1702,7 +1702,7 @@ export function AdminStudentsClient({
                                                   />
                                                   <span>
                                                     {inst.name}{" "}
-                                                    <span className="font-mono text-[11px] text-slate-500">
+                                                    <span className="font-mono text-xs text-slate-500">
                                                       ({inst.instituteCode})
                                                     </span>
                                                   </span>
@@ -1710,7 +1710,7 @@ export function AdminStudentsClient({
                                                 {isChecked &&
                                                   courseOptions.length > 0 && (
                                                     <div className="pl-6">
-                                                      <select
+                                                      <select aria-label="Course"
                                                         value={chosenCourseId}
                                                         onChange={(e) => {
                                                           const nextId = Number(
@@ -1780,7 +1780,7 @@ export function AdminStudentsClient({
                                         <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                                           Attach Scholarship Scheme
                                         </label>
-                                        <select
+                                        <select aria-label="Attach Scholarship Scheme"
                                           value={selectedSchId}
                                           onChange={(e) =>
                                             setSelectedScholarshipByStudent(
@@ -1819,7 +1819,7 @@ export function AdminStudentsClient({
                                       </button>
 
                                       {referErrorByStudent[s.id] && (
-                                        <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+                                        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300">
                                           {referErrorByStudent[s.id]}
                                         </p>
                                       )}
@@ -1946,10 +1946,10 @@ export function AdminStudentsClient({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label htmlFor="field-adminstudentsclient-1949" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Reason / Note for Re-Referral
               </label>
-              <textarea
+              <textarea id="field-adminstudentsclient-1949"
                 rows={3}
                 maxLength={1000}
                 value={reReferNote}
@@ -2019,10 +2019,10 @@ export function AdminStudentsClient({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label htmlFor="field-adminstudentsclient-2022" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Review Comment (Required)
               </label>
-              <textarea
+              <textarea id="field-adminstudentsclient-2022"
                 rows={4}
                 required
                 minLength={3}

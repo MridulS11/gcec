@@ -818,10 +818,10 @@ export function InstituteCoursesSection({
                           {canManageCourses && (
                             <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
                               <div>
-                                <label className="block text-[11px] font-bold text-slate-500">
+                                <label className="block text-xs font-bold text-slate-500">
                                   Course Duration
                                 </label>
-                                <select
+                                <select aria-label="Course Duration"
                                   value={editDuration}
                                   onChange={(e) =>
                                     setEditDuration(Number(e.target.value))
@@ -836,10 +836,10 @@ export function InstituteCoursesSection({
                                 </select>
                               </div>
                               <div>
-                                <label className="block text-[11px] font-bold text-slate-500">
+                                <label className="block text-xs font-bold text-slate-500">
                                   Academic System
                                 </label>
-                                <select
+                                <select aria-label="Academic System"
                                   value={editTermType}
                                   onChange={(e) =>
                                     setEditTermType(
@@ -874,7 +874,7 @@ export function InstituteCoursesSection({
                           {/* Year Tabs (1st Year .. Duration) */}
                           <div className="space-y-2.5">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="mr-1 text-[11px] font-bold text-slate-400">
+                              <span className="mr-1 text-xs font-bold text-slate-400">
                                 Year:
                               </span>
                               {Array.from(
@@ -903,7 +903,7 @@ export function InstituteCoursesSection({
 
                             {/* Semester / Trimester Tabs */}
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="mr-1 text-[11px] font-bold text-slate-400">
+                              <span className="mr-1 text-xs font-bold text-slate-400">
                                 {termLabel}:
                               </span>
                               {Array.from(
@@ -948,10 +948,10 @@ export function InstituteCoursesSection({
 
                               <div className="grid gap-2.5 sm:grid-cols-3">
                                 <div>
-                                  <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                                     Subject Code (Optional)
                                   </label>
-                                  <input
+                                  <input aria-label="Subject Code (Optional)"
                                     type="text"
                                     value={subjectCode}
                                     onChange={(e) =>
@@ -964,10 +964,10 @@ export function InstituteCoursesSection({
                                   />
                                 </div>
                                 <div className="sm:col-span-2">
-                                  <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                                     Subject Name
                                   </label>
-                                  <input
+                                  <input aria-label="Subject Name"
                                     type="text"
                                     required
                                     value={subjectName}
@@ -982,10 +982,10 @@ export function InstituteCoursesSection({
 
                               <div className="grid gap-2.5 sm:grid-cols-3">
                                 <div>
-                                  <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                                     Credits
                                   </label>
-                                  <input
+                                  <input aria-label="Credits"
                                     type="text"
                                     inputMode="decimal"
                                     required
@@ -999,10 +999,10 @@ export function InstituteCoursesSection({
                                   />
                                 </div>
                                 <div>
-                                  <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                                     Weekly Theory Classes
                                   </label>
-                                  <input
+                                  <input aria-label="Weekly Theory Classes"
                                     type="text"
                                     inputMode="decimal"
                                     required
@@ -1022,10 +1022,10 @@ export function InstituteCoursesSection({
                                   />
                                 </div>
                                 <div>
-                                  <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                                     Weekly Labs Count
                                   </label>
-                                  <input
+                                  <input aria-label="Weekly Labs Count"
                                     type="text"
                                     inputMode="decimal"
                                     required
@@ -1047,10 +1047,10 @@ export function InstituteCoursesSection({
                               </div>
 
                               <div>
-                                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                                   Topics (comma or newline separated)
                                 </label>
-                                <textarea
+                                <textarea aria-label="Topics (comma or newline separated)"
                                   rows={2}
                                   value={topicsInput}
                                   onChange={(e) =>
@@ -1276,10 +1276,10 @@ export function InstituteCoursesSection({
         <form onSubmit={handleAddCourse} noValidate className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-institutecoursessection-1279" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Department
               </label>
-              <select
+              <select id="field-institutecoursessection-1279"
                 value={effectiveCourseParentId}
                 onChange={(e) => {
                   setCourseParentDeptId(Number(e.target.value));
@@ -1301,10 +1301,10 @@ export function InstituteCoursesSection({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-institutecoursessection-1304" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Sub-Department
               </label>
-              <select
+              <select id="field-institutecoursessection-1304"
                 value={effectiveCourseSubDeptValue}
                 onChange={(e) => setCourseSubDeptId(Number(e.target.value))}
                 disabled={availableCourseSubDepts.length === 0}
@@ -1337,12 +1337,12 @@ export function InstituteCoursesSection({
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Course (Standardized Catalog)
               </label>
-              <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+              <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
                 Preview: {instituteShortTag}-{previewCourseCode}-
                 {String(startYear).slice(-2)}
               </span>
             </div>
-            <select
+            <select aria-label="Course from the standardized catalog"
               value={effectiveMasterCourseId}
               onChange={(e) =>
                 setSelectedMasterCourseId(Number(e.target.value))
@@ -1364,10 +1364,10 @@ export function InstituteCoursesSection({
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-institutecoursessection-1367" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Start Year
               </label>
-              <input
+              <input id="field-institutecoursessection-1367"
                 type="text"
                 inputMode="numeric"
                 required
@@ -1382,10 +1382,10 @@ export function InstituteCoursesSection({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-institutecoursessection-1385" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Duration
               </label>
-              <select
+              <select id="field-institutecoursessection-1385"
                 value={durationYears}
                 onChange={(e) => setDurationYears(Number(e.target.value))}
                 className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
@@ -1398,10 +1398,10 @@ export function InstituteCoursesSection({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-institutecoursessection-1401" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Term Type
               </label>
-              <select
+              <select id="field-institutecoursessection-1401"
                 value={termType}
                 onChange={(e) =>
                   setTermType(e.target.value as "SEMESTER" | "TRIMESTER")
@@ -1416,10 +1416,10 @@ export function InstituteCoursesSection({
 
           <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-institutecoursessection-1419" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Currency
               </label>
-              <select
+              <select id="field-institutecoursessection-1419"
                 value={addFeeCurrency}
                 onChange={(e) => setAddFeeCurrency(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
@@ -1435,10 +1435,10 @@ export function InstituteCoursesSection({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-institutecoursessection-1438" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Fees per {termType === "TRIMESTER" ? "Trimester" : "Semester"} (Optional)
               </label>
-              <input
+              <input id="field-institutecoursessection-1438"
                 type="text"
                 inputMode="decimal"
                 value={addFeeAmount}
@@ -1455,7 +1455,7 @@ export function InstituteCoursesSection({
                 }`}
               />
               {addCourseFieldErrors.addFeeAmount && (
-                <p className="mt-1 text-xs font-medium text-red-600">
+                <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                   {addCourseFieldErrors.addFeeAmount}
                 </p>
               )}
@@ -1479,10 +1479,10 @@ export function InstituteCoursesSection({
 
             {hasSpecialization && (
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutecoursessection-1482" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Specialization Name
                 </label>
-                <input
+                <input id="field-institutecoursessection-1482"
                   type="text"
                   required
                   value={specializationName}
@@ -1499,7 +1499,7 @@ export function InstituteCoursesSection({
                   }`}
                 />
                 {addCourseFieldErrors.specializationName && (
-                  <p className="mt-1 text-xs font-medium text-red-600">
+                  <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                     {addCourseFieldErrors.specializationName}
                   </p>
                 )}
@@ -1524,7 +1524,7 @@ export function InstituteCoursesSection({
             </button>
           </div>
           {addCourseError && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300">
               {addCourseError}
             </p>
           )}
@@ -1580,10 +1580,10 @@ export function InstituteCoursesSection({
           {configSubTab === "DURATION" ? (
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutecoursessection-1583" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Start Year
                 </label>
-                <input
+                <input id="field-institutecoursessection-1583"
                   type="text"
                   inputMode="numeric"
                   required
@@ -1598,10 +1598,10 @@ export function InstituteCoursesSection({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutecoursessection-1601" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Duration
                 </label>
-                <select
+                <select id="field-institutecoursessection-1601"
                   value={modalDuration}
                   onChange={(e) => setModalDuration(Number(e.target.value))}
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
@@ -1614,10 +1614,10 @@ export function InstituteCoursesSection({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutecoursessection-1617" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Term Type
                 </label>
-                <select
+                <select id="field-institutecoursessection-1617"
                   value={modalTermType}
                   onChange={(e) =>
                     setModalTermType(e.target.value as "SEMESTER" | "TRIMESTER")
@@ -1633,10 +1633,10 @@ export function InstituteCoursesSection({
             <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                  <label htmlFor="field-institutecoursessection-1636" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                     Currency
                   </label>
-                  <select
+                  <select id="field-institutecoursessection-1636"
                     value={modalFeeCurrency}
                     onChange={(e) => setModalFeeCurrency(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900"
@@ -1661,11 +1661,11 @@ export function InstituteCoursesSection({
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                  <label htmlFor="field-institutecoursessection-1664" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                     Fee per{" "}
                     {modalTermType === "TRIMESTER" ? "Trimester" : "Semester"}
                   </label>
-                  <input
+                  <input id="field-institutecoursessection-1664"
                     type="text"
                     inputMode="decimal"
                     value={modalFeeAmount}
@@ -1775,10 +1775,10 @@ export function InstituteCoursesSection({
           <form onSubmit={handleSaveSubjectModal} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutecoursessection-1778" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Year
                 </label>
-                <select
+                <select id="field-institutecoursessection-1778"
                   value={editSubYear}
                   onChange={(e) => setEditSubYear(Number(e.target.value))}
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
@@ -1794,12 +1794,12 @@ export function InstituteCoursesSection({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutecoursessection-1797" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   {editingSubjectModal.course.termType === "TRIMESTER"
                     ? "Trimester"
                     : "Semester"}
                 </label>
-                <select
+                <select id="field-institutecoursessection-1797"
                   value={editSubTerm}
                   onChange={(e) => setEditSubTerm(Number(e.target.value))}
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
@@ -1826,10 +1826,10 @@ export function InstituteCoursesSection({
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutecoursessection-1829" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Subject Code
                 </label>
-                <input
+                <input id="field-institutecoursessection-1829"
                   type="text"
                   maxLength={24}
                   value={editSubCode}
@@ -1839,10 +1839,10 @@ export function InstituteCoursesSection({
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutecoursessection-1842" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Subject Name
                 </label>
-                <input
+                <input id="field-institutecoursessection-1842"
                   type="text"
                   required
                   minLength={2}
@@ -1856,10 +1856,10 @@ export function InstituteCoursesSection({
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutecoursessection-1859" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Credits
                 </label>
-                <input
+                <input id="field-institutecoursessection-1859"
                   type="text"
                   inputMode="decimal"
                   required
@@ -1873,10 +1873,10 @@ export function InstituteCoursesSection({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutecoursessection-1876" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Weekly Theory Classes
                 </label>
-                <input
+                <input id="field-institutecoursessection-1876"
                   type="text"
                   inputMode="decimal"
                   required
@@ -1890,10 +1890,10 @@ export function InstituteCoursesSection({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutecoursessection-1893" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Weekly Lab Classes
                 </label>
-                <input
+                <input id="field-institutecoursessection-1893"
                   type="text"
                   inputMode="decimal"
                   required
@@ -1909,10 +1909,10 @@ export function InstituteCoursesSection({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-institutecoursessection-1912" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Topics (comma or newline separated)
               </label>
-              <textarea
+              <textarea id="field-institutecoursessection-1912"
                 rows={4}
                 value={editSubTopics}
                 onChange={(e) => setEditSubTopics(e.target.value)}
@@ -1990,7 +1990,7 @@ export function InstituteCoursesSection({
                     key={`${topic}-${idx}`}
                     className="flex items-start gap-2.5 rounded-lg bg-white px-3 py-2 text-xs text-slate-800 shadow-2xs dark:bg-slate-900 dark:text-slate-200"
                   >
-                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 font-mono text-[11px] font-bold text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 font-mono text-xs font-bold text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
                       {idx + 1}
                     </span>
                     <span className="leading-relaxed">{topic}</span>

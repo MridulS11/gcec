@@ -306,13 +306,13 @@ export default function A2AAdminLoginPage() {
               href="/"
               className="text-sm font-semibold text-slate-600 hover:text-brand"
             >
-              ← Public Portal
+              ← Back to Home
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12 lg:pl-[38%]">
+      <main id="main-content" tabIndex={-1} className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12 lg:pl-[38%]">
         <AuthBackground dark={isDark} />
         <div className="relative z-10 w-full max-w-md sm:px-4 lg:ml-8">
                     <h1 className="font-display text-3xl font-semibold text-brand">
@@ -482,7 +482,7 @@ export default function A2AAdminLoginPage() {
               </button>
 
               {formError && (
-                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                <p role="alert" className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
                   {formError}
                 </p>
               )}
@@ -494,11 +494,11 @@ export default function A2AAdminLoginPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700">
+                <label htmlFor="field-page-admin-497" className="block text-sm font-medium text-slate-700">
                   New Password
                 </label>
                 <div className="mt-1">
-                  <RevealableInput
+                  <RevealableInput id="field-page-admin-497"
                     required
                     dark={isDark}
                     value={password}
@@ -516,11 +516,11 @@ export default function A2AAdminLoginPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700">
+                <label htmlFor="field-page-admin-519" className="block text-sm font-medium text-slate-700">
                   Confirm New Password
                 </label>
                 <div className="mt-1">
-                  <RevealableInput
+                  <RevealableInput id="field-page-admin-519"
                     required
                     dark={isDark}
                     value={confirmPassword}
@@ -544,7 +544,7 @@ export default function A2AAdminLoginPage() {
               </button>
 
               {formError && (
-                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                <p role="alert" className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
                   {formError}
                 </p>
               )}
@@ -558,10 +558,10 @@ export default function A2AAdminLoginPage() {
                     staff invitation before you can sign up.
                   </p>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700">
+                    <label htmlFor="field-page-admin-561" className="block text-sm font-medium text-slate-700">
                       Full Name
                     </label>
-                    <input
+                    <input id="field-page-admin-561"
                       type="text"
                       required
                       value={fullName}
@@ -579,16 +579,16 @@ export default function A2AAdminLoginPage() {
                       }`}
                     />
                     {fieldErrors.fullName && (
-                      <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+                      <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
                         {fieldErrors.fullName}
                       </p>
                     )}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700">
+                    <label htmlFor="field-page-admin-588" className="block text-sm font-medium text-slate-700">
                       Department / Office
                     </label>
-                    <select
+                    <select id="field-page-admin-588"
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
                       className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
@@ -615,10 +615,10 @@ export default function A2AAdminLoginPage() {
               )}
 
               <div>
-                <label className="block text-sm font-medium text-slate-700">
+                <label htmlFor="field-page-admin-618" className="block text-sm font-medium text-slate-700">
                   Official Email
                 </label>
-                <input
+                <input id="field-page-admin-618"
                   type="email"
                   required
                   value={email}
@@ -636,7 +636,7 @@ export default function A2AAdminLoginPage() {
                   }`}
                 />
                 {fieldErrors.email && (
-                  <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+                  <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
                     {fieldErrors.email}
                   </p>
                 )}
@@ -644,7 +644,7 @@ export default function A2AAdminLoginPage() {
 
               <div>
                 <div className="flex items-center justify-between">
-                  <label className="block text-sm font-medium text-slate-700">
+                  <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
                     Password
                   </label>
                   {mode === "LOGIN" && (
@@ -659,6 +659,7 @@ export default function A2AAdminLoginPage() {
                 </div>
                 <div className="mt-1">
                   <RevealableInput
+                    id="login-password" aria-label="••••••••"
                     required
                     dark={isDark}
                     value={password}
@@ -681,11 +682,11 @@ export default function A2AAdminLoginPage() {
 
               {mode === "SIGNUP" && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700">
+                  <label htmlFor="field-page-admin-684" className="block text-sm font-medium text-slate-700">
                     Confirm Password
                   </label>
                   <div className="mt-1">
-                    <RevealableInput
+                    <RevealableInput id="field-page-admin-684"
                       required
                       dark={isDark}
                       value={confirmPassword}
@@ -731,7 +732,7 @@ export default function A2AAdminLoginPage() {
               </button>
 
               {formError && (
-                <p className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                <p role="alert" className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
                   {formError}
                 </p>
               )}

@@ -760,10 +760,10 @@ export function InstituteMembersSection({
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
             <div className="grid gap-2.5 md:grid-cols-4">
               <div className="md:col-span-2">
-                <label className="mb-1 block text-[11px] font-bold text-slate-500">
+                <label htmlFor="field-institutememberssection-763" className="mb-1 block text-xs font-bold text-slate-500">
                   Search Members
                 </label>
-                <input
+                <input id="field-institutememberssection-763"
                   type="search"
                   value={memberSearch}
                   onChange={(e) => {
@@ -776,10 +776,10 @@ export function InstituteMembersSection({
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-500">
+                <label htmlFor="field-institutememberssection-779" className="mb-1 block text-xs font-bold text-slate-500">
                   Filter by Department
                 </label>
-                <select
+                <select id="field-institutememberssection-779"
                   value={departmentFilter}
                   onChange={(e) => {
                     setDepartmentFilter(e.target.value);
@@ -808,10 +808,10 @@ export function InstituteMembersSection({
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-500">
+                <label htmlFor="field-institutememberssection-811" className="mb-1 block text-xs font-bold text-slate-500">
                   Filter by Role
                 </label>
-                <select
+                <select id="field-institutememberssection-811"
                   value={roleFilter}
                   onChange={(e) => {
                     setRoleFilter(e.target.value);
@@ -904,7 +904,7 @@ export function InstituteMembersSection({
                                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                   Role
                                 </label>
-                                <select
+                                <select aria-label="Role"
                                   value={memberRoleId}
                                   onChange={(e) => {
                                     const nextId = Number(e.target.value);
@@ -1165,7 +1165,7 @@ export function InstituteMembersSection({
                                   <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                                     Attached Role
                                   </label>
-                                  <select
+                                  <select aria-label="Attached Role"
                                     value={invRoleId}
                                     onChange={(e) => {
                                       const nextId = Number(e.target.value);
@@ -1472,10 +1472,10 @@ export function InstituteMembersSection({
         ) : (
           <form onSubmit={handleAcceptJoinRequest} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-institutememberssection-1475" className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Select Department (Required)
               </label>
-              <select
+              <select id="field-institutememberssection-1475"
                 required
                 value={acceptDeptId}
                 onChange={(e) => setAcceptDeptId(Number(e.target.value))}
@@ -1501,10 +1501,10 @@ export function InstituteMembersSection({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-institutememberssection-1504" className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Select Role (Required)
               </label>
-              <select
+              <select id="field-institutememberssection-1504"
                 required
                 value={acceptRoleId}
                 onChange={(e) => {
@@ -1533,10 +1533,10 @@ export function InstituteMembersSection({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+              <label htmlFor="field-institutememberssection-1536" className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                 Designation
               </label>
-              <input
+              <input id="field-institutememberssection-1536"
                 type="text"
                 required
                 value={acceptDesignation}
@@ -1601,10 +1601,10 @@ export function InstituteMembersSection({
           <form onSubmit={handleSendInvite} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutememberssection-1604" className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Member Email
                 </label>
-                <input
+                <input id="field-institutememberssection-1604"
                   type="email"
                   required
                   value={inviteEmail}
@@ -1614,10 +1614,10 @@ export function InstituteMembersSection({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-institutememberssection-1617" className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                   Designation
                 </label>
-                <input
+                <input id="field-institutememberssection-1617"
                   type="text"
                   required
                   value={inviteDesignation}
@@ -1635,7 +1635,7 @@ export function InstituteMembersSection({
                 </label>
                 {selectedInviteRole && (
                   <span
-                    className={`rounded-sm px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                    className={`rounded-sm px-2.5 py-0.5 text-xs font-bold uppercase ${
                       previewInviteCustom
                         ? "border border-amber-300 bg-amber-100 text-amber-900"
                         : "bg-blue-100 text-blue-900"
@@ -1646,7 +1646,7 @@ export function InstituteMembersSection({
                   </span>
                 )}
               </div>
-              <select
+              <select aria-label="Role to attach"
                 required
                 value={effectiveInviteRoleId}
                 onChange={(e) =>
@@ -1673,12 +1673,12 @@ export function InstituteMembersSection({
                   ).map((pill) => (
                     <span
                       key={pill}
-                      className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
                       {pill}
                     </span>
                   ))}
-                  <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                  <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
                     {getScopeSummary(
                       selectedInviteRole.accessLevel,
                       selectedInviteRole.scopedDepartmentIds,

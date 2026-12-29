@@ -977,7 +977,7 @@ export function InstituteWorkspace() {
             <div className="ui-section ui-section-warn p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="rounded-md bg-amber-200/80 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">
+                  <span className="rounded-md bg-amber-200/80 px-2.5 py-0.5 text-xs font-bold text-amber-950">
                     Pending Joining Request
                   </span>
                   <p className="mt-1.5 text-sm font-semibold text-brand">
@@ -1129,17 +1129,17 @@ export function InstituteWorkspace() {
 
             <form onSubmit={handleSendJoinRequest} className="mt-5 space-y-4">
               {joinError && (
-                <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+                <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
                   {joinError}
                 </p>
               )}
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-slate-600">
+                <label htmlFor="field-instituteworkspace-1138" className="mb-1.5 block text-xs font-bold text-slate-600">
                   Institute Code
                 </label>
                 <div className="flex flex-col gap-2.5 sm:flex-row">
-                  <input
+                  <input id="field-instituteworkspace-1138"
                     type="text"
                     required
                     disabled={activePendingRequest !== null}
@@ -1326,10 +1326,10 @@ export function InstituteWorkspace() {
 
         <form onSubmit={handleOnboardingSubmit} noValidate className="mt-6 space-y-5">
           <div>
-            <label className="block text-xs font-bold text-slate-600">
+            <label htmlFor="field-instituteworkspace-1329" className="block text-xs font-bold text-slate-600">
               Institute Name
             </label>
-            <input
+            <input id="field-instituteworkspace-1329"
               type="text"
               required
               value={name}
@@ -1346,7 +1346,7 @@ export function InstituteWorkspace() {
               }`}
             />
             {onboardingFieldErrors.name ? (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                 {onboardingFieldErrors.name}
               </p>
             ) : (
@@ -1393,7 +1393,7 @@ export function InstituteWorkspace() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-bold text-slate-600">
+              <label htmlFor="field-instituteworkspace-1396" className="block text-xs font-bold text-slate-600">
                 Registrar Office Contact Number
               </label>
               <div
@@ -1406,7 +1406,7 @@ export function InstituteWorkspace() {
                 <span className="flex min-w-[60px] shrink-0 items-center justify-center border-r border-slate-200 bg-slate-100 px-2.5 text-xs font-semibold text-slate-700">
                   {country ? getPhoneRuleForCountry(country).dialCode : "Code"}
                 </span>
-                <input
+                <input id="field-instituteworkspace-1396"
                   type="tel"
                   required
                   value={registrarPhone}
@@ -1440,7 +1440,7 @@ export function InstituteWorkspace() {
                 />
               </div>
               {onboardingFieldErrors.registrarPhone ? (
-                <p className="mt-1 text-xs font-medium text-red-600">
+                <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                   {onboardingFieldErrors.registrarPhone}
                 </p>
               ) : (
@@ -1459,10 +1459,10 @@ export function InstituteWorkspace() {
               )}
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-600">
+              <label htmlFor="field-instituteworkspace-1462" className="block text-xs font-bold text-slate-600">
                 Official Website (Optional)
               </label>
-              <input
+              <input id="field-instituteworkspace-1462"
                 type="text"
                 value={website}
                 onChange={(e) => setWebsite(e.target.value)}
@@ -1473,10 +1473,10 @@ export function InstituteWorkspace() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-600">
+            <label htmlFor="field-instituteworkspace-1476" className="block text-xs font-bold text-slate-600">
               Campus Address
             </label>
-            <input
+            <input id="field-instituteworkspace-1476"
               type="text"
               required
               value={address}
@@ -1493,7 +1493,7 @@ export function InstituteWorkspace() {
               }`}
             />
             {onboardingFieldErrors.address && (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
                 {onboardingFieldErrors.address}
               </p>
             )}
@@ -1507,7 +1507,7 @@ export function InstituteWorkspace() {
                   : "border-slate-200"
               }`}
             >
-              <label className="block text-xs font-bold text-slate-600">
+              <label htmlFor="field-instituteworkspace-1510" className="block text-xs font-bold text-slate-600">
                 Institute Photo / Logo (Required)
               </label>
               <div className="mt-2 flex items-center gap-3">
@@ -1519,12 +1519,12 @@ export function InstituteWorkspace() {
                     className="h-14 w-14 shrink-0 rounded-xl border border-slate-300 object-cover bg-white"
                   />
                 ) : (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-[11px] font-semibold text-slate-400">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-xs font-semibold text-slate-400">
                     Institute
                   </div>
                 )}
                 <div className="min-w-0 flex-1 space-y-1">
-                  <input
+                  <input id="field-instituteworkspace-1510"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     onChange={(e) => void handlePhotoUpload(e, "INSTITUTE")}
@@ -1535,7 +1535,7 @@ export function InstituteWorkspace() {
                     <p className="text-xs text-blue-700">Uploading...</p>
                   )}
                   {instPhotoError && (
-                    <p className="text-xs font-medium text-red-600">
+                    <p role="alert" className="text-xs font-medium text-red-600">
                       {instPhotoError}
                     </p>
                   )}
@@ -1575,7 +1575,7 @@ export function InstituteWorkspace() {
                   : "border-slate-200"
               }`}
             >
-              <label className="block text-xs font-bold text-slate-600">
+              <label htmlFor="field-instituteworkspace-1578" className="block text-xs font-bold text-slate-600">
                 Onboarding Staff Photo (Required)
               </label>
               <div className="mt-2 flex items-center gap-3">
@@ -1587,12 +1587,12 @@ export function InstituteWorkspace() {
                     className="h-14 w-14 shrink-0 rounded-full border border-slate-300 object-cover bg-white"
                   />
                 ) : (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-[11px] font-semibold text-slate-400">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-xs font-semibold text-slate-400">
                     Staff
                   </div>
                 )}
                 <div className="min-w-0 flex-1 space-y-1">
-                  <input
+                  <input id="field-instituteworkspace-1578"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     onChange={(e) => void handlePhotoUpload(e, "STAFF")}
@@ -1603,7 +1603,7 @@ export function InstituteWorkspace() {
                     <p className="text-xs text-blue-700">Uploading...</p>
                   )}
                   {staffPhotoError && (
-                    <p className="text-xs font-medium text-red-600">
+                    <p role="alert" className="text-xs font-medium text-red-600">
                       {staffPhotoError}
                     </p>
                   )}
@@ -1638,10 +1638,10 @@ export function InstituteWorkspace() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-600">
+            <label htmlFor="field-instituteworkspace-1641" className="block text-xs font-bold text-slate-600">
               Verification Documents (PDF / JPG / PNG, max 5 MB each)
             </label>
-            <input
+            <input id="field-instituteworkspace-1641"
               type="file"
               multiple
               accept=".pdf,image/jpeg,image/png,image/webp"
@@ -1653,7 +1653,7 @@ export function InstituteWorkspace() {
               <p className="mt-1.5 text-xs text-blue-700">Uploading document...</p>
             )}
             {docUploadError && (
-              <p className="mt-1.5 text-xs font-medium text-red-600">
+              <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
                 {docUploadError}
               </p>
             )}
@@ -1716,7 +1716,7 @@ export function InstituteWorkspace() {
           </button>
 
           {error && (
-            <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+            <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
               {error}
             </p>
           )}
@@ -1807,7 +1807,7 @@ export function InstituteWorkspace() {
       allowed: rbac.permissions.departments.view,
       badge: departments.length,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
         </svg>
       ),
@@ -1818,7 +1818,7 @@ export function InstituteWorkspace() {
       allowed: rbac.permissions.courses.view,
       badge: courses.length,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
           <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
         </svg>
@@ -1832,7 +1832,7 @@ export function InstituteWorkspace() {
         members.length +
         joinRequests.filter((r) => r.status === "PENDING").length,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
           <circle cx="9" cy="7" r="4" />
           <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
@@ -1845,7 +1845,7 @@ export function InstituteWorkspace() {
       allowed: rbac.permissions.referredStudents.view,
       badge: referredStudents.length,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
           <path d="M6 12v5c3 3 9 3 12 0v-5" />
         </svg>
@@ -1857,7 +1857,7 @@ export function InstituteWorkspace() {
       allowed: rbac.permissions.rolesAccess.view,
       badge: roles.length,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
         </svg>
       ),
@@ -1871,7 +1871,7 @@ export function InstituteWorkspace() {
         (rbac.permissions.departments.view &&
           rbac.scopedDepartmentIds.length === 0),
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M4 20h16M5 20V6l7-3 7 3v14M9 11h6M9 15h4" />
         </svg>
       ),
@@ -1882,7 +1882,7 @@ export function InstituteWorkspace() {
       allowed: rbac.permissions.activity?.view ?? false,
       badge: activities.length,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <circle cx="12" cy="12" r="9" />
           <polyline points="12 7 12 12 15 15" />
         </svg>
@@ -1915,6 +1915,7 @@ export function InstituteWorkspace() {
   return (
     <div className="flex flex-1 min-h-0 flex-col lg:flex-row lg:overflow-hidden">
       {/* Full-Height Left Sidebar */}
+      <h1 className="sr-only">Institute portal workspace</h1>
       <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r ui-sidebar">
         <div className="flex items-center gap-3 border-b border-slate-100 p-5">
           <PublishProfileDetails
@@ -2030,7 +2031,7 @@ export function InstituteWorkspace() {
                     </span>
                     <span className="flex items-center gap-1.5">
                       {hasSubs && (
-                        <svg
+                        <svg aria-hidden="true"
                           viewBox="0 0 20 20"
                           fill="currentColor"
                           className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${
@@ -2118,7 +2119,7 @@ export function InstituteWorkspace() {
       <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-canvas">
         <div className="w-full space-y-5">
           {error && (
-            <p className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
+            <p role="alert" className="rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
               {error}
             </p>
           )}
@@ -2212,14 +2213,14 @@ export function InstituteWorkspace() {
                                           <span className="font-semibold">
                                             {sub.name}
                                           </span>
-                                          <span className="font-mono text-[11px] text-slate-400">
+                                          <span className="font-mono text-xs text-slate-400">
                                             ({sub.code})
                                           </span>
                                           {rbac.permissions.departments.manage && (
                                             <button
                                               type="button"
                                               onClick={() => startEditDept(sub)}
-                                              className="ml-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300"
+                                              className="ml-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300"
                                             >
                                               Configure
                                             </button>
@@ -2258,7 +2259,7 @@ export function InstituteWorkspace() {
                                       <div className="space-y-2">
                                         {subDeptRows.map((row, idx) => (
                                           <div key={idx} className="flex gap-2">
-                                            <input
+                                            <input aria-label="Code (e.g. AI_ML)"
                                               type="text"
                                               required
                                               value={row.code}
@@ -2272,7 +2273,7 @@ export function InstituteWorkspace() {
                                               placeholder="Code (e.g. AI_ML)"
                                               className="w-32 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs uppercase dark:border-slate-700 dark:bg-slate-800"
                                             />
-                                            <input
+                                            <input aria-label="Sub-Department Name"
                                               type="text"
                                               required
                                               value={row.name}
@@ -2405,10 +2406,10 @@ export function InstituteWorkspace() {
               >
                 <form onSubmit={handleAddDepartment} className="space-y-4">
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                    <label htmlFor="field-instituteworkspace-2408" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                       Department Code
                     </label>
-                    <input
+                    <input id="field-instituteworkspace-2408"
                       type="text"
                       required
                       value={deptCode}
@@ -2420,10 +2421,10 @@ export function InstituteWorkspace() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                    <label htmlFor="field-instituteworkspace-2423" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                       Department Name
                     </label>
-                    <input
+                    <input id="field-instituteworkspace-2423"
                       type="text"
                       required
                       value={deptName}
@@ -2462,10 +2463,10 @@ export function InstituteWorkspace() {
               >
                 <form onSubmit={handleSaveDeptModal} className="space-y-4">
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                    <label htmlFor="field-instituteworkspace-2465" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                       Department Code
                     </label>
-                    <input
+                    <input id="field-instituteworkspace-2465"
                       type="text"
                       required
                       value={editDeptCode}
@@ -2476,10 +2477,10 @@ export function InstituteWorkspace() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                    <label htmlFor="field-instituteworkspace-2479" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
                       Department Name
                     </label>
-                    <input
+                    <input id="field-instituteworkspace-2479"
                       type="text"
                       required
                       value={editDeptName}

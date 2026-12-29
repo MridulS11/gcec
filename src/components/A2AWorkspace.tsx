@@ -325,7 +325,7 @@ export function A2AWorkspace({
       allowed: rbac.isSuperAdmin || rbac.permissions.students.view,
       badge: counts.pendingStudents,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
           <path d="M6 12v5c3 3 9 3 12 0v-5" />
         </svg>
@@ -337,7 +337,7 @@ export function A2AWorkspace({
       allowed: rbac.isSuperAdmin || rbac.permissions.institutes.view,
       badge: counts.pendingInstitutes,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
         </svg>
       ),
@@ -348,7 +348,7 @@ export function A2AWorkspace({
       allowed: rbac.isSuperAdmin || rbac.permissions.scholarships.view,
       badge: scholarships.length,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <circle cx="12" cy="8" r="5" />
           <path d="M8.21 13.89 7 23l5-3 5 3-1.21-9.12" />
         </svg>
@@ -363,7 +363,7 @@ export function A2AWorkspace({
         rbac.permissions.rolesAccess.view,
       badge: staffMembers.length,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
           <circle cx="9" cy="7" r="4" />
           <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
@@ -376,7 +376,7 @@ export function A2AWorkspace({
       allowed: rbac.isSuperAdmin || (rbac.permissions.activity?.view ?? false),
       badge: activities.length,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <circle cx="12" cy="12" r="9" />
           <polyline points="12 7 12 12 15 15" />
         </svg>
@@ -393,6 +393,7 @@ export function A2AWorkspace({
   return (
     <div className="flex flex-1 min-h-0 flex-col lg:flex-row lg:overflow-hidden">
       {/* Full-Height Left Sidebar */}
+      <h1 className="sr-only">A2A Portal workspace</h1>
       <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:h-full lg:w-72 lg:border-b-0 lg:border-r ui-sidebar">
         <div className="border-b border-slate-100 p-5">
           <PublishProfileDetails
@@ -561,7 +562,7 @@ export function A2AWorkspace({
                     </span>
                     <span className="flex items-center gap-1.5">
                       {hasSubs && (
-                        <svg
+                        <svg aria-hidden="true"
                           viewBox="0 0 20 20"
                           fill="currentColor"
                           className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${
@@ -645,7 +646,7 @@ export function A2AWorkspace({
       <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-canvas">
         <div className="w-full space-y-5">
           {error && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
               <span>{error}</span>
               <button
                 type="button"

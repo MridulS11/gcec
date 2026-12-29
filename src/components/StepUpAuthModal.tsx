@@ -54,7 +54,7 @@ export function StepUpAuthModal({
   const canSubmit = password.trim().length > 0 || totpCode.replace(/\D/g, "").length === 6;
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+    <div className="ui-overlay fixed inset-0 z-60 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
       <form
         onSubmit={(e) => void handleSubmit(e)}
         className="w-full max-w-md space-y-4 border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
@@ -70,10 +70,10 @@ export function StepUpAuthModal({
 
         <div className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <label htmlFor="field-stepupauthmodal-73" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Current Password
             </label>
-            <RevealableInput
+            <RevealableInput id="field-stepupauthmodal-73"
               value={password}
               onChange={(val) => setPassword(val)}
               placeholder="Enter current password"
@@ -81,10 +81,10 @@ export function StepUpAuthModal({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <label htmlFor="field-stepupauthmodal-84" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Or 6-Digit Authenticator Code (if enabled)
             </label>
-            <RevealableInput
+            <RevealableInput id="field-stepupauthmodal-84"
               inputMode="numeric"
               maxLength={6}
               value={totpCode}
@@ -97,7 +97,7 @@ export function StepUpAuthModal({
         </div>
 
         {error && (
-          <p className="bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
+          <p role="alert" className="bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
             {error}
           </p>
         )}

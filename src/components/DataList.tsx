@@ -186,7 +186,7 @@ export function DataListContainer({
       }}
     >
       <div className={`overflow-x-auto touch-pan-x ${className}`}>
-        <div className={minWidthClass}>{children}</div>
+        <div role="table" className={minWidthClass}>{children}</div>
       </div>
     </DataListResizeContext.Provider>
   );
@@ -212,13 +212,14 @@ export function DataListHeader({
   return (
     <div
       ref={resizeCtx?.registerHeaderEl}
+      role="row"
       style={gridStyle}
       className={`ui-row grid items-center gap-4 border-b-2 border-brand px-3 pb-2.5 pt-1 text-sm font-semibold text-slate-900 ${columnsClass} ${className}`}
     >
       {items.map((child, idx) => {
         const isResizing = resizeCtx?.resizingIndex === idx;
         return (
-          <div key={idx} className="relative flex min-w-0 items-center">
+          <div key={idx} role="columnheader" className="relative flex min-w-0 items-center">
             <div className="min-w-0 flex-1">{child}</div>
             {resizeCtx && idx < items.length - 1 && (
               <div
@@ -301,6 +302,7 @@ export function DataListBody({
 }) {
   return (
     <div
+      role="rowgroup"
       className={`divide-y divide-slate-200 ${className}`}
     >
       {children}
@@ -327,16 +329,25 @@ export function DataListRow({
     : undefined;
 
   return (
-    <div>
+    <div role="rowgroup">
       <div
+        role="row"
         style={gridStyle}
         className={`ui-row grid items-center gap-4 px-3 py-4 transition-colors hover:bg-slate-50 ${columnsClass} ${className}`}
       >
-        {children}
+        {Children.map(children, (child) =>
+          child ? (
+            <div role="cell" className="contents">
+              {child}
+            </div>
+          ) : null,
+        )}
       </div>
       {expandedContent ? (
-        <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-5 dark:border-slate-800/70 dark:bg-slate-900/40">
+        <div role="row">
+        <div role="cell" className="border-t border-slate-100 bg-slate-50/60 px-4 py-5 dark:border-slate-800/70 dark:bg-slate-900/40">
           {expandedContent}
+        </div>
         </div>
       ) : null}
     </div>
@@ -402,7 +413,7 @@ export function DataListStatusBadge({
         className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${dotBg}`}
       >
         {tone === "danger" ? (
-          <svg viewBox="0 0 12 12" fill="none" className="h-2.5 w-2.5">
+          <svg aria-hidden="true" viewBox="0 0 12 12" fill="none" className="h-2.5 w-2.5">
             <path
               d="M3.5 3.5l5 5m0-5l-5 5"
               stroke="currentColor"
@@ -411,15 +422,15 @@ export function DataListStatusBadge({
             />
           </svg>
         ) : tone === "info" ? (
-          <svg viewBox="0 0 12 12" fill="currentColor" className="h-2.5 w-2.5">
+          <svg aria-hidden="true" viewBox="0 0 12 12" fill="currentColor" className="h-2.5 w-2.5">
             <circle cx="6" cy="6" r="2" />
           </svg>
         ) : tone === "neutral" ? (
-          <svg viewBox="0 0 12 12" fill="currentColor" className="h-2 w-2">
+          <svg aria-hidden="true" viewBox="0 0 12 12" fill="currentColor" className="h-2 w-2">
             <circle cx="6" cy="6" r="2" />
           </svg>
         ) : (
-          <svg viewBox="0 0 12 12" fill="none" className="h-2.5 w-2.5">
+          <svg aria-hidden="true" viewBox="0 0 12 12" fill="none" className="h-2.5 w-2.5">
             <path
               d="M2.8 6.2 5 8.4l4.2-4.6"
               stroke="currentColor"
@@ -443,11 +454,15 @@ export function DataListEmpty({
   className?: string;
 }) {
   return (
+    <div role="row">
+    <div role="cell">
     <div
       className={`px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400 ${className}`}
     >
       <PaperPlane className="mx-auto mb-3 w-32 text-slate-400" />
       {message}
+    </div>
+    </div>
     </div>
   );
 }
@@ -485,7 +500,7 @@ export function DataListSearchInput({
           strokeLinecap="round"
         />
       </svg>
-      <input
+      <input aria-label={placeholder}
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -704,7 +719,7 @@ export function DataListActionsMenu({
         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
       >
         <span>{label}</span>
-        <svg
+        <svg aria-hidden="true"
           viewBox="0 0 20 20"
           fill="currentColor"
           className={`h-3.5 w-3.5 text-slate-400 transition-transform ${

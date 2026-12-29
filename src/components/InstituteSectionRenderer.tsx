@@ -285,7 +285,7 @@ function DynamicExpenseTable({
             </p>
           </div>
           {formattedUpdatedAt && (
-            <span className="rounded-sm border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <span className="rounded-sm border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
               Last updated: {formattedUpdatedAt}
             </span>
           )}
@@ -294,10 +294,10 @@ function DynamicExpenseTable({
         {/* Dynamic Selectors */}
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-institutesectionrenderer-297" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Select Course
             </label>
-            <select
+            <select id="field-institutesectionrenderer-297"
               value={activeCourse?.id ?? 0}
               onChange={(e) => {
                 setSelectedCourseId(Number(e.target.value));
@@ -319,10 +319,10 @@ function DynamicExpenseTable({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-institutesectionrenderer-322" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Select Eligible Scholarship
             </label>
-            <select
+            <select id="field-institutesectionrenderer-322"
               value={activeScholarship?.id ?? 0}
               onChange={(e) => setSelectedScholarshipId(Number(e.target.value))}
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
@@ -337,10 +337,10 @@ function DynamicExpenseTable({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+            <label htmlFor="field-institutesectionrenderer-340" className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
               Convert Currency
             </label>
-            <select
+            <select id="field-institutesectionrenderer-340"
               value={targetCurrency}
               onChange={(e) => setDisplayCurrency(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
@@ -472,7 +472,7 @@ function DynamicExpenseTable({
                 <td className="px-3.5 py-3 font-bold">
                   Final Estimated Annual Cost (1 Year)
                   {totalSavings > 0 && (
-                    <span className="ml-2 inline-block rounded-sm bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-200">
+                    <span className="ml-2 inline-block rounded-sm bg-emerald-500/20 px-2 py-0.5 text-xs font-bold text-emerald-200">
                       Saves {formatCurrencyAmount(totalSavings, targetCurrency)}/yr
                     </span>
                   )}

@@ -119,10 +119,10 @@ export function StudentExploreInstitutes() {
       <div className="ui-section p-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-full min-w-0 sm:min-w-[200px] sm:flex-1">
-            <label className="mb-1 block text-[11px] font-bold text-slate-500">
+            <label htmlFor="field-studentexploreinstitutes-122" className="mb-1 block text-xs font-bold text-slate-500">
               Search Institutes
             </label>
-            <input
+            <input id="field-studentexploreinstitutes-122"
               type="search"
               value={search}
               onChange={(e) => {
@@ -135,10 +135,10 @@ export function StudentExploreInstitutes() {
           </div>
 
           <div className="w-full sm:w-52">
-            <label className="mb-1 block text-[11px] font-bold text-slate-500">
+            <label htmlFor="field-studentexploreinstitutes-138" className="mb-1 block text-xs font-bold text-slate-500">
               Filter by Course
             </label>
-            <select
+            <select id="field-studentexploreinstitutes-138"
               value={courseFilter}
               onChange={(e) => {
                 setCourseFilter(e.target.value);
@@ -156,10 +156,10 @@ export function StudentExploreInstitutes() {
           </div>
 
           <div className="w-full sm:w-48">
-            <label className="mb-1 block text-[11px] font-bold text-slate-500">
+            <label htmlFor="field-studentexploreinstitutes-159" className="mb-1 block text-xs font-bold text-slate-500">
               Filter by Location
             </label>
-            <select
+            <select id="field-studentexploreinstitutes-159"
               value={locationFilter}
               onChange={(e) => {
                 setLocationFilter(e.target.value);
@@ -192,7 +192,7 @@ export function StudentExploreInstitutes() {
                   : "text-slate-600 hover:text-brand dark:text-slate-300"
               }`}
             >
-              <svg
+              <svg aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -216,7 +216,7 @@ export function StudentExploreInstitutes() {
                   : "text-slate-600 hover:text-brand dark:text-slate-300"
               }`}
             >
-              <svg
+              <svg aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -258,7 +258,7 @@ export function StudentExploreInstitutes() {
       </div>
 
       {error && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
           <span>{error}</span>
           <button
             type="button"

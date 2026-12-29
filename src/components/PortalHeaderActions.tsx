@@ -208,10 +208,10 @@ export function PortalHeaderActions({
                     {email}
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-sm bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <span className="rounded-sm bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {portalLabel}
                     </span>
-                    <span className="truncate rounded-sm bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                    <span className="truncate rounded-sm bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                       {role}
                     </span>
                   </div>
@@ -222,7 +222,7 @@ export function PortalHeaderActions({
 
               {/* Authenticator App Section */}
               <div className="border-b border-slate-100 py-3 dark:border-slate-800">
-                <p className="text-[11px] font-bold text-slate-400">
+                <p className="text-xs font-bold text-slate-400">
                   Two-Factor Security
                 </p>
                 {authStatus === "loading" ? (
@@ -300,7 +300,7 @@ export function PortalHeaderActions({
                   onClick={() => void handleLogout()}
                   className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                 >
-                  <svg
+                  <svg aria-hidden="true"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -351,11 +351,11 @@ export function PortalHeaderActions({
               className="mt-4 space-y-3"
             >
               <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+                <label htmlFor="field-portalheaderactions-354" className="block text-xs font-bold text-slate-600 dark:text-slate-400">
                   6-Digit Authenticator Code
                 </label>
                 <div className="mt-1">
-                  <RevealableInput
+                  <RevealableInput id="field-portalheaderactions-354"
                     inputMode="numeric"
                     autoComplete="off"
                     maxLength={6}
@@ -393,7 +393,7 @@ export function PortalHeaderActions({
                 </button>
               </div>
               {disconnectError && (
-                <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
+                <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
                   {disconnectError}
                 </p>
               )}
