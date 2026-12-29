@@ -30,7 +30,9 @@ const A2APermissionsSchema = z.object({
   scholarships: SectionPermSchema,
   staff: SectionPermSchema,
   rolesAccess: SectionPermSchema,
-  activity: SectionPermSchema.optional(),
+  activity: SectionPermSchema.extend({
+    showSensitive: z.boolean().optional(),
+  }).optional(),
   sessions: SectionPermSchema.optional(),
 });
 

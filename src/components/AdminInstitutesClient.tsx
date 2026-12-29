@@ -684,6 +684,8 @@ export function AdminInstitutesClient({
                           onClick={() =>
                             setViewingDoc({
                               title: `${inst.name} — Verification Document`,
+                              ownerType: "INSTITUTE",
+                              ownerLabel: `${inst.name} (${inst.instituteCode})`,
                               fileName: d.name,
                               mimeType: d.mimeType,
                               url: d.url,
@@ -825,6 +827,8 @@ export function AdminInstitutesClient({
                             onClick={() =>
                               setViewingDoc({
                                 title: `${inst.name} — Verification Document`,
+                                ownerType: "INSTITUTE",
+                                ownerLabel: `${inst.name} (${inst.instituteCode})`,
                                 fileName: d.name,
                                 mimeType: d.mimeType,
                                 url: d.url,

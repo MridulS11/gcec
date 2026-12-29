@@ -265,6 +265,8 @@ export function InstituteReferredStudentsSection({
                       onClick={() =>
                         setViewingDoc({
                           title: `${st.fullName} — Certificate: ${cert.title}`,
+                          ownerType: "STUDENT",
+                          ownerLabel: `${st.fullName} (${st.applicantId})`,
                           fileName: cert.document?.name || cert.title,
                           mimeType: cert.document?.mimeType,
                           url: cert.document!.url,
@@ -374,6 +376,8 @@ export function InstituteReferredStudentsSection({
                 onClick={() =>
                   setViewingDoc({
                     title: `${st.fullName} — Secondary Education Transcript`,
+                    ownerType: "STUDENT",
+                    ownerLabel: `${st.fullName} (${st.applicantId})`,
                     fileName:
                       edu.secondaryTranscriptName ||
                       (typeof st.meritCredentials?.secondaryTranscript ===
@@ -471,6 +475,8 @@ export function InstituteReferredStudentsSection({
                 onClick={() =>
                   setViewingDoc({
                     title: `${st.fullName} — Graduation Transcript`,
+                    ownerType: "STUDENT",
+                    ownerLabel: `${st.fullName} (${st.applicantId})`,
                     fileName:
                       edu.graduationTranscriptName ||
                       (typeof st.meritCredentials?.graduationTranscript ===

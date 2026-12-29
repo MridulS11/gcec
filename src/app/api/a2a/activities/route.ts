@@ -16,6 +16,7 @@ import { withSessionRls } from "@/db/rls";
 import { a2aActivities } from "@/db/schema";
 import { getServerSession } from "@/lib/demo-session";
 import { resolveA2AContext } from "@/lib/a2a-rbac";
+import { sanitizeActivityForViewer } from "@/lib/activity-redaction";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 export async function GET(req: NextRequest) {
@@ -39,6 +40,8 @@ const ctx = await resolveA2AContext(session.email);
   const actorEmailParam = sp.get("actorEmail");
 
   const isTopAdmin = ctx.isSuperAdmin || ctx.accessLevel === "SUPER_ADMIN";
+  const canViewSensitive =
+    isTopAdmin || Boolean(ctx.permissions.activity.showSensitive);
   const conditions: SQL[] = [];
 
   // Enforce strict department-wise RBAC scoping for non-admin roles;
@@ -103,7 +106,10 @@ const ctx = await resolveA2AContext(session.email);
   ]);
 
   return NextResponse.json({
-    activities: rows,
+    activities: rows.map((row) =>
+      sanitizeActivityForViewer(row, canViewSensitive),
+    ),
+    canViewSensitive,
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
   });
   });

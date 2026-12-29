@@ -2,7 +2,12 @@ import { cache } from "react";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { withRlsContext } from "@/db/rls";
-import { mergeSection } from "@/lib/rbac-utils";
+import {
+  mergeActivitySection,
+  mergeSection,
+  type ActivitySectionPermission,
+} from "@/lib/rbac-utils";
+import { captureRequestAuditContext } from "@/lib/activity-metadata";
 import {
   a2aActivities,
   a2aDepartments,
@@ -24,7 +29,7 @@ export interface A2APermissions {
   scholarships: A2ASectionPermission;
   staff: A2ASectionPermission;
   rolesAccess: A2ASectionPermission;
-  activity: A2ASectionPermission;
+  activity: ActivitySectionPermission;
   sessions: A2ASectionPermission;
 }
 
@@ -34,7 +39,7 @@ export const A2A_FULL_PERMISSIONS: A2APermissions = {
   scholarships: { view: true, manage: true },
   staff: { view: true, manage: true },
   rolesAccess: { view: true, manage: true },
-  activity: { view: true, manage: true },
+  activity: { view: true, manage: true, showSensitive: true },
   sessions: { view: true, manage: true },
 };
 
@@ -44,7 +49,7 @@ export const A2A_DEFAULT_CUSTOM_PERMISSIONS: A2APermissions = {
   scholarships: { view: true, manage: false },
   staff: { view: false, manage: false },
   rolesAccess: { view: false, manage: false },
-  activity: { view: false, manage: false },
+  activity: { view: false, manage: false, showSensitive: false },
   sessions: { view: false, manage: false },
 };
 
@@ -54,7 +59,7 @@ export const A2A_NO_PERMISSIONS: A2APermissions = {
   scholarships: { view: false, manage: false },
   staff: { view: false, manage: false },
   rolesAccess: { view: false, manage: false },
-  activity: { view: false, manage: false },
+  activity: { view: false, manage: false, showSensitive: false },
   sessions: { view: false, manage: false },
 };
 
@@ -87,7 +92,7 @@ export function normalizeA2APermissions(
       A2A_DEFAULT_CUSTOM_PERMISSIONS.rolesAccess,
       obj.rolesAccess,
     ),
-    activity: mergeSection(
+    activity: mergeActivitySection(
       A2A_DEFAULT_CUSTOM_PERMISSIONS.activity,
       obj.activity,
     ),
@@ -126,6 +131,11 @@ export function a2aPermissionsDiffer(
     if (a[k].view !== b[k].view || a[k].manage !== b[k].manage) {
       return true;
     }
+  }
+  if (
+    Boolean(a.activity.showSensitive) !== Boolean(b.activity.showSensitive)
+  ) {
+    return true;
   }
   const sA = [...new Set(scopeA)].sort((x, y) => x - y);
   const sB = [...new Set(scopeB)].sort((x, y) => x - y);
@@ -328,12 +338,15 @@ export async function recordA2AActivity(params: {
     | "STAFF"
     | "INVITATION"
     | "ROLE"
-    | "DEPARTMENT";
+    | "DEPARTMENT"
+    | "DOCUMENT";
   entityLabel: string;
   departmentId?: number | null;
   details?: string | null;
+  metadata?: Record<string, unknown>;
 }): Promise<void> {
   try {
+    const audit = await captureRequestAuditContext(params.metadata);
     await db.insert(a2aActivities).values({
       actorEmail: params.actorEmail.trim().toLowerCase(),
       actorName: params.actorName ?? null,
@@ -343,6 +356,10 @@ export async function recordA2AActivity(params: {
       entityLabel: params.entityLabel,
       departmentId: params.departmentId ?? null,
       details: params.details ?? null,
+      ipAddress: audit.ipAddress,
+      userAgent: audit.userAgent,
+      sessionId: audit.sessionId,
+      metadata: audit.metadata,
     });
   } catch (err) {
     console.error("[audit] recordA2AActivity failed:", {

@@ -722,13 +722,17 @@ export const instituteActivities = pgTable(
     actorName: text("actor_name"),
     actorMemberCode: text("actor_member_code"),
     action: text("action").notNull(),
-    entityType: text("entity_type").notNull(), // DEPARTMENT | COURSE | SUBJECT | MEMBER | INVITATION | ROLE
+    entityType: text("entity_type").notNull(), // DEPARTMENT | COURSE | SUBJECT | MEMBER | INVITATION | ROLE | DOCUMENT
     entityLabel: text("entity_label").notNull(),
     departmentId: integer("department_id").references(
       () => instituteDepartments.id,
       { onDelete: "set null" },
     ),
     details: text("details"),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    sessionId: text("session_id"),
+    metadata: jsonb("metadata").notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -889,13 +893,17 @@ export const a2aActivities = pgTable(
     actorName: text("actor_name"),
     actorStaffCode: text("actor_staff_code"),
     action: text("action").notNull(),
-    entityType: text("entity_type").notNull(), // STUDENT | INSTITUTE | MASTER_COURSE | SCHOLARSHIP | STAFF | INVITATION | ROLE | DEPARTMENT
+    entityType: text("entity_type").notNull(), // STUDENT | INSTITUTE | MASTER_COURSE | SCHOLARSHIP | STAFF | INVITATION | ROLE | DEPARTMENT | DOCUMENT
     entityLabel: text("entity_label").notNull(),
     departmentId: integer("department_id").references(
       () => a2aDepartments.id,
       { onDelete: "set null" },
     ),
     details: text("details"),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    sessionId: text("session_id"),
+    metadata: jsonb("metadata").notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

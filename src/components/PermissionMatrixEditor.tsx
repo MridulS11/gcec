@@ -5,6 +5,7 @@ export type AccessLevelChoice = "VC_REGISTRAR" | "CUSTOM";
 export interface SectionPermissionState {
   view: boolean;
   manage: boolean;
+  showSensitive?: boolean;
 }
 
 export interface PermissionsMatrixState {
@@ -95,14 +96,26 @@ export function PermissionMatrixEditor({
 
   function togglePerm(
     section: keyof PermissionsMatrixState,
-    field: "view" | "manage",
+    field: "view" | "manage" | "showSensitive",
     checked: boolean,
   ) {
     const current = permissions[section] ?? { view: false, manage: false };
     const nextSection: SectionPermissionState =
-      field === "manage"
-        ? { view: checked ? true : current.view, manage: checked }
-        : { view: checked, manage: checked ? current.manage : false };
+      field === "showSensitive"
+        ? {
+            view: checked ? true : current.view,
+            manage: current.manage,
+            showSensitive: checked,
+          }
+        : field === "manage"
+          ? { view: checked ? true : current.view, manage: checked }
+          : {
+              view: checked,
+              manage: checked ? current.manage : false,
+              ...(section === "activity"
+                ? { showSensitive: checked ? current.showSensitive : false }
+                : {}),
+            };
 
     onPermissionsChange({
       ...permissions,
@@ -196,7 +209,23 @@ export function PermissionMatrixEditor({
                       />
                       View
                     </label>
-                    {sec.key !== "activity" && (
+                    {sec.key === "activity" ? (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={permissions[sec.key]?.showSensitive ?? false}
+                          onChange={(e) =>
+                            togglePerm(
+                              sec.key,
+                              "showSensitive",
+                              e.target.checked,
+                            )
+                          }
+                          className="accent-brand"
+                        />
+                        Show Sensitive Info
+                      </label>
+                    ) : (
                       <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
                         <input
                           type="checkbox"

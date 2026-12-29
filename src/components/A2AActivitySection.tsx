@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { buildPaginationMeta, type PaginationMeta } from "@/lib/pagination";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { A2ADepartmentItem } from "./A2AStaffSection";
+import type { ActivityAuditMetadata } from "@/lib/activity-metadata";
+import { ActivityLogDetailPanel } from "./ActivityLogDetailPanel";
 import {
   DataListBody,
   DataListCell,
@@ -27,6 +29,11 @@ export interface A2AActivityRecord {
   entityLabel: string;
   departmentId: number | null;
   details: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  sessionId?: string | null;
+  metadata?: ActivityAuditMetadata | null;
+  sensitiveRedacted?: boolean;
   createdAt: string;
 }
 
@@ -63,6 +70,16 @@ export function A2AActivitySection({
   );
   const [fetchingPage, setFetchingPage] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(() => new Set());
+
+  function toggleExpanded(id: number) {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   const hasHqWide = useMemo(
     () =>
@@ -302,17 +319,19 @@ export function A2AActivitySection({
               <option value="INVITATION">Invitation</option>
               <option value="ROLE">Role</option>
               <option value="DEPARTMENT">Department</option>
+              <option value="DOCUMENT">Document Access</option>
             </select>
           </div>
         </div>
       </div>
 
-      <DataListContainer minWidthClass="min-w-[780px]">
-        <DataListHeader columnsClass="grid-cols-[minmax(170px,1.5fr)_minmax(180px,1.6fr)_180px_150px]">
+      <DataListContainer minWidthClass="min-w-[820px]">
+        <DataListHeader columnsClass="grid-cols-[minmax(170px,1.5fr)_minmax(180px,1.6fr)_180px_150px_44px]">
           <DataListHeaderCell label="Target & Details" sortable />
           <DataListHeaderCell label="Actor" sortable />
           <DataListHeaderCell label="Action" sortable />
           <DataListHeaderCell label="Timestamp" sortable alignRight />
+          <DataListHeaderCell label="" />
         </DataListHeader>
 
         {pagedActivities.length === 0 ? (
@@ -323,17 +342,43 @@ export function A2AActivitySection({
               const dept = act.departmentId
                 ? departments.find((d) => d.id === act.departmentId)
                 : null;
+              const deptLabel = dept
+                ? `${dept.name} (${dept.code})`
+                : "HQ / Portal";
+              const isExpanded = expandedIds.has(act.id);
 
               return (
                 <DataListRow
                   key={act.id}
-                  columnsClass="grid-cols-[minmax(170px,1.5fr)_minmax(180px,1.6fr)_180px_150px]"
+                  columnsClass="grid-cols-[minmax(170px,1.5fr)_minmax(180px,1.6fr)_180px_150px_44px]"
+                  expandedContent={
+                    isExpanded ? (
+                      <ActivityLogDetailPanel
+                        record={{
+                          id: act.id,
+                          actorEmail: act.actorEmail,
+                          actorName: act.actorName,
+                          actorCode: act.actorStaffCode,
+                          action: act.action,
+                          entityType: act.entityType,
+                          entityLabel: act.entityLabel,
+                          departmentLabel: deptLabel,
+                          details: act.details,
+                          ipAddress: act.ipAddress,
+                          userAgent: act.userAgent,
+                          sessionId: act.sessionId,
+                          metadata: act.metadata,
+                          sensitiveRedacted: act.sensitiveRedacted,
+                          createdAt: act.createdAt,
+                        }}
+                      />
+                    ) : undefined
+                  }
                 >
                   <DataListCell
                     primary={act.entityLabel}
                     secondary={
-                      act.details ||
-                      (dept ? `${dept.name} (${dept.code})` : act.entityType)
+                      act.details || (dept ? deptLabel : act.entityType)
                     }
                   />
                   <DataListCell
@@ -349,10 +394,34 @@ export function A2AActivitySection({
                   <div className="text-right">
                     <DataListCell
                       primary={formatTimestamp(act.createdAt)}
-                      secondary={
-                        dept ? `${dept.name} (${dept.code})` : "HQ / Portal"
-                      }
+                      secondary={deptLabel}
                     />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      aria-label={
+                        isExpanded
+                          ? `Collapse log #${act.id}`
+                          : `Expand log #${act.id}`
+                      }
+                      onClick={() => toggleExpanded(act.id)}
+                      className="rounded-md p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                        className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                      >
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    </button>
                   </div>
                 </DataListRow>
               );

@@ -179,7 +179,10 @@ const InviteSchema = z.object({
       scholarships: SectionPermSchema,
       staff: SectionPermSchema,
       rolesAccess: SectionPermSchema,
-      activity: SectionPermSchema.optional(),
+      activity: SectionPermSchema.extend({
+        showSensitive: z.boolean().optional(),
+      }).optional(),
+      sessions: SectionPermSchema.optional(),
     })
     .optional(),
   scopedDepartmentIds: z.array(z.number().int().positive()).optional(),

@@ -388,6 +388,8 @@ export function AdminStudentsClient({
                 onClick={() =>
                   setViewingDoc({
                     title: `${s.fullName} — Secondary Education Transcript`,
+                    ownerType: "STUDENT",
+                    ownerLabel: `${s.fullName} (${s.applicantId})`,
                     fileName:
                       edu.secondaryTranscriptName ||
                       (typeof s.meritCredentials?.secondaryTranscript === "string"
@@ -484,6 +486,8 @@ export function AdminStudentsClient({
                 onClick={() =>
                   setViewingDoc({
                     title: `${s.fullName} — Graduation Transcript`,
+                    ownerType: "STUDENT",
+                    ownerLabel: `${s.fullName} (${s.applicantId})`,
                     fileName:
                       edu.graduationTranscriptName ||
                       (typeof s.meritCredentials?.graduationTranscript === "string"
@@ -645,6 +649,8 @@ export function AdminStudentsClient({
                       onClick={() =>
                         setViewingDoc({
                           title: `${s.fullName} — Certificate: ${cert.title}`,
+                          ownerType: "STUDENT",
+                          ownerLabel: `${s.fullName} (${s.applicantId})`,
                           fileName: cert.document?.name || cert.title,
                           mimeType: cert.document?.mimeType,
                           url: cert.document!.url,

@@ -73,7 +73,7 @@ export const FULL_PERMS_MATRIX: PermissionsMatrixState = {
   members: { view: true, manage: true },
   referredStudents: { view: true, manage: true },
   rolesAccess: { view: true, manage: true },
-  activity: { view: true, manage: true },
+  activity: { view: true, manage: true, showSensitive: true },
   sessions: { view: true, manage: true },
 };
 
@@ -83,7 +83,7 @@ export const DEFAULT_CUSTOM_PERMS_MATRIX: PermissionsMatrixState = {
   members: { view: false, manage: false },
   referredStudents: { view: true, manage: false },
   rolesAccess: { view: false, manage: false },
-  activity: { view: false, manage: false },
+  activity: { view: false, manage: false, showSensitive: false },
   sessions: { view: false, manage: false },
 };
 
@@ -125,6 +125,11 @@ export function getPermissionPills(
   for (const [key, label] of labels) {
     const p = perms[key];
     if (!p) continue;
+    if (key === "activity") {
+      if (p.showSensitive) pills.push(`${label}: View + Sensitive`);
+      else if (p.view) pills.push(`${label}: View`);
+      continue;
+    }
     if (p.manage) pills.push(`${label}: Manage`);
     else if (p.view) pills.push(`${label}: View`);
   }
@@ -176,6 +181,7 @@ export function permissionsMatrixDiffer(
     "referredStudents",
     "rolesAccess",
     "activity",
+    "sessions",
   ];
   for (const k of keys) {
     if (
@@ -184,6 +190,12 @@ export function permissionsMatrixDiffer(
     ) {
       return true;
     }
+  }
+  if (
+    Boolean(permsA.activity?.showSensitive) !==
+    Boolean(permsB.activity?.showSensitive)
+  ) {
+    return true;
   }
   const sA = [...new Set(scopeA)].sort((x, y) => x - y);
   const sB = [...new Set(scopeB)].sort((x, y) => x - y);

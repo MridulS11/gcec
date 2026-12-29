@@ -41,6 +41,7 @@ import {
   overlapsAccessibleDepartments,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
+import { sanitizeActivityForViewer } from "@/lib/activity-redaction";
 import {
   checkWriteBurstGuard,
   claimIdempotencyKey,
@@ -370,7 +371,11 @@ const ctx = await resolveInstituteContext(session.email);
     }
   }
 
-  let visibleActivities: (typeof instituteActivities.$inferSelect)[] = [];
+  const canViewSensitive =
+    isInstituteTopAdmin(ctx) || Boolean(ctx.permissions.activity.showSensitive);
+  let visibleActivities: ReturnType<
+    typeof sanitizeActivityForViewer<typeof instituteActivities.$inferSelect>
+  >[] = [];
   if (
     ctx.institute.validationStatus === "VALIDATED" &&
     ctx.permissions.activity.view
@@ -384,7 +389,7 @@ const ctx = await resolveInstituteContext(session.email);
 
     const isTopAdmin = isInstituteTopAdmin(ctx);
 
-    visibleActivities = isTopAdmin
+    const filteredActivities = isTopAdmin
       ? rawActivities
       : ctx.scopedDepartmentIds.length === 0
         ? []
@@ -393,6 +398,9 @@ const ctx = await resolveInstituteContext(session.email);
               act.departmentId !== null &&
               canViewActivity(ctx, act.departmentId, allDepts),
           );
+    visibleActivities = filteredActivities.map((row) =>
+      sanitizeActivityForViewer(row, canViewSensitive),
+    );
   }
 
   const joinRequests =

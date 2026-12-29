@@ -30,6 +30,7 @@ export interface A2ADepartmentItem {
 export interface A2ASectionPermState {
   view: boolean;
   manage: boolean;
+  showSensitive?: boolean;
 }
 
 export interface A2APermissionsMatrixState {
@@ -87,7 +88,7 @@ const A2A_FULL_MATRIX: A2APermissionsMatrixState = {
   scholarships: { view: true, manage: true },
   staff: { view: true, manage: true },
   rolesAccess: { view: true, manage: true },
-  activity: { view: true, manage: true },
+  activity: { view: true, manage: true, showSensitive: true },
   sessions: { view: true, manage: true },
 };
 
@@ -97,7 +98,7 @@ const A2A_DEFAULT_CUSTOM_MATRIX: A2APermissionsMatrixState = {
   scholarships: { view: true, manage: false },
   staff: { view: false, manage: false },
   rolesAccess: { view: false, manage: false },
-  activity: { view: false, manage: false },
+  activity: { view: false, manage: false, showSensitive: false },
   sessions: { view: false, manage: false },
 };
 
@@ -168,7 +169,12 @@ function getA2APermissionPills(
   for (const sec of A2A_SECTION_LABELS) {
     const p = perms[sec.key];
     if (!p) continue;
-    if (p.manage && sec.key !== "activity") pills.push(`${sec.label}: Manage`);
+    if (sec.key === "activity") {
+      if (p.showSensitive) pills.push(`${sec.label}: View + Sensitive`);
+      else if (p.view) pills.push(`${sec.label}: View`);
+      continue;
+    }
+    if (p.manage) pills.push(`${sec.label}: Manage`);
     else if (p.view) pills.push(`${sec.label}: View`);
   }
   return pills.length > 0 ? pills : ["Minimal Access"];
@@ -212,6 +218,12 @@ function matrixDiffers(
       return true;
     }
   }
+  if (
+    Boolean(permsA.activity?.showSensitive) !==
+    Boolean(permsB.activity?.showSensitive)
+  ) {
+    return true;
+  }
   const sA = [...new Set(scopeA)].sort((x, y) => x - y);
   const sB = [...new Set(scopeB)].sort((x, y) => x - y);
   if (sA.length !== sB.length) return true;
@@ -236,14 +248,26 @@ function A2APermissionMatrixEditor({
 }) {
   function togglePerm(
     section: keyof A2APermissionsMatrixState,
-    field: "view" | "manage",
+    field: "view" | "manage" | "showSensitive",
     checked: boolean,
   ) {
     const current = permissions[section] ?? { view: false, manage: false };
     const nextSec: A2ASectionPermState =
-      field === "manage"
-        ? { view: checked ? true : current.view, manage: checked }
-        : { view: checked, manage: checked ? current.manage : false };
+      field === "showSensitive"
+        ? {
+            view: checked ? true : current.view,
+            manage: current.manage,
+            showSensitive: checked,
+          }
+        : field === "manage"
+          ? { view: checked ? true : current.view, manage: checked }
+          : {
+              view: checked,
+              manage: checked ? current.manage : false,
+              ...(section === "activity"
+                ? { showSensitive: checked ? current.showSensitive : false }
+                : {}),
+            };
     onPermissionsChange({ ...permissions, [section]: nextSec });
   }
 
@@ -302,7 +326,23 @@ function A2APermissionMatrixEditor({
                       />
                       View
                     </label>
-                    {sec.key !== "activity" && (
+                    {sec.key === "activity" ? (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={permissions[sec.key]?.showSensitive ?? false}
+                          onChange={(e) =>
+                            togglePerm(
+                              sec.key,
+                              "showSensitive",
+                              e.target.checked,
+                            )
+                          }
+                          className="accent-brand"
+                        />
+                        Show Sensitive Info
+                      </label>
+                    ) : (
                       <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
                         <input
                           type="checkbox"

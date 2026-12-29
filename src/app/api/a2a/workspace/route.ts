@@ -22,6 +22,7 @@ import {
   normalizeA2APermissions,
   resolveA2AContext,
 } from "@/lib/a2a-rbac";
+import { sanitizeActivityForViewer } from "@/lib/activity-redaction";
 
 export async function GET() {
   const session = await getServerSession();
@@ -194,16 +195,20 @@ try {
             .orderBy(desc(scholarships.createdAt))
         : [];
 
-    let activities: (typeof a2aActivities.$inferSelect)[] = [];
+    const canViewSensitive =
+      ctx.isSuperAdmin || Boolean(ctx.permissions.activity.showSensitive);
+    let activities: ReturnType<
+      typeof sanitizeActivityForViewer<typeof a2aActivities.$inferSelect>
+    >[] = [];
     if (ctx.isSuperAdmin || ctx.permissions.activity.view) {
       const raw = await db
         .select()
         .from(a2aActivities)
         .orderBy(desc(a2aActivities.createdAt))
         .limit(200);
-      activities = raw.filter((act) =>
-        canViewA2AActivity(ctx, act.departmentId),
-      );
+      activities = raw
+        .filter((act) => canViewA2AActivity(ctx, act.departmentId))
+        .map((row) => sanitizeActivityForViewer(row, canViewSensitive));
     }
 
     const [[pendingInstRow], [pendingStudRow]] = await Promise.all([

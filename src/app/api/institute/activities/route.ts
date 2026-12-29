@@ -20,6 +20,7 @@ import {
   isInstituteTopAdmin,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
+import { sanitizeActivityForViewer } from "@/lib/activity-redaction";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 export async function GET(req: NextRequest) {
@@ -53,6 +54,8 @@ if (!ctx.permissions.activity.view) {
   const actorEmailParam = sp.get("actorEmail");
 
   const isTopAdmin = isInstituteTopAdmin(ctx);
+  const canViewSensitive =
+    isTopAdmin || Boolean(ctx.permissions.activity.showSensitive);
 
   const conditions: SQL[] = [
     eq(instituteActivities.instituteId, ctx.institute.id),
@@ -146,7 +149,10 @@ if (!ctx.permissions.activity.view) {
   ]);
 
   return NextResponse.json({
-    activities: rows,
+    activities: rows.map((row) =>
+      sanitizeActivityForViewer(row, canViewSensitive),
+    ),
+    canViewSensitive,
     pagination: buildPaginationMeta(page, pageSize, Number(totalRow?.total ?? 0)),
   });
   }, { instituteId: ctx.institute.id });

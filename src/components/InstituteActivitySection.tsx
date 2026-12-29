@@ -16,6 +16,8 @@ import {
   DataListStatusBadge,
 } from "./DataList";
 import type { DeptScopeItem } from "./PermissionMatrixEditor";
+import type { ActivityAuditMetadata } from "@/lib/activity-metadata";
+import { ActivityLogDetailPanel } from "./ActivityLogDetailPanel";
 
 export interface ActivityRecord {
   id: number;
@@ -27,6 +29,11 @@ export interface ActivityRecord {
   entityLabel: string;
   departmentId: number | null;
   details: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  sessionId?: string | null;
+  metadata?: ActivityAuditMetadata | null;
+  sensitiveRedacted?: boolean;
   createdAt: string;
 }
 
@@ -61,6 +68,16 @@ export function InstituteActivitySection({
   );
   const [fetchingPage, setFetchingPage] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(() => new Set());
+
+  function toggleExpanded(id: number) {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   const hasInstituteWide = useMemo(
     () =>
@@ -337,6 +354,7 @@ export function InstituteActivitySection({
               <option value="MEMBER">Member</option>
               <option value="INVITATION">Invitation</option>
               <option value="ROLE">Role</option>
+              <option value="DOCUMENT">Document Access</option>
             </select>
           </div>
         </div>
@@ -365,12 +383,13 @@ export function InstituteActivitySection({
       </div>
 
       {/* Activity Feed */}
-      <DataListContainer minWidthClass="min-w-[780px]">
-        <DataListHeader columnsClass="grid-cols-[minmax(170px,1.5fr)_minmax(180px,1.6fr)_180px_150px]">
+      <DataListContainer minWidthClass="min-w-[820px]">
+        <DataListHeader columnsClass="grid-cols-[minmax(170px,1.5fr)_minmax(180px,1.6fr)_180px_150px_44px]">
           <DataListHeaderCell label="Target & Details" sortable />
           <DataListHeaderCell label="Actor" sortable />
           <DataListHeaderCell label="Action" sortable />
           <DataListHeaderCell label="Timestamp" sortable alignRight />
+          <DataListHeaderCell label="" />
         </DataListHeader>
 
         {pagedActivities.length === 0 ? (
@@ -385,11 +404,36 @@ export function InstituteActivitySection({
           <DataListBody>
             {pagedActivities.map((act) => {
               const deptLabel = resolveDepartmentLabel(act.departmentId);
+              const displayDept = deptLabel || "Institute-Wide";
+              const isExpanded = expandedIds.has(act.id);
 
               return (
                 <DataListRow
                   key={act.id}
-                  columnsClass="grid-cols-[minmax(170px,1.5fr)_minmax(180px,1.6fr)_180px_150px]"
+                  columnsClass="grid-cols-[minmax(170px,1.5fr)_minmax(180px,1.6fr)_180px_150px_44px]"
+                  expandedContent={
+                    isExpanded ? (
+                      <ActivityLogDetailPanel
+                        record={{
+                          id: act.id,
+                          actorEmail: act.actorEmail,
+                          actorName: act.actorName,
+                          actorCode: act.actorMemberCode,
+                          action: act.action,
+                          entityType: act.entityType,
+                          entityLabel: act.entityLabel,
+                          departmentLabel: displayDept,
+                          details: act.details,
+                          ipAddress: act.ipAddress,
+                          userAgent: act.userAgent,
+                          sessionId: act.sessionId,
+                          metadata: act.metadata,
+                          sensitiveRedacted: act.sensitiveRedacted,
+                          createdAt: act.createdAt,
+                        }}
+                      />
+                    ) : undefined
+                  }
                 >
                   <DataListCell
                     primary={act.entityLabel}
@@ -414,8 +458,34 @@ export function InstituteActivitySection({
                   <div className="text-right">
                     <DataListCell
                       primary={formatTimestamp(act.createdAt)}
-                      secondary={deptLabel || "Institute-Wide"}
+                      secondary={displayDept}
                     />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      aria-label={
+                        isExpanded
+                          ? `Collapse log #${act.id}`
+                          : `Expand log #${act.id}`
+                      }
+                      onClick={() => toggleExpanded(act.id)}
+                      className="rounded-md p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                        className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                      >
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    </button>
                   </div>
                 </DataListRow>
               );

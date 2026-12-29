@@ -8,7 +8,12 @@ import {
   institutes,
 } from "@/db/schema";
 import { formatMemberId } from "@/lib/id-generator";
-import { mergeSection } from "@/lib/rbac-utils";
+import {
+  mergeActivitySection,
+  mergeSection,
+  type ActivitySectionPermission,
+} from "@/lib/rbac-utils";
+import { captureRequestAuditContext } from "@/lib/activity-metadata";
 
 export type InstituteAccessLevel = "SUPER_ADMIN" | "VC_REGISTRAR" | "CUSTOM";
 
@@ -23,7 +28,7 @@ export interface InstitutePermissions {
   members: SectionPermission;
   referredStudents: SectionPermission;
   rolesAccess: SectionPermission;
-  activity: SectionPermission;
+  activity: ActivitySectionPermission;
   sessions: SectionPermission;
 }
 
@@ -33,7 +38,7 @@ export const FULL_PERMISSIONS: InstitutePermissions = {
   members: { view: true, manage: true },
   referredStudents: { view: true, manage: true },
   rolesAccess: { view: true, manage: true },
-  activity: { view: true, manage: true },
+  activity: { view: true, manage: true, showSensitive: true },
   sessions: { view: true, manage: true },
 };
 
@@ -43,7 +48,7 @@ export const DEFAULT_CUSTOM_PERMISSIONS: InstitutePermissions = {
   members: { view: false, manage: false },
   referredStudents: { view: true, manage: false },
   rolesAccess: { view: false, manage: false },
-  activity: { view: false, manage: false },
+  activity: { view: false, manage: false, showSensitive: false },
   sessions: { view: false, manage: false },
 };
 
@@ -73,7 +78,10 @@ export function normalizePermissions(
       DEFAULT_CUSTOM_PERMISSIONS.rolesAccess,
       obj.rolesAccess,
     ),
-    activity: mergeSection(DEFAULT_CUSTOM_PERMISSIONS.activity, obj.activity),
+    activity: mergeActivitySection(
+      DEFAULT_CUSTOM_PERMISSIONS.activity,
+      obj.activity,
+    ),
     sessions: mergeSection(DEFAULT_CUSTOM_PERMISSIONS.sessions, obj.sessions),
   };
 }
@@ -106,11 +114,17 @@ export function permissionsDiffer(
     "referredStudents",
     "rolesAccess",
     "activity",
+    "sessions",
   ];
   for (const key of keys) {
     if (a[key].view !== b[key].view || a[key].manage !== b[key].manage) {
       return true;
     }
+  }
+  if (
+    Boolean(a.activity.showSensitive) !== Boolean(b.activity.showSensitive)
+  ) {
+    return true;
   }
 
   const sortedA = [...new Set(scopeA)].sort((x, y) => x - y);
@@ -555,12 +569,15 @@ export async function recordInstituteActivity(params: {
     | "SUBJECT"
     | "MEMBER"
     | "INVITATION"
-    | "ROLE";
+    | "ROLE"
+    | "DOCUMENT";
   entityLabel: string;
   departmentId?: number | null;
   details?: string | null;
+  metadata?: Record<string, unknown>;
 }): Promise<void> {
   try {
+    const audit = await captureRequestAuditContext(params.metadata);
     await db.insert(instituteActivities).values({
       instituteId: params.instituteId,
       actorEmail: params.actorEmail.trim().toLowerCase(),
@@ -571,6 +588,10 @@ export async function recordInstituteActivity(params: {
       entityLabel: params.entityLabel,
       departmentId: params.departmentId ?? null,
       details: params.details ?? null,
+      ipAddress: audit.ipAddress,
+      userAgent: audit.userAgent,
+      sessionId: audit.sessionId,
+      metadata: audit.metadata,
     });
   } catch (err) {
     console.error("[audit] recordInstituteActivity failed:", {
