@@ -31,6 +31,7 @@ const A2APermissionsSchema = z.object({
   staff: SectionPermSchema,
   rolesAccess: SectionPermSchema,
   activity: SectionPermSchema.optional(),
+  sessions: SectionPermSchema.optional(),
 });
 
 const CreateRoleSchema = z.object({

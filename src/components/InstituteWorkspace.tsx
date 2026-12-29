@@ -38,6 +38,7 @@ import {
   InstituteActivitySection,
   type ActivityRecord,
 } from "./InstituteActivitySection";
+import { PortalSessionsSection } from "./PortalSessionsSection";
 import {
   InstituteCoursesSection,
   type CourseRecord,
@@ -139,7 +140,8 @@ type SidebarTab =
   | "REFERRED_STUDENTS"
   | "ROLES_ACCESS"
   | "INSTITUTE_PROFILE"
-  | "ACTIVITY";
+  | "ACTIVITY"
+  | "SESSIONS";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -193,7 +195,8 @@ export function InstituteWorkspace() {
       t === "REFERRED_STUDENTS" ||
       t === "ROLES_ACCESS" ||
       t === "INSTITUTE_PROFILE" ||
-      t === "ACTIVITY"
+      t === "ACTIVITY" ||
+      t === "SESSIONS"
     ) {
       return t;
     }
@@ -208,7 +211,8 @@ export function InstituteWorkspace() {
         saved?.tab === "REFERRED_STUDENTS" ||
         saved?.tab === "ROLES_ACCESS" ||
         saved?.tab === "INSTITUTE_PROFILE" ||
-        saved?.tab === "ACTIVITY"
+        saved?.tab === "ACTIVITY" ||
+        saved?.tab === "SESSIONS"
       ) {
         return saved.tab;
       }
@@ -274,7 +278,8 @@ export function InstituteWorkspace() {
         tab === "REFERRED_STUDENTS" ||
         tab === "ROLES_ACCESS" ||
         tab === "INSTITUTE_PROFILE" ||
-        tab === "ACTIVITY"
+        tab === "ACTIVITY" ||
+        tab === "SESSIONS"
       ) {
         setActiveTab(tab);
       }
@@ -1888,6 +1893,20 @@ export function InstituteWorkspace() {
         </svg>
       ),
     },
+    {
+      id: "SESSIONS",
+      label: "Active Sessions",
+      allowed:
+        rbac.isSuperAdmin ||
+        rbac.accessLevel === "VC_REGISTRAR" ||
+        (rbac.permissions.sessions?.view ?? false),
+      icon: (
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+          <rect x="2" y="4" width="20" height="14" rx="2" />
+          <path d="M8 20h8M12 18v2" />
+        </svg>
+      ),
+    },
   ];
 
   const sidebarItems = allSidebarItems.filter((item) => item.allowed);
@@ -2599,6 +2618,21 @@ export function InstituteWorkspace() {
               onError={setError}
             />
           )}
+
+          {currentTab === "SESSIONS" &&
+            (rbac.isSuperAdmin ||
+              rbac.accessLevel === "VC_REGISTRAR" ||
+              (rbac.permissions.sessions?.view ?? false)) && (
+              <PortalSessionsSection
+                portal="INSTITUTE"
+                endpoint="/api/institute/sessions"
+                canManage={
+                  rbac.isSuperAdmin ||
+                  rbac.accessLevel === "VC_REGISTRAR" ||
+                  (rbac.permissions.sessions?.manage ?? false)
+                }
+              />
+            )}
 
           {currentTab === "ACTIVITY" &&
             (rbac.permissions.activity?.view ?? false) && (

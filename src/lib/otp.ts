@@ -251,18 +251,36 @@ export async function requestOtp(params: {
     params.purpose,
   );
 
-  const [existingRow] = await withRlsContext({ mode: "auth_system" }, (tx) =>
-    tx
-      .select()
-      .from(otpTokens)
-      .where(
-        and(eq(otpTokens.email, email), eq(otpTokens.purpose, scopedPurpose)),
-      )
-      .orderBy(desc(otpTokens.createdAt))
-      .limit(1),
+  const [existingRow, latestEmailRow] = await withRlsContext(
+    { mode: "auth_system" },
+    async (tx) => {
+      const [[scoped], [anyPurpose]] = await Promise.all([
+        tx
+          .select()
+          .from(otpTokens)
+          .where(
+            and(
+              eq(otpTokens.email, email),
+              eq(otpTokens.purpose, scopedPurpose),
+            ),
+          )
+          .orderBy(desc(otpTokens.createdAt))
+          .limit(1),
+        tx
+          .select()
+          .from(otpTokens)
+          .where(eq(otpTokens.email, email))
+          .orderBy(desc(otpTokens.createdAt))
+          .limit(1),
+      ]);
+      return [scoped, anyPurpose];
+    },
   );
 
   const existingMeta = existingRow?.metadata as Partial<OtpMetadata> | undefined;
+  const latestEmailMeta = latestEmailRow?.metadata as
+    | Partial<OtpMetadata>
+    | undefined;
 
   if (existingMeta?.lockedUntil && now < existingMeta.lockedUntil) {
     const retryAfterSec = Math.ceil((existingMeta.lockedUntil - now) / 1000);
@@ -286,11 +304,15 @@ export async function requestOtp(params: {
   );
 
   // Universal cooldown applies to BOTH resend and fresh non-resend requests
-  // so attackers cannot spam a victim's inbox by starting new sessions.
-  if (existingMeta?.nextResendAt && now < existingMeta.nextResendAt) {
+  // across ALL purposes for the same email so attackers cannot spam a victim's inbox.
+  const activeCooldownUntil = Math.max(
+    existingMeta?.nextResendAt ?? 0,
+    latestEmailMeta?.nextResendAt ?? 0,
+  );
+  if (activeCooldownUntil > now) {
     const retryAfterSec = Math.max(
       1,
-      Math.ceil((existingMeta.nextResendAt - now) / 1000),
+      Math.ceil((activeCooldownUntil - now) / 1000),
     );
     return {
       ok: false as const,
@@ -350,6 +372,24 @@ export async function requestOtp(params: {
 
   const otp = String(crypto.randomInt(100000, 1000000));
   const cooldownSec = getCooldownSeconds(nextResendCount);
+
+  // Atomic per-email cooldown claim so parallel clicks can never dispatch
+  // duplicate OTP emails during the cooldown window.
+  const cooldownClaim = await consumeRateLimit({
+    key: `otp-cooldown:${email}`,
+    maxAttempts: 1,
+    windowSec: cooldownSec,
+    lockoutSec: cooldownSec,
+  });
+  if (!cooldownClaim.allowed) {
+    return {
+      ok: false as const,
+      status: 429,
+      error: `Please wait ${cooldownClaim.retryAfterSec}s before requesting another OTP.`,
+      retryAfterSec: cooldownClaim.retryAfterSec,
+      locked: false,
+    };
+  }
 
   const pendingSession: OtpRecord["pendingSession"] = {
     ...params.pendingSession,

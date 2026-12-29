@@ -25,6 +25,7 @@ export interface A2APermissions {
   staff: A2ASectionPermission;
   rolesAccess: A2ASectionPermission;
   activity: A2ASectionPermission;
+  sessions: A2ASectionPermission;
 }
 
 export const A2A_FULL_PERMISSIONS: A2APermissions = {
@@ -34,6 +35,7 @@ export const A2A_FULL_PERMISSIONS: A2APermissions = {
   staff: { view: true, manage: true },
   rolesAccess: { view: true, manage: true },
   activity: { view: true, manage: true },
+  sessions: { view: true, manage: true },
 };
 
 export const A2A_DEFAULT_CUSTOM_PERMISSIONS: A2APermissions = {
@@ -43,6 +45,7 @@ export const A2A_DEFAULT_CUSTOM_PERMISSIONS: A2APermissions = {
   staff: { view: false, manage: false },
   rolesAccess: { view: false, manage: false },
   activity: { view: false, manage: false },
+  sessions: { view: false, manage: false },
 };
 
 export const A2A_NO_PERMISSIONS: A2APermissions = {
@@ -52,6 +55,7 @@ export const A2A_NO_PERMISSIONS: A2APermissions = {
   staff: { view: false, manage: false },
   rolesAccess: { view: false, manage: false },
   activity: { view: false, manage: false },
+  sessions: { view: false, manage: false },
 };
 
 export function normalizeA2APermissions(
@@ -87,6 +91,10 @@ export function normalizeA2APermissions(
       A2A_DEFAULT_CUSTOM_PERMISSIONS.activity,
       obj.activity,
     ),
+    sessions: mergeSection(
+      A2A_DEFAULT_CUSTOM_PERMISSIONS.sessions,
+      obj.sessions,
+    ),
   };
 }
 
@@ -112,6 +120,7 @@ export function a2aPermissionsDiffer(
     "staff",
     "rolesAccess",
     "activity",
+    "sessions",
   ];
   for (const k of keys) {
     if (a[k].view !== b[k].view || a[k].manage !== b[k].manage) {

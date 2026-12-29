@@ -171,13 +171,24 @@ export function OtpVerificationStep({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = data.error || "Unable to resend OTP.";
-        setError(msg);
-        showSnackbar(msg, "error");
-        if (typeof data.retryAfterSec === "number") {
+        if (typeof data.retryAfterSec === "number" && data.retryAfterSec > 0) {
           setSecondsLeft(data.retryAfterSec);
         }
-        if (data.locked) setLocked(true);
+        if (data.locked) {
+          setLocked(true);
+          const msg = data.error || "Unable to resend OTP.";
+          setError(msg);
+          showSnackbar(msg, "error");
+        } else if (res.status === 429 && typeof data.retryAfterSec === "number") {
+          showSnackbar(
+            `Please wait ${data.retryAfterSec}s before requesting another OTP.`,
+            "error",
+          );
+        } else {
+          const msg = data.error || "Unable to resend OTP.";
+          setError(msg);
+          showSnackbar(msg, "error");
+        }
         return;
       }
       setSecondsLeft(data.cooldownSec);

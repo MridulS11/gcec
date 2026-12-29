@@ -74,6 +74,7 @@ export const FULL_PERMS_MATRIX: PermissionsMatrixState = {
   referredStudents: { view: true, manage: true },
   rolesAccess: { view: true, manage: true },
   activity: { view: true, manage: true },
+  sessions: { view: true, manage: true },
 };
 
 export const DEFAULT_CUSTOM_PERMS_MATRIX: PermissionsMatrixState = {
@@ -83,6 +84,7 @@ export const DEFAULT_CUSTOM_PERMS_MATRIX: PermissionsMatrixState = {
   referredStudents: { view: true, manage: false },
   rolesAccess: { view: false, manage: false },
   activity: { view: false, manage: false },
+  sessions: { view: false, manage: false },
 };
 
 export function formatMemberRoleTag(opts: {

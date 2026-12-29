@@ -24,6 +24,7 @@ export interface InstitutePermissions {
   referredStudents: SectionPermission;
   rolesAccess: SectionPermission;
   activity: SectionPermission;
+  sessions: SectionPermission;
 }
 
 export const FULL_PERMISSIONS: InstitutePermissions = {
@@ -33,6 +34,7 @@ export const FULL_PERMISSIONS: InstitutePermissions = {
   referredStudents: { view: true, manage: true },
   rolesAccess: { view: true, manage: true },
   activity: { view: true, manage: true },
+  sessions: { view: true, manage: true },
 };
 
 export const DEFAULT_CUSTOM_PERMISSIONS: InstitutePermissions = {
@@ -42,6 +44,7 @@ export const DEFAULT_CUSTOM_PERMISSIONS: InstitutePermissions = {
   referredStudents: { view: true, manage: false },
   rolesAccess: { view: false, manage: false },
   activity: { view: false, manage: false },
+  sessions: { view: false, manage: false },
 };
 
 export function normalizePermissions(
@@ -71,6 +74,7 @@ export function normalizePermissions(
       obj.rolesAccess,
     ),
     activity: mergeSection(DEFAULT_CUSTOM_PERMISSIONS.activity, obj.activity),
+    sessions: mergeSection(DEFAULT_CUSTOM_PERMISSIONS.sessions, obj.sessions),
   };
 }
 

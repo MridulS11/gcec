@@ -37,6 +37,7 @@ const PermissionsSchema = z.object({
   referredStudents: SectionPermSchema,
   rolesAccess: SectionPermSchema,
   activity: SectionPermSchema.optional(),
+  sessions: SectionPermSchema.optional(),
 });
 
 const CreateRoleSchema = z.object({

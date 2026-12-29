@@ -39,6 +39,7 @@ export interface A2APermissionsMatrixState {
   staff: A2ASectionPermState;
   rolesAccess: A2ASectionPermState;
   activity?: A2ASectionPermState;
+  sessions?: A2ASectionPermState;
 }
 
 export interface A2ARoleRecord {
@@ -87,6 +88,7 @@ const A2A_FULL_MATRIX: A2APermissionsMatrixState = {
   staff: { view: true, manage: true },
   rolesAccess: { view: true, manage: true },
   activity: { view: true, manage: true },
+  sessions: { view: true, manage: true },
 };
 
 const A2A_DEFAULT_CUSTOM_MATRIX: A2APermissionsMatrixState = {
@@ -96,6 +98,7 @@ const A2A_DEFAULT_CUSTOM_MATRIX: A2APermissionsMatrixState = {
   staff: { view: false, manage: false },
   rolesAccess: { view: false, manage: false },
   activity: { view: false, manage: false },
+  sessions: { view: false, manage: false },
 };
 
 const A2A_SECTION_LABELS: {
@@ -132,6 +135,11 @@ const A2A_SECTION_LABELS: {
     key: "activity",
     label: "Activity Log",
     desc: "View recorded A2A user activity in permitted departments",
+  },
+  {
+    key: "sessions",
+    label: "Active Sessions",
+    desc: "View or revoke active A2A staff sessions in permitted departments",
   },
 ];
 

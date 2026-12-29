@@ -105,6 +105,15 @@ export default function LoginPage() {
     triesUsed: number;
     maxTries: number;
   } | null>(null);
+  const [otpCooldownSec, setOtpCooldownSec] = useState(0);
+
+  useEffect(() => {
+    if (otpCooldownSec <= 0) return;
+    const timer = setInterval(() => {
+      setOtpCooldownSec((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldownSec]);
 
   const [turnstileSiteKey, setTurnstileSiteKey] = useState<string>("");
   const [turnstileToken, setTurnstileToken] = useState<string>("");
@@ -197,7 +206,7 @@ export default function LoginPage() {
       showSnackbar(msg, "error");
       return;
     }
-    if (sendingOtpRef.current) return;
+    if (sendingOtpRef.current || otpCooldownSec > 0) return;
     sendingOtpRef.current = true;
     setFormError(null);
     setSendingOtp(true);
@@ -214,6 +223,14 @@ export default function LoginPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (
+          res.status === 429 &&
+          typeof data.retryAfterSec === "number" &&
+          data.retryAfterSec > 0 &&
+          !data.locked
+        ) {
+          setOtpCooldownSec(data.retryAfterSec);
+        }
         const msg = data.error || "Failed to send OTP.";
         setFormError(msg);
         showSnackbar(msg, "error");
@@ -319,6 +336,14 @@ export default function LoginPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (
+          res.status === 429 &&
+          typeof data.retryAfterSec === "number" &&
+          data.retryAfterSec > 0 &&
+          !data.locked
+        ) {
+          setOtpCooldownSec(data.retryAfterSec);
+        }
         const msg = data.error || "Failed to send OTP.";
         setFormError(msg);
         showSnackbar(msg, "error");
@@ -514,16 +539,24 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={
-                  sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)
+                  sendingOtp ||
+                  otpCooldownSec > 0 ||
+                  (Boolean(turnstileSiteKey) && !turnstileToken)
                 }
                 className="w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50 transition-colors"
               >
-                {sendingOtp ? "Sending OTP..." : "Send Password Reset OTP"}
+                {sendingOtp
+                  ? "Sending OTP..."
+                  : otpCooldownSec > 0
+                    ? `Wait ${otpCooldownSec}s`
+                    : "Send Password Reset OTP"}
               </button>
 
-              {formError && (
+              {(otpCooldownSec > 0 || formError) && (
                 <p role="alert" className="ui-shake rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-                  {formError}
+                  {otpCooldownSec > 0
+                    ? `Please wait ${otpCooldownSec}s before requesting another OTP.`
+                    : formError}
                 </p>
               )}
             </form>
@@ -731,14 +764,20 @@ export default function LoginPage() {
 
               <button
                 type="submit"
-                disabled={sendingOtp || (Boolean(turnstileSiteKey) && !turnstileToken)}
+                disabled={
+                  sendingOtp ||
+                  otpCooldownSec > 0 ||
+                  (Boolean(turnstileSiteKey) && !turnstileToken)
+                }
                 className="w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50 transition-colors"
               >
                 {sendingOtp
                   ? "Sending OTP..."
-                  : mode === "LOGIN"
-                    ? `Login as ${role === "STUDENT" ? "Student" : "Institute"}`
-                    : `Sign Up as ${role === "STUDENT" ? "Student" : "Institute"}`}
+                  : otpCooldownSec > 0
+                    ? `Wait ${otpCooldownSec}s`
+                    : mode === "LOGIN"
+                      ? `Login as ${role === "STUDENT" ? "Student" : "Institute"}`
+                      : `Sign Up as ${role === "STUDENT" ? "Student" : "Institute"}`}
               </button>
 
               {formError && (

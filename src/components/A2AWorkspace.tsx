@@ -22,13 +22,15 @@ import {
   A2AActivitySection,
   type A2AActivityRecord,
 } from "./A2AActivitySection";
+import { PortalSessionsSection } from "./PortalSessionsSection";
 
 export type A2ASidebarTab =
   | "STUDENTS"
   | "INSTITUTES"
   | "SCHOLARSHIPS"
   | "STAFF"
-  | "ACTIVITY";
+  | "ACTIVITY"
+  | "SESSIONS";
 
 interface A2ARbacState {
   isAuthorized?: boolean;
@@ -51,6 +53,7 @@ const DEFAULT_A2A_RBAC: A2ARbacState = {
     staff: { view: true, manage: true },
     rolesAccess: { view: true, manage: true },
     activity: { view: true, manage: true },
+    sessions: { view: true, manage: true },
   },
   scopedDepartmentIds: [],
 };
@@ -70,7 +73,8 @@ export function A2AWorkspace({
       t === "INSTITUTES" ||
       t === "SCHOLARSHIPS" ||
       t === "STAFF" ||
-      t === "ACTIVITY"
+      t === "ACTIVITY" ||
+      t === "SESSIONS"
     ) {
       return t;
     }
@@ -84,7 +88,8 @@ export function A2AWorkspace({
           saved?.tab === "INSTITUTES" ||
           saved?.tab === "SCHOLARSHIPS" ||
           saved?.tab === "STAFF" ||
-          saved?.tab === "ACTIVITY"
+          saved?.tab === "ACTIVITY" ||
+          saved?.tab === "SESSIONS"
         ) {
           return saved.tab;
         }
@@ -268,7 +273,8 @@ export function A2AWorkspace({
         tab === "INSTITUTES" ||
         tab === "SCHOLARSHIPS" ||
         tab === "STAFF" ||
-        tab === "ACTIVITY"
+        tab === "ACTIVITY" ||
+        tab === "SESSIONS"
       ) {
         setActiveTab(tab);
       }
@@ -379,6 +385,17 @@ export function A2AWorkspace({
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
           <circle cx="12" cy="12" r="9" />
           <polyline points="12 7 12 12 15 15" />
+        </svg>
+      ),
+    },
+    {
+      id: "SESSIONS",
+      label: "Active Sessions",
+      allowed: rbac.isSuperAdmin || (rbac.permissions.sessions?.view ?? false),
+      icon: (
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+          <rect x="2" y="4" width="20" height="14" rx="2" />
+          <path d="M8 20h8M12 18v2" />
         </svg>
       ),
     },
@@ -716,6 +733,18 @@ export function A2AWorkspace({
               onSubTabChange={setStaffSubTab}
             />
           )}
+
+          {currentTab === "SESSIONS" &&
+            (rbac.isSuperAdmin || (rbac.permissions.sessions?.view ?? false)) && (
+              <PortalSessionsSection
+                portal="A2A"
+                endpoint="/api/a2a/sessions"
+                canManage={
+                  rbac.isSuperAdmin ||
+                  (rbac.permissions.sessions?.manage ?? false)
+                }
+              />
+            )}
 
           {currentTab === "ACTIVITY" && (
             <A2AActivitySection

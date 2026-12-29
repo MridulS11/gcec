@@ -14,6 +14,7 @@ export interface PermissionsMatrixState {
   referredStudents: SectionPermissionState;
   rolesAccess: SectionPermissionState;
   activity?: SectionPermissionState;
+  sessions?: SectionPermissionState;
 }
 
 export interface DeptScopeItem {
@@ -57,6 +58,11 @@ const SECTION_LABELS: {
     key: "activity",
     label: "Activity Log",
     desc: "View recorded user activity within permitted departments",
+  },
+  {
+    key: "sessions",
+    label: "Active Sessions",
+    desc: "View or revoke active portal sessions for institute members",
   },
 ];
 
