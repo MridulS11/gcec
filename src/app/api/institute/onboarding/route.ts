@@ -46,6 +46,7 @@ import {
   checkWriteBurstGuard,
   claimIdempotencyKey,
 } from "@/lib/request-guards";
+import { formatZodError } from "@/lib/form-errors";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -622,7 +623,7 @@ export async function POST(req: NextRequest) {
     const parsed = OnboardingSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Invalid onboarding form" },
+        formatZodError(parsed.error, "Invalid onboarding form"),
         { status: 400 },
       );
     }

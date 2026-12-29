@@ -28,6 +28,7 @@ import {
 } from "@/lib/institute-rbac";
 import { deriveCourseCodeAndTitle } from "@/lib/master-courses";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+import { formatZodError } from "@/lib/form-errors";
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
@@ -203,7 +204,7 @@ if (!ctx.permissions.courses.manage) {
   const parsed = CourseSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid course details" },
+      formatZodError(parsed.error, "Invalid course details"),
       { status: 400 },
     );
   }
@@ -343,7 +344,7 @@ if (!ctx.permissions.courses.manage) {
   const parsed = UpdateCourseSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid course update" },
+      formatZodError(parsed.error, "Invalid course update"),
       { status: 400 },
     );
   }

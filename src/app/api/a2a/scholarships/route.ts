@@ -19,6 +19,7 @@ import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
 import { toNumberArray } from "@/lib/rbac-utils";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 import { formatScholarshipAmount } from "@/lib/scholarship-utils";
+import { formatZodError } from "@/lib/form-errors";
 
 const CreateScholarshipSchema = z
   .object({
@@ -229,7 +230,7 @@ const ctx = await resolveA2AContext(session.email);
   const parsed = CreateScholarshipSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid scholarship payload" },
+      formatZodError(parsed.error, "Invalid scholarship payload"),
       { status: 400 },
     );
   }
@@ -295,7 +296,7 @@ const ctx = await resolveA2AContext(session.email);
   const parsed = UpdateScholarshipSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid update payload" },
+      formatZodError(parsed.error, "Invalid update payload"),
       { status: 400 },
     );
   }

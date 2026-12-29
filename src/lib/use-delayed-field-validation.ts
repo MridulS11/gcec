@@ -1,32 +1,63 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  formatFieldErrorMessage,
+  formatMultipleFieldErrors,
+} from "./form-errors";
 
 export type FieldValidatorMap<TField extends string> = Partial<
   Record<TField, () => string | undefined>
 >;
 
+export interface DelayedValidationOptions<TField extends string> {
+  delayMs?: number;
+  labels?: Partial<Record<TField, string>>;
+}
+
 export interface ValidateAllResult<TField extends string> {
   valid: boolean;
   errors: Partial<Record<TField, string>>;
   firstError?: string;
+  firstField?: TField;
 }
 
 /**
  * Validates form fields 2 seconds after receiving input (debounced per field),
- * and provides helpers for immediate validation on submit/blur and error state management.
+ * prefixes every message with the causing field label, and provides helpers
+ * for immediate validation on submit/blur and error state management.
  */
 export function useDelayedFieldValidation<TField extends string>(
   validators: FieldValidatorMap<TField>,
-  defaultDelayMs = 2000
+  defaultDelayOrOptions: number | DelayedValidationOptions<TField> = 2000,
 ) {
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<TField, string>>>({});
+  const defaultDelayMs =
+    typeof defaultDelayOrOptions === "number"
+      ? defaultDelayOrOptions
+      : (defaultDelayOrOptions.delayMs ?? 2000);
+  const customLabels =
+    typeof defaultDelayOrOptions === "number"
+      ? undefined
+      : defaultDelayOrOptions.labels;
+
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<TField, string>>
+  >({});
   const validatorsRef = useRef<FieldValidatorMap<TField>>(validators);
-  const timersRef = useRef<Partial<Record<TField, ReturnType<typeof setTimeout>>>>({});
+  const labelsRef = useRef<Partial<Record<TField, string>> | undefined>(
+    customLabels,
+  );
+  const timersRef = useRef<
+    Partial<Record<TField, ReturnType<typeof setTimeout>>>
+  >({});
 
   useEffect(() => {
     validatorsRef.current = validators;
   }, [validators]);
+
+  useEffect(() => {
+    labelsRef.current = customLabels;
+  }, [customLabels]);
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -46,6 +77,12 @@ export function useDelayedFieldValidation<TField extends string>(
     }
   }, []);
 
+  const formatForField = useCallback(
+    (field: TField, rawMessage: string): string =>
+      formatFieldErrorMessage(field, rawMessage, labelsRef.current?.[field]),
+    [],
+  );
+
   const scheduleValidation = useCallback(
     (field: TField, delayMs = defaultDelayMs) => {
       clearTimer(field);
@@ -62,7 +99,10 @@ export function useDelayedFieldValidation<TField extends string>(
         delete timersRef.current[field];
         const validator = validatorsRef.current[field];
         if (!validator) return;
-        const message = validator();
+        const rawMessage = validator();
+        const message = rawMessage
+          ? formatForField(field, rawMessage)
+          : undefined;
         setFieldErrors((prev) => {
           if (!message) {
             if (!prev[field]) return prev;
@@ -75,14 +115,17 @@ export function useDelayedFieldValidation<TField extends string>(
         });
       }, delayMs);
     },
-    [clearTimer, defaultDelayMs]
+    [clearTimer, defaultDelayMs, formatForField],
   );
 
   const validateFieldNow = useCallback(
     (field: TField): string | undefined => {
       clearTimer(field);
       const validator = validatorsRef.current[field];
-      const message = validator ? validator() : undefined;
+      const rawMessage = validator ? validator() : undefined;
+      const message = rawMessage
+        ? formatForField(field, rawMessage)
+        : undefined;
       setFieldErrors((prev) => {
         if (!message) {
           if (!prev[field]) return prev;
@@ -95,7 +138,7 @@ export function useDelayedFieldValidation<TField extends string>(
       });
       return message;
     },
-    [clearTimer]
+    [clearTimer, formatForField],
   );
 
   const validateAll = useCallback(
@@ -103,44 +146,56 @@ export function useDelayedFieldValidation<TField extends string>(
       const targetFields =
         fields ?? (Object.keys(validatorsRef.current) as TField[]);
       const nextErrors: Partial<Record<TField, string>> = {};
-      let firstError: string | undefined;
+      const entries: Array<[string, string]> = [];
+      let firstField: TField | undefined;
 
       for (const field of targetFields) {
         clearTimer(field);
         const validator = validatorsRef.current[field];
         if (!validator) continue;
-        const message = validator();
-        if (message) {
-          nextErrors[field] = message;
-          if (!firstError) firstError = message;
+        const rawMessage = validator();
+        if (rawMessage) {
+          nextErrors[field] = formatForField(field, rawMessage);
+          entries.push([field, rawMessage]);
+          if (!firstField) firstField = field;
         }
       }
 
       setFieldErrors(nextErrors);
+      const firstError =
+        entries.length > 0
+          ? formatMultipleFieldErrors(
+              entries,
+              "Please fix the highlighted fields.",
+              labelsRef.current as Record<string, string | undefined> | undefined,
+            )
+          : undefined;
       return {
         valid: !firstError,
         errors: nextErrors,
         firstError,
+        firstField,
       };
     },
-    [clearTimer]
+    [clearTimer, formatForField],
   );
 
   const setFieldError = useCallback(
     (field: TField, message: string | undefined) => {
       clearTimer(field);
+      const formatted = message ? formatForField(field, message) : undefined;
       setFieldErrors((prev) => {
-        if (!message) {
+        if (!formatted) {
           if (!prev[field]) return prev;
           const next = { ...prev };
           delete next[field];
           return next;
         }
-        if (prev[field] === message) return prev;
-        return { ...prev, [field]: message };
+        if (prev[field] === formatted) return prev;
+        return { ...prev, [field]: formatted };
       });
     },
-    [clearTimer]
+    [clearTimer, formatForField],
   );
 
   const clearErrors = useCallback(() => {

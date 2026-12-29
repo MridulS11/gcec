@@ -19,6 +19,7 @@ import {
   A2A_FULL_PERMISSIONS,
 } from "@/lib/a2a-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+import { formatZodError } from "@/lib/form-errors";
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
@@ -207,7 +208,7 @@ const ctx = await resolveA2AContext(session.email);
   const parsed = InviteSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid invite details" },
+      formatZodError(parsed.error, "Invalid invite details"),
       { status: 400 },
     );
   }
@@ -431,7 +432,7 @@ export async function PATCH(req: NextRequest) {
     const parsed = PatchA2AStaffSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Invalid request." },
+        formatZodError(parsed.error, "Invalid request."),
         { status: 400 },
       );
     }

@@ -18,6 +18,7 @@ import {
   resolveA2AContext,
 } from "@/lib/a2a-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+import { formatZodError } from "@/lib/form-errors";
 
 const SectionPermSchema = z.object({
   view: z.boolean(),
@@ -161,7 +162,7 @@ const ctx = await resolveA2AContext(session.email);
   const parsed = CreateRoleSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid role payload" },
+      formatZodError(parsed.error, "Invalid role payload"),
       { status: 400 },
     );
   }
@@ -233,7 +234,7 @@ const ctx = await resolveA2AContext(session.email);
   const parsed = PatchSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid update payload" },
+      formatZodError(parsed.error, "Invalid update payload"),
       { status: 400 },
     );
   }

@@ -23,6 +23,7 @@ import {
   getClientIp,
   isRateLimited,
 } from "@/lib/rate-limit";
+import { formatZodError } from "@/lib/form-errors";
 
 // Cached lazy dummy hash used to equalize async scrypt timing when an email doesn't exist.
 let dummyPasswordHashPromise: Promise<string> | null = null;
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest) {
   const parsed = SendOtpSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid OTP request payload" },
+      formatZodError(parsed.error, "Invalid OTP request payload"),
       { status: 400 },
     );
   }

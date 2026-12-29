@@ -29,6 +29,7 @@ import {
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+import { formatZodError } from "@/lib/form-errors";
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
@@ -173,7 +174,7 @@ if (!ctx.permissions.members.manage) {
   const parsed = InviteSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid invite details" },
+      formatZodError(parsed.error, "Invalid invite details"),
       { status: 400 },
     );
   }

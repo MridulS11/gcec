@@ -20,6 +20,7 @@ import {
   checkWriteBurstGuard,
   claimIdempotencyKey,
 } from "@/lib/request-guards";
+import { formatZodError } from "@/lib/form-errors";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -350,7 +351,7 @@ const normalizedEmail = session.email.trim().toLowerCase();
   const parsed = StudentProfileSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid student form" },
+      formatZodError(parsed.error, "Invalid student form"),
       { status: 400 },
     );
   }
@@ -655,7 +656,7 @@ const body = await req.json().catch(() => null);
   const parsed = PatchStudentSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid request" },
+      formatZodError(parsed.error, "Invalid request"),
       { status: 400 },
     );
   }

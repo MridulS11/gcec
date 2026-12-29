@@ -11,6 +11,7 @@ import {
   resolveA2AContext,
 } from "@/lib/a2a-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+import { formatZodError } from "@/lib/form-errors";
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
@@ -94,7 +95,7 @@ const ctx = await resolveA2AContext(session.email);
   const parsed = CreateDeptSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid department payload" },
+      formatZodError(parsed.error, "Invalid department payload"),
       { status: 400 },
     );
   }
@@ -174,7 +175,7 @@ const ctx = await resolveA2AContext(session.email);
   const parsed = UpdateDeptSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid department payload" },
+      formatZodError(parsed.error, "Invalid department payload"),
       { status: 400 },
     );
   }

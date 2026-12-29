@@ -14,6 +14,7 @@ import {
   UpdateInstituteProfileSchema,
 } from "@/lib/institute-sections";
 import { deleteProcessedImageSetsByUrls } from "@/lib/cloudinary";
+import { formatZodError } from "@/lib/form-errors";
 
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession();
@@ -46,7 +47,7 @@ const canEdit =
   const parsed = UpdateInstituteProfileSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid profile update." },
+      formatZodError(parsed.error, "Invalid profile update."),
       { status: 400 },
     );
   }

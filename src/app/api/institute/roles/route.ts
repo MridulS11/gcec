@@ -24,6 +24,7 @@ import {
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+import { formatZodError } from "@/lib/form-errors";
 
 const SectionPermSchema = z.object({
   view: z.boolean(),
@@ -211,7 +212,7 @@ if (!canManageRoles(ctx)) {
   const parsed = CreateRoleSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid role payload" },
+      formatZodError(parsed.error, "Invalid role payload"),
       { status: 400 },
     );
   }
@@ -318,10 +319,7 @@ if (!canManageRoles(ctx)) {
   const parsed = PatchSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      {
-        error:
-          parsed.error.issues[0]?.message || "Invalid role update payload",
-      },
+      formatZodError(parsed.error, "Invalid role update payload"),
       { status: 400 },
     );
   }

@@ -14,6 +14,7 @@ import {
   recordInstituteActivity,
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
+import { formatZodError } from "@/lib/form-errors";
 
 const AddSubjectSchema = z.object({
   courseId: z.number().int().positive(),
@@ -155,7 +156,7 @@ if (!ctx.permissions.courses.manage) {
   const parsed = AddSubjectSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid subject details" },
+      formatZodError(parsed.error, "Invalid subject details"),
       { status: 400 },
     );
   }
@@ -270,11 +271,7 @@ if (!ctx.permissions.courses.manage) {
   const parsed = BulkSyncSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      {
-        error:
-          parsed.error.issues[0]?.message ||
-          "Invalid curriculum ingestion payload",
-      },
+      formatZodError(parsed.error, "Invalid curriculum ingestion payload"),
       { status: 400 },
     );
   }
@@ -526,7 +523,7 @@ if (!ctx.permissions.courses.manage) {
   const parsed = UpdateSubjectSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid subject details" },
+      formatZodError(parsed.error, "Invalid subject details"),
       { status: 400 },
     );
   }

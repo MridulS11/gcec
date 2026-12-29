@@ -19,6 +19,7 @@ import {
 } from "@/lib/rate-limit";
 import { claimTotpTimeStep } from "@/lib/totp-challenge";
 import { createDbSession } from "@/lib/session-store";
+import { formatZodError } from "@/lib/form-errors";
 
 const MAX_TOTP_CHALLENGE_ATTEMPTS = 5;
 
@@ -89,11 +90,7 @@ export async function POST(req: NextRequest) {
   const parsed = TotpLoginVerifySchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      {
-        error:
-          parsed.error.issues[0]?.message ||
-          "Please enter a valid 6-digit authenticator code.",
-      },
+      formatZodError(parsed.error, "Please enter a valid 6-digit authenticator code."),
       { status: 400 },
     );
   }

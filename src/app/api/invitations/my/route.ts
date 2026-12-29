@@ -26,6 +26,7 @@ import {
   recordA2AActivity,
   resolveA2AContext,
 } from "@/lib/a2a-rbac";
+import { formatZodError } from "@/lib/form-errors";
 
 interface NotificationItem {
   id: string;
@@ -518,7 +519,7 @@ const body = await req.json().catch(() => null);
   const parsed = RespondSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid request" },
+      formatZodError(parsed.error, "Invalid request"),
       { status: 400 },
     );
   }

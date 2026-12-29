@@ -28,6 +28,7 @@ import {
   claimIdempotencyKey,
 } from "@/lib/request-guards";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+import { formatZodError } from "@/lib/form-errors";
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
@@ -465,7 +466,7 @@ const ctx = await resolveA2AContext(session.email);
   const parsed = ActionSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid action payload" },
+      formatZodError(parsed.error, "Invalid action payload"),
       { status: 400 },
     );
   }

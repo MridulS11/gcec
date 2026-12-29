@@ -34,6 +34,7 @@ import {
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+import { formatZodError } from "@/lib/form-errors";
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
@@ -233,7 +234,7 @@ if (existingCtx) {
   const parsed = CreateJoinRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid institute code." },
+      formatZodError(parsed.error, "Invalid institute code."),
       { status: 400 },
     );
   }
@@ -347,7 +348,7 @@ const body = await req.json().catch(() => null);
   const parsed = PatchJoinRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid request payload." },
+      formatZodError(parsed.error, "Invalid request payload."),
       { status: 400 },
     );
   }

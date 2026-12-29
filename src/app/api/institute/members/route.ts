@@ -31,6 +31,7 @@ import {
   resolveInstituteContext,
 } from "@/lib/institute-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+import { formatZodError } from "@/lib/form-errors";
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession();
@@ -388,7 +389,7 @@ if (!ctx.isSuperAdmin || ctx.accessLevel !== "SUPER_ADMIN") {
   const parsed = TransferSuperAdminSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid transfer request." },
+      formatZodError(parsed.error, "Invalid transfer request."),
       { status: 400 },
     );
   }

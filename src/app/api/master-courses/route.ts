@@ -8,6 +8,7 @@ import { getServerSession } from "@/lib/demo-session";
 import { ensureMasterCourses } from "@/lib/master-courses";
 import { recordA2AActivity, resolveA2AContext } from "@/lib/a2a-rbac";
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
+import { formatZodError } from "@/lib/form-errors";
 
 const AddMasterCourseSchema = z.object({
   code: z
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
   const parsed = AddMasterCourseSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid master course" },
+      formatZodError(parsed.error, "Invalid master course"),
       { status: 400 },
     );
   }
@@ -158,7 +159,7 @@ export async function PATCH(req: NextRequest) {
   const parsed = UpdateMasterCourseSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid master course" },
+      formatZodError(parsed.error, "Invalid master course"),
       { status: 400 },
     );
   }

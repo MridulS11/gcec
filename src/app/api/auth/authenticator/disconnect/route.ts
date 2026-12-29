@@ -10,6 +10,7 @@ import { consumeRateLimit } from "@/lib/rate-limit";
 import { claimTotpTimeStep } from "@/lib/totp-challenge";
 import { revokeOtherUserSessions } from "@/lib/session-store";
 import { sendBrevoSecurityAlertEmail } from "@/lib/otp";
+import { formatZodError } from "@/lib/form-errors";
 
 const DisconnectSchema = z.object({
   code: z
@@ -28,11 +29,7 @@ export async function POST(req: NextRequest) {
   const parsed = DisconnectSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      {
-        error:
-          parsed.error.issues[0]?.message ||
-          "Please enter a valid 6-digit authenticator code.",
-      },
+      formatZodError(parsed.error, "Please enter a valid 6-digit authenticator code."),
       { status: 400 },
     );
   }
