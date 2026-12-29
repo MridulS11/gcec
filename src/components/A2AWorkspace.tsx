@@ -604,7 +604,7 @@ export function A2AWorkspace({
                     >
                       <div className="min-h-0 overflow-hidden">
                         <div
-                          className={`ml-12 py-1.5 pr-3 transition-transform duration-300 ease-out dark:border-slate-700 ${
+                          className={`ui-submenu ml-12 py-1.5 pr-3 transition-transform duration-300 ease-out dark:border-slate-700 ${
                             isExpanded ? "translate-y-0" : "-translate-y-1"
                           }`}
                         >

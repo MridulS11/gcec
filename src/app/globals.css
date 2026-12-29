@@ -742,3 +742,12 @@ html.dark .ui-overlay > * { border-top-color: var(--primary); }
 @keyframes ui-arrive { from { opacity: 0; transform: translateX(-12px); } }
 @keyframes ui-glide { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(4px, -6px) rotate(-7deg); } }
 @keyframes ui-trail { to { stroke-dashoffset: -20; } }
+
+/* Sidebar submenus: a small bullet and slightly taller rows (34.4px, was 32px). */
+@layer components {
+  .ui-sidebar .ui-submenu > button { gap: 0.625rem; }
+  .ui-sidebar .ui-submenu > button::before {
+    content: ""; flex: none; width: 0.3125rem; height: 0.3125rem; border-radius: 9999px; background: currentColor; opacity: 0.7;
+  }
+}
+.ui-sidebar .ui-submenu > button { padding-block: 0.45rem; }
