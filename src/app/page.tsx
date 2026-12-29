@@ -1,3 +1,4 @@
+import { CouncilSeal } from "@/components/CouncilSeal";
 import { PaperPlane } from "@/components/PaperPlane";
 import Image from "next/image";
 import Link from "next/link";
@@ -74,44 +75,78 @@ export default function Home() {
 
       <main className="flex-1">
         {/* 1. Opening */}
-        <section className="mx-auto max-w-7xl px-6 pt-10 lg:pt-[min(3.5rem,5vh)]">
-          <div className="grid gap-x-16 gap-y-8 lg:grid-cols-12 lg:items-start">
-            <h1 className="font-display text-[clamp(2.25rem,min(4.6vw,8vh),3.75rem)] font-semibold leading-[1.08] text-slate-900 lg:col-span-8 lg:self-start">
-              Empowering global scholars, from admission to alumni.
-            </h1>
-            <div className="lg:col-span-4">
-              <p className="text-lg leading-relaxed text-slate-600">
+        <section className="relative overflow-hidden bg-brand text-white">
+          <svg aria-hidden="true" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" className="pointer-events-none absolute inset-0 h-full w-full text-white/10">
+            <path className="ui-flight-trail" d="M-20 520C220 330 430 380 640 250S1010 40 1220 110" strokeDasharray="4 8" strokeWidth="2" />
+            <circle cx="1040" cy="640" r="380" />
+            <ellipse cx="1040" cy="640" rx="200" ry="380" />
+            <path d="M660 640h760M720 450h640" />
+          </svg>
+          <div className="relative mx-auto grid max-w-7xl gap-x-12 gap-y-10 px-6 pb-24 pt-10 lg:grid-cols-12 lg:items-center lg:pt-[min(3rem,4vh)]">
+            <div className="ui-rise lg:col-span-6">
+              <h1 className="font-display text-[clamp(2.25rem,min(4.6vw,8vh),3.75rem)] font-semibold leading-[1.08] text-white">
+                Empowering global scholars, from admission to alumni.
+              </h1>
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/80">
                 The official end-to-end platform connecting international
                 applicants, overseas Missions, GCEC headquarters, and accredited
                 universities through transparent eligibility matching and
                 verified admissions.
               </p>
-              <p className="mt-5 flex flex-col items-stretch gap-4 text-center sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:text-left">
-                <Link href="/login" className="rounded-sm bg-brand px-5 py-3 text-base font-semibold text-white hover:bg-brand-hover">
+              <p className="mt-7 flex flex-col items-stretch gap-4 text-center sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:text-left">
+                <Link href="/login" className="rounded-sm bg-amber-300 px-5 py-3 text-base font-semibold text-shell hover:bg-amber-200">
                   Apply for 2026–27 Intake
                 </Link>
-                <Link href="/login" className="font-semibold text-blue-700 underline decoration-1 underline-offset-4 hover:decoration-2">
+                <Link href="/login" className="font-semibold text-white underline decoration-1 underline-offset-4 hover:decoration-2">
                   Partner University Portal
                 </Link>
               </p>
             </div>
-          </div>
 
-          <div className="relative mt-[min(2.5rem,4vh)] h-[240px] sm:h-[clamp(220px,42vh,420px)]">
-            <Image
-              src="/images/hero-slide-2.jpg"
-              alt="University scholars researching together in the campus library"
-              fill
-              priority
-              sizes="(min-width: 1280px) 1232px, 100vw"
-              className="object-cover"
-            />
-          </div>
-
-          <div className="border-b border-slate-200 py-6">
-            <HeroQuickFinder />
+            <div className="relative h-[300px] sm:h-[clamp(320px,58vh,470px)] lg:col-span-6">
+              <div className="ui-slideshow contents">
+              <div className="ui-photo absolute left-0 top-0 h-[92%] w-[90%]">
+                {[
+                  ["/images/hero-campus-students.jpg", "International students working together around a laptop"],
+                  ["/images/hero-slide-3.jpg", "Students attending a lecture in a seminar room"],
+                  ["/images/campus-graduates.jpg", "Graduates throwing their caps into the air"],
+                ].map(([src, alt], i) => (
+                  <Image
+                    key={src}
+                    src={src}
+                    alt={alt}
+                    fill
+                    priority={i === 0}
+                    sizes="(min-width: 1024px) 540px, 90vw"
+                    className="ui-slide object-cover"
+                  />
+                ))}
+              </div>
+              <div className="ui-photo ui-photo-inset absolute -bottom-[5%] right-0 h-[40.5%] w-[42.3%] border-[6px] border-brand">
+                {[
+                  ["/images/hero-slide-2.jpg", "University scholars researching together in the campus library"],
+                  ["/images/campus-building-inset.jpg", "A university building behind a green lawn"],
+                  ["/images/hero-slide-4.jpg", "Students working on laptops around a shared table"],
+                ].map(([src, alt]) => (
+                  <Image
+                    key={src}
+                    src={src}
+                    alt={alt}
+                    fill
+                    sizes="(min-width: 1024px) 290px, 47vw"
+                    className="ui-slide object-cover"
+                  />
+                ))}
+              </div>
+              </div>
+              <CouncilSeal className="absolute -top-4 right-0 h-28 w-28 sm:h-32 sm:w-32" />
+            </div>
           </div>
         </section>
+
+        <div className="relative z-10 mx-auto -mt-12 max-w-5xl px-6">
+          <HeroQuickFinder />
+        </div>
 
         {/* 2. Key facts */}
         <section aria-label="GCEC Institutional Scale" className="mx-auto grid max-w-7xl gap-x-16 gap-y-8 px-6 py-16 lg:grid-cols-12">

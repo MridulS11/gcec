@@ -724,7 +724,6 @@ html.dark .ui-overlay > * { border-top-color: var(--primary); }
 }
 
 /* Small moments of play. Reduced-motion settings switch them off above. */
-.ui-spin-in { animation: ui-spin-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .ui-logo svg { transition: transform 0.8s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .ui-logo:hover svg { transform: rotate(360deg); }
 .ui-logo svg + span { transition: transform 0.4s cubic-bezier(0.3, 2, 0.5, 1); }
@@ -737,7 +736,6 @@ html.dark .ui-overlay > * { border-top-color: var(--primary); }
 .ui-flight { overflow: visible; }
 .ui-flight-plane { transform-origin: 140px 22px; animation: ui-glide 5s ease-in-out infinite; }
 .ui-flight-trail { animation: ui-trail 1.6s linear infinite; }
-@keyframes ui-spin-in { from { opacity: 0; transform: rotate(-120deg) scale(0.4); } }
 @keyframes ui-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 @keyframes ui-arrive { from { opacity: 0; transform: translateX(-12px); } }
 @keyframes ui-glide { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(4px, -6px) rotate(-7deg); } }
@@ -751,3 +749,56 @@ html.dark .ui-overlay > * { border-top-color: var(--primary); }
   }
 }
 .ui-sidebar .ui-submenu > button { padding-block: 0.45rem; }
+
+/* Theme switch: the incoming theme grows out of the toggle. */
+.theme-switching * { transition: none !important; }
+.theme-switching::view-transition-old(root),
+.theme-switching::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.theme-switching::view-transition-new(root) { animation: ui-theme-reveal 0.65s cubic-bezier(0.4, 0, 0.2, 1); }
+@keyframes ui-theme-reveal {
+  from { clip-path: circle(0 at var(--theme-x) var(--theme-y)); }
+  to { clip-path: circle(150vmax at var(--theme-x) var(--theme-y)); }
+}
+
+/* Spinning globe behind the sign-in form. */
+.ui-globe ellipse { transform-origin: 200px 200px; vector-effect: non-scaling-stroke; animation: ui-meridian 16s linear infinite; }
+@keyframes ui-meridian {
+  0% { transform: scaleX(1); } 12.5% { transform: scaleX(0.707); } 25% { transform: scaleX(0); }
+  37.5% { transform: scaleX(-0.707); } 50% { transform: scaleX(-1); } 62.5% { transform: scaleX(-0.707); }
+  75% { transform: scaleX(0); } 87.5% { transform: scaleX(0.707); } 100% { transform: scaleX(1); }
+}
+
+/* Landing hero: one entrance, then only the seal keeps moving. */
+.ui-rise > * { animation: ui-rise 0.6s ease-out backwards; }
+.ui-rise > :nth-child(2) { animation-delay: 0.1s; }
+.ui-rise > :nth-child(3) { animation-delay: 0.2s; }
+.ui-photo { animation: ui-rise 0.7s 0.15s ease-out backwards; transition: transform 0.4s ease; }
+.ui-photo-inset { animation-delay: 0.35s; }
+.ui-photo:hover { transform: translateY(-6px) rotate(-0.6deg); }
+.ui-seal-ring { transform-origin: 60px 60px; animation: ui-turn 28s linear infinite; }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes ui-turn { to { transform: rotate(360deg); } }
+
+/* Hero photos: three slides, both frames on the same clock. Pointing at either pauses both. */
+.ui-slide { opacity: 0; animation: ui-slide 15s ease-in-out -1s infinite; }
+.ui-slide:nth-child(1) { opacity: 1; }
+.ui-slide:nth-child(2) { animation-delay: 4s; }
+.ui-slide:nth-child(3) { animation-delay: 9s; }
+.ui-slideshow:has(.ui-photo:hover) .ui-slide { animation-play-state: paused; }
+@keyframes ui-slide { 0% { opacity: 0; } 6.667%, 33.333% { opacity: 1; } 40%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ui-slide { animation: none; } }
+
+/* Theme button: sun and moon trade places. Driven by html.dark so it is right on first paint. */
+.ui-theme-icons { display: grid; }
+.ui-theme-icons > svg { grid-area: 1 / 1; transition: transform 0.6s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.3s ease; }
+.ui-sun { opacity: 0; transform: translateY(14px) rotate(-120deg) scale(0.3); }
+.ui-moon { opacity: 1; }
+html.dark .ui-sun { opacity: 1; transform: none; }
+html.dark .ui-moon { opacity: 0; transform: translateY(14px) rotate(120deg) scale(0.3); }
+.ui-theme-button { transition: transform 0.35s cubic-bezier(0.3, 2, 0.5, 1), background-color 0.2s; }
+.ui-theme-button:active { transform: scale(0.85); }
+.ui-theme-button:hover .ui-moon { rotate: -20deg; }
+.ui-theme-button:hover .ui-sun { rotate: 45deg; }
+.ui-moon, .ui-sun { transition-property: transform, opacity, rotate !important; }
+/* Let the icon move while the page-wide reveal runs. */
+.theme-switching .ui-theme-icons > svg { view-transition-name: none; transition: transform 0.6s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.3s ease !important; }
