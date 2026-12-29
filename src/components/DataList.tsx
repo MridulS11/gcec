@@ -19,6 +19,7 @@ interface DataListResizeContextValue {
   resizingIndex: number | null;
   registerHeaderEl: (el: HTMLDivElement | null) => void;
   startResize: (colIndex: number, startClientX: number) => void;
+  nudgeResize: (colIndex: number, delta: number) => void;
   resetWidths: () => void;
 }
 
@@ -60,6 +61,41 @@ export function DataListShell({
   );
 }
 
+/** Moves the divider after `colIndex`, keeping the table width constant. */
+function resizedWidths(measured: number[], colIndex: number, rawDelta: number) {
+  const totalCols = measured.length;
+    const next = [...measured];
+
+    if (rawDelta > 0) {
+      let maxGrow = 0;
+      for (let j = colIndex + 1; j < totalCols; j++) {
+        maxGrow += Math.max(
+          0,
+          measured[j] - getMinColumnWidth(j, totalCols),
+        );
+      }
+      const delta = Math.min(rawDelta, maxGrow);
+      next[colIndex] = measured[colIndex] + delta;
+
+      let remaining = delta;
+      for (let j = colIndex + 1; j < totalCols && remaining > 0; j++) {
+        const minJ = getMinColumnWidth(j, totalCols);
+        const canShrink = Math.max(0, measured[j] - minJ);
+        const take = Math.min(remaining, canShrink);
+        next[j] = measured[j] - take;
+        remaining -= take;
+      }
+    } else if (rawDelta < 0) {
+      const minCur = getMinColumnWidth(colIndex, totalCols);
+      const maxShrink = Math.max(0, measured[colIndex] - minCur);
+      const delta = Math.max(rawDelta, -maxShrink);
+      next[colIndex] = measured[colIndex] + delta;
+      next[colIndex + 1] = measured[colIndex + 1] - delta;
+    }
+
+  return next;
+}
+
 export function DataListContainer({
   children,
   minWidthClass = "min-w-[680px]",
@@ -91,23 +127,39 @@ export function DataListContainer({
     };
   }, []);
 
+  const measureColumns = useCallback(() => {
+    const headerEl = headerElRef.current;
+    if (!headerEl) return null;
+
+    const totalCols = headerEl.children.length;
+    const measured =
+      columnWidths && columnWidths.length === totalCols
+        ? columnWidths.map((w, i) =>
+            Math.max(getMinColumnWidth(i, totalCols), Math.round(w)),
+          )
+        : Array.from(headerEl.children).map((child, i) =>
+            Math.max(
+              getMinColumnWidth(i, totalCols),
+              Math.round(child.getBoundingClientRect().width),
+            ),
+          );
+
+    return measured;
+  }, [columnWidths]);
+
+  const nudgeResize = useCallback(
+    (colIndex: number, delta: number) => {
+      const measured = measureColumns();
+      if (!measured || colIndex >= measured.length - 1) return;
+      setColumnWidths(resizedWidths(measured, colIndex, delta));
+    },
+    [measureColumns],
+  );
+
   const startResize = useCallback(
     (colIndex: number, startClientX: number) => {
-      const headerEl = headerElRef.current;
-      if (!headerEl) return;
-
-      const totalCols = headerEl.children.length;
-      const measured =
-        columnWidths && columnWidths.length === totalCols
-          ? columnWidths.map((w, i) =>
-              Math.max(getMinColumnWidth(i, totalCols), Math.round(w)),
-            )
-          : Array.from(headerEl.children).map((child, i) =>
-              Math.max(
-                getMinColumnWidth(i, totalCols),
-                Math.round(child.getBoundingClientRect().width),
-              ),
-            );
+      const measured = measureColumns();
+      if (!measured) return;
 
       if (colIndex < 0 || colIndex >= measured.length - 1) return;
 
@@ -127,36 +179,7 @@ export function DataListContainer({
       // dragging a divider never pushes trailing columns off-screen.
       const handleMouseMove = (ev: MouseEvent) => {
         const rawDelta = Math.round(ev.clientX - startClientX);
-        const next = [...measured];
-
-        if (rawDelta > 0) {
-          let maxGrow = 0;
-          for (let j = colIndex + 1; j < totalCols; j++) {
-            maxGrow += Math.max(
-              0,
-              measured[j] - getMinColumnWidth(j, totalCols),
-            );
-          }
-          const delta = Math.min(rawDelta, maxGrow);
-          next[colIndex] = measured[colIndex] + delta;
-
-          let remaining = delta;
-          for (let j = colIndex + 1; j < totalCols && remaining > 0; j++) {
-            const minJ = getMinColumnWidth(j, totalCols);
-            const canShrink = Math.max(0, measured[j] - minJ);
-            const take = Math.min(remaining, canShrink);
-            next[j] = measured[j] - take;
-            remaining -= take;
-          }
-        } else if (rawDelta < 0) {
-          const minCur = getMinColumnWidth(colIndex, totalCols);
-          const maxShrink = Math.max(0, measured[colIndex] - minCur);
-          const delta = Math.max(rawDelta, -maxShrink);
-          next[colIndex] = measured[colIndex] + delta;
-          next[colIndex + 1] = measured[colIndex + 1] - delta;
-        }
-
-        setColumnWidths(next);
+        setColumnWidths(resizedWidths(measured, colIndex, rawDelta));
       };
 
       const cleanup = () => {
@@ -172,7 +195,7 @@ export function DataListContainer({
       window.addEventListener("mousemove", handleMouseMove);
       window.addEventListener("mouseup", cleanup);
     },
-    [columnWidths],
+    [measureColumns],
   );
 
   return (
@@ -182,6 +205,7 @@ export function DataListContainer({
         resizingIndex,
         registerHeaderEl,
         startResize,
+        nudgeResize,
         resetWidths,
       }}
     >
@@ -226,7 +250,17 @@ export function DataListHeader({
                 role="separator"
                 aria-orientation="vertical"
                 aria-label="Resize column"
-                title="Drag to resize column (double-click to reset)"
+                title="Drag or use arrow keys to resize (double-click or Home to reset)"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                    e.preventDefault();
+                    resizeCtx.nudgeResize(idx, e.key === "ArrowLeft" ? -16 : 16);
+                  } else if (e.key === "Home") {
+                    e.preventDefault();
+                    resizeCtx.resetWidths();
+                  }
+                }}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   e.stopPropagation();

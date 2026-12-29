@@ -147,7 +147,7 @@ export function AuthenticatorOnboardingModal({
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         const msg =
-          data?.error || "Invalid authenticator code. Please try again.";
+          data?.error || "That code did not match. Enter the newest 6-digit code from your authenticator app.";
         setError(msg);
         showSnackbar(msg, "error");
         return;
@@ -287,7 +287,7 @@ export function AuthenticatorOnboardingModal({
               </p>
             </div>
 
-            <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
+            <div className="flex flex-col gap-2.5 sm:flex-row">
               <button
                 type="button"
                 disabled={loadingSetup}
@@ -464,7 +464,7 @@ export function AuthenticatorOnboardingModal({
                     }`}
                   />
                 ) : (
-                  <input aria-label="Enter your account password"
+                  <input aria-label="Account password"
                     type="password"
                     autoComplete="current-password"
                     required
@@ -507,9 +507,10 @@ export function AuthenticatorOnboardingModal({
                     : "border-slate-300 bg-white text-slate-900 focus:border-blue-600"
                 }`}
               />
+              <p className="mt-1 text-xs text-slate-600">Enter the 6-digit code.</p>
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row-reverse">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <button
                 type="submit"
                 disabled={

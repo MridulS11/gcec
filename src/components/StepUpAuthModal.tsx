@@ -93,6 +93,7 @@ export function StepUpAuthModal({
               }
               placeholder="000000"
             />
+            <p className="mt-1 text-xs text-slate-600">Enter the 6-digit code.</p>
           </div>
         </div>
 

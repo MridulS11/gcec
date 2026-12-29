@@ -64,6 +64,7 @@ import {
   InstituteReferredStudentsSection,
   type ReferredStudentRecord,
 } from "./InstituteReferredStudentsSection";
+import { SidebarToggle } from "./SidebarToggle";
 
 interface ValidatedInstituteOption {
   id: number;
@@ -341,7 +342,7 @@ export function InstituteWorkspace() {
       }
       if (country) {
         const check = validatePhoneForCountry(registrarPhone, country);
-        if (!check.valid) return check.error || "Invalid phone number.";
+        if (!check.valid) return check.error || "Check the phone number and country code, then try again.";
       }
       return undefined;
     },
@@ -1474,6 +1475,7 @@ export function InstituteWorkspace() {
                 placeholder="https://institute.edu"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
               />
+              <p className="mt-1 text-xs text-slate-600">Start with https://</p>
             </div>
           </div>
 
@@ -1984,7 +1986,7 @@ export function InstituteWorkspace() {
             </h2>
             {institute.pincode && (
               <p className="mt-0.5 text-sm text-slate-500">
-                PIN {institute.pincode}
+                Pincode {institute.pincode}
               </p>
             )}
           </div>
@@ -2133,6 +2135,7 @@ export function InstituteWorkspace() {
           </p>
         </div>
       </aside>
+      <SidebarToggle />
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-canvas">
@@ -2278,7 +2281,7 @@ export function InstituteWorkspace() {
                                       <div className="space-y-2">
                                         {subDeptRows.map((row, idx) => (
                                           <div key={idx} className="flex gap-2">
-                                            <input aria-label="Code (e.g. AI_ML)"
+                                            <input aria-label="Sub-department code"
                                               type="text"
                                               required
                                               value={row.code}

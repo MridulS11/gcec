@@ -136,7 +136,7 @@ export function PortalHeaderActions({
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         const msg =
-          data.error || "Invalid authenticator code. Could not disconnect.";
+          data.error || "Could not disconnect. Enter the newest 6-digit code from your authenticator app.";
         setDisconnectError(msg);
         showSnackbar(msg, "error");
         return;
@@ -369,6 +369,7 @@ export function PortalHeaderActions({
                     placeholder="000000"
                     error={disconnectFieldErrors.disconnectCode}
                   />
+                  <p className="mt-1 text-xs text-slate-600">Enter the 6-digit code.</p>
                 </div>
               </div>
               <div className="flex justify-end gap-2 pt-1">

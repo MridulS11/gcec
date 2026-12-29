@@ -2192,7 +2192,7 @@ export function A2AStaffSection({
       >
         <form onSubmit={handleCreateRole} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <input aria-label="Role Name (e.g. Student Scrutiny Officer)"
+            <input aria-label="Role name"
               type="text"
               required
               value={newRoleName}

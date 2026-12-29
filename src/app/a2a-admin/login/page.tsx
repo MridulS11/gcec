@@ -692,7 +692,7 @@ export default function A2AAdminLoginPage() {
                 </div>
                 <div className="mt-1">
                   <RevealableInput
-                    id="login-password" aria-label="••••••••"
+                    id="login-password" aria-label="Password"
                     required
                     dark={isDark}
                     value={password}

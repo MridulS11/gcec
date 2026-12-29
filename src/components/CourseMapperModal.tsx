@@ -125,7 +125,7 @@ function parseIntBounded(raw: string, min: number, max: number): number | null {
 function validateRow(r: MapperRow): string | null {
   if (isStagingBlankRow(r)) return null;
   if (r.subjectName.trim().length < 2) {
-    return "Subject Name is required (min 2 chars).";
+    return "Enter a subject name of at least 2 characters.";
   }
   if (r.subjectCode.trim().length > 24) {
     return "Subject Code max 24 chars.";
@@ -1312,7 +1312,7 @@ export function CourseMapperModal({
 
                       {/* Subject Code */}
                       <td className="border-b border-r border-slate-200 p-0 dark:border-slate-700/80">
-                        <input aria-label="e.g. AI101"
+                        <input aria-label="Subject code"
                           ref={(el) => {
                             cellRefs.current[`${rowIdx}:subjectCode`] = el;
                           }}
@@ -1335,7 +1335,7 @@ export function CourseMapperModal({
 
                       {/* Subject Name */}
                       <td className="border-b border-r border-slate-200 p-0 dark:border-slate-700/80">
-                        <input aria-label="e.g. Foundations of Artificial Intelligence"
+                        <input aria-label="Subject name"
                           ref={(el) => {
                             cellRefs.current[`${rowIdx}:subjectName`] = el;
                           }}
@@ -1428,7 +1428,7 @@ export function CourseMapperModal({
 
                       {/* Topics */}
                       <td className="border-b border-r border-slate-200 p-0 dark:border-slate-700/80">
-                        <input aria-label="Topic 1, Topic 2, Topic 3"
+                        <input aria-label="Topics, separated by commas"
                           ref={(el) => {
                             cellRefs.current[`${rowIdx}:topicsText`] = el;
                           }}
@@ -1447,6 +1447,7 @@ export function CourseMapperModal({
                           placeholder="Topic 1, Topic 2, Topic 3"
                           className="w-full bg-transparent px-3 py-2 text-xs text-slate-800 placeholder:text-slate-300 focus:bg-blue-50/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 dark:text-slate-100 dark:placeholder:text-slate-600 dark:focus:bg-blue-950/40"
                         />
+                        <p className="px-3 pb-1 text-xs text-slate-600">Separate with commas</p>
                       </td>
 
                       {/* Row Actions */}

@@ -35,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("gcec-theme");var d=t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}if(localStorage.getItem("gcec-motion")==="paused")document.documentElement.classList.add("ui-paused");}catch(e){}`,
+            __html: `try{var t=localStorage.getItem("gcec-theme");var d=t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}if(localStorage.getItem("gcec-motion")==="paused")document.documentElement.classList.add("ui-paused");if(localStorage.getItem("gcec-sidebar")==="hidden")document.documentElement.classList.add("ui-sidebar-hidden");}catch(e){}`,
           }}
         />
       </head>

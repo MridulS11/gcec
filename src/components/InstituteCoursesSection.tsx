@@ -1919,6 +1919,7 @@ export function InstituteCoursesSection({
                 placeholder="Topic 1, Topic 2, Topic 3"
                 className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
               />
+              <p className="mt-1 text-xs text-slate-600">Separate topics with commas.</p>
             </div>
 
             <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">

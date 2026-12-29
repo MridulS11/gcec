@@ -36,6 +36,7 @@ import {
   DataListShell,
   DataListStatusBadge,
 } from "./DataList";
+import { SidebarToggle } from "./SidebarToggle";
 
 interface TranscriptDoc {
   name: string;
@@ -1485,7 +1486,7 @@ export function StudentOnboardingForm() {
       label: "secondary school",
     });
     if (secResult.error || !secResult.subjects) {
-      setError(secResult.error || "Invalid secondary school subjects.");
+      setError(secResult.error || "Check your secondary school subjects: each needs a name and a score or grade.");
       return;
     }
 
@@ -1535,7 +1536,7 @@ export function StudentOnboardingForm() {
         label: "graduation",
       });
       if (gradResult.error || !gradResult.subjects) {
-        setError(gradResult.error || "Invalid graduation subjects.");
+        setError(gradResult.error || "Check your graduation subjects: each needs a name and a score or grade.");
         return;
       }
       graduationPayload = {
@@ -1952,6 +1953,7 @@ export function StudentOnboardingForm() {
           </p>
         </div>
       </aside>
+      <SidebarToggle />
 
         {/* Main Content Area */}
         <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-canvas">
@@ -2949,7 +2951,7 @@ export function StudentOnboardingForm() {
                       </div>
                     )}
 
-                    <input aria-label="Search courses (e.g. Computer Science, Business, Chemistry)..."
+                    <input aria-label="Search courses"
                       type="search"
                       disabled={isProfileFrozen}
                       value={courseInterestQuery}
@@ -3081,7 +3083,7 @@ export function StudentOnboardingForm() {
                         Add Certification
                       </p>
                       <div className="grid gap-3 sm:grid-cols-3">
-                        <input aria-label="Certification Title (e.g. AWS Cloud Practitioner)"
+                        <input aria-label="Certification title"
                           type="text"
                           disabled={isProfileFrozen}
                           value={newCertTitle}
@@ -3089,7 +3091,7 @@ export function StudentOnboardingForm() {
                           placeholder="Certification Title (e.g. AWS Cloud Practitioner)"
                           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400 sm:col-span-1"
                         />
-                        <input aria-label="Issuing Organization (e.g. Coursera / IEEE)"
+                        <input aria-label="Issuing organization"
                           type="text"
                           disabled={isProfileFrozen}
                           value={newCertIssuer}
@@ -3097,7 +3099,7 @@ export function StudentOnboardingForm() {
                           placeholder="Issuing Organization (e.g. Coursera / IEEE)"
                           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                         />
-                        <input aria-label="Year (e.g. 2025)"
+                        <input aria-label="Year"
                           type="text"
                           disabled={isProfileFrozen}
                           value={newCertYear}
@@ -3197,7 +3199,7 @@ export function StudentOnboardingForm() {
                         Add Extracurricular Activity
                       </p>
                       <div className="grid gap-3 sm:grid-cols-3">
-                        <input aria-label="Activity / Club (e.g. Robotics Society)"
+                        <input aria-label="Activity or club"
                           type="text"
                           disabled={isProfileFrozen}
                           value={newExtraActivity}
@@ -3205,7 +3207,7 @@ export function StudentOnboardingForm() {
                           placeholder="Activity / Club (e.g. Robotics Society)"
                           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                         />
-                        <input aria-label="Role / Achievement (e.g. Team Lead, 1st Place)"
+                        <input aria-label="Role or achievement"
                           type="text"
                           disabled={isProfileFrozen}
                           value={newExtraRole}
@@ -4151,7 +4153,7 @@ export function StudentOnboardingForm() {
           <div className="space-y-2">
             {secSubjects.map((row, idx) => (
               <div key={idx} className="flex flex-wrap gap-2 sm:flex-nowrap">
-                <input aria-label="Subject (e.g. Mathematics)"
+                <input aria-label="Subject name"
                   type="text"
                   required
                   disabled={!secSubjectsReady}
@@ -4618,7 +4620,7 @@ export function StudentOnboardingForm() {
                     key={idx}
                     className="flex flex-wrap gap-2 sm:flex-nowrap"
                   >
-                    <input aria-label="Subject (e.g. Machine Learning)"
+                    <input aria-label="Subject name"
                       type="text"
                       required
                       disabled={!gradSubjectsReady}
@@ -4821,7 +4823,7 @@ export function StudentOnboardingForm() {
           </div>
         )}
 
-        <input aria-label="Search courses (e.g. Computer Science, Business, Chemistry)..."
+        <input aria-label="Search courses"
           type="search"
           value={courseInterestQuery}
           onChange={(e) => setCourseInterestQuery(e.target.value)}

@@ -190,8 +190,8 @@ export function PortalSessionsSection({
   }
 
   const columnsClass = canManage
-    ? "grid-cols-[minmax(160px,1.4fr)_minmax(140px,1.1fr)_minmax(160px,1.3fr)_minmax(150px,1.1fr)_100px_96px]"
-    : "grid-cols-[minmax(160px,1.4fr)_minmax(140px,1.1fr)_minmax(160px,1.3fr)_minmax(150px,1.1fr)_100px]";
+    ? "grid-cols-[minmax(140px,1.4fr)_minmax(110px,1.1fr)_minmax(130px,1.3fr)_minmax(130px,1.1fr)_90px_96px]"
+    : "grid-cols-[minmax(140px,1.4fr)_minmax(110px,1.1fr)_minmax(130px,1.3fr)_minmax(130px,1.1fr)_90px]";
 
   return (
     <div className="space-y-4">

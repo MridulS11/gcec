@@ -23,6 +23,7 @@ import {
   type A2AActivityRecord,
 } from "./A2AActivitySection";
 import { PortalSessionsSection } from "./PortalSessionsSection";
+import { SidebarToggle } from "./SidebarToggle";
 
 export type A2ASidebarTab =
   | "STUDENTS"
@@ -658,6 +659,7 @@ export function A2AWorkspace({
           </p>
         </div>
       </aside>
+      <SidebarToggle />
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 bg-slate-50/70 p-4 lg:overflow-y-auto lg:p-6 dark:bg-canvas">

@@ -584,7 +584,7 @@ export function InstituteProfileSection({
                           (b) => b.kind === "PARAGRAPH",
                         ) ? (
                           <>
-                            <input aria-label="Section Title (e.g. Campus Facilities & Hostels)"
+                            <input aria-label="Section title"
                               type="text"
                               disabled={!canEdit}
                               maxLength={120}
@@ -600,7 +600,7 @@ export function InstituteProfileSection({
                               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-600 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                             />
 
-                            <textarea aria-label="Write the details for this section..."
+                            <textarea aria-label="Section details"
                               rows={3}
                               disabled={!canEdit}
                               maxLength={5000}

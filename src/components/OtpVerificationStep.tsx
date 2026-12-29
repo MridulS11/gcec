@@ -100,7 +100,7 @@ export function OtpVerificationStep({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = data.error || "Invalid or expired OTP.";
+        const msg = data.error || "That code is wrong or has expired. Check it, or request a new one.";
         setError(msg);
         showSnackbar(msg, "error");
         return;
@@ -254,6 +254,7 @@ export function OtpVerificationStep({
             placeholder="000000"
             error={fieldErrors.otp}
           />
+          <p className="mt-1 text-xs text-slate-600">Enter the 6-digit code.</p>
         </div>
       </div>
 

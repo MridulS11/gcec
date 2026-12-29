@@ -501,7 +501,7 @@ export function InstitutePageVisualEditor({
                         "No detailed description has been added by this institute yet."}
                     </p>
                   ) : (
-                    <textarea aria-label="Write your institute overview, accreditation, strengths, and mission..."
+                    <textarea aria-label="Institute overview"
                       rows={4}
                       maxLength={4000}
                       value={description}
@@ -634,7 +634,7 @@ export function InstitutePageVisualEditor({
                     </div>
 
                     <div className="space-y-4 p-5">
-                      <input aria-label="Section Title (e.g. Campus Facilities, Fee Breakdown, Photo Gallery)"
+                      <input aria-label="Section title"
                         type="text"
                         maxLength={120}
                         value={sec.title}
@@ -919,7 +919,7 @@ export function InstitutePageVisualEditor({
 
                                 <div className="p-3">
                                   {block.kind === "PARAGRAPH" ? (
-                                    <textarea aria-label="Write paragraph text... (Tip: highlight text and click B / I / U to format inline)"
+                                    <textarea aria-label="Paragraph text"
                                       ref={(el) => {
                                         textareaRefs.current[block.id] = el;
                                       }}
@@ -1152,7 +1152,7 @@ export function InstitutePageVisualEditor({
                                 <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
                                   Optional Intro Text
                                 </label>
-                                <input aria-label="Optional Intro Text"
+                                <input aria-label="Intro text (optional)"
                                   type="text"
                                   maxLength={400}
                                   value={sec.content}
@@ -1208,7 +1208,7 @@ export function InstitutePageVisualEditor({
                                       key={row.id}
                                       className="grid gap-2 rounded-lg border border-slate-200 bg-white p-2.5 sm:grid-cols-[1.5fr_140px_1.5fr_auto] dark:border-slate-700 dark:bg-slate-900"
                                     >
-                                      <input aria-label="Expense name (e.g. Hostel)"
+                                      <input aria-label="Expense name"
                                         type="text"
                                         maxLength={160}
                                         value={row.label}
@@ -1516,7 +1516,7 @@ export function InstitutePageVisualEditor({
                                             <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">
                                               1-Col
                                             </span>
-                                            <input aria-label="Single-column row (e.g. category header or full-width note)..."
+                                            <input aria-label="Full-width row text"
                                               type="text"
                                               maxLength={500}
                                               value={row[0] ?? ""}
@@ -1558,7 +1558,7 @@ export function InstitutePageVisualEditor({
                                           key={colIdx}
                                           className="border-b border-r border-slate-200 p-1.5 dark:border-slate-700"
                                         >
-                                          <input aria-label="Value"
+                                          <input aria-label="Cell value"
                                             type="text"
                                             maxLength={500}
                                             value={row[colIdx] ?? ""}

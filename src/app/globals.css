@@ -810,3 +810,22 @@ html.dark .ui-motion-toggle { color: var(--foreground); }
 
 /* The reader has paused looping decoration. */
 .ui-paused :is(.ui-slide, .ui-globe ellipse, .ui-seal-ring, .ui-flight-plane, .ui-flight-trail, [class*="auth-anim-"]) { animation-play-state: paused !important; }
+
+/* Show or hide the portal sidebar. A bar below it on small screens, a tab on
+   its edge on large ones. */
+.ui-sidebar-hidden .ui-sidebar { display: none; }
+.ui-sidebar-rail { position: relative; z-index: 30; flex-shrink: 0; }
+.ui-sidebar-toggle { display: flex; width: 100%; align-items: center; justify-content: center; gap: 0.375rem; padding: 0.375rem; border-bottom: 1px solid var(--color-slate-200); background: white; color: var(--color-slate-600); font-size: 0.75rem; font-weight: 600; }
+.ui-sidebar-toggle svg { transform: rotate(90deg); transition: transform 0.2s; }
+.ui-sidebar-hidden .ui-sidebar-toggle svg { transform: rotate(-90deg); }
+html.dark .ui-sidebar-toggle { background: var(--background); color: var(--foreground); }
+@media (min-width: 64rem) {
+  .ui-sidebar-rail { width: 0; }
+  .ui-sidebar-toggle { position: absolute; top: 0.75rem; left: -0.75rem; width: 1.5rem; height: 2.5rem; padding: 0; border: 1px solid var(--color-slate-300); border-radius: 4px; }
+  .ui-sidebar-toggle svg { transform: none; }
+  .ui-sidebar-hidden .ui-sidebar-toggle { left: 0; }
+  .ui-sidebar-hidden .ui-sidebar-toggle svg { transform: rotate(180deg); }
+  .ui-sidebar-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+[role="separator"][tabindex]:focus-visible { outline: 2px solid var(--color-blue-500); }
